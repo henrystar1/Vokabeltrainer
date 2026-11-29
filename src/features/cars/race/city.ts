@@ -14,12 +14,13 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
   { bz: 240, bx0: -360, bx1: 360 },
   { bz: -240, bx0: -600, bx1: 120 },
   { bz: 480, bx0: -240, bx1: 600 },
-  { bz: -480, bx0: -120, bx1: 480 },
+  { bz: -480, bx0: -120, bx1: 360 },
   { bz: 0, bx0: -240, bx1: 240 },
 ]
 
 export interface Bld { x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
+import { inLake } from './lake'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
 
 export const CELL = 40
@@ -123,6 +124,9 @@ export function city(): CityData {
       { x: gx, z: gz, w: g.x1 - g.x0, d: g.z1 - g.z0, h: 7.4, lo: 5, c: 3, col: trim === 0xe5e7eb ? 0x1e3a8a : trim },
     )
   }
+  // See: Häuser und Parks im Wasser fallen weg. Die Hausliste behält ihre Reihenfolge (Haus-Nummern gespeichert!): die Einträge werden nur winzig und unsichtbar.
+  for (const b of buildings) if (inLake(b.x, b.z, -1)) { b.w = 0.1; b.d = 0.1; b.h = 0.1; b.hid = true; b.c = 0 }
+  for (let i = parks.length - 1; i >= 0; i--) if (inLake(parks[i].x, parks[i].z, -1)) parks.splice(i, 1)
   const grid = new Map<string, number[]>()
   buildings.forEach((b, i) => {
     for (let gx = Math.floor((b.x - b.w / 2) / CELL); gx <= Math.floor((b.x + b.w / 2) / CELL); gx++)

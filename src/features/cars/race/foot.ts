@@ -4,6 +4,7 @@ import { hillH } from './mountains'
 import { treePush } from './forest'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
+import { inWater } from './lake'
 
 /** Zu Fuß in der Stadt: Spielfigur, Kollision mit Häusern/Bäumen und Verletzungen durch Autos. */
 export interface Walker {
@@ -24,6 +25,8 @@ export interface Walker {
   sp: number
   /** Ebene: 0 Straße/Gelände, −1 Tunnel, 1 Brücke, −2 KSK-Bunker */
   lvl?: number
+  /** schwimmt im See */
+  sw?: boolean
 }
 export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; turn?: number }
 export const WALK = 4.4
@@ -90,8 +93,9 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   if (!stunned) h += ((inp.left ? 1 : 0) - (inp.right ? 1 : 0) - (inp.turn ?? 0)) * 2.7 * dt
   const g0 = groundAt(w.x, w.z, w.y, lvl0)
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
-  const air = !grounded
-  const base = (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
+  const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
+  const air = !grounded && !swim
+  const base = swim ? footConfig.walk * 0.45 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   const dec = Math.exp(-2.2 * dt)
   let vx = w.vx * dec, vz = w.vz * dec
@@ -118,12 +122,14 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     const into = -(vx * bn + vz * bm)
     if (into > 0) { vx += bn * into; vz += bm * into }
   }
-  const g = groundAt(x, z, w.y, lvl)
+  const swimNow = lvl === 0 && w.y < 0.7 && inWater(x, z)
+  const g = swimNow ? -0.3 : groundAt(x, z, w.y, lvl)
   let y = w.y, vy = w.vy
-  if (inp.jump && grounded && !stunned) { vy = JUMP_V * footConfig.jump; y = w.y + 0.02 }
-  if (y > g + 0.02 || vy > 0) { vy -= 24 * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
+  if (swimNow) { vy = 0; y = y + (g - y) * Math.min(1, dt * 6) }
+  else if (inp.jump && grounded && !stunned) { vy = JUMP_V * footConfig.jump; y = w.y + 0.02 }
+  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= 24 * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
   const speed = Math.hypot(Math.sin(h) * sp + vx, Math.cos(h) * sp + vz)
-  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * 1.7, sp: speed }
+  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.1 : 1.7), sp: speed, sw: swimNow }
 }
 
 /** Auto-Daten für die Treffer-Prüfung (Hitbox: Länge/Breite, Tempo in m/s). */

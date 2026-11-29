@@ -157,6 +157,13 @@ export const FR: Record<string, string> = {
   'Anweisung kopiert – in die KI einfügen, das JSON-Ergebnis unten einfügen.': 'Instruction copiée – colle-la dans l’IA, puis colle le résultat JSON ci-dessous.', 'Kopieren nicht möglich – markiere den Text unten von Hand.': 'Copie impossible – sélectionne le texte ci-dessous à la main.',
   'Bauplan (JSON)': 'Plan de construction (JSON)', '＋ Neues Auto per KI-Bauplan (Admin)': '＋ Nouvelle voiture par plan IA (admin)', 'Neues Auto (Admin)': 'Nouvelle voiture (admin)', 'Beschreibe das Auto und kopiere die Anweisung für die KI.': 'Décris la voiture et copie l’instruction pour l’IA.',
   'Füge die Antwort der KI (JSON) unten ein – das Auto erscheint sofort.': 'Colle la réponse de l’IA (JSON) ci-dessous – la voiture apparaît tout de suite.', 'Stelle Fliegen, Tempo und Preis ein und speichere.': 'Règle le vol, la vitesse et le prix, puis enregistre.', 'Anweisung kopieren': 'Copier l’instruction', 'Beispiel einfügen': 'Insérer un exemple',
+  // See, Schwimmen, Boote (Update 160)
+  'Dein Fahrzeug geht im See unter – raus hier!': 'Ton véhicule coule dans le lac – sors de là !', 'Das Fahrzeug ist versunken – schwimm ans Ufer!': 'Le véhicule a coulé – nage vers la rive !',
+  'Du wirst müde – schwimm zum Ufer oder zu einem Steg!': 'Tu te fatigues – nage vers la rive ou un ponton !', 'Du gehst gleich unter!': 'Tu vas bientôt couler !',
+  'Du gehst unter! Die Seewache ist alarmiert …': 'Tu coules ! Les sauveteurs du lac sont alertés …', 'Die Seewache ist unterwegs zu dir!': 'Les sauveteurs du lac arrivent !',
+  'Die Seewache zieht dich aus dem Wasser.': 'Les sauveteurs te sortent de l’eau.', 'Die Seewache hat dich gerettet. Bleib lieber am Ufer!': 'Les sauveteurs t’ont sauvé. Reste plutôt sur la rive !',
+  'Du gehst unter – Seewache kommt!': 'Tu coules – les sauveteurs arrivent !', 'Seewache': 'Sauveteurs du lac', 'Polizeihafen': 'Port de la police', 'SWAT-Hafen': 'Port du SWAT', 'Armeehafen': 'Port de l’armée', Bootsverleih: 'Location de bateaux',
+  'Schwimmen: Kraft': 'Nage : force',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

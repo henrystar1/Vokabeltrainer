@@ -5,6 +5,7 @@ import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type 
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
+import { inLake, inWater, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
 import { canFly, carKmh, flyHeight, flyRoll, isArmored, isBike, kindDims, seatsOf, toughOf } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
@@ -157,6 +158,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [inBush, setInBush] = useState(false)
   const [chaseUi, setChaseUi] = useState<ChaseUi>({})
   const [peers, setPeers] = useState<Peer[]>([])
+  const [swimUi, setSwimUi] = useState({ pct: -1, drown: false })
   const [footUi, setFootUi] = useState({ on: false, hp: HP_MAX, near: false, ko: false, n: 0, msg: '', seat: '', ride: false })
   const rcars = useRaceCars()
   const garageRef = useRef<RaceCarOption[]>(rcars.cars)
@@ -732,7 +734,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Streifenwagen: fahren (nur bei mir, nicht synchronisiert) durch die Straßen; wer einen rammt, wird von der Polizei verfolgt */
       interface Patrol { id: number; car: Car; st: CarStats; mem: BotMem; mesh: import('three').Group; goal: { x: number; z: number }; sleep: number }
       const patrols: Patrol[] = []
-      const rndNode = (): { x: number; z: number } => { const K = CITY.K, P = CITY.pitch; return { x: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P, z: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P } }
+      const rndNode = (): { x: number; z: number } => { for (let i = 0; i < 30; i++) { const n = rndNode0(); if (!inLake(n.x, n.z, -2)) return n } return { x: 0, z: 0 } }
+      const rndNode0 = (): { x: number; z: number } => { const K = CITY.K, P = CITY.pitch; return { x: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P, z: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P } }
       if (isCity && online) {
         for (let i = 0; i < 4; i++) {
           const cc = chaseCar('cop', false, true), n = rndNode()
@@ -796,7 +799,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const along = (ax === 0 ? pz : px) + (Math.random() - 0.5) * 230
         if (Math.abs(lane) > L || Math.abs(along) > L) return
         const x = ax === 0 ? lane : along, z = ax === 0 ? along : lane
-        if (Math.hypot(x - px, z - pz) < 25 || buildingAt(x, z)) return
+        if (Math.hypot(x - px, z - pz) < 25 || buildingAt(x, z) || inLake(x, z, -6)) return
         const m = rs.makeWalker(PED_COL[Math.floor(Math.random() * PED_COL.length)], '#1f2937'); scene.add(m)
         const np: Ped = { w: newWalker(x, z, 0, 0), m, ax: ax as 0 | 1, lane, dir: Math.random() < 0.5 ? -1 : 1, st: 'walk', t: 0, hp: 30, cd: 0 }
         peds.push(np)
@@ -831,7 +834,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const pd of [...peds]) {
           if (pd.st === 'dead') { pd.t -= dt; if (pd.t <= 0) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1) } continue }
           const d = Math.hypot(pd.w.x - me.x, pd.w.z - me.z)
-          if (d > 170 && !pd.keep) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1); continue }
+          if ((d > 170 && !pd.keep) || inLake(pd.w.x, pd.w.z, -1)) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1); continue }
           // überfahren
           if (!foot && !ride && Math.abs(car.v) > 3 && d < 8 && Math.abs((car.y ?? 0) - pd.w.y) < 2.5) {
             const dx = pd.w.x - car.x, dz = pd.w.z - car.z
@@ -1220,7 +1223,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         scene.add(mesh)
         const p: Parked = { id: `pk${++parkN}`, car: c, kind, color, st, top, up, siren, mesh }
         parked.push(p)
-        if (parked.length > 8) { const o = parked.shift()!; scene.remove(o.mesh) }
+        if (parked.filter((q) => !isBoat(q.kind)).length > 8) { const i = parked.findIndex((q) => !isBoat(q.kind)); const o = parked.splice(i, 1)[0]; scene.remove(o.mesh) }
         return p
       }
       /** Auto ohne Fahrer sprengen (mehrere Schüsse): Feuerball, Druckwelle, weg */
@@ -1235,6 +1238,130 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         blastAt(pk.car.x, y0, pk.car.z)
         scene.remove(pk.mesh); parked = parked.filter((q) => q !== pk)
         say('Das Auto ist explodiert!')
+      }
+      // ---- See: Boote, Schwimmen, Ertrinken und die Seewache ----
+      let swimT = 0, swimWarn = 0, sinkT = 0, lastBoatCheck = 0, lastEject = 0
+      let boatPrev = { x: 0, z: 0 }
+      interface Drown { t0: number; phase: 'wait' | 'come' | 'lift' | 'back'; boat: import('three').Group | null; x: number; z: number; h: number; v: number; tl: number }
+      let drown: Drown | null = null
+      /** Die Boote liegen an den Stegen und kommen nach einer Weile wieder, wenn sie fehlen */
+      const keepBoats = (nowT: number) => {
+        if (!isCity || nowT - lastBoatCheck < 3000) return
+        lastBoatCheck = nowT
+        const slots = boatSlots()
+        for (const sl of slots) {
+          if (parked.filter((q) => q.kind === sl.kind).length >= slots.filter((x) => x.kind === sl.kind).length) continue
+          if (parked.some((q) => q.kind === sl.kind && Math.hypot(q.car.x - sl.x, q.car.z - sl.z) < 5)) continue
+          if (eff.kind === sl.kind && !foot && Math.hypot(car.x - sl.x, car.z - sl.z) < 8) continue
+          if (Math.hypot((foot ?? car).x - sl.x, (foot ?? car).z - sl.z) < 12) continue
+          mkParked({ ...startCar(track, 0), x: sl.x, z: sl.z, h: sl.h, v: 0, y: 0 }, sl.kind, sl.color, statsFor(sl.kind), undefined, undefined, false)
+        }
+      }
+      /** Wer nicht schwimmen kann (Autos, Bots) wird, falls er im See landet, ans Ufer gesetzt */
+      const lakeEjectAll = (nowT: number) => {
+        if (!isCity || nowT - lastEject < 600) return
+        lastEject = nowT
+        for (const pb of pbots) { if (pb.carGone || isBoat(pb.kind)) continue; const e = lakeEject(pb.car.x, pb.car.z); if (e) pb.car = { ...pb.car, x: e.x, z: e.z, v: 0 } }
+        for (const pt of patrols) { const e = lakeEject(pt.car.x, pt.car.z); if (e) pt.car = { ...pt.car, x: e.x, z: e.z, v: 0 } }
+        for (const p of parked) { if (isBoat(p.kind)) continue; const e = lakeEject(p.car.x, p.car.z); if (e) p.car = { ...p.car, x: e.x, z: e.z, v: 0 } }
+      }
+      const sinkVehicle = () => {
+        sinkT = 0; myMesh.userData.sink = 0
+        foot = exitFromCar({ ...car, v: 0, wid: myStats.wid }, 1, myHp)
+        if (footMesh) scene.remove(footMesh)
+        makeFootMesh(); myMesh.visible = false; footKo = 0
+        say('Das Fahrzeug ist versunken – schwimm ans Ufer!')
+      }
+      /** Fahren im Wasser: Boote bleiben im See (Ufer und Stege sind fest), alles andere sinkt nach ein paar Sekunden */
+      const lakeCarTick = (dt: number) => {
+        if (!isCity || foot || ride) return
+        if (isBoat(eff.kind)) {
+          sinkT = 0; myMesh.userData.sink = 0
+          const c = lakeClamp(car.x, car.z, 3)
+          if (c) car = { ...car, x: c.x, z: c.z, v: car.v * 0.5 }
+          if (onPier(car.x, car.z)) car = { ...car, x: boatPrev.x, z: boatPrev.z, v: car.v * -0.3 }
+          boatPrev = { x: car.x, z: car.z }
+          return
+        }
+        if (eff.kind === 'heli' || car.fly > 0 || (car.y ?? 0) > 1.5 || (car.lvl ?? 0) !== 0 || !inWater(car.x, car.z)) { if (sinkT > 0) { sinkT = 0; myMesh.userData.sink = 0 } return }
+        if (sinkT === 0) say('Dein Fahrzeug geht im See unter – raus hier!')
+        sinkT += dt
+        myMesh.userData.sink = sinkT
+        car = { ...car, v: car.v * Math.exp(-2 * dt) }
+        if (sinkT > 2.8) sinkVehicle()
+      }
+      const rescueSlot = () => boatSlots().find((q) => q.dock === 'rescue')!
+      const startDrown = (nowT: number) => {
+        if (!foot || drown) return
+        drown = { t0: nowT, phase: 'wait', boat: null, x: 0, z: 0, h: 0, v: 0, tl: 0 }
+        footKo = 1e9
+        foot = { ...foot, stun: 99, vx: 0, vz: 0 }
+        say('Du gehst unter! Die Seewache ist alarmiert …')
+      }
+      const endDrown = () => {
+        if (drown?.boat) scene.remove(drown.boat)
+        drown = null; footKo = 0; swimT = 0; swimWarn = 0
+      }
+      const tickDrown = (dt: number, nowT: number) => {
+        const d = drown
+        if (!d || !foot) return
+        let f = foot
+        const t = (nowT - d.t0) / 1000
+        const slot = rescueSlot()
+        if (d.phase === 'wait' || d.phase === 'come') {
+          if (!inWater(f.x, f.z)) { endDrown(); return }
+          f = stepWalker({ ...f, stun: 99 }, { fwd: false, back: false, left: false, right: false }, dt)
+          foot = f
+          if (d.phase === 'wait' && t > 7) {
+            d.phase = 'come'
+            const mesh = rs.makeCar('rescueboat', '#dc2626', 'Seewache', false); rs.addSiren(mesh); scene.add(mesh)
+            d.boat = mesh; d.x = slot.x; d.z = slot.z; d.h = slot.h; d.v = 0
+            say('Die Seewache ist unterwegs zu dir!')
+          }
+          if (d.phase === 'come') {
+            const dx = f.x - d.x, dz = f.z - d.z, dist = Math.hypot(dx, dz)
+            let dh = Math.atan2(dx, dz) - d.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
+            d.h += Math.max(-2 * dt, Math.min(2 * dt, dh))
+            d.v = Math.min(dist < 14 ? 5 : 20, d.v + 12 * dt)
+            d.x += Math.sin(d.h) * d.v * dt; d.z += Math.cos(d.h) * d.v * dt
+            const c = lakeClamp(d.x, d.z, 3); if (c) { d.x = c.x; d.z = c.z }
+            if (dist < 4.5) { d.phase = 'lift'; d.tl = nowT; d.v = 0; say('Die Seewache zieht dich aus dem Wasser.') }
+          }
+          return
+        }
+        if (d.phase === 'lift') {
+          const k = Math.min(1, (nowT - d.tl) / 2000)
+          foot = { ...f, x: f.x + (d.x + Math.sin(d.h) * 1.2 - f.x) * Math.min(1, dt * 4), z: f.z + (d.z + Math.cos(d.h) * 1.2 - f.z) * Math.min(1, dt * 4), y: -0.3 + k * 1.2, stun: 99 }
+          if (k >= 1) { d.phase = 'back'; d.tl = nowT }
+          return
+        }
+        // zurück zum Steg der Seewache, der Gerettete liegt an Bord
+        const dx = slot.x - d.x, dz = slot.z - d.z, dist = Math.hypot(dx, dz)
+        let dh = Math.atan2(dx, dz) - d.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
+        d.h += Math.max(-2 * dt, Math.min(2 * dt, dh))
+        d.v = Math.min(dist < 14 ? 5 : 18, d.v + 12 * dt)
+        d.x += Math.sin(d.h) * d.v * dt; d.z += Math.cos(d.h) * d.v * dt
+        foot = { ...f, x: d.x + Math.sin(d.h) * 0.2, z: d.z + Math.cos(d.h) * 0.2, y: 0.9, stun: 99 }
+        if (dist < 4 || t > 90) {
+          const land = rescueLanding(), r = dockRoot(DOCKS.find((q) => q.id === 'rescue')!)
+          endDrown()
+          myHp = Math.max(myHp, Math.round(hpCfg.max * 0.5))
+          foot = { ...newWalker(land.x, land.z, Math.atan2(-r.dx, -r.dz), 0), hp: myHp, inv: 2 }
+          makeFootMesh(); myMesh.visible = false
+          say('Die Seewache hat dich gerettet. Bleib lieber am Ufer!')
+        }
+      }
+      /** Schwimmen kostet Kraft: nach SWIM_SECONDS geht man unter */
+      const swimTick = (dt: number, nowT: number) => {
+        const w = foot
+        if (!w) return
+        if (isCity && w.sw && !ironOn) {
+          swimT += dt
+          const left = SWIM_SECONDS - swimT
+          if (left < 12 && swimWarn < 1) { swimWarn = 1; say('Du wirst müde – schwimm zum Ufer oder zu einem Steg!') }
+          if (left < 5 && swimWarn < 2) { swimWarn = 2; say('Du gehst gleich unter!') }
+          if (left <= 0) startDrown(nowT)
+        } else { swimT = Math.max(0, swimT - dt * 3); if (swimT < 8) swimWarn = 0 }
       }
       const exitCar = () => {
         if (!isCity || finishedMs !== null) return
@@ -1802,6 +1929,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         let w = foot
         if (!w) return
         if (rescue) { tickRescue(dt, nowT); return }
+        if (drown) { tickDrown(dt, nowT); return }
+        swimTick(dt, nowT)
         if (liftTick(dt, nowT)) return
         if (garageTick(dt)) return
         if (planeTick(dt)) return
@@ -1879,6 +2008,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (zoomKey.current) { zoomKey.current = false; if (armyGun === 'sniper' && foot) zoomOn = !zoomOn }
         tickPatrols(dt)
         tickPeds(dt, performance.now())
+        keepBoats(performance.now()); lakeEjectAll(performance.now())
         tickStars(performance.now())
         tickSoldiers(dt)
         tickRockets(dt)
@@ -2992,6 +3122,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(4, 2 / k); g.lineJoin = 'round'; g.stroke(mapGeo.roads)
         g.fillStyle = '#2f6b3a'; g.fill(mapGeo.park)
         g.fillStyle = '#8b93a1'; g.fill(mapGeo.bld)
+        g.fillStyle = '#38bdf8'; g.fillRect(LAKE.x0, LAKE.z0, LAKE.x1 - LAKE.x0, LAKE.z1 - LAKE.z0)
+        for (const dk of DOCKS) for (const q of dockRects(dk)) { g.fillStyle = '#' + dk.color.toString(16).padStart(6, '0'); g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0) }
         g.strokeStyle = '#a78bfa'; g.lineWidth = Math.max(3, 2 / k); g.setLineDash([14 / k, 10 / k]); g.stroke(mapGeo.tun); g.setLineDash([])
         g.strokeStyle = '#facc15'; g.lineWidth = Math.max(4, 2.5 / k); g.stroke(mapGeo.brg)
         g.fillStyle = '#3b82f6'; g.fillRect(PARK.x0, PARK.z0, PARK.x1 - PARK.x0, PARK.z1 - PARK.z0)
@@ -3228,6 +3360,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           }
         }
         if (!canDrive && go) car = { ...car, v: Math.min(car.v, 30) }
+        lakeCarTick(dt)
         } else if (ride) {
           tickRide(dt)
         } else {
@@ -3287,6 +3420,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const place = (m: import('three').Group, x: number, z: number, h: number, v: number, steer: number, dmg = 0, slip = 0, fly = 0, lv = 0, yy = 0, pitch = 0) => {
           rs.damageCar(m, dmg, slip, v, now / 1000)
           m.rotation.order = 'YXZ'; m.position.set(x, carY({ fly, lvl: lv, x, z, y: yy }), z); m.rotation.y = h; m.rotation.x = pitch
+          if (m.userData.boat) { m.position.y += 0.12 + Math.sin(now / 520 + x * 0.2 + z * 0.13) * 0.06; m.rotation.x += Math.sin(now / 760 + z * 0.1) * 0.015 }
+          const sk = m.userData.sink as number | undefined
+          if (sk) { m.position.y -= sk * 0.55; m.rotation.x += Math.min(0.5, sk * 0.15) }
           const rotor = m.userData.rotor as import('three').Group | undefined; if (rotor) rotor.rotation.y = now / 25
           const trot = m.userData.tailRotor as import('three').Object3D | undefined; if (trot) trot.rotation.x = now / 20
           const lean = m.userData.lean as import('three').Group | undefined
@@ -3309,8 +3445,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (fireBot) { const fa = fireBot.truck; place(fa.mesh, fa.car.x, fa.car.z, fa.car.h, fa.car.v, fa.car.steer, fa.car.dmg, fa.car.slip, 0, fa.car.lvl ?? 0, fa.car.y ?? 0, 0); rs.tickSiren(fa.mesh, now) }
         if (rescue?.amb) { const ra = rescue.amb; place(ra.mesh, ra.car.x, ra.car.z, ra.car.h, ra.car.v, ra.car.steer, ra.car.dmg, ra.car.slip, 0, ra.car.lvl ?? 0, ra.car.y ?? 0, 0); rs.tickSiren(ra.mesh, now) }
         for (const pt of patrols) if (pt.sleep <= 0) { place(pt.mesh, pt.car.x, pt.car.z, pt.car.h, pt.car.v, pt.car.steer, pt.car.dmg, pt.car.slip, 0, pt.car.lvl ?? 0, pt.car.y ?? 0, 0); rs.tickSiren(pt.mesh, now) }
+        if (drown?.boat) { place(drown.boat, drown.x, drown.z, drown.h, drown.v, 0); rs.tickSiren(drown.boat, now) }
+        rs.tickLake(now)
         for (const p of parked) { place(p.mesh, p.car.x, p.car.z, p.car.h, p.car.v, 0, p.car.dmg, p.car.slip, 0, p.car.lvl ?? 0, p.car.y ?? 0, pitchOf(p.car)); if (p.siren) rs.tickSiren(p.mesh, now) }
-        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); armUp(footMesh) }
+        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); armUp(footMesh); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph) }
         botList.forEach((b, i) => place(botMeshes[i], b.car.x, b.car.z, b.car.h, b.car.v, b.car.steer, b.car.dmg, b.car.slip))
         for (const b of botList) carFx(b.kind, b.car.x, b.car.z, b.car.h, b.car.v, b.car.slip, 0, b.car.v > 5, dt)
         for (const r of remotes.values()) {
@@ -3322,7 +3460,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : 5000) && !r.rd && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
-          if (r.wk) { r.mesh.position.set(r.x, r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; poseWalker(r.mesh, now / 140, r.v, 0, false, (now - (r.pcAt ?? -1e9)) / 320); armUp(r.mesh) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
+          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? -0.3 : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; poseWalker(r.mesh, now / 140, r.v, 0, false, (now - (r.pcAt ?? -1e9)) / 320); armUp(r.mesh); if (rsw) swimPose(r.mesh, now / 300) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
           if (online?.open && now - r.seen > 15000) { scene.remove(r.mesh); remotes.delete(r.id) }
           if (r.mesh.visible && !r.wk) carFx(r.kind, r.x, r.z, r.h, r.v, r.slip, r.fl, r.v > 5, dt, isCity && (r.lv ?? 0) === 0 && (r.yy ?? 0) > camGround(r.x, r.z) + 1 ? r.yy ?? 0 : 0)
         }
@@ -3491,6 +3629,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const near = !!f && footKo <= 0 && !rescue && !!nearestCar(f, [...parked.map((p) => ({ x: p.car.x, z: p.car.z })), ...pbots.filter((pb) => pb.w && !pb.carGone).map((pb) => ({ x: pb.car.x, z: pb.car.z })), ...[...remotes.values()].filter((r) => !r.wk && !r.rd && !r.id.startsWith('pb-') && fresh(r)).map((r) => ({ x: r.x, z: r.z }))], 5.5)
             const seat = f ? '' : `${ride ? occupants(ride) : occupants(online?.userId ?? '')}/${seatsOf(ride ? remotes.get(ride)?.kind ?? '' : eff.kind)}`
             const msg = performance.now() < footMsgT ? footMsg : ''
+            { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
             const bsn = f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
@@ -3734,7 +3873,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {bestFirst(rcars.cars).map((c, i) => <button key={c.id} type="button" role="menuitem" onClick={() => spawnRef.current(c)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/15"><span className="h-3 w-3 shrink-0 rounded-full border border-white/40" style={{ background: c.color }} />{i < 9 ? `${i + 1}. ` : ''}{c.name}</button>)}
         </div>
       )}
-      {footUi.ko && <p className="pointer-events-none absolute inset-0 grid place-items-center text-3xl font-black text-rose-300 [text-shadow:0_3px_12px_#000]">Überfahren!</p>}
+      {swimUi.pct >= 0 && (
+        <div className="pointer-events-none absolute left-1/2 top-32 w-56 -translate-x-1/2 text-center text-xs font-bold text-white [text-shadow:0_1px_4px_#000]">
+          <div className="h-3 overflow-hidden rounded-full bg-black/55"><div className={`h-full ${swimUi.pct > 35 ? 'bg-sky-400' : 'bg-rose-500'}`} style={{ width: `${swimUi.pct}%` }} /></div>
+          <p className="mt-0.5">Schwimmen: Kraft {swimUi.pct}%</p>
+        </div>
+      )}
+      {swimUi.drown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-3xl font-black text-sky-200 [text-shadow:0_3px_12px_#000]">Du gehst unter – Seewache kommt!</p>}
+      {footUi.ko && !swimUi.drown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-3xl font-black text-rose-300 [text-shadow:0_3px_12px_#000]">Überfahren!</p>}
       {footUi.msg && <p className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1 text-sm text-white">{footUi.msg}</p>}
       {hud.wrong && <p className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-lg bg-rose-600 px-3 py-1 text-sm font-bold text-white">Falsche Richtung! (R = zurücksetzen)</p>}
       {hud.offroad && <p className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded bg-black/50 px-2 py-0.5 text-xs text-amber-200">Neben der Strecke – langsamer</p>}
@@ -3823,4 +3969,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       <p className="pointer-events-none sr-only">Steuerung: Pfeiltasten oder WASD, R setzt das Auto zurück, C wechselt die Kamera, Bremse + Lenken driftet.{flyer ? ' E lässt den Roadster 2 Sekunden fliegen (danach 20 s laden).' : ''}{assistOk ? ' F schaltet den Fahrassistenten ein.' : ''}</p>
     </div>
   )
+}
+
+/** Schwimm-Haltung: Körper waagerecht im Wasser, Arme kraulen */
+function swimPose(m: import('three').Group, ph: number): void {
+  const u = m.userData as Record<string, import('three').Group>
+  const inner = m.children[0] as import('three').Group
+  inner.rotation.x = -1.25; inner.position.y = 0.05
+  if (u.armL) u.armL.rotation.x = -2.4 + Math.sin(ph * 1.6) * 0.9
+  if (u.armR) u.armR.rotation.x = -2.4 - Math.sin(ph * 1.6) * 0.9
+  if (u.legL) u.legL.rotation.x = Math.sin(ph * 3) * 0.35
+  if (u.legR) u.legR.rotation.x = -Math.sin(ph * 3) * 0.35
 }

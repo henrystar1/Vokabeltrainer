@@ -1,4 +1,5 @@
 /** Wegelinie auf dem Straßenraster: kürzester Weg (Dijkstra) zwischen zwei Punkten, immer auf Straßen, nie in mehrere Richtungen. */
+import { LAKE } from './lake'
 export type Pt = [number, number]
 
 interface Snap { p: Pt; /** Endknoten des Straßenstücks */ ends: [[number, number], [number, number]] }
@@ -34,6 +35,7 @@ export function streetRoute(sx: number, sz: number, tx: number, tz: number, P = 
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const vi = ui + di, vj = uj + dj
         if (Math.abs(vi) > K || Math.abs(vj) > K) continue
+        { const mx = ((ui + vi) * P) / 2, mz = ((uj + vj) * P) / 2; if (P === 120 && mx > LAKE.x0 && mx < LAKE.x1 && mz > LAKE.z0 && mz < LAKE.z1) continue } // Straßenstücke im See gibt es nicht
         const v = id(vi, vj)
         if (dist[u] + P < dist[v]) { dist[v] = dist[u] + P; prev[v] = u }
       }

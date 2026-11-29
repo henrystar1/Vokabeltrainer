@@ -1,0 +1,106 @@
+/** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) bilden das Ufer. Reine Daten und Formeln (ohne three). */
+export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
+export const LAKE_CX = (LAKE.x0 + LAKE.x1) / 2
+export const LAKE_CZ = (LAKE.z0 + LAKE.z1) / 2
+/** Wasserhöhe über dem Boden (Spielfigur schwimmt knapp darunter) */
+export const WATER_Y = 0.08
+
+/** Liegt der Punkt im Wasser? m > 0 verkleinert das Rechteck (Abstand zum Ufer), m < 0 vergrößert es. */
+export const inLake = (x: number, z: number, m = 0): boolean => x > LAKE.x0 + m && x < LAKE.x1 - m && z > LAKE.z0 + m && z < LAKE.z1 - m
+
+/** Zieht einen Punkt auf Wasser zurück ans Ufer (Boote bleiben im See). Liefert die Normale der Wand, wenn korrigiert wurde. */
+export function lakeClamp(x: number, z: number, m = 2.2): { x: number; z: number; nx: number; nz: number } | null {
+  let nx = 0, nz = 0, cx = x, cz = z
+  if (x < LAKE.x0 + m) { cx = LAKE.x0 + m; nx = 1 } else if (x > LAKE.x1 - m) { cx = LAKE.x1 - m; nx = -1 }
+  if (z < LAKE.z0 + m) { cz = LAKE.z0 + m; nz = 1 } else if (z > LAKE.z1 - m) { cz = LAKE.z1 - m; nz = -1 }
+  return nx || nz ? { x: cx, z: cz, nx, nz } : null
+}
+
+/** Einfahrt der Häfen: Stege ragen vom Ufer ins Wasser. `side` = Ufer, `t` = Lage entlang des Ufers (Weltkoordinate), `len` = Stegläge. */
+export type Dock = { id: 'police' | 'swat' | 'army' | 'rescue' | 'marina'; name: string; side: 'W' | 'N' | 'S' | 'E'; t: number; len: number; color: number }
+export const DOCKS: ReadonlyArray<Dock> = [
+  { id: 'police', name: 'Polizeihafen', side: 'W', t: -450, len: 30, color: 0x1e3a8a },
+  { id: 'swat', name: 'SWAT-Hafen', side: 'W', t: -630, len: 30, color: 0x1f2937 },
+  { id: 'army', name: 'Armeehafen', side: 'S', t: 450, len: 34, color: 0x4d5d3a },
+  { id: 'rescue', name: 'Seewache', side: 'N', t: 540, len: 28, color: 0xdc2626 },
+  { id: 'marina', name: 'Bootsverleih', side: 'E', t: -470, len: 36, color: 0x0ea5e9 },
+]
+
+/** Wurzel des Stegs am Ufer und Richtung ins Wasser (Einheitsvektor). */
+export function dockRoot(d: Dock): { x: number; z: number; dx: number; dz: number } {
+  switch (d.side) {
+    case 'W': return { x: LAKE.x0, z: d.t, dx: 1, dz: 0 }
+    case 'E': return { x: LAKE.x1, z: d.t, dx: -1, dz: 0 }
+    case 'N': return { x: d.t, z: LAKE.z1, dx: 0, dz: -1 }
+    default: return { x: d.t, z: LAKE.z0, dx: 0, dz: 1 }
+  }
+}
+
+export type BoatKind = 'boat' | 'policeboat' | 'swatboat' | 'armyboat' | 'rescueboat'
+export const BOAT_KINDS: ReadonlyArray<string> = ['boat', 'policeboat', 'swatboat', 'armyboat', 'rescueboat']
+export const isBoat = (kind: string): boolean => BOAT_KINDS.includes(kind)
+
+/** Liegeplätze der Boote an den Stegen: je Steg zwei (links/rechts vom Steg), Bug zeigt ins offene Wasser. */
+export function boatSlots(): Array<{ kind: BoatKind; x: number; z: number; h: number; color: string; dock: Dock['id'] }> {
+  const out: Array<{ kind: BoatKind; x: number; z: number; h: number; color: string; dock: Dock['id'] }> = []
+  const kindOf: Record<Dock['id'], BoatKind> = { police: 'policeboat', swat: 'swatboat', army: 'armyboat', rescue: 'rescueboat', marina: 'boat' }
+  const colors: Record<Dock['id'], string> = { police: '#1e3a8a', swat: '#1f2937', army: '#4d5d3a', rescue: '#dc2626', marina: '#f8fafc' }
+  for (const d of DOCKS) {
+    const r = dockRoot(d)
+    // Heading: Fahrtrichtung dx = sin h, dz = cos h; Bug zeigt vom Ufer weg
+    const h = Math.atan2(r.dx, r.dz)
+    const px = -r.dz, pz = r.dx // quer zum Steg
+    const n = d.id === 'marina' ? 3 : 2
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 === 0 ? -1 : 1, along = d.len - 7 - Math.floor(i / 2) * 9
+      out.push({ kind: kindOf[d.id], x: r.x + r.dx * along + px * side * 3.6, z: r.z + r.dz * along + pz * side * 3.6, h, color: colors[d.id], dock: d.id })
+    }
+  }
+  return out
+}
+
+/** Ausdauer beim Schwimmen (Sekunden), danach ertrinkt man. */
+export const SWIM_SECONDS = 35
+
+/** Breite des Stegs und der Plattform am Ufer (Meter) */
+export const PIER_W = 5
+export const PLATFORM = 14
+
+/** Rechteck eines Stegs (Steg + Plattform am Ufer) in Weltkoordinaten */
+export function dockRects(d: Dock): Array<{ x0: number; x1: number; z0: number; z1: number }> {
+  const r = dockRoot(d)
+  const box = (a: number, b: number, hw: number) => {
+    // a..b = Strecke ab Ufer in Stegrichtung, hw = halbe Breite quer
+    const xa = r.x + r.dx * a, xb = r.x + r.dx * b, za = r.z + r.dz * a, zb = r.z + r.dz * b
+    return r.dx !== 0
+      ? { x0: Math.min(xa, xb), x1: Math.max(xa, xb), z0: r.z - hw, z1: r.z + hw }
+      : { x0: r.x - hw, x1: r.x + hw, z0: Math.min(za, zb), z1: Math.max(za, zb) }
+  }
+  return [box(-1, d.len, PIER_W / 2), box(-1, PLATFORM, PLATFORM / 2)]
+}
+
+/** Steht der Punkt auf einem Steg (dann trägt der Boden, kein Schwimmen, Autos sinken nicht)? */
+export function onPier(x: number, z: number): boolean {
+  for (const d of DOCKS) for (const q of dockRects(d)) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) return true
+  return false
+}
+
+/** Schwimmt man hier? (im See, nicht auf einem Steg) */
+export const inWater = (x: number, z: number): boolean => inLake(x, z) && !onPier(x, z)
+
+/** Wo die Seewache Gerettete an Land setzt (Steg der Seewache, Plattform) */
+export function rescueLanding(): { x: number; z: number } {
+  const d = DOCKS.find((q) => q.id === 'rescue')!, r = dockRoot(d)
+  return { x: r.x + r.dx * 6, z: r.z + r.dz * 6 }
+}
+
+/** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
+export function lakeEject(x: number, z: number): { x: number; z: number } | null {
+  if (!inWater(x, z)) return null
+  const dl = x - LAKE.x0, dr = LAKE.x1 - x, dt = z - LAKE.z0, db = LAKE.z1 - z, m = Math.min(dl, dr, dt, db)
+  const o = 8
+  if (m === dl) return { x: LAKE.x0 - o, z }
+  if (m === dr) return { x: LAKE.x1 + o, z }
+  if (m === dt) return { x, z: LAKE.z0 - o }
+  return { x, z: LAKE.z1 + o }
+}
