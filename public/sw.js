@@ -1,5 +1,19 @@
 /* Service Worker: zeigt Push-Nachrichten an (auch bei geschlossener App) und öffnet beim Tippen die richtige Seite. */
-self.addEventListener('install', () => self.skipWaiting())
+/* Beim Installieren die Startseite samt Skripten, Styles und Schriften vorab speichern, damit die App sofort auch ohne Netz startet. */
+self.addEventListener('install', (e) => {
+  self.skipWaiting()
+  e.waitUntil(caches.open('vt-shell-v2').then(async (ch) => {
+    try {
+      const res = await fetch(self.registration.scope, { cache: 'reload' })
+      if (!res.ok) return
+      await ch.put(self.registration.scope, res.clone())
+      const html = await res.text()
+      const urls = new Set()
+      for (const m of html.matchAll(/(?:src|href)="([^"#?]+\.(?:js|css|woff2?|png|svg|webmanifest|ico))"/g)) urls.add(new URL(m[1], self.registration.scope).href)
+      await Promise.all([...urls].map((u) => ch.add(u).catch(() => undefined)))
+    } catch { /* ohne Netz beim Installieren: später beim normalen Aufruf */ }
+  }))
+})
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 
 self.addEventListener('push', (event) => {
@@ -37,7 +51,7 @@ self.addEventListener('notificationclick', (event) => {
 })
 
 /* Offline-Hülle: die App (Seiten, Skripte, Bilder, Schriften) wird zwischengespeichert, damit sie ohne Internet startet. Daten (Supabase) laufen nie über den Cache. */
-const SHELL = 'vt-shell-v1'
+const SHELL = 'vt-shell-v2'
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('vt-shell-') && k !== SHELL).map((k) => caches.delete(k))))))
 self.addEventListener('fetch', (event) => {
   const req = event.request

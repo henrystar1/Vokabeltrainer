@@ -43,6 +43,11 @@ interface AuthState {
   setDisplayNameLocal: (name: string) => void
 }
 
+/** Das Profil (Design, Name, Rolle, Shop-Auswahl) wird lokal gemerkt: die Seite sieht sofort richtig aus und funktioniert auch ohne Netz. */
+const profileKey = (id: string) => `vt-profile:${id}`
+const readProfile = (id: string): Profile | null => { try { const raw = localStorage.getItem(profileKey(id)); return raw ? (JSON.parse(raw) as Profile) : null } catch { return null } }
+const writeProfile = (id: string, p: Profile) => { try { localStorage.setItem(profileKey(id), JSON.stringify(p)) } catch { /* ignorieren */ } }
+
 const NO_COSMETICS: Flair = { avatar_id: null, color_id: null, effect_id: null }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -111,9 +116,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return
     let active = true
+    const cached = readProfile(userId)
+    if (cached) applyProfile(cached)
     loadProfile(userId)
       .then((p) => {
-        if (active && p) applyProfile(p)
+        if (active && p) { applyProfile(p); writeProfile(userId, p) }
       })
       .catch(() => undefined)
       .finally(() => active && setProfileReady(true))
@@ -125,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!userId) return
     const p = await loadProfile(userId)
-    if (p) applyProfile(p)
+    if (p) { applyProfile(p); writeProfile(userId, p) }
   }, [userId, applyProfile])
 
   // Eigene Artikel laden; Profil nachladen, wenn man zur Seite zurückkehrt (z. B. nach einem Geschenk eines Admins).
@@ -137,14 +144,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     void refreshCustomItems()
     void refreshAvatarBgs()
+    let lastRefresh = Date.now()
     const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
+      if (document.visibilityState !== 'visible' || navigator.onLine === false || Date.now() - lastRefresh < 120_000) return
+      lastRefresh = Date.now()
       void refreshProfile().catch(() => undefined)
       void refreshCustomItems()
       void refreshAvatarBgs()
     }
     document.addEventListener('visibilitychange', onVisible)
-    const t = window.setInterval(onVisible, 60_000)
+    const t = window.setInterval(onVisible, 300_000)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(t)

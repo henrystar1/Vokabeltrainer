@@ -1953,8 +1953,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (mine) for (const ib of [...ironBots]) if (ib.dead <= 0 && near(ib.x, ib.y + 1, ib.z, 8)) { ib.hits += mega ? 12 : 8; if (ib.hits >= 24) killIronBot(ib); else fx.emit('smoke', ib.x, ib.y + 1, ib.z, 0, 1, 0, 0.6) }
         if (mine) for (const kb of [...kskBots]) if (kb.dead <= 0 && near(kb.w.x, kb.w.y + 0.9, kb.w.z, 8)) killKskBot(kb)
         for (const b of botList) if (near(b.car.x, (b.car.y ?? 0) + 1, b.car.z, 8)) b.car = { ...b.car, dmg: DMG_MAX }
-        if (mine) for (const r of remotes.values()) { if (r.rd || r.id.startsWith('pb-') || r.id === online?.userId) continue; if (near(r.x, (r.yy ?? 0) + 1, r.z, 8) && ready) void (markHit(r.id), ch)?.send({ type: 'broadcast', event: 'rk', payload: { to: r.id } }).catch(() => undefined) }
-        else { const me = foot ?? car; if (near(me.x, (foot ? foot.y : (car.y ?? 0)) + 1, me.z, 6)) rocketHitMe(mega) }
+        if (mine) for (const r of remotes.values()) { if (r.rd || r.id.startsWith('pb-') || r.id === online?.userId) continue; if (near(r.x, (r.yy ?? 0) + 1, r.z, 8) && !shotBlocked(x, y, z, r.x, (r.yy ?? 0) + 1, r.z) && ready) void (markHit(r.id), ch)?.send({ type: 'broadcast', event: 'rk', payload: { to: r.id } }).catch(() => undefined) }
+        else { const me = foot ?? car; if (near(me.x, (foot ? foot.y : (car.y ?? 0)) + 1, me.z, 6) && !shotBlocked(x, y, z, me.x, (foot ? foot.y : (car.y ?? 0)) + 1, me.z)) rocketHitMe(mega) }
       }
       const tickRockets = (dt: number) => {
         tickBombs(dt)
@@ -2329,6 +2329,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say: (t) => botEmit('bn', { t }),
         armyVehicles: () => ARMY.vehicles.filter((v) => v.kind !== 'armycar').map((v) => ({ kind: v.kind as 'tank' | 'heli', x: v.x, z: v.z })),
         armyGate: () => ({ x: ARMY.cx, z: ARMY.cz - ARMY.half - 6 }),
+        blocked: (ax, ay, az, bx, by, bz) => shotBlocked(ax, ay, az, bx, by, bz),
       }
       const applyBots = () => {
         if (!botSys) botSys = makeBots(botCtx)

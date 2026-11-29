@@ -42,6 +42,8 @@ export interface BotCtx {
   say(text: string): void
   armyVehicles(): Array<{ kind: 'tank' | 'heli'; x: number; z: number }>
   armyGate(): { x: number; z: number }
+  /** Wand zwischen Schütze und Ziel? (Bots schießen nicht durch Häuser) */
+  blocked?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean
   rnd?: () => number
 }
 
@@ -134,6 +136,7 @@ export function makeBots(ctx: BotCtx) {
     const tg = targetOf(b); if (!tg) return false
     const d = Math.hypot(tg.x - b.x, tg.z - b.z), sk = skillOf(b.skill)
     if (d > range) return false
+    if (ctx.blocked?.(b.x, b.y + 1.5, b.z, tg.x, 1.1, tg.z)) return true
     if (now - b.lastShot > sk.fireMs * gap) {
       b.lastShot = now
       if (rnd() < sk.acc * (1 - d / (range * 1.5))) ctx.emit('sd', { to: tg.id, d: Math.round((sk.dmg + Math.floor(rnd() * 3)) * power), k: tg.foot ? 'f' : 'c', a: 1 })

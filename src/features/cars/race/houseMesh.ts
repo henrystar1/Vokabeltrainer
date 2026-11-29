@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { setExtraSolids } from './interior'
+import { makeFurnKit } from './furnMesh'
 import { FURNITURE, furnDef, furnRects, garageDoor, houseById, type Furn, type GarageDoor, type HouseData } from './house'
 
 type THREE = typeof T
@@ -27,13 +28,14 @@ export function makeHouseWorld(THREE: THREE, scene: T.Scene): HouseWorld {
   interface Entry { bld: number; door: GarageDoor; panel: T.Group; k: number; want: number; furn: T.Group; cx: number; cz: number; shell: T.Mesh | null }
   let inside = -1
   const entries = new Map<number, Entry>()
+  const kit = makeFurnKit(THREE)
   const buildFurn = (g: T.Group, f: Furn[]) => {
     g.clear()
     for (const it of f) {
-      const d = furnDef(it.k) ?? FURNITURE[0], w = it.r ? d.d : d.w, dd = it.r ? d.w : d.d
-      const m = new THREE.Mesh(geo, mat(d.color)); m.scale.set(w, d.h, dd); m.position.set(it.x, 0.06 + d.h / 2, it.z); g.add(m)
-      if (it.k === 'bed') { const p = new THREE.Mesh(geo, mat(0xf8fafc)); p.scale.set(it.r ? 1.4 : 0.5, 0.15, it.r ? 0.5 : 1.4); p.position.set(it.x + (it.r ? 0 : -0.6), 0.06 + d.h + 0.07, it.z + (it.r ? -0.6 : 0)); g.add(p) }
-      if (it.k === 'tv') { const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); s.scale.set(it.r ? 0.04 : 1.0, 0.6, it.r ? 1.0 : 0.04); s.position.set(it.x + (it.r ? 0.19 : 0), 0.06 + d.h / 2 + 0.1, it.z + (it.r ? 0 : 0.19)); g.add(s) }
+      const d = furnDef(it.k) ?? FURNITURE[0]
+      const m = kit.build(d.id, d.w, d.d, d.h)
+      m.position.set(it.x, 0.06, it.z); m.rotation.y = it.r ? Math.PI / 2 : 0
+      g.add(m)
     }
   }
   const makeDoor = (d: GarageDoor): { frame: T.Group; panel: T.Group } => {
@@ -85,7 +87,7 @@ export function makeHouseWorld(THREE: THREE, scene: T.Scene): HouseWorld {
       }
     },
     doorK: (bld) => entries.get(bld)?.k ?? 0,
-    dispose() { clear(); scene.remove(root); geo.dispose(); shellMat.dispose(); for (const m of mats.values()) m.dispose() },
+    dispose() { clear(); scene.remove(root); kit.dispose(); geo.dispose(); shellMat.dispose(); for (const m of mats.values()) m.dispose() },
   }
 }
 

@@ -1068,9 +1068,41 @@ function buildSupercar(THREE: THREE, color: string, name: string, isMe: boolean)
 }
 
 
+/** Asphalt-Kachel (16 m): Körnung, Steinchen, Risse, Flicken, Ölflecken. Wiederholt sich über die ganze Stadt. */
+function cityAsphaltTex(THREE: THREE): T.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S
+  const g = c.getContext('2d')!
+  let seed = 4242
+  const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  g.fillStyle = '#6a6e77'; g.fillRect(0, 0, S, S)
+  // große Wolken (ungleichmäßige Alterung)
+  for (let i = 0; i < 40; i++) { const x = R() * S, y = R() * S, r = 30 + R() * 70, d = R() < 0.5; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, d ? 'rgba(20,22,26,0.34)' : 'rgba(150,154,162,0.26)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2) }
+  // Flicken (rechteckige Ausbesserungen, etwas dunkler)
+  for (let i = 0; i < 6; i++) { const w = 40 + R() * 90, h = 30 + R() * 70, x = R() * (S - w), y = R() * (S - h); g.fillStyle = 'rgba(18,20,24,0.28)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(10,10,12,0.45)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h) }
+  // Ölflecken
+  for (let i = 0; i < 5; i++) { const x = R() * S, y = R() * S, r = 8 + R() * 18; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(8,10,16,0.5)'); gr.addColorStop(1, 'rgba(8,10,16,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2) }
+  // Körnung und Steinchen
+  for (let i = 0; i < 9000; i++) { const l = R(); g.fillStyle = l < 0.5 ? `rgba(0,0,0,${0.1 + R() * 0.2})` : `rgba(255,255,255,${0.06 + R() * 0.16})`; const sz = R() < 0.7 ? 1 : 3; g.fillRect(R() * S, R() * S, sz, sz) }
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${150 + R() * 70},${150 + R() * 60},${150 + R() * 50},${0.18 + R() * 0.25})`; g.beginPath(); g.arc(R() * S, R() * S, 0.8 + R() * 1.2, 0, 7); g.fill() }
+  // Risse
+  g.lineCap = 'round'
+  for (let i = 0; i < 9; i++) {
+    let x = R() * S, y = R() * S, a = R() * Math.PI * 2
+    g.strokeStyle = 'rgba(4,4,6,0.8)'; g.lineWidth = 1.2 + R() * 1.2
+    g.beginPath(); g.moveTo(x, y)
+    for (let k = 0; k < 14; k++) { a += (R() - 0.5) * 0.9; x += Math.cos(a) * (6 + R() * 10); y += Math.sin(a) * (6 + R() * 10); g.lineTo(x, y) }
+    g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  t.repeat.set(9000 / 16, 9000 / 16)
+  return t
+}
+
 /** Stadt: Straßen (Asphalt mit Mittelstrichen), Häuserblöcke mit Fenstern, Parks mit Bäumen und die Brücke. */
 function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean): { smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void } {
-  ground.material = new THREE.MeshStandardMaterial({ color: 0x33363e, roughness: 0.95 })
+  const asphalt = cityAsphaltTex(THREE)
+  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95, emissive: 0xffffff, emissiveMap: asphalt, emissiveIntensity: 0.4 })
+  ground.material = asphaltMat
   const P = CITY.pitch
   // Mittelstriche: gestrichelt, ein Instanz-Mesh
   const seg = Math.floor((CITY.half * 2) / 10)
@@ -1083,19 +1115,46 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     m4.compose(new THREE.Vector3(t, 0.04, k * P), qy, new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(n++, m4)
   }
   dash.count = n; scene.add(dash)
+  // Fahrbahnmarkierungen: durchgezogene Randlinien, Zebrastreifen und Haltelinien an jeder Kreuzung (eine Instanz-Menge)
+  {
+    const HW = (P - 90) / 2 // halbe Straßenbreite
+    const items: Array<[number, number, number, number, number]> = [] // x, z, breite x, tiefe z, (unused)
+    const addBox = (x: number, z: number, sx: number, sz: number) => items.push([x, z, sx, sz, 0])
+    for (let a = -CITY.K; a <= CITY.K; a++) {
+      for (let b = -CITY.K; b < CITY.K; b++) {
+        const z0 = b * P + HW + 1, len = P - 2 * HW - 2
+        for (const sd of [-1, 1]) { addBox(a * P + sd * (HW - 1.2), z0 + len / 2, 0.22, len); addBox(z0 + len / 2, a * P + sd * (HW - 1.2), len, 0.22) }
+      }
+    }
+    for (let a = -CITY.K; a <= CITY.K; a++) for (let b = -CITY.K; b <= CITY.K; b++) {
+      const cx = a * P, cz = b * P
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (Math.abs(cx + dx * P) > CITY.half || Math.abs(cz + dz * P) > CITY.half) continue
+        // Zebrastreifen quer zur Fahrtrichtung, knapp vor der Kreuzung
+        for (let k = -5; k <= 5; k++) {
+          const along = HW + 3.2, lateral = k * 2.4
+          if (dx !== 0) addBox(cx + dx * along, cz + lateral, 3.2, 1.2); else addBox(cx + lateral, cz + dz * along, 1.2, 3.2)
+        }
+        // Haltelinie (nur auf der rechten Fahrbahnhälfte, 0,5 m breit)
+        const sl = HW + 5.8
+        if (dx !== 0) addBox(cx + dx * sl, cz - dx * HW / 2, 0.5, HW - 1.5); else addBox(cx + dz * HW / 2 * -1, cz + dz * sl, HW - 1.5, 0.5)
+      }
+    }
+    const mk = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 1), new THREE.MeshBasicMaterial({ color: 0xd9dde5 }), items.length)
+    items.forEach((it, i) => { m4.compose(new THREE.Vector3(it[0], 0.041, it[1]), q.identity(), new THREE.Vector3(it[2], 1, it[3])); mk.setMatrixAt(i, m4) })
+    mk.frustumCulled = false; scene.add(mk)
+  }
 
   // Fenster-Textur (eine Kachel = 6 m)
   const wc = document.createElement('canvas'); wc.width = wc.height = 64
   const wg = wc.getContext('2d')!
-  wg.fillStyle = '#d6d3d1'; wg.fillRect(0, 0, 64, 64)
-  for (let ix = 0; ix < 2; ix++) for (let iy = 0; iy < 2; iy++) {
-    const lit = (ix * 3 + iy * 5) % 3 === 0
-    wg.fillStyle = night ? (lit ? '#fde68a' : '#1e293b') : (lit ? '#bae6fd' : '#475569'); wg.fillRect(6 + ix * 30, 8 + iy * 28, 20, 18)
-  }
+  // nur eine Farbe (die Farbe kommt aus den Eckfarben); echte Fenster sind eigene Teile, keine aufgemalten
+  wg.fillStyle = '#ffffff'; wg.fillRect(0, 0, 64, 64)
   const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace; wt.wrapS = wt.wrapT = THREE.RepeatWrapping
   const pal = [0xe7e5e4, 0xfca5a5, 0xfde68a, 0xa5b4fc, 0x99f6e4, 0xd6a77a].map((c) => new THREE.Color(c).multiplyScalar(night ? 0.6 : 1))
   const { buildings, parks } = city()
   const nightHooks: Array<(n: number) => void> = []
+  nightHooks.push((n) => { asphaltMat.emissiveIntensity = 0.4 * (1 - 0.75 * n) })
   let hideOuterWindows: (b: Bld | null) => void = () => undefined
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []
   const face = (p: number[][], nrm: number[], u: number, v: number, c: T.Color) => {
@@ -1138,7 +1197,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
         for (const [u, v] of seq) { dp.push(px + tx * u, v, pz + tz * u); dc.push(...col) }
         di.push(o, o + 1, o + 2, o, o + 2, o + 3)
       }
-      quad(1.9, 3.1, 0.03, [0.85, 0.85, 0.8]); quad(1.5, 2.8, 0.05, [0.08, 0.06, 0.05])
+      quad(1.5, 2.8, 0.05, [0.08, 0.06, 0.05])
     }
     const dg = new THREE.BufferGeometry()
     dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3)); dg.setIndex(di)

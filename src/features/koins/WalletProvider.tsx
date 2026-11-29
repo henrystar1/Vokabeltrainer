@@ -20,17 +20,25 @@ interface WalletState {
 const WalletContext = createContext<WalletState | null>(null)
 
 /** Wie oft das Guthaben zusätzlich zur Live-Verbindung nachgeladen wird. */
-const POLL_MS = 180_000
+const POLL_MS = 600_000
+/** Beim Zurückkehren zum Tab wird höchstens so oft nachgeladen. */
+const MIN_GAP_MS = 90_000
+const cacheKey = (id: string) => `vt-wallet:${id}`
+const readCache = (id: string): number | null => { try { const v = Number(localStorage.getItem(cacheKey(id))); return Number.isFinite(v) && localStorage.getItem(cacheKey(id)) !== null ? v : null } catch { return null } }
+const writeCache = (id: string, n: number) => { try { localStorage.setItem(cacheKey(id), String(n)) } catch { /* ignorieren */ } }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const { user, profileReady, isStaff, blocked } = useAuth()
   const userId = user?.id
+  const userIdRef = useRef<string | undefined>(userId)
+  userIdRef.current = userId
   const [balance, setBalanceState] = useState(0)
   const [toast, setToast] = useState<{ amount: number; key: number } | null>(null)
   const last = useRef<number | null>(null)
   const holding = useRef(false)
   const pending = useRef<number | null>(null)
   const holdTimer = useRef(0)
+  const fetchedAt = useRef(0)
 
   // Einzige Stelle, an der das Guthaben gesetzt wird: zeigt bei einem Plus kurz "+N Coins".
   const setBalance = useCallback((n: number) => {
@@ -41,6 +49,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const prev = last.current
     last.current = n
     setBalanceState(n)
+    if (userIdRef.current) writeCache(userIdRef.current, n)
     if (prev !== null && n > prev) setToast({ amount: n - prev, key: Date.now() })
   }, [])
 
@@ -80,12 +89,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setBalanceState(0)
       return
     }
+    // Lokal gemerkter Stand sofort anzeigen (auch ohne Netz); der echte Wert kommt gleich danach
+    const cached = readCache(userId)
+    if (cached !== null && last.current === null) { last.current = cached; setBalanceState(cached) }
     if (!profileReady || blocked) return
     let active = true
     const run = async () => {
       // Mods/Admins bekommen einmal pro Tag ihren Bonus; die Funktion ist idempotent.
       if (isStaff) await claimDailyBonus().catch(() => undefined)
       const b = await getWallet().catch(() => null)
+      if (b !== null) fetchedAt.current = Date.now()
       if (active && b !== null) setBalance(b)
     }
     void run()
@@ -101,7 +114,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     // … und als Sicherheitsnetz regelmäßig sowie beim Zurückkehren zum Tab.
     const poll = () => {
-      if (document.visibilityState === 'visible') void getWallet().then((b) => active && setBalance(b)).catch(() => undefined)
+      if (document.visibilityState !== 'visible' || Date.now() - fetchedAt.current < MIN_GAP_MS || navigator.onLine === false) return
+      void getWallet().then((b) => { fetchedAt.current = Date.now(); if (active) setBalance(b) }).catch(() => undefined)
     }
     const timer = every(poll, POLL_MS)
     document.addEventListener('visibilitychange', poll)

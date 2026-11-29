@@ -1085,3 +1085,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - Minimap: `playerColor.ts` (Admin immer grün, andere Hashfarbe, nie grün); Admin sieht alle mit Namen, auch Versteckte (violett); eigene Häuser gelb.
 - Versteckte Spieler (`hd`, z. B. Garage) werden für Nicht-Admins nicht mehr gezeichnet; Garage macht die eigene Figur unsichtbar (vor `render`).
 - Quad: Auto-Schuss nur nach Umschalten (`qauto`-Knopf, Standard aus).
+
+## Update 158 – Offline, lokale Werte, Optik
+- Offline: `public/sw.js` (Cache `vt-shell-v2`) speichert beim Installieren Startseite samt Skripten/Styles vor; statt des nackten „Offline“-Texts gibt es eine Hinweisseite mit „Neu laden“.
+- Lokal gemerkt: Profil (Design, Name, Rolle, Shop-Auswahl) unter `vt-profile:<id>` (AuthProvider) und Koins-Stand unter `vt-wallet:<id>` (WalletProvider); beim Start sofort angezeigt, danach aktualisiert. Weniger Abfragen: Koins-Polling 10 min, Rückkehr zum Tab frühestens nach 90 s; Profil-Refresh 5 min / frühestens nach 2 min; kein Abruf bei `navigator.onLine === false`.
+- Möbel: `furnMesh.ts` (`makeFurnKit`) baut mehrteilige Möbel mit Holzmaserung, Stoff, Metall, Teppichmuster, Büchern.
+- Stadtstraße: `cityAsphaltTex` (Körnung, Risse, Flicken, Ölflecken), Randlinien, Zebrastreifen, Haltelinien (eine Instanzmenge).
+- Häuser: Fassade nur noch eine Farbe (aufgemalte Fenster entfernt, echte Fenster bleiben); grauer Türrahmen entfernt.
+- Schüsse/Raketen: Splash auf Spieler prüft `shotBlocked` (nicht durch Wände); Bots schießen nicht durch Wände (`ctx.blocked`).
