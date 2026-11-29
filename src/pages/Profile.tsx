@@ -9,6 +9,7 @@ import PageHeader from '../components/ui/PageHeader'
 import { ErrorBox, Notice, Spinner } from '../components/ui/States'
 import PlayerTag from '../components/profile/PlayerTag'
 import { useAuth } from '../features/auth/AuthProvider'
+import { longCoins } from '../lib/coins'
 import { useWallet } from '../features/koins/WalletProvider'
 import { formatDateTime } from '../lib/format'
 import { errorMessage } from '../lib/errors'
@@ -93,7 +94,7 @@ export default function Profile() {
           <div className="flex items-center gap-3 rounded-xl border border-amber-300/20 bg-amber-300/5 px-4 py-3">
             <CoinIcon size={26} />
             <div>
-              <p className="font-mono text-2xl text-amber-200">{wallet.balance.toLocaleString('de-DE')}</p>
+              <p className="font-mono text-2xl text-amber-200">{longCoins(wallet.total)}</p>
               <p className="text-xs text-slate-400">Coins</p>
             </div>
           </div>

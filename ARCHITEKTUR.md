@@ -1093,3 +1093,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - Stadtstraße: `cityAsphaltTex` (Körnung, Risse, Flicken, Ölflecken), Randlinien, Zebrastreifen, Haltelinien (eine Instanzmenge).
 - Häuser: Fassade nur noch eine Farbe (aufgemalte Fenster entfernt, echte Fenster bleiben); grauer Türrahmen entfernt.
 - Schüsse/Raketen: Splash auf Spieler prüft `shotBlocked` (nicht durch Wände); Bots schießen nicht durch Wände (`ctx.blocked`).
+
+## Update 159 – Mehr Geld pro Spieler (zwei Zahlen)
+- Migration `0122_big_wallet.sql`: Spalte `koin_wallets.blocks`; Gesamtguthaben = `blocks × 4,5 Billiarden + balance`. `_grant_koins` normalisiert nach jeder Buchung: unter 9 Billiarden bleibt alles wie bisher (blocks = 0); darüber wandern volle 4,5-Billiarden-Blöcke nach `blocks` (balance bleibt dann zwischen 4,5 und 9 Billiarden, damit alle bisherigen Funktionen mit `balance` weiter funktionieren); beim Ausgeben kommen Blöcke zurück. Obergrenze 10^9 Blöcke (4,5×10^24 Coins). Neu: `get_wallet_full()` (jsonb balance+blocks); `get_coin_leaderboard` liefert zusätzlich `blocks` und sortiert nach Gesamt; `get_my_coin_rank` vergleicht Gesamt.
+- Frontend: `lib/coins.ts` (`BLOCK`, `totalCoins` als BigInt, `longCoins`, `shortBig` bis „Quadr.“), `WalletProvider` hält `balance`, `blocks`, `total` (Cache `vt-wallet:<id>` = `balance|blocks`; Realtime liest `blocks` mit), Anzeige in KoinBadge, Profil, Coin-Rangliste. Einsatz-/Kaufprüfungen nutzen weiter `balance`.
+- Admin-Limit pro Buchung/`!pay`: 4,5 Billiarden (`MAX_GRANT`; in 0122 per Funktions-Patch von `admin_grant_koins` und `post_chat`).
+- Rückfall: ohne 0122 holt `getWalletFull` den alten `get_wallet`.

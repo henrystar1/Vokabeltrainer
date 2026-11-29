@@ -344,6 +344,8 @@ export interface CoinRow extends Flair {
   user_id: string
   display_name: string
   koins: number
+  /** Überlauf-Blöcke (Gesamt = blocks × 4,5 Billiarden + koins) */
+  blocks?: number
 }
 
 export interface ChipRow extends Flair {

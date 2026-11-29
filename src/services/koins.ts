@@ -5,6 +5,10 @@ import { rpc } from './rpc'
 /** Guthaben, Codes, Shop, Feedback. */
 
 export const getWallet = () => rpc<number>('get_wallet')
+/** Beide Zahlen des Guthabens: Gesamt = blocks × 4,5 Billiarden + balance (siehe lib/coins). */
+export const getWalletFull = async (): Promise<{ balance: number; blocks: number }> => {
+  try { return await rpc<{ balance: number; blocks: number }>('get_wallet_full') } catch { return { balance: await getWallet(), blocks: 0 } } // Rückfall, solange 0122 noch nicht eingespielt ist
+}
 export const claimDailyBonus = () => rpc<number>('claim_daily_bonus')
 export const redeemCode = (code: string) => rpc<RedeemResult>('redeem_code', { p_code: code })
 

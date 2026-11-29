@@ -1,5 +1,30 @@
-/** Größte Menge, die ein Admin auf einmal buchen darf (1 Billiarde). */
-export const MAX_GRANT = 1_000_000_000_000_000
+/** Ein „Block“ im Guthaben: Gesamt = blocks × BLOCK + balance (so passen auch Beträge über 9 Billiarden exakt). */
+export const BLOCK = 4_500_000_000_000_000n
+
+/** Gesamtguthaben aus den beiden gespeicherten Zahlen. */
+export const totalCoins = (balance: number, blocks = 0): bigint => BigInt(Math.max(0, Math.round(blocks))) * BLOCK + BigInt(Math.max(0, Math.round(balance)))
+
+const BIG_UNITS: Array<[bigint, string]> = [[10n ** 24n, 'Quadr.'], [10n ** 21n, 'Trd.'], [10n ** 18n, 'Trill.'], [10n ** 15n, 'Brd.'], [10n ** 12n, 'Bio.'], [10n ** 9n, 'Mrd.']]
+
+/** Ausgeschrieben mit Tausenderpunkten, auch für sehr große Beträge. */
+export function longCoins(t: bigint): string {
+  return t.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+/** Kurz: ab 1 Milliarde „5,2 Mrd.“, bis „Quadr.“ (10^24); darunter ausgeschrieben. */
+export function shortBig(t: bigint): string {
+  for (const [v, l] of BIG_UNITS) {
+    if (t >= v) {
+      const hundredths = (t * 100n) / v
+      const whole = hundredths / 100n, frac = Number(hundredths % 100n)
+      return `${whole.toLocaleString('de-DE')}${frac ? ',' + String(frac).padStart(2, '0').replace(/0$/, '') : ''} ${l}`
+    }
+  }
+  return Number(t).toLocaleString('de-DE')
+}
+
+/** Größte Menge, die ein Admin auf einmal buchen darf (4,5 Billiarden). */
+export const MAX_GRANT = 4_500_000_000_000_000
 
 const MULT: Record<string, number> = { k: 1e3, m: 1e6, mio: 1e6, mrd: 1e9, b: 1e12, bio: 1e12 }
 

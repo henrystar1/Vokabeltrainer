@@ -129,7 +129,7 @@ export function GrantSection() {
 
   async function grant() {
     const a = parseCoins(amount)
-    if (!userId || !Number.isSafeInteger(a) || a === 0 || Math.abs(a) > MAX_GRANT) return setError('Bitte Nutzer und einen Betrag (ungleich 0, höchstens 1 Billiarde) wählen.')
+    if (!userId || !Number.isSafeInteger(a) || a === 0 || Math.abs(a) > MAX_GRANT) return setError('Bitte Nutzer und einen Betrag (ungleich 0, höchstens 4,5 Billiarden) wählen.')
     setBusy(true)
     setError(null)
     setDone(null)
