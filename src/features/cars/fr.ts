@@ -182,6 +182,9 @@ export const FR: Record<string, string> = {
   'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Loue des skis ou un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
   'Ski geschnallt! Die Piste führt vom Berg ins Tal – W gibt Schub, A/D lenken, S bremst.': 'Skis aux pieds ! La piste descend vers la vallée – W pousse, A/D dirigent, S freine.',
   'Mountainbike geliehen! Der braune Trail führt den Berg hinunter.': 'VTT loué ! Le sentier brun descend la montagne.',
+  // Update 164
+  'Du startest in deinem Haus. Dein Auto steht vor der Garage.': 'Tu commences dans ta maison. Ta voiture est garée devant le garage.', 'Raketen-Ziel: automatisch': 'Cible des missiles : automatique', 'Ziel verloren – Raketen suchen automatisch.': 'Cible perdue – les missiles cherchent automatiquement.',
+  'Du bist jetzt KSK! Knopf „KSK“, dann Quad rufen.': 'Tu es maintenant KSK ! Bouton « KSK », puis appelle le quad.', 'Du hast jetzt den Iron-Man-Anzug! (I)': 'Tu as maintenant l’armure d’Iron Man ! (I)',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

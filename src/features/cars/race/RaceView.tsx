@@ -77,8 +77,8 @@ import { seatWalker, setQuadWeapon } from './quad'
 import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHall, liftY, parseLoadout, type KskLoadout } from './bunker'
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
-import { raceKskGet, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
-import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, houseById, houseEligible, houseId, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
+import { raceKskGet, raceMyRoles, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
+import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
 import { nightness } from './daynight'
 import { FurnitureEditor, GaragePanel, MissionPanel, PlaneMapPanel } from './HousePanels'
@@ -200,12 +200,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [ironOk, setIronOk] = useState(false)
   const ironGrantRef = useRef(false)
   const [botUi, setBotUi] = useState<{ open: boolean; n: number; skill: number }>({ open: false, n: 0, skill: 3 })
-  const [grantUi, setGrantUi] = useState<{ id: string; name: string; on: boolean; k?: boolean } | null>(null)
-  const ironGiveRef = useRef<(id: string) => void>(() => undefined)
   const ironOffRef = useRef<() => void>(() => undefined)
   const kskRef = useRef<() => void>(() => undefined)
   const kskOffRef = useRef<() => void>(() => undefined)
-  const kskGiveRef = useRef<(id: string) => void>(() => undefined)
   const quadCallRef = useRef<() => void>(() => undefined)
   const kskGrantRef = useRef(false)
   const [kskOk, setKskOk] = useState(false)
@@ -224,6 +221,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const droneRef = useRef<() => DroneData>(() => ({ me: { x: 0, z: 0, h: 0 }, players: [] }))
   const applyLoadout = useCallback((l: KskLoadout) => { loadoutRef.current = l; setLoadout(l); bunkerQuadRef.current(l) }, [])
   const ironTpRef = useRef<() => void>(() => undefined)
+  const lockRef = useRef<() => void>(() => undefined)
+  const [lockUi, setLockUi] = useState<string | null>(null)
+  const [lockShow, setLockShow] = useState(false)
   const gearRef = useRef<GearSet>(NO_GEAR)
   const [gearUi, setGearUi] = useState<GearSet>(NO_GEAR)
   const batonRef = useRef((() => { try { return localStorage.getItem('vt-baton') === '1' } catch { return false } })())
@@ -485,7 +485,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 
       // Tastatur
       const keyMap: Record<string, Key> = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ' ': 'brake', e: 'fly', E: 'fly' }
-      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
+      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
       const ku = (e: KeyboardEvent) => { if (e.key === 'r' || e.key === 'R') heliDown.current = false; const k = keyMap[e.key]; if (k) { inp.current[k] = false; e.preventDefault() } else if (e.key === 'Shift') runRef.current = false; if (e.key === ' ') inp.current.jump = false }
       window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
       cleanups.push(() => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) })
@@ -563,7 +563,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         ch.on('broadcast', { event: 'mh' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
         ch.on('broadcast', { event: 'fo' }, ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
         ch.on('broadcast', { event: 'qa' }, ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
-        ch.on('broadcast', { event: 'ig' }, ({ payload }) => { const p = payload as { to?: unknown; on?: unknown; k?: unknown }; if (p.to !== online.userId) return; if (p.k === 'ksk') { kskGrantRef.current = !!p.on; setKskOk(!!p.on); say(p.on ? 'Der Admin hat dich zur KSK befördert! Knopf „KSK“, dann Quad rufen.' : 'Der Admin hat dir die KSK-Rechte genommen.'); if (!p.on && !adminRef.current) kskOffRef.current(); return } ironGrantRef.current = !!p.on; setIronOk(!!p.on); say(p.on ? 'Der Admin hat dir den Iron-Man-Anzug gegeben! (I)' : 'Der Admin hat dir den Iron-Man-Anzug wieder genommen.'); if (!p.on && !adminRef.current) ironOffRef.current() })
         ch.on('broadcast', { event: 'rv' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
         ch.on('broadcast', { event: 'sd' }, ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
@@ -1903,9 +1902,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         updateRoute(nowT)
         if (nowT - lastDuty < 500) return
         lastDuty = nowT
+        { const armed = !ride && ((!foot && (eff.kind === 'heli' || (eff.kind === 'quad' && loadoutRef.current.weapon === 'rocket'))) || (!!foot && ironOn)); setLockShow((o) => (o === armed ? o : armed)) }
         { const mineNow = !!rescue, oth = adminRef.current ? [...remotes.values()].find((x) => x.dn && fresh(x) && Math.hypot(x.x - (foot ?? car).x, x.z - (foot ?? car).z) < 90) : undefined
-        { const near = adminRef.current ? [...remotes.values()].filter((x) => !x.rd && !x.id.startsWith('pb-') && !x.id.startsWith('pk-') && x.id !== online?.userId && fresh(x) && Math.hypot(x.x - (foot ?? car).x, x.z - (foot ?? car).z) < 60).sort((a, b) => Math.hypot(a.x - (foot ?? car).x, a.z - (foot ?? car).z) - Math.hypot(b.x - (foot ?? car).x, b.z - (foot ?? car).z))[0] : undefined
-          setGrantUi((g) => (near ? (g && g.id === near.id ? g : { id: near.id, name: near.name, on: granted.has(near.id), k: grantedK.has(near.id) }) : g ? null : g)) }
           setReviveUi((o) => (o.mine === mineNow && o.other?.id === oth?.id ? o : { ...o, mine: mineNow, other: oth ? { id: oth.id, name: oth.name } : null })) }
         // Polizist im Dienst: Weg zum nächsten Gangster
         if (chase && !chase.over && myRole === 'cop' && dutyRef.current === 'p') {
@@ -2211,11 +2209,37 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const ib of ironBots) consider(() => ib.dead <= 0 ? { x: ib.x, y: ib.y + 1, z: ib.z } : null)
         return pick.get
       }
+      // Zielwahl für Lenkraketen: Knopf/Taste Y wechselt zwischen „automatisch“ und den Zielen in Reichweite (Spieler, Bots, Fahrzeuge)
+      let lock: { key: string; name: string } | null = null
+      const lockList = (): Array<{ key: string; name: string; get: () => RC | null; d: number }> => {
+        const me = foot ?? car, out: Array<{ key: string; name: string; get: () => RC | null; d: number }> = []
+        const add = (key: string, name: string, get: () => RC | null) => { const p = get(); if (!p) return; const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < 8 || d > 600) return; out.push({ key, name, get, d }) }
+        for (const r of remotes.values()) { if (r.rd || r.id.startsWith('pb-') || r.id.startsWith('pk-') || r.id === online?.userId) continue; add(r.id, r.name, () => (performance.now() - r.seen < 2500 && remotes.has(r.id) ? { x: r.x, y: (r.yy ?? 0) + 1, z: r.z } : null)) }
+        for (const pb of pbots) { if (pb.carGone) continue; add(pb.id, pb.name, () => (pbots.includes(pb) ? { x: pb.car.x, y: (pb.car.y ?? 0) + 1, z: pb.car.z } : null)) }
+        for (const b of botList) add(`bot:${b.name}`, b.name, () => ({ x: b.car.x, y: (b.car.y ?? 0) + 1, z: b.car.z }))
+        return out.sort((a, b) => a.d - b.d).slice(0, 12)
+      }
+      lockRef.current = () => {
+        const l = lockList(), i = lock ? l.findIndex((c) => c.key === lock?.key) : -1
+        const next = l[i + 1]
+        lock = next ? { key: next.key, name: next.name } : null
+        setLockUi(lock ? lock.name : null)
+        say(lock ? `Raketen-Ziel: ${lock.name}` : 'Raketen-Ziel: automatisch')
+      }
+      /** gewähltes Ziel (falls noch in Reichweite), sonst das automatisch beste */
+      const rocketTarget = (px: number, pz: number, h: number, cone: number, humans = false): (() => RC | null) | null => {
+        if (lock) {
+          const c = lockList().find((x) => x.key === lock?.key)
+          if (c) return c.get
+          say('Ziel verloren – Raketen suchen automatisch.'); lock = null; setLockUi(null)
+        }
+        return pickRocketTarget(px, pz, h, cone, humans)
+      }
       const fireRocket = () => {
         if (foot || ride || eff.kind !== 'heli' || eff.color === '#f8fafc') return
         const nowT = performance.now()
         if (nowT - lastRocket < 3500) { say('Raketen laden nach …'); return }
-        const tg = pickRocketTarget(car.x, car.z, car.h, 0.55)
+        const tg = rocketTarget(car.x, car.z, car.h, 0.55)
         lastRocket = nowT
         launchRocket(car.x + Math.sin(car.h) * 3, (car.y ?? 0) + 0.6, car.z + Math.cos(car.h) * 3, Math.sin(car.h), -0.14, Math.cos(car.h), true, tg, 72, 3.6)
         say(tg ? 'Lenkrakete gestartet!' : 'Rakete ohne Ziel gestartet.')
@@ -2229,7 +2253,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         let h = foot.h
         const ray = auto ? null : aimRay()
         if (ray) h = Math.atan2(ray.direction.x, ray.direction.z)
-        const tg = pickRocketTarget(foot.x, foot.z, h, auto ? 0.95 : 0.45, true)
+        const tg = rocketTarget(foot.x, foot.z, h, auto ? 0.95 : 0.45, true)
         const o = foot.y + 1.2
         launchRocket(foot.x + Math.sin(h) * 0.7, o, foot.z + Math.cos(h) * 0.7, Math.sin(h), ray ? Math.max(-0.5, Math.min(0.4, ray.direction.y)) : 0.02, Math.cos(h), true, tg, 82, 4.4)
       }
@@ -2258,7 +2282,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         let h = car.h, dy = 0.04
         if (aim) { h = Math.atan2(aim.x - car.x, aim.z - car.z); dy = Math.max(-0.4, Math.min(0.4, (aim.y - ((car.y ?? 0) + 2)) / (Math.hypot(aim.x - car.x, aim.z - car.z) || 1))) }
         else if (!auto) { const ray = aimRay(); if (ray) { h = Math.atan2(ray.direction.x, ray.direction.z); dy = Math.max(-0.4, Math.min(0.4, ray.direction.y)) } }
-        const tg = pickRocketTarget(car.x, car.z, h, auto ? Math.PI : 0.5, true)
+        const tg = rocketTarget(car.x, car.z, h, auto ? Math.PI : 0.5, true)
         if (auto && !tg) return
         lastQuadRk = nowT
         quadDir = { h, t: nowT }
@@ -2391,7 +2415,29 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const ivO = window.setInterval(loadOthers, 45000)
         cleanups.push(() => window.clearInterval(ivO))
       }
-      if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld() }).catch(() => undefined)
+      // Spielstart: wer ein Haus hat, beginnt zu Fuß in seinem Haus (das Auto parkt vor der Garage)
+      const c0 = { x: car.x, z: car.z }
+      let homeStarted = false
+      const startAtHome = () => {
+        if (homeStarted || dead || foot || ride || chase || rescue || myRole || !houses.length) return
+        if (Math.hypot(car.x - c0.x, car.z - c0.z) > 8 || Math.abs(car.v) > 1) return
+        const h = houses[0], b = houseById(h.bld); if (!b) return
+        homeStarted = true
+        const rects = furnRects(b, h.furn), g = garageDoor(b), o = garageOut(g, 3.5)
+        let sx = b.x, sz = b.z
+        search: for (let r = 0; r <= 14; r += 1.5) for (let a = 0; a < 8; a++) {
+          const x = b.x + Math.cos((a * Math.PI) / 4) * r, z = b.z + Math.sin((a * Math.PI) / 4) * r
+          if (Math.abs(x - b.x) > b.w / 2 - 3 || Math.abs(z - b.z) > b.d / 2 - 3) continue
+          if (rects.some((q) => x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9)) continue
+          sx = x; sz = z; break search
+        }
+        mkParked({ ...car, x: o.x, z: o.z, h: Math.atan2(g.nx, g.nz), v: 0, lvl: 0, y: 0 }, eff.kind, eff.color, myStats, topNow, eff.up, false)
+        foot = newWalker(sx, sz, Math.atan2(g.x - sx, g.z - sz), 0.3)
+        makeFootMesh(); myMesh.visible = false; footKo = 0
+        car = { ...car, x: sx, z: sz }
+        say('Du startest in deinem Haus. Dein Auto steht vor der Garage.')
+      }
+      if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld(); startAtHome() }).catch(() => undefined)
       let homeCache: Bld[] | null = null
       const homes = () => (homeCache ??= city().buildings.filter(houseEligible))
       let inGarage: { bld: number } | null = null
@@ -2774,6 +2820,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         bunker.update({ hatch: hatchP, lift: liftP, moving: liftDir !== 0 || Math.abs(hatchWant - hatchP) > 0.01, showHall: inHall || liftDir !== 0 || nearPit, t: bunkerT, dt })
       }
       droneRef.current = () => ({ me: { x: car.x, z: car.z, h: car.h }, players: [...remotes.values()].filter((r) => !r.id.startsWith('pb-') && !r.id.startsWith('pk-') && !r.id.endsWith('w') && !r.rd && fresh(r) && r.id !== online?.userId).map((r) => ({ id: r.id, name: r.name || 'Spieler', x: r.x, z: r.z, kind: r.kind, wk: !!r.wk })) })
+      if (online) {
+        const loadRoles = () => void raceMyRoles().then((r) => {
+          if (dead) return
+          if (r.ksk !== kskGrantRef.current) { kskGrantRef.current = r.ksk; setKskOk(r.ksk); if (!r.ksk && !adminRef.current) kskOffRef.current(); else if (r.ksk) say('Du bist jetzt KSK! Knopf „KSK“, dann Quad rufen.') }
+          if (r.iron !== ironGrantRef.current) { ironGrantRef.current = r.iron; setIronOk(r.iron); if (!r.iron && !adminRef.current) ironOffRef.current(); else if (r.iron) say('Du hast jetzt den Iron-Man-Anzug! (I)') }
+        }).catch(() => undefined)
+        loadRoles()
+        const ivR = window.setInterval(loadRoles, 60000)
+        cleanups.push(() => window.clearInterval(ivR))
+      }
       if (online && isCity) void raceKskGet().then((j) => { if (!dead) applyLoadout(parseLoadout(j)) }).catch(() => undefined)
       let myQuad: Parked | null = null
       const spawnQuad = (x: number, z: number, h: number, y: number) => {
@@ -2788,20 +2844,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say('Dein Quad steht bereit. X = aufsteigen (nur KSK, höchstens 2 Personen).')
       }
       ironOffRef.current = () => { if (ironOn) toggleIron() }
-      const granted = new Set<string>()
-      ironGiveRef.current = (id) => {
-        if (!adminRef.current || !ready) return
-        const on = !granted.has(id); if (on) granted.add(id); else granted.delete(id)
-        void ch?.send({ type: 'broadcast', event: 'ig', payload: { to: id, on } }).catch(() => undefined)
-        setGrantUi((g) => (g && g.id === id ? { ...g, on } : g)); say(on ? 'Iron Man vergeben.' : 'Iron Man genommen.')
-      }
-      const grantedK = new Set<string>()
-      kskGiveRef.current = (id) => {
-        if (!adminRef.current || !ready) return
-        const on = !grantedK.has(id); if (on) grantedK.add(id); else grantedK.delete(id)
-        void ch?.send({ type: 'broadcast', event: 'ig', payload: { to: id, on, k: 'ksk' } }).catch(() => undefined)
-        setGrantUi((g) => (g && g.id === id ? { ...g, k: on } : g)); say(on ? 'KSK vergeben.' : 'KSK genommen.')
-      }
       let tpIdx = 0
       ironTpRef.current = () => {
         if (!ironOn || !foot || !suitReady(footMesh)) return
@@ -3862,8 +3904,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </button>
       )}
       {footUi.on || acts.length > 0 ? acts.map((a) => <button key={a.k} type="button" onClick={() => xRef.current('act', a.k)} className="min-h-[56px] rounded-xl border border-white/40 bg-amber-300 px-5 text-base font-bold text-slate-950">{a.label}</button>) : null}
-      {isAdmin && grantUi && <button type="button" onClick={() => kskGiveRef.current(grantUi.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-emerald-700 px-4 text-sm font-bold text-white">{grantUi.k ? `KSK von ${grantUi.name} nehmen` : `${grantUi.name} KSK geben`}</button>}
-      {isAdmin && grantUi && <button type="button" onClick={() => ironGiveRef.current(grantUi.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-red-600 px-4 text-sm font-bold text-amber-200">{grantUi.on ? `Iron Man von ${grantUi.name} nehmen` : `${grantUi.name} Iron Man geben`}</button>}
       {isAdmin && reviveUi.other && !reviveUi.mine && (
         <button type="button" onClick={() => reviveUi.other && reviveOtherRef.current(reviveUi.other.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-emerald-400 px-4 text-sm font-bold text-slate-950">{reviveUi.other.name} gratis wiederbeleben</button>
       )}
@@ -3919,6 +3959,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <p className="mt-2 text-xs text-white/70">Die Bots fahren, überfallen die Bank, klauen Panzer und Hubschrauber, löschen Brände, retten Verletzte und kämpfen manchmal gegen dich. Sie laufen nur, solange du im Spiel bist.</p>
         </div>
       )}
+      {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
       {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}
       {camUi && (
