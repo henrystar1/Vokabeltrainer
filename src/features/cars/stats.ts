@@ -39,6 +39,11 @@ export const KIND_STATS: Record<string, KindStats> = {
   crossbike: { kmh: 175, acc: 24, turn: 2.7, brake: 34 },
   sportbike: { kmh: 260, acc: 30, turn: 2.6, brake: 44 },
   hyperbike: { kmh: 420, acc: 40, turn: 2.4, brake: 54 },
+  /** Fahrräder: gemütlich, wendig, bremsen gut */
+  hardtail: { kmh: 32, acc: 6, turn: 2.6, brake: 22 },
+  rennrad: { kmh: 46, acc: 7, turn: 2.4, brake: 22 },
+  gravel: { kmh: 38, acc: 6.5, turn: 2.5, brake: 22 },
+  fully: { kmh: 30, acc: 6, turn: 2.7, brake: 22 },
 }
 export const kindStats = (kind: string): KindStats => KIND_STATS[kind] ?? KIND_STATS.kleinwagen
 /** Tatsächliche Höchstgeschwindigkeit eines Autos: eigener Wert aus dem Shop, sonst der der Art. */
@@ -53,11 +58,12 @@ export const KIND_DIMS: Record<string, { len: number; wid: number }> = {
   roadster: { len: 4.2, wid: 1.85 }, supercar: { len: 4.5, wid: 1.85 }, swat: { len: 6.4, wid: 2.5 }, ambulance: { len: 6.2, wid: 2.3 }, firetruck: { len: 9.4, wid: 2.5 }, tank: { len: 7.4, wid: 3.6 }, quad: { len: 2.8, wid: 1.6 }, heli: { len: 8.5, wid: 3.0 }, armycar: { len: 4.8, wid: 2.2 },
   boat: { len: 6, wid: 2.4 }, policeboat: { len: 6, wid: 2.4 }, swatboat: { len: 6, wid: 2.4 }, armyboat: { len: 7.6, wid: 2.8 }, rescueboat: { len: 7.6, wid: 2.8 },
   chopper: { len: 2.6, wid: 0.9 }, crossbike: { len: 2.1, wid: 0.8 }, sportbike: { len: 2.1, wid: 0.8 }, hyperbike: { len: 2.2, wid: 0.8 },
+  hardtail: { len: 1.8, wid: 0.6 }, rennrad: { len: 1.8, wid: 0.6 }, gravel: { len: 1.8, wid: 0.6 }, fully: { len: 1.85, wid: 0.6 },
 }
 export const kindDims = (kind: string): { len: number; wid: number } => KIND_DIMS[kind] ?? KIND_DIMS.kleinwagen
 
 /** Motorräder: legen sich in die Kurve (Modell und Kamera). */
-export const BIKE_KINDS = ['chopper', 'crossbike', 'sportbike', 'hyperbike']
+export const BIKE_KINDS = ['chopper', 'crossbike', 'sportbike', 'hyperbike', 'hardtail', 'rennrad', 'gravel', 'fully']
 export const isBike = (kind: string): boolean => BIKE_KINDS.includes(kind)
 /** Nur der Roadster kann kurz fliegen (2 s, danach 20 s laden). */
 /** Fliegen können der Sky-Roadster und das Admin-Supercar. */

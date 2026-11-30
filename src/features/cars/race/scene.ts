@@ -8,6 +8,8 @@ import { houseId, houseStyles } from './house'
 import { makeQuadModel } from './quad'
 import type * as T from 'three'
 import { isBike } from '../stats'
+import { isBicycle } from '../bicycles'
+import { buildBicycle } from './bicycleMesh'
 import { buildSpecCar, getSpec } from '../customCar'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roadProximity, type Track } from './track'
@@ -807,6 +809,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     if (!isMe) g.add(nameSprite(THREE, name, 2.6))
     return g
   }
+  if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
   if (kind === 'supercar') return buildSupercar(THREE, color, name, isMe)
   const b = BODIES[kind] ?? BODIES.kleinwagen

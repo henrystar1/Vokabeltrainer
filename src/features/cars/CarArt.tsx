@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** Selbst gezeichnete Auto-Bilder (SVG, eigene Entwürfe ohne Marken). */
-export const CAR_KINDS = ['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen', 'roadster', 'supercar', 'swat', 'chopper', 'crossbike', 'sportbike', 'hyperbike'] as const
+export const CAR_KINDS = ['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen', 'roadster', 'supercar', 'swat', 'chopper', 'crossbike', 'sportbike', 'hyperbike', 'hardtail', 'rennrad', 'gravel', 'fully'] as const
 export type CarKind = (typeof CAR_KINDS)[number]
 
 interface Shape {
@@ -19,7 +19,7 @@ interface Shape {
   hideBody?: boolean
 }
 
-const SHAPES: Record<Exclude<CarKind, 'chopper' | 'crossbike' | 'sportbike' | 'hyperbike'>, Shape> = {
+const SHAPES: Record<Exclude<CarKind, 'chopper' | 'crossbike' | 'sportbike' | 'hyperbike' | 'hardtail' | 'rennrad' | 'gravel' | 'fully'>, Shape> = {
   kleinwagen: { body: 'M26 76 L26 58 Q28 50 44 48 L62 31 Q66 27 76 27 L116 27 Q125 27 131 34 L147 49 Q168 51 173 62 L173 76 Z', glass: ['M68 33 L79 33 L79 47 L57 47 Z', 'M85 33 L114 33 L128 47 L85 47 Z'], wheels: [56, 146], r: 15 },
   limousine: { body: 'M12 76 L12 60 Q14 54 34 52 L60 36 Q66 31 78 31 L122 31 Q131 31 138 38 L156 52 Q186 54 190 63 L190 76 Z', glass: ['M71 37 L83 37 L83 51 L58 51 Z', 'M89 37 L122 37 L137 51 L89 51 Z'], wheels: [48, 154], r: 14 },
   kombi: { body: 'M14 76 L14 56 Q16 50 34 48 L56 33 Q62 29 72 29 L152 29 Q160 29 162 38 L170 52 Q186 54 188 63 L188 76 Z', glass: ['M64 35 L76 35 L76 50 L52 50 Z', 'M82 35 L116 35 L116 50 L82 50 Z', 'M122 35 L152 35 L158 50 L122 50 Z'], wheels: [50, 150], r: 14 },
@@ -84,6 +84,33 @@ function BikeArt({ kind, color, className, label }: { kind: string; color: strin
   )
 }
 
+/** Fahrräder: Rahmenform je nach Bauart (Rennlenker, Federung). */
+function BicycleArt({ kind, color, className, label }: { kind: string; color: string; className: string; label?: string }) {
+  const rw = 62, fw = 138, wy = 72, R = kind === 'rennrad' ? 21 : 23
+  const bb = [96, 74], st = [90, 42], ht = [124, 40]
+  const drop = kind === 'rennrad' || kind === 'gravel'
+  const fat = kind === 'hardtail' || kind === 'fully'
+  const fr = { stroke: color, strokeWidth: 4, strokeLinecap: 'round' as const, fill: 'none' }
+  return (
+    <svg viewBox="0 0 200 100" className={className} role="img" aria-label={label ?? 'Fahrrad'}>
+      <ellipse cx="100" cy="95" rx="62" ry="3.5" fill="#000" opacity=".3" />
+      {[rw, fw].map((x) => <g key={x}><circle cx={x} cy={wy} r={R} fill="none" stroke="#0b1220" strokeWidth={fat ? 5 : 3} /><circle cx={x} cy={wy} r={R - 4} fill="none" stroke="#cbd5e1" strokeWidth="1" /></g>)}
+      <path d={`M${rw} ${wy} L${bb[0]} ${bb[1]} L${st[0]} ${st[1]} L${rw} ${wy} M${st[0]} ${st[1]} L${ht[0]} ${ht[1]} L${bb[0]} ${bb[1]}`} {...fr} />
+      <path d={`M${ht[0]} ${ht[1]} L${fw} ${wy}`} stroke={fat ? '#94a3b8' : color} strokeWidth={fat ? 5 : 3.5} strokeLinecap="round" />
+      {kind === 'fully' && <path d={`M${bb[0] - 8} ${bb[1] - 8} L${st[0] + 2} ${st[1] + 10}`} stroke="#0f172a" strokeWidth="5" strokeLinecap="round" />}
+      <path d={drop ? `M${ht[0] - 2} ${ht[1] - 6} L${ht[0] + 12} ${ht[1] - 6} Q${ht[0] + 20} ${ht[1] - 6} ${ht[0] + 18} ${ht[1] + 6}` : `M${ht[0] - 4} ${ht[1] - 6} L${ht[0] + 14} ${ht[1] - 6}`} stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <rect x={st[0] - 10} y={st[1] - 8} width="20" height="5" rx="2.5" fill="#0f172a" />
+      <circle cx={bb[0]} cy={bb[1]} r="5" fill="#94a3b8" />
+      {/* Fahrer */}
+      <path d={`M${st[0] - 2} ${st[1] - 10} L${st[0] + (drop ? 28 : 18)} ${st[1] - (drop ? 20 : 32)}`} stroke="#334155" strokeWidth="9" strokeLinecap="round" />
+      <circle cx={st[0] + (drop ? 36 : 22)} cy={st[1] - (drop ? 26 : 42)} r="7" fill="#f1c7a0" />
+      <path d={`M${st[0] + (drop ? 29 : 15)} ${st[1] - (drop ? 33 : 49)} a8 8 0 0 1 14 0 Z`} fill="#22d3ee" />
+      <path d={`M${st[0] + (drop ? 28 : 18)} ${st[1] - (drop ? 20 : 30)} L${ht[0] + 8} ${ht[1] - 6}`} stroke="#f1c7a0" strokeWidth="4" strokeLinecap="round" />
+      <path d={`M${st[0] - 2} ${st[1] - 8} L${bb[0] + 12} ${bb[1] - 14} L${bb[0] + 6} ${bb[1] + 8}`} stroke="#111827" strokeWidth="6" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+}
+
 /** Stabile Hell/Dunkel-Version einer Farbe für die Akzente. */
 function shade(hex: string, f: number): string {
   const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16)
@@ -92,6 +119,7 @@ function shade(hex: string, f: number): string {
 }
 
 export default function CarArt({ kind, color, className = '', label }: { kind: string; color: string; className?: string; label?: string }) {
+  if (kind === 'hardtail' || kind === 'rennrad' || kind === 'gravel' || kind === 'fully') return <BicycleArt kind={kind} color={color} className={className} label={label} />
   if (BIKE_ART[kind]) return <BikeArt kind={kind} color={color} className={className} label={label} />
   const k = ((CAR_KINDS as readonly string[]).includes(kind) ? kind : 'kleinwagen') as keyof typeof SHAPES
   const sh = SHAPES[k]

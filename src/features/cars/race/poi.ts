@@ -2,8 +2,8 @@ import { ARMY, city, type Bld } from './city'
 import { canon, layoutOf, setSpecial, type Solid } from './interior'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
-export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire'
-export type SpotKind = 'vault' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen'
+export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes'
+export type SpotKind = 'vault' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number }
 export interface Poi {
   id: string; kind: PoiKind; name: string; b: Bld
@@ -14,9 +14,11 @@ export interface Poi {
   vault?: { x: number; z: number; nx: number; nz: number; w: number }
   /** Bett-Plätze (Aufwachen nach dem Tod): Standort neben dem Bett und Blickrichtung */
   beds?: Array<{ x: number; z: number; h: number }>
+  /** Ausgestellte Fahrräder (Fahrradlädle): Standort, Blickrichtung, Bauart, Farbe */
+  display?: Array<{ x: number; z: number; h: number; kind: string; color: string }>
 }
-export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b' }
-export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F' }
+export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16' }
+export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R' }
 /** Reichweite um die Tür (Karte, Leuchtsäule) */
 export const POI_RANGE = 7
 
@@ -45,6 +47,7 @@ export function pois(): Poi[] {
   take('shop', 'Shop', 4, 260, (b) => hash(b))
   take('gym', 'Fitnessstudio', 2, 300, (b) => hash(b, 1) + 1)
   take('weapons', 'Waffenladen', 1, 260, (b) => hash(b, 2) + 2)
+  take('bikes', 'Fahrradlädle', 1, 240, (b) => -Math.min(b.w, b.d) * 10 - b.w * b.d / 100 + hash(b, 3))
   cache = out
   return out
 }
@@ -172,6 +175,28 @@ function furnish(p: Poi): Poi {
     }
     for (const u of [-W + 12, -W + 17]) solids.push(rect(u, u + 0.9, -D + 9, -D + 9.9, 0.9, 0x6b7280), rect(u + 0.15, u + 0.75, -D + 9.15, -D + 9.75, 0.7, 0x1e293b, { y0: 0.9, deco: true }), rect(u + 0.2, u + 0.7, -D + 9.2, -D + 9.7, 0.3, 0xf97316, { y0: 1.6, deco: true }))
     spot(-W + 10, D - 11.5, 4.6, 'weapons', 'Waffenladen öffnen')
+  } else if (p.kind === 'bikes') {
+    // Fahrradlädle: Theke am Eingang, Podeste mit allen vier Bauarten in mehreren Farben, Werkstattwand
+    solids.push(rect(-W + 12, W - 10, D - 9, D - 7.8, 1.1, 0x365314), rect(-W + 12, W - 10, D - 9, D - 7.8, 0.12, 0x84cc16, { y0: 1.1, deco: true }))
+    solids.push(rect(-W + 0.6, -W + 1.6, -D + 8, D - 12, 2.4, 0x3f6212))
+    for (let i = 0; i < 6; i++) { const v = -D + 9 + i * ((2 * D - 24) / 6); solids.push(rect(-W + 1.6, -W + 2.0, v, v + 1.2, 0.5, i % 2 ? 0x111827 : 0xdc2626, { y0: 0.6 + (i % 3) * 0.6, deco: true })) }
+    const display: NonNullable<Poi['display']> = []
+    const kinds = ['hardtail', 'rennrad', 'gravel', 'fully'], cols = ['#dc2626', '#2563eb', '#16a34a', '#facc15']
+    const ui = Math.max(1, Math.floor((2 * W - 16) / 4))
+    let n = 0
+    for (let j = 0; n < 16; j++) {
+      const v = -D + 13 + j * 5
+      if (v > D - 13) break
+      for (let i = 0; i < ui && n < 16; i++) {
+        const u = -W + 8 + i * 4
+        const w = toW(u, v), a = toW(u, v + 1)
+        solids.push(rect(u - 0.55, u + 0.55, v - 1.1, v + 1.1, 0.12, 0x1e293b, { deco: true }))
+        display.push({ x: w.x, z: w.z, h: Math.atan2(a.x - w.x, a.z - w.z), kind: kinds[n % 4], color: cols[Math.floor(n / 4) % 4] })
+        n++
+      }
+    }
+    p.display = display
+    spot(-W + 10, D - 11.5, 4.6, 'bikes', 'Fahrradlädle öffnen')
   } else {
     const beds: NonNullable<Poi['beds']> = []
     let i = 0

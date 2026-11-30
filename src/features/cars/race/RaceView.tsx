@@ -62,6 +62,7 @@ interface Remote { gr?: number; id: string; name: string; kind: string; color: s
 import { buildingAt, layoutOf, walkNav } from './interior'
 import { raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
 import WeaponShop from './WeaponShop'
+import BikeShop from './BikeShop'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
 import { streetRoute } from './route'
@@ -233,7 +234,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   /** Spawn-Limit (2, oder 5 nach Lernen im Shop) und Ablaufzeit */
   const perkRef = useRef({ until: 0, speed: 0, jump: 0, armor: 0, hearts: 100 })
   const applyPerks = (p: RacePerks) => { const t = Date.now(); perkRef.current = { until: p.spawn_sec > 0 ? t + p.spawn_sec * 1000 : 0, speed: p.speed_sec > 0 ? t + p.speed_sec * 1000 : 0, jump: p.jump_sec > 0 ? t + p.jump_sec * 1000 : 0, armor: p.armor_sec > 0 ? t + p.armor_sec * 1000 : 0, hearts: p.hearts }; hpCfg.max = p.hearts; setPerksUi(p) }
-  const [shopUi, setShopUi] = useState<'shop' | 'gym' | 'weapons' | null>(null)
+  const [shopUi, setShopUi] = useState<'shop' | 'gym' | 'weapons' | 'bikes' | null>(null)
   const [dutyUi, setDutyUi] = useState<'' | 'p' | 'm' | 'f'>('')
   const [starsUi, setStarsUi] = useState(0)
   const [sniperUi, setSniperUi] = useState(false)
@@ -1163,6 +1164,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         rs.scene.add(beam, sign); poiMeshes.push(beam, sign)
       }
       cleanups.push(() => { for (const m of poiMeshes) rs.scene.remove(m) })
+      // Fahrradlädle: ausgestellte Räder nur aufbauen, solange man in der Nähe ist
+      {
+        const shop = isCity ? pois().find((p) => p.kind === 'bikes') : undefined
+        let shown: import('three').Group[] = []
+        const dropShown = () => { for (const m of shown) { rs.scene.remove(m); m.traverse((o) => { const q = o as import('three').Mesh; if (q.isMesh) { q.geometry.dispose(); const mt = q.material; if (Array.isArray(mt)) mt.forEach((x) => x.dispose()); else mt.dispose() } }) } shown = [] }
+        const iv = shop?.display ? window.setInterval(() => {
+          const px = foot ? foot.x : car.x, pz = foot ? foot.z : car.z
+          const near = Math.hypot(px - shop.b.x, pz - shop.b.z) < 160
+          if (near && !shown.length) {
+            for (const d of shop.display ?? []) { const m = rs.makeCar(d.kind, d.color, '', true); m.position.set(d.x, 0.12, d.z); m.rotation.y = d.h; m.scale.setScalar(1.15); rs.scene.add(m); shown.push(m) }
+          } else if (!near && shown.length) dropShown()
+        }, 900) : 0
+        cleanups.push(() => { if (iv) window.clearInterval(iv); dropShown() })
+      }
       // ── Zu Fuß (Stadt): aussteigen, in andere Autos einsteigen, Autos spawnen; Autos rollen aus ──
       interface Parked { id: string; car: Car; kind: string; color: string; st: CarStats; top: number | null | undefined; up: typeof me.up; siren: boolean; sp?: boolean; mesh: import('three').Group }
       let parked: Parked[] = []
@@ -3029,7 +3044,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (sn.spot.kind === 'pole') slidePole()
         else if (sn.spot.kind === 'rest' || sn.spot.kind === 'kitchen') { if (foot) { foot = { ...foot, hp: 1 }; myHp = 1 }; say(sn.spot.kind === 'rest' ? 'Du ruhst dich aus – volle Leben.' : 'Du isst etwas – volle Leben.') }
         else if (sn.spot.kind === 'atm') atmRob()
-        else setShopUi(sn.spot.kind === 'weapons' ? 'weapons' : sn.spot.kind === 'counter' ? 'shop' : 'gym')
+        else setShopUi(sn.spot.kind === 'weapons' ? 'weapons' : sn.spot.kind === 'bikes' ? 'bikes' : sn.spot.kind === 'counter' ? 'shop' : 'gym')
       }
       chaseApi.current = {
         invite: (ids, banditSel, bots) => {
@@ -3439,6 +3454,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (jets) jets.visible = fly > 0 || (levelAir && lv === 0 && yy > camGround(x, z) + 1)
           const wh = m.userData.wheels as import('three').Group[] | undefined
           if (wh) for (const w of wh) { w.children.forEach((c) => { c.rotation.x += (v * dt) / (m.userData.wheelR as number) }); if (w.name === 'front') w.rotation.y = steer * 0.45 }
+          const crk = m.userData.crank as import('three').Group | undefined
+          if (crk) crk.rotation.x += (v * dt * 2.2) / (m.userData.wheelR as number)
         }
         place(myMesh, car.x, car.z, car.h, car.v, car.steer, car.dmg, car.slip, car.fly, car.lvl ?? 0, car.y ?? 0, pitchOf(car))
         carFx(eff.kind, car.x, car.z, car.h, car.v, car.slip, car.fly, input.gas, dt, isCity && (car.lvl ?? 0) === 0 && (car.y ?? 0) > camGround(car.x, car.z) + 1 ? car.y ?? 0 : 0)
@@ -3872,6 +3889,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>
       )}
       {missionTxt && !camUi && <div className="pointer-events-none absolute left-1/2 top-14 z-20 max-w-[80%] -translate-x-1/2 rounded-lg bg-red-700/80 px-3 py-1 text-center text-xs font-bold text-white">🎯 {missionTxt}</div>}
+      {shopUi === 'bikes' && <BikeShop coins={wallet?.balance ?? null} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
       {shopUi === 'weapons' && <WeaponShop isAdmin={isAdmin} coins={wallet?.balance ?? null} owned={gearUi} onOwned={applyGear} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
       {(shopUi === 'shop' || shopUi === 'gym') && <VocabShop kind={shopUi} perks={perksUi} isAdmin={isAdmin} onPerks={applyPerks} onBought={(it) => { if (it === 'heal') healRef.current = true }} onClose={() => setShopUi(null)} />}
       {pick && (

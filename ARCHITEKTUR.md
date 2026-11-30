@@ -1114,3 +1114,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - `interiorMesh.ts`: Erdgeschossboden jetzt über dem Gehweg (0–0,28), Möbel im EG auf 0,3.
 - `HousePanels.tsx`: Haustyp-Auswahl (Villa gesperrt ohne Recht), Stockwerk-Tabs, Luxus-Möbel nur in der Villa, Knopf „Luxus einrichten“. `RaceView`: Befehl `styleChange`, Speichern mit Stil.
 - SQL `0123_race_house_style.sql` (Spalte `style`, `race_house_list/save` mit Villa-Prüfung, 400 Möbel). Nicht browsergetestet; Zäune/Balkone sind Deko ohne Kollision.
+
+## Update 162 – Fahrräder und Fahrradlädle
+- `bicycles.ts`: vier Bauarten (`hardtail`, `rennrad`, `gravel`, `fully`), 5 Farben, `BICYCLE_OFFERS` (20 Angebote, IDs `bike_<art>_<farbe>`), Preise/Tempo in `BICYCLE_INFO`. Räder sind normale Fahrzeugarten: `KIND_STATS` (30–46 km/h), `KIND_DIMS`, in `BIKE_KINDS` (Neigung in Kurven) und `CAR_KINDS`.
+- `race/bicycleMesh.ts` (`buildBicycle`): Rahmen aus Rohren, Fahrer, Kurbel (dreht mit, `userData.crank`); in `scene.ts` `makeCarModel` vor `isBike` eingehängt. `CarArt.tsx` hat `BicycleArt` (SVG).
+- `poi.ts`: neuer `PoiKind` `'bikes'` („Fahrradlädle“, größtes passendes Haus), Theke + 16 Podeste mit `Poi.display` (alle Bauarten × 4 Farben), Spot `'bikes'`. RaceView baut die ausgestellten Räder nur im Umkreis 160 m auf (`setInterval`, wird wieder entsorgt).
+- `race/BikeShop.tsx`: Kauf-Fenster (Drehteller `Turntable`, Farbwahl, `carBuy`); gekaufte Räder erscheinen wie Autos in Garage/Auswahl.
+- SQL `0124_race_bicycles.sql` (20 Zeilen in `cars`, wiederholbar). Test: `bicycles.test.ts`.

@@ -171,6 +171,11 @@ export const FR: Record<string, string> = {
   'Deine Glas-Villa mit Pool steht!': 'Ta villa en verre avec piscine est prête !', 'Dein Landhaus steht.': 'Ta maison de campagne est prête.', 'Wieder ein Stadthaus.': 'De nouveau une maison de ville.',
   '✨ Luxus einrichten (dieses Stockwerk)': '✨ Meubler en luxe (cet étage)', Erdgeschoss: 'Rez-de-chaussée', 'Möbel hier': 'meubles ici', gesamt: 'au total',
   'Kingsize-Bett': 'Lit king size', Ecksofa: 'Canapé d’angle', Kleiderschrank: 'Armoire', Flügel: 'Piano à queue', Bar: 'Bar', Whirlpool: 'Jacuzzi', Kamin: 'Cheminée', Billardtisch: 'Table de billard', Weinschrank: 'Cave à vin', Marmorstatue: 'Statue en marbre', Aquarium: 'Aquarium', Kochinsel: 'Îlot de cuisine', Badewanne: 'Baignoire', Schreibtisch: 'Bureau', Kronleuchter: 'Lustre',
+  // Fahrradlädle
+  'Fahrradlädle': 'Magasin de vélos', 'Fahrradlädle öffnen': 'Ouvrir le magasin de vélos', 'Gekauft! Wähle es im Fahrzeugmenü zum Fahren.': 'Acheté ! Choisis-le dans le menu des véhicules pour rouler.',
+  'Robustes Mountainbike mit Federgabel vorn, hinten starr.': 'VTT robuste avec fourche suspendue à l’avant, rigide à l’arrière.', 'Leicht und schnell auf Asphalt – Rennlenker, dünne Reifen.': 'Léger et rapide sur route – guidon course, pneus fins.',
+  'Allrounder für Straße und Feldweg mit Rennlenker.': 'Polyvalent pour route et chemin, avec guidon course.', 'Voll gefedertes Mountainbike für Trails und Abfahrten.': 'VTT tout suspendu pour sentiers et descentes.',
+  ' · Fahrrad': ' · Vélo', Rot: 'Rouge', Blau: 'Bleu', Grün: 'Vert', Schwarz: 'Noir', Gelb: 'Jaune',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

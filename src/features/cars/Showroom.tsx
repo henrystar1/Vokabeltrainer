@@ -10,6 +10,7 @@ import AdminCarBuilder from './AdminCarBuilder'
 import { useAuthOptional } from '../auth/AuthProvider'
 import type { RaceCarOption } from './race/useRaceCars'
 import { getColor, getPick, setColor, setPick } from './carPrefs'
+import { isBicycle } from './bicycles'
 import { SUPERCAR, canFly, carKmh, isBike, kindStats } from './stats'
 import { UP_LABEL, UP_MAX, UP_PARTS, upFactors, upPrice, type UpPart } from './tuning'
 
@@ -219,7 +220,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
         <button type="button" onClick={() => go(1)} aria-label="Nächstes Auto" className="absolute right-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-2xl text-white backdrop-blur hover:bg-black/70">›</button>
         <div className="pointer-events-none absolute left-4 top-3">
           <p className="text-2xl font-black tracking-tight text-white [text-shadow:0_2px_10px_#000]">{cur.name}</p>
-          <p className="text-xs text-slate-300">{idx + 1} / {entries.length}{canFly(cur.kind) ? ' · ✈ kann fliegen' : ''}{isBike(cur.kind) ? ' · Motorrad' : ''}</p>
+          <p className="text-xs text-slate-300">{idx + 1} / {entries.length}{canFly(cur.kind) ? ' · ✈ kann fliegen' : ''}{isBicycle(cur.kind) ? ' · Fahrrad' : isBike(cur.kind) ? ' · Motorrad' : ''}</p>
         </div>
         {pop && <p key={pop.key} className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 animate-[vt-rise_1.7s_ease-out_forwards] text-4xl font-black text-emerald-300 [text-shadow:0_0_18px_#10b981,0_2px_8px_#000]">{pop.text}</p>}
         <style>{'@keyframes vt-rise{0%{opacity:0;transform:translate(-50%,24px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}'}</style>
