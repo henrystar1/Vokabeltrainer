@@ -176,6 +176,12 @@ export const FR: Record<string, string> = {
   'Robustes Mountainbike mit Federgabel vorn, hinten starr.': 'VTT robuste avec fourche suspendue à l’avant, rigide à l’arrière.', 'Leicht und schnell auf Asphalt – Rennlenker, dünne Reifen.': 'Léger et rapide sur route – guidon course, pneus fins.',
   'Allrounder für Straße und Feldweg mit Rennlenker.': 'Polyvalent pour route et chemin, avec guidon course.', 'Voll gefedertes Mountainbike für Trails und Abfahrten.': 'VTT tout suspendu pour sentiers et descentes.',
   ' · Fahrrad': ' · Vélo', Rot: 'Rouge', Blau: 'Bleu', Grün: 'Vert', Schwarz: 'Noir', Gelb: 'Jaune',
+  // Skigebiet
+  'Seilbahn fahren': 'Prendre le téléphérique', 'Ski leihen': 'Louer des skis', 'Mountainbike leihen': 'Louer un VTT',
+  'Die Seilbahn fährt zur Bergstation …': 'Le téléphérique monte à la station du sommet …', 'Die Seilbahn fährt ins Tal …': 'Le téléphérique descend dans la vallée …',
+  'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Loue des skis ou un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
+  'Ski geschnallt! Die Piste führt vom Berg ins Tal – W gibt Schub, A/D lenken, S bremst.': 'Skis aux pieds ! La piste descend vers la vallée – W pousse, A/D dirigent, S freine.',
+  'Mountainbike geliehen! Der braune Trail führt den Berg hinunter.': 'VTT loué ! Le sentier brun descend la montagne.',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

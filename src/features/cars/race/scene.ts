@@ -10,6 +10,8 @@ import type * as T from 'three'
 import { isBike } from '../stats'
 import { isBicycle } from '../bicycles'
 import { buildBicycle } from './bicycleMesh'
+import { buildSkier, buildSkiArea } from './skiMesh'
+import { groundKind } from './skiarea'
 import { buildSpecCar, getSpec } from '../customCar'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roadProximity, type Track } from './track'
@@ -809,6 +811,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     if (!isMe) g.add(nameSprite(THREE, name, 2.6))
     return g
   }
+  if (kind === 'ski') return buildSkierNamed(THREE, color, name, isMe)
   if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
   if (kind === 'supercar') return buildSupercar(THREE, color, name, isMe)
@@ -1117,6 +1120,7 @@ function cityAsphaltTex(THREE: THREE): T.CanvasTexture {
 }
 
 /** Stadt: Straßen (Asphalt mit Mittelstrichen), Häuserblöcke mit Fenstern, Parks mit Bäumen und die Brücke. */
+function buildSkierNamed(THREE: THREE, color: string, name: string, isMe: boolean): T.Group { const g = buildSkier(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 2.2)); return g }
 function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean): { smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
   const asphalt = cityAsphaltTex(THREE)
   const asphaltMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95, emissive: 0xffffff, emissiveMap: asphalt, emissiveIntensity: 0.4 })
@@ -1178,6 +1182,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const facRanges = new Map<Bld, [number, number]>()
   const lakeFx = buildLake(THREE, scene, night)
+  const skiFx = buildSkiArea(THREE, scene)
   nightHooks.push((n) => lakeFx.setNight(n))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []
   const face = (p: number[][], nrm: number[], u: number, v: number, c: T.Color) => {
@@ -1582,12 +1587,14 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
       for (const m of [trunk, c1, c2]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; scene.add(m) }
     }
     for (const m of MOUNTAINS) {
-      const RA = 72, RR = 44, pos: number[] = [], col: number[] = [], idx: number[] = []
+      const skiM = m === MOUNTAINS[0]
+      const RA = skiM ? 160 : 72, RR = skiM ? 100 : 44, pos: number[] = [], col: number[] = [], idx: number[] = []
       for (let i = 0; i <= RR; i++) for (let j = 0; j < RA; j++) {
         const r = (i / RR) * m.R, a = (j / RA) * Math.PI * 2
         const x = m.x + r * Math.sin(a), z = m.z + r * Math.cos(a), h = hillH(x, z), f = h / m.H
         pos.push(x, h, z)
         const c = f < 0.12 ? [0.27, 0.5, 0.22] : f < 0.5 ? [0.36, 0.45, 0.25] : f < 0.82 ? [0.45, 0.42, 0.36] : f < 0.94 ? [0.55, 0.55, 0.57] : [0.94, 0.95, 0.98]
+        if (skiM) { const gk = groundKind(x, z); if (gk === 'snow') { c[0] = 0.96; c[1] = 0.97; c[2] = 1 } else if (gk === 'trail') { c[0] = 0.46; c[1] = 0.31; c[2] = 0.18 } }
         col.push(c[0], c[1], c[2])
       }
       for (let i = 0; i < RR; i++) for (let j = 0; j < RA; j++) {
@@ -1651,7 +1658,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   }
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: lakeFx.tick, decorHide: houseDecor.hide, hideBuilding }
+  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()) }, decorHide: houseDecor.hide, hideBuilding }
 }
 
 

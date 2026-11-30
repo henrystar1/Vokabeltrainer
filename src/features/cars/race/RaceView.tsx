@@ -77,7 +77,7 @@ import { seatWalker, setQuadWeapon } from './quad'
 import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHall, liftY, parseLoadout, type KskLoadout } from './bunker'
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
-import { raceKskGet, raceHouseBuy, raceHouseList, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
+import { raceKskGet, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
 import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, houseById, houseEligible, houseId, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
 import { nightness } from './daynight'
@@ -88,6 +88,7 @@ import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, n
 import { stepIron } from './ironman'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
+import { cablePoint as cablePointAt, cabinFloorY, cabinState, dockedCabin, skiSpotNear, stationPos, type SkiSpot, type SkiStation } from './skiarea'
 import { POI_COLOR, POI_LETTER, hospitalBed, pois, spotNear, type SpotKind } from './poi'
 import VocabShop from './VocabShop'
 import { racePerkInfo, raceBankClaim, raceBankPay, raceBankStatus, type RacePerks } from '../../../services/cars'
@@ -1719,6 +1720,37 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         alarm = { t0: performance.now(), phase: 'slide', x: sp.x, z: sp.z }
         say('Du rutschst die Stange runter …')
       }
+      // Skigebiet: Seilbahn (Gondel fährt mit) sowie Ski und Mountainbike zum Leihen
+      let gond: { k: 0 | 1; to: SkiStation } | null = null
+      const skiAct = (sp: SkiSpot) => {
+        const f = foot as Walker | null
+        if (!f || gond || chase || rescue || alarm) return
+        if (sp.kind === 'gondola') {
+          const d = dockedCabin(Date.now(), sp.station)
+          if ('wait' in d) { say(`Die Gondel kommt in etwa ${d.wait} s – kurz warten.`); return }
+          gond = { k: d.k, to: sp.station === 'tal' ? 'berg' : 'tal' }
+          const c = cabinState(Date.now(), d.k); foot = { ...f, x: stationPos(sp.station).x, z: stationPos(sp.station).z, y: cabinFloorY(c.s), vx: 0, vy: 0, vz: 0, stun: 99 }
+          say(sp.station === 'tal' ? 'Die Seilbahn fährt zur Bergstation …' : 'Die Seilbahn fährt ins Tal …')
+          return
+        }
+        const kind = sp.kind === 'ski' ? 'ski' : 'fully'
+        car = { ...car, x: f.x, z: f.z, h: f.h, v: 0, y: f.y, vy: 0, fly: 0, lvl: 0, dmg: 0, hit: 0, steer: 0, slip: 0 }
+        foot = null; if (footMesh) { scene.remove(footMesh); footMesh = null }
+        setVehicle(kind, kind === 'ski' ? '#38bdf8' : '#f97316', null, undefined, false); myMesh.visible = true
+        say(kind === 'ski' ? 'Ski geschnallt! Die Piste führt vom Berg ins Tal – W gibt Schub, A/D lenken, S bremst.' : 'Mountainbike geliehen! Der braune Trail führt den Berg hinunter.')
+      }
+      const tickGond = () => {
+        if (!gond || !foot) { if (gond && !foot) gond = null; return }
+        const now = Date.now(), c = cabinState(now, gond.k), p = cablePointAt(c.s)
+        const dock = c.docked
+        if (dock === gond.to) {
+          const st = stationPos(dock)
+          foot = { ...foot, x: st.x + (dock === 'tal' ? 5 : -5), z: st.z, y: hillHeight(st.x, st.z), vx: 0, vy: 0, vz: 0, stun: 0 }
+          gond = null; say(dock === 'berg' ? 'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!' : 'Talstation erreicht.')
+          return
+        }
+        foot = { ...foot, x: p.x, z: p.z, y: cabinFloorY(c.s), vx: 0, vy: 0, vz: 0, stun: 99 }
+      }
       const tickAlarm = (nowT: number) => {
         if (!alarm || !foot) { if (alarm && !foot) alarm = null; return }
         const t = (nowT - alarm.t0) / 1000
@@ -1793,7 +1825,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        keepTrucks(nowT); tickAlarm(nowT); tickFireBot(dt, nowT)
+        keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickFireBot(dt, nowT)
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -2345,13 +2377,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         return out
       }
-      const refreshHouseWorld = () => houseWorld.setHouses([...houses, ...botHs.filter((bh) => !houses.some((h) => h.bld === bh.bld)).map((bh) => ({ bld: bh.bld, furn: bh.furn, garage: [], wall: bh.wall, style: 'standard' as const }))])
-      const setBotHouses = (l: BotHouse[]) => { botHs = l; refreshHouseWorld() }
+      let otherHs: HouseData[] = []
+      const refreshHouseWorld = () => houseWorld.setHouses([...houses, ...otherHs.filter((oh) => !houses.some((h) => h.bld === oh.bld)), ...botHs.filter((bh) => !houses.some((h) => h.bld === bh.bld) && !otherHs.some((oh) => oh.bld === bh.bld)).map((bh) => ({ bld: bh.bld, furn: bh.furn, garage: [], wall: bh.wall, style: 'standard' as const }))])
+      const setBotHouses = (l: BotHouse[]) => { botHs = l; syncWalls(); refreshHouseWorld() }
       const houseOf = (id: number) => houses.find((h) => h.bld === id)
       const setHouse = (h: HouseData) => { houses = houses.some((o) => o.bld === h.bld) ? houses.map((o) => (o.bld === h.bld ? h : o)) : [...houses, h] }
       const saveHouse = (h: HouseData) => { void raceHouseSave(h.bld, h.furn, h.garage, h.wall, h.style).catch((e) => say(errorMessage(e))) }
-      const syncWalls = () => { wallColors.clear(); for (const h of houses) if (h.wall) wallColors.set(h.bld, h.wall) }
+      const syncWalls = () => { wallColors.clear(); for (const h of [...otherHs, ...botHs, ...houses]) if (h.wall) wallColors.set(h.bld, h.wall) }
       let furnOpen: { b: Bld; furn: Furn[]; wall: string | null; style: HouseStyle; villaOk: boolean } | null = null
+      if (online && isCity) {
+        const loadOthers = () => void raceHousesPublic().then((j) => { if (dead) return; otherHs = parseHouses(j).map((h) => ({ ...h, garage: [] })); syncWalls(); refreshHouseWorld(); rs.refreshInterior() }).catch(() => undefined)
+        loadOthers()
+        const ivO = window.setInterval(loadOthers, 45000)
+        cleanups.push(() => window.clearInterval(ivO))
+      }
       if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld() }).catch(() => undefined)
       let homeCache: Bld[] | null = null
       const homes = () => (homeCache ??= city().buildings.filter(houseEligible))
@@ -3030,6 +3069,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       poiKey.current = () => {
         const f = foot as Walker | null
+        const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
+        if (ks) { skiAct(ks); return }
         const bs = f && footKo <= 0 && !rescue && isCity ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null
         if (bs) { bunkerAct(bs.kind); return }
         const sn = f && footKo <= 0 && !rescue ? spotNear(f.x, f.z, f.y) : null
@@ -3655,7 +3696,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const bsn = f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null
+            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
+            const bsn = ksn ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
             setPoiUi((o) => { const lab = bsn?.label ?? pn?.spot.label; return o?.label === lab ? o : bsn ? { kind: 'bunker', label: bsn.label } : pn ? { kind: pn.spot.kind, label: pn.spot.label } : null })
             { const ac = computeActs(), key = ac.map((a) => a.k).join('|'); setActs((o) => (o.map((a) => a.k).join('|') === key ? o : ac)); const mt = kmissionText(); setMissionTxt((o) => (o === mt ? o : mt)) }

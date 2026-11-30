@@ -1,4 +1,5 @@
 import { BUNKER } from './bunker'
+import { skiClear } from './skiarea'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
 /** Wald an und um die Berge: feste (deterministische) Baumpositionen, abseits der Straßen. */
@@ -38,6 +39,7 @@ export function trees(): Tree[] {
       if (Math.abs(x) < 24) continue                      // Hauptstraße
       if (Math.hypot(x - BUNKER.ex, z - BUNKER.ez) < 26) continue // Bunker-Eingang bleibt frei
       if (nearRoad(roads, x, z, 15)) continue
+      if (skiClear(x, z)) continue                       // Skigebiet bleibt frei
       out.push({ x, z, s: 0.8 + rnd() * 0.9 })
     }
   }
