@@ -85,8 +85,12 @@ export function onPier(x: number, z: number): boolean {
   return false
 }
 
-/** Schwimmt man hier? (im See, nicht auf einem Steg) */
-export const inWater = (x: number, z: number): boolean => inLake(x, z) && !onPier(x, z)
+/** Pools der Villen (Weltrechtecke), vom Haus-Modul gepflegt */
+let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
+export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
+export const inPool = (x: number, z: number): boolean => pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
+/** Schwimmt man hier? (im See, nicht auf einem Steg, oder im Pool) */
+export const inWater = (x: number, z: number): boolean => (inLake(x, z) && !onPier(x, z)) || inPool(x, z)
 
 /** Wo die Seewache Gerettete an Land setzt (Steg der Seewache, Plattform) */
 export function rescueLanding(): { x: number; z: number } {

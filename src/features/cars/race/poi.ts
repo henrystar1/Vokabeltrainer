@@ -24,7 +24,7 @@ let cache: Poi[] | null = null
 export function pois(): Poi[] {
   if (cache) return cache
   const c = city()
-  const ok = c.buildings.filter((b) => b.lo === undefined && Math.min(b.w, b.d) >= 40 && Math.abs(b.x) < 640 && Math.abs(b.z) < 640)
+  const ok = c.buildings.filter((b) => b.lo === undefined && Math.min(b.w, b.d) >= 33 && Math.abs(b.x) < 640 && Math.abs(b.z) < 640)
   const hash = (b: Bld, k = 0) => { const s = Math.sin(b.x * 12.9898 + b.z * 78.233 + k) * 43758.5453; return s - Math.floor(s) }
   const out: Poi[] = []
   const take = (kind: PoiKind, name: string, n: number, minGap: number, score: (b: Bld) => number) => {

@@ -164,6 +164,13 @@ export const FR: Record<string, string> = {
   'Die Seewache zieht dich aus dem Wasser.': 'Les sauveteurs te sortent de l’eau.', 'Die Seewache hat dich gerettet. Bleib lieber am Ufer!': 'Les sauveteurs t’ont sauvé. Reste plutôt sur la rive !',
   'Du gehst unter – Seewache kommt!': 'Tu coules – les sauveteurs arrivent !', 'Seewache': 'Sauveteurs du lac', 'Polizeihafen': 'Port de la police', 'SWAT-Hafen': 'Port du SWAT', 'Armeehafen': 'Port de l’armée', Bootsverleih: 'Location de bateaux',
   'Schwimmen: Kraft': 'Nage : force',
+  // Haustypen (Update 161)
+  Haustyp: 'Type de maison', Stadthaus: 'Maison de ville', Landhaus: 'Maison de campagne', 'Glas-Villa': 'Villa en verre', 'Das normale Haus mit Garten, Zaun und Balkonen.': 'La maison normale avec jardin, clôture et balcons.',
+  'Rotes Satteldach mit Schornstein, Fensterläden, Holzzaun.': 'Toit rouge à deux pans avec cheminée, volets, clôture en bois.', 'Glasfassade, Pool im Garten, Terrasse, Marmor und Luxus-Möbel.': 'Façade en verre, piscine, terrasse, marbre et meubles de luxe.',
+  'Ab 1 Billion Koins (oder Admin).': 'À partir de 1 billion de Koins (ou admin).', 'Die Glas-Villa gibt es ab 1 Billion Koins.': 'La villa en verre est disponible à partir de 1 billion de Koins.',
+  'Deine Glas-Villa mit Pool steht!': 'Ta villa en verre avec piscine est prête !', 'Dein Landhaus steht.': 'Ta maison de campagne est prête.', 'Wieder ein Stadthaus.': 'De nouveau une maison de ville.',
+  '✨ Luxus einrichten (dieses Stockwerk)': '✨ Meubler en luxe (cet étage)', Erdgeschoss: 'Rez-de-chaussée', 'Möbel hier': 'meubles ici', gesamt: 'au total',
+  'Kingsize-Bett': 'Lit king size', Ecksofa: 'Canapé d’angle', Kleiderschrank: 'Armoire', Flügel: 'Piano à queue', Bar: 'Bar', Whirlpool: 'Jacuzzi', Kamin: 'Cheminée', Billardtisch: 'Table de billard', Weinschrank: 'Cave à vin', Marmorstatue: 'Statue en marbre', Aquarium: 'Aquarium', Kochinsel: 'Îlot de cuisine', Badewanne: 'Baignoire', Schreibtisch: 'Bureau', Kronleuchter: 'Lustre',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

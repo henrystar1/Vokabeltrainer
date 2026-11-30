@@ -152,7 +152,7 @@ export function interiorPush(b: Bld, x: number, z: number, y: number): { nx: num
   for (const r of lay.inner) test(r)
   for (const s of lay.solids) if (!s.deco && y < (s.y0 ?? 0) + s.h - 0.25 && y >= (s.y0 ?? 0) - 0.5) test(s)
   const ex = extraSolids.get(b)
-  if (ex) for (const s of ex) if (y < s.h - 0.25 && y >= -0.5) test(s)
+  if (ex) for (const s of ex) if (y < (s.y0 ?? 0) + s.h - 0.25 && y >= (s.y0 ?? 0) - 0.5) test(s)
   return best
 }
 

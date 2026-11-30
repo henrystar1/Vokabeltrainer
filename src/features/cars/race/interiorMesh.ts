@@ -2,7 +2,7 @@ import type * as T from 'three'
 import type { Bld } from './city'
 import { layoutOf, type Rect } from './interior'
 import { poiOf } from './poi'
-import { houseId, wallColors } from './house'
+import { houseId, houseStyles, wallColors } from './house'
 import { WIN, windowSlots, windowsWanted, type WinSlot } from './windows'
 
 type THREE = typeof T
@@ -17,14 +17,29 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
   let vaultOpen = false
   const dim = night ? 0.6 : 1
   const mat = (c: number, o = 1, side: T.Side = THREE.DoubleSide) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(dim), emissive: new THREE.Color(c).multiplyScalar(0.35 * dim), roughness: 0.9, side, transparent: o < 1, opacity: o })
-  const mats = { floor: mat(0xb08968), roof: mat(0xe5e7eb), part: mat(0xf1efe8, 0.5), step: mat(0xcbd5e1) }
+  const mats = { marble: mat(0xe9e4da), floor: mat(0xb08968), roof: mat(0xe5e7eb), part: mat(0xf1efe8, 0.5), step: mat(0xcbd5e1) }
 
+  /** Dauerhaft ausgeblendete Außenhüllen (Villa: eigene Glasfassade): Original der Eckpunkte */
+  const hiddenOrig = new Map<Bld, Float32Array>()
   const restore = () => {
     if (!saved) return
     const [a] = ext.ranges.get(saved.b)!
     const p = ext.geo.getAttribute('position') as T.BufferAttribute
-    ;(p.array as Float32Array).set(saved.arr, a * 3); p.needsUpdate = true
+    if (!hiddenOrig.has(saved.b)) { ;(p.array as Float32Array).set(saved.arr, a * 3); p.needsUpdate = true }
     saved = null
+  }
+  const setHidden = (b: Bld, on: boolean) => {
+    const r = ext.ranges.get(b); if (!r) return
+    const p = ext.geo.getAttribute('position') as T.BufferAttribute, arr = p.array as Float32Array
+    if (on) {
+      if (hiddenOrig.has(b)) return
+      hiddenOrig.set(b, saved && saved.b === b ? saved.arr : arr.slice(r[0] * 3, r[1] * 3))
+      arr.fill(0, r[0] * 3, r[1] * 3); p.needsUpdate = true
+    } else {
+      const o = hiddenOrig.get(b); if (!o) return
+      hiddenOrig.delete(b)
+      if (!(saved && saved.b === b)) { arr.set(o, r[0] * 3); p.needsUpdate = true }
+    }
   }
   const clear = () => {
     if (group) { scene.remove(group); group.traverse((o) => { const m = o as T.Mesh; if (m.geometry) m.geometry.dispose() }); group = null }
@@ -58,7 +73,8 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
   }
   const build = (b: Bld, wallMat0: T.Material) => {
     const L = layoutOf(b)
-    const wc = wallColors.get(houseId(b))
+    const villa = houseStyles.get(houseId(b)) === 'villa'
+    const wc = villa ? undefined : wallColors.get(houseId(b))
     const wallMat: T.Material = wc ? new THREE.MeshStandardMaterial({ color: new THREE.Color(wc).multiplyScalar(dim), roughness: 0.9, side: THREE.DoubleSide }) : wallMat0
     const g = new THREE.Group()
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2
@@ -66,8 +82,9 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
     for (let k = 0; k <= L.floors; k++) {
       // Platte k, über dem Lauf k−1 mit Loch (oberer Teil)
       const f = k >= 1 ? L.flights[k - 1] : undefined
-      const ya = k * FH - 0.2, yb = k * FH
-      const m = k === L.floors ? mats.roof : mats.floor
+      // Erdgeschoss: Boden knapp über dem Gehweg (Oberkante 0,25), sonst bliebe er unsichtbar
+      const ya = k === 0 ? 0 : k * FH - 0.2, yb = k === 0 ? 0.28 : k * FH
+      const m = k === L.floors ? mats.roof : villa ? mats.marble : mats.floor
       if (!f) { box(g, { x0, x1, z0, z1 }, ya, yb, m); continue }
       const axisX = f.lane.x1 - f.lane.x0 > f.lane.z1 - f.lane.z0
       const a = f.lo + (f.dir === 1 ? 0.38 : 0) * (f.hi - f.lo), c = f.lo + (f.dir === 1 ? 1 : 0.62) * (f.hi - f.lo)
@@ -146,11 +163,11 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
     if (r) {
       const p = ext.geo.getAttribute('position') as T.BufferAttribute
       const arr = p.array as Float32Array
-      saved = { b, arr: arr.slice(r[0] * 3, r[1] * 3) }
+      saved = { b, arr: hiddenOrig.get(b) ?? arr.slice(r[0] * 3, r[1] * 3) }
       arr.fill(0, r[0] * 3, r[1] * 3); p.needsUpdate = true
     }
     group = build(b, wallMat); scene.add(group)
   }
-  const refresh = () => { const b = cur; if (!b || !lastWall) return; cur = null; show(b, lastWall) }
-  return { show, setVault, refresh }
+  const refresh = (wf?: (b: Bld) => T.Material) => { const b = cur; if (!b || !lastWall) return; cur = null; show(b, wf ? wf(b) : lastWall) }
+  return { show, setVault, refresh, setHidden }
 }

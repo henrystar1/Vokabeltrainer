@@ -77,7 +77,7 @@ import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHal
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
 import { raceKskGet, raceHouseBuy, raceHouseList, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
-import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, houseById, houseEligible, houseId, parseHouses, wallCams, type Furn, type HouseData, type StoredCar, type WallCam } from './house'
+import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, houseById, houseEligible, houseId, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
 import { nightness } from './daynight'
 import { FurnitureEditor, GaragePanel, MissionPanel, PlaneMapPanel } from './HousePanels'
@@ -210,7 +210,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [kskUi, setKskUi] = useState(false)
   const [bunkerUi, setBunkerUi] = useState<'tune' | 'drone' | 'mission' | 'plane' | null>(null)
   const [acts, setActs] = useState<Array<{ k: string; label: string }>>([])
-  const [furnUi, setFurnUi] = useState<{ b: Bld; furn: Furn[]; wall: string | null } | null>(null)
+  const [furnUi, setFurnUi] = useState<{ b: Bld; furn: Furn[]; wall: string | null; style: HouseStyle; villaOk: boolean } | null>(null)
   const [garageUi, setGarageUi] = useState<StoredCar[] | null>(null)
   const [missionTxt, setMissionTxt] = useState('')
   const [camUi, setCamUi] = useState<{ n: number; i: number; who: string } | null>(null)
@@ -1355,7 +1355,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const swimTick = (dt: number, nowT: number) => {
         const w = foot
         if (!w) return
-        if (isCity && w.sw && !ironOn) {
+        if (isCity && w.sw && !ironOn && inLake(w.x, w.z)) {
           swimT += dt
           const left = SWIM_SECONDS - swimT
           if (left < 12 && swimWarn < 1) { swimWarn = 1; say('Du wirst müde – schwimm zum Ufer oder zu einem Steg!') }
@@ -2315,7 +2315,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let hatchP = 0, hatchWant = 0, liftP = 0, liftDir = 0, hatchOpenT = 0, bunkerT = 0, carryQuad = false
       const isKsk = () => adminRef.current || kskGrantRef.current
       // ═══ Häuser, Garage, Wandkameras, KSK-Aufträge, Flugzeug (Update 155) ═══
-      const houseWorld = makeHouseWorld(THREE, scene)
+      const houseWorld = makeHouseWorld(THREE, scene, { hide: (b, on) => rs.hideBuilding(b, on), decor: (b, on) => rs.decorHide(b, on), refresh: () => rs.refreshInterior() })
       cleanups.push(() => houseWorld.dispose())
       let houses: HouseData[] = []
       // — Bot-Häuser (alle Clients zeichnen sie; Daten kommen per 'bh' vom Admin-Client) —
@@ -2330,13 +2330,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         return out
       }
-      const refreshHouseWorld = () => houseWorld.setHouses([...houses, ...botHs.filter((bh) => !houses.some((h) => h.bld === bh.bld)).map((bh) => ({ bld: bh.bld, furn: bh.furn, garage: [], wall: bh.wall }))])
+      const refreshHouseWorld = () => houseWorld.setHouses([...houses, ...botHs.filter((bh) => !houses.some((h) => h.bld === bh.bld)).map((bh) => ({ bld: bh.bld, furn: bh.furn, garage: [], wall: bh.wall, style: 'standard' as const }))])
       const setBotHouses = (l: BotHouse[]) => { botHs = l; refreshHouseWorld() }
       const houseOf = (id: number) => houses.find((h) => h.bld === id)
       const setHouse = (h: HouseData) => { houses = houses.some((o) => o.bld === h.bld) ? houses.map((o) => (o.bld === h.bld ? h : o)) : [...houses, h] }
-      const saveHouse = (h: HouseData) => { void raceHouseSave(h.bld, h.furn, h.garage, h.wall).catch((e) => say(errorMessage(e))) }
+      const saveHouse = (h: HouseData) => { void raceHouseSave(h.bld, h.furn, h.garage, h.wall, h.style).catch((e) => say(errorMessage(e))) }
       const syncWalls = () => { wallColors.clear(); for (const h of houses) if (h.wall) wallColors.set(h.bld, h.wall) }
-      let furnOpen: { b: Bld; furn: Furn[]; wall: string | null } | null = null
+      let furnOpen: { b: Bld; furn: Furn[]; wall: string | null; style: HouseStyle; villaOk: boolean } | null = null
       if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld() }).catch(() => undefined)
       let homeCache: Bld[] | null = null
       const homes = () => (homeCache ??= city().buildings.filter(houseEligible))
@@ -2642,8 +2642,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const [kind, ids] = String(a).split(':'), id = Number(ids), b = houseById(id)
           if (kind === 'qauto') { quadAutoOn = !quadAutoOn; say(quadAutoOn ? 'Quad: Auto-Schuss an.' : 'Quad: Auto-Schuss aus – schieße selbst mit der Schuss-Taste.'); return }
           if (!b) return
-          if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); setHouse({ bld: id, furn: [], garage: [], wall: null }); refreshHouseWorld(); say('Das Haus gehört jetzt dir! Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
-          else if (kind === 'furn') { const h = houseOf(id); if (h) { furnOpen = { b, furn: h.furn, wall: h.wall }; setFurnUi(furnOpen) } }
+          if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); setHouse({ bld: id, furn: [], garage: [], wall: null, style: 'standard' }); refreshHouseWorld(); say('Das Haus gehört jetzt dir! Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
+          else if (kind === 'furn') { const h = houseOf(id); if (h) { furnOpen = { b, furn: h.furn, wall: h.wall, style: h.style, villaOk: villaAllowed(walletRef.current?.total ?? 0n, adminRef.current) }; setFurnUi(furnOpen) } }
           else if (kind === 'gin') enterGarage(id)
         } else if (cmd === 'furnChange') {
           const fu = furnOpen; if (!fu) return
@@ -2653,6 +2653,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const fu = furnOpen; if (!fu) return
           const id = houseId(fu.b), h = houseOf(id); if (!h) return
           const c = a as string | null; setHouse({ ...h, wall: c }); syncWalls(); houseWorld.setWall(id, c); rs.refreshInterior(); furnOpen = { ...fu, wall: c }; setFurnUi(furnOpen)
+        } else if (cmd === 'styleChange') {
+          const fu = furnOpen; if (!fu) return
+          const id = houseId(fu.b), h = houseOf(id); if (!h) return
+          const st = a as HouseStyle
+          if (st === 'villa' && !villaAllowed(walletRef.current?.total ?? 0n, adminRef.current)) { say('Die Glas-Villa gibt es ab 1 Billion Koins.'); return }
+          setHouse({ ...h, style: st }); houseWorld.setStyle(id, st); furnOpen = { ...fu, style: st }; setFurnUi(furnOpen)
+          say(st === 'villa' ? 'Deine Glas-Villa mit Pool steht!' : st === 'landhaus' ? 'Dein Landhaus steht.' : 'Wieder ein Stadthaus.')
         } else if (cmd === 'furnDone') {
           const fu = furnOpen; if (fu) { const h = houseOf(houseId(fu.b)); if (h) saveHouse(h) }
           furnOpen = null; setFurnUi(null)
@@ -3853,7 +3860,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <p className="mt-2 text-xs text-white/70">Die Bots fahren, überfallen die Bank, klauen Panzer und Hubschrauber, löschen Brände, retten Verletzte und kämpfen manchmal gegen dich. Sie laufen nur, solange du im Spiel bist.</p>
         </div>
       )}
-      {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
+      {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}
       {camUi && (
         <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-red-400/70 bg-black/75 px-2 py-1 text-white">

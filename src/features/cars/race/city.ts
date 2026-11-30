@@ -10,6 +10,8 @@ export const CITY = {
 }
 
 /** Brücken über den Straßen z = bz, von bx0 bis bx1 (Enden liegen auf Kreuzungen, damit Querstraßen frei bleiben). */
+/** Tiefe des Vorgartens zwischen Haus und Gehweg (Meter) */
+export const YARD = 7
 export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = [
   { bz: 240, bx0: -360, bx1: 360 },
   { bz: -240, bx0: -600, bx1: 120 },
@@ -18,7 +20,7 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
   { bz: 0, bx0: -240, bx1: 240 },
 ]
 
-export interface Bld { x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { inLake } from './lake'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
@@ -127,6 +129,18 @@ export function city(): CityData {
   // See: Häuser und Parks im Wasser fallen weg. Die Hausliste behält ihre Reihenfolge (Haus-Nummern gespeichert!): die Einträge werden nur winzig und unsichtbar.
   for (const b of buildings) if (inLake(b.x, b.z, -1)) { b.w = 0.1; b.d = 0.1; b.h = 0.1; b.hid = true; b.c = 0 }
   for (let i = parks.length - 1; i >= 0; i--) if (inLake(parks[i].x, parks[i].z, -1)) parks.splice(i, 1)
+  // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
+  for (const b of buildings) {
+    if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue
+    const cx = CITY.pitch * Math.floor(b.x / CITY.pitch) + CITY.pitch / 2, cz = CITY.pitch * Math.floor(b.z / CITY.pitch) + CITY.pitch / 2
+    let x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, yd = 0
+    if (x1 - cx >= 44) { x1 -= YARD; yd |= 1 }
+    if (cx - x0 >= 44) { x0 += YARD; yd |= 2 }
+    if (z1 - cz >= 44) { z1 -= YARD; yd |= 4 }
+    if (cz - z0 >= 44) { z0 += YARD; yd |= 8 }
+    if (!yd) continue
+    b.x = (x0 + x1) / 2; b.z = (z0 + z1) / 2; b.w = x1 - x0; b.d = z1 - z0; b.yd = yd
+  }
   const grid = new Map<string, number[]>()
   buildings.forEach((b, i) => {
     for (let gx = Math.floor((b.x - b.w / 2) / CELL); gx <= Math.floor((b.x + b.w / 2) / CELL); gx++)

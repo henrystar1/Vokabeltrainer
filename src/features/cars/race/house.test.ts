@@ -41,7 +41,8 @@ describe('Wandkameras', () => {
 import { furnRects as _furnRects } from './house'
 describe('furnRects', () => {
   it('Teppich ohne Kollision, Rest mit passenden Maßen', () => {
-    const r = _furnRects({ x: 100, z: 50 }, [{ k: 'rug', x: 0, z: 0, r: 0 }, { k: 'bed', x: 2, z: 1, r: 1 }])
+    const hb = city().buildings.find((q) => houseEligible(q))!
+    const r = _furnRects(hb, [{ k: 'rug', x: 0, z: 0, r: 0 }, { k: 'bed', x: 2, z: 1, r: 1 }])
     expect(r).toHaveLength(1)
     expect(r[0].x1 - r[0].x0).toBeCloseTo(1.5); expect(r[0].z1 - r[0].z0).toBeCloseTo(2)
   })

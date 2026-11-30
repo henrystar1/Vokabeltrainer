@@ -51,6 +51,11 @@ export function makeFurnKit(THREE: THREE): FurnKit {
   const woodM = (c: number) => std(`w${c}`, () => new THREE.MeshStandardMaterial({ map: wood(c), roughness: 0.65 }))
   const fabM = (c: number) => std(`f${c}`, () => new THREE.MeshStandardMaterial({ map: fabric(c), roughness: 0.95 }))
   const metM = (c: number) => std(`m${c}`, () => new THREE.MeshStandardMaterial({ map: metal(c), roughness: 0.35, metalness: 0.5 }))
+  const marble = canvas(128, 128, (g) => {
+    g.fillStyle = '#ece8e1'; g.fillRect(0, 0, 128, 128)
+    for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(90,90,100,${0.1 + R() * 0.2})`; g.lineWidth = 0.6 + R() * 1.4; g.beginPath(); let x = R() * 128, y = 0; g.moveTo(x, y); while (y < 128) { x += (R() - 0.5) * 26; y += 10 + R() * 12; g.lineTo(x, y) } g.stroke() }
+  })
+  const marbleM = () => std('marble', () => new THREE.MeshStandardMaterial({ map: marble, roughness: 0.2, metalness: 0.05 }))
   const rugM = () => std('rug', () => new THREE.MeshStandardMaterial({ map: rug, roughness: 1 }))
   const screenM = () => std('scr', () => new THREE.MeshBasicMaterial({ map: screen }))
   const lampM = () => std('lamp', () => new THREE.MeshStandardMaterial({ color: 0xfff1b8, emissive: 0xffd36b, emissiveIntensity: 0.9, roughness: 0.8 }))
@@ -137,6 +142,120 @@ export function makeFurnKit(THREE: THREE): FurnKit {
         cylinder(g, metM(0x4b5563), 0.17, 0.04, 0, 0, 0)
         cylinder(g, metM(0x9ca3af), 0.025, h - 0.35, 0, 0.04, 0)
         const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.32, 16, 1, true), lampM()); sh.position.y = h - 0.18; (sh.material as T.MeshStandardMaterial).side = THREE.DoubleSide; g.add(sh)
+        break
+      }
+
+      // ---- Luxus-Möbel (Villa) ----
+      case 'kingbed': {
+        const fr = woodM(0x2b1a10), lea = m(0x3b2a22, 0.5)
+        box(g, fr, w, 0.3, d, 0, 0, 0)
+        box(g, fabM(0xf5f5f4), w - 0.1, 0.26, d - 0.1, 0, 0.3, 0.02)
+        box(g, fabM(0x7c2d3a), w - 0.1, 0.07, d * 0.5, 0, 0.56, hd * 0.25)
+        box(g, lea, w + 0.1, 1.1, 0.16, 0, 0, -hd + 0.08)
+        for (const sx of [-1, 1]) { box(g, fabM(0xffffff), w * 0.4, 0.14, 0.42, sx * w * 0.24, 0.56, -hd + 0.45); box(g, fabM(0xe7e5e4), w * 0.3, 0.12, 0.3, sx * w * 0.24, 0.62, -hd + 0.62) }
+        for (const sx of [-1, 1]) { box(g, woodM(0x2b1a10), 0.45, 0.45, 0.4, sx * (hw + 0.3), 0, -hd + 0.3); box(g, lampM(), 0.16, 0.3, 0.16, sx * (hw + 0.3), 0.45, -hd + 0.3) }
+        break
+      }
+      case 'lsofa': {
+        const f = fabM(0xd6d3d1), dk = fabM(0xa8a29e)
+        box(g, m(0x1c1917, 0.6), w, 0.12, d, 0, 0, 0)
+        box(g, f, w, 0.34, 0.95, 0, 0.12, -hd + 0.475); box(g, f, 0.95, 0.34, d, hw - 0.475, 0.12, 0)
+        box(g, dk, w, 0.5, 0.25, 0, 0.12, -hd + 0.125); box(g, dk, 0.25, 0.5, d, hw - 0.125, 0.12, 0)
+        for (let i = 0; i < 3; i++) box(g, fabM(0xe7e5e4), (w - 1.1) / 3 - 0.04, 0.14, 0.7, -hw + 0.1 + (w - 1.1) / 6 + i * (w - 1.1) / 3, 0.46, -hd + 0.55)
+        box(g, m(0xf5f5f4, 0.3), 1.1, 0.35, 0.8, -0.2, 0, 0.3); box(g, m(0x111827, 0.2, 0.3), 1.14, 0.03, 0.84, -0.2, 0.35, 0.3)
+        break
+      }
+      case 'wardrobe': {
+        const body = m(0xf5f5f4, 0.25)
+        box(g, body, w, h, d, 0, 0, 0)
+        for (const sx of [-1, 1]) { box(g, m(0xe7e5e4, 0.2), w / 2 - 0.04, h - 0.1, 0.03, sx * (w / 4), 0.05, hd + 0.01); box(g, metM(0xd4af37), 0.03, 0.5, 0.04, sx * 0.08, 1.0, hd + 0.04) }
+        break
+      }
+      case 'piano': {
+        const bk = m(0x0b0b0e, 0.15, 0.2)
+        box(g, bk, w, 0.12, d, 0, 0.7, 0); box(g, bk, w, 0.08, d * 0.55, 0, 0.82, d * 0.2)
+        box(g, m(0xfafafa, 0.4), w * 0.9, 0.05, 0.22, 0, 0.74, hd + 0.08)
+        for (let i = 0; i < 16; i++) box(g, bk, 0.025, 0.05, 0.12, -w * 0.42 + i * (w * 0.84 / 15), 0.79, hd + 0.04)
+        for (const [x, z] of [[-hw + 0.12, -hd + 0.15], [hw - 0.12, -hd + 0.15], [0, hd - 0.15]]) box(g, bk, 0.1, 0.7, 0.1, x, 0, z)
+        box(g, bk, w * 0.9, 0.4, 0.04, 0, 0.82, -hd + 0.1)
+        box(g, bk, 0.7, 0.07, 0.35, 0, 0.45, hd + 0.5); for (const sx of [-1, 1]) box(g, bk, 0.04, 0.45, 0.04, sx * 0.3, 0, hd + 0.5)
+        break
+      }
+      case 'bar': {
+        const mar = marbleM()
+        box(g, woodM(0x2b1a10), w, 1.0, d - 0.1, 0, 0, -0.05); box(g, mar, w + 0.1, 0.06, d + 0.2, 0, 1.0, 0.05)
+        for (const sx of [-0.7, 0, 0.7]) { cylinder(g, metM(0xd4af37), 0.2, 0.04, sx, 0, hd + 0.55); cylinder(g, metM(0x9ca3af), 0.03, 0.62, sx, 0.04, hd + 0.55); cylinder(g, m(0x7f1d1d, 0.6), 0.2, 0.08, sx, 0.66, hd + 0.55) }
+        for (let i = 0; i < 6; i++) cylinder(g, m([0x166534, 0x7c2d12, 0xe5e7eb][i % 3], 0.2), 0.04, 0.26, -w * 0.4 + i * (w * 0.16), 1.06, 0.05)
+        break
+      }
+      case 'jacuzzi': {
+        cylinder(g, m(0xf8fafc, 0.3), Math.min(hw, hd), h, 0, 0, 0)
+        const wt = new THREE.Mesh(cyl, std('water', () => new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.8 }))); wt.scale.set(Math.min(hw, hd) * 0.88, 0.02, Math.min(hw, hd) * 0.88); wt.position.y = h + 0.005; g.add(wt)
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; box(g, m(0x94a3b8, 0.4, 0.5), 0.12, 0.05, 0.12, Math.cos(a) * hw * 0.75, h * 0.7, Math.sin(a) * hd * 0.75) }
+        break
+      }
+      case 'fireplace': {
+        const st = m(0x78716c, 0.95)
+        box(g, st, w, h, d, 0, 0, 0); box(g, m(0x0b0b0e, 0.9), w * 0.5, h * 0.45, 0.1, 0, 0.12, hd - 0.04)
+        box(g, new THREE.MeshBasicMaterial({ color: 0xff7a1a }), w * 0.38, 0.22, 0.04, 0, 0.18, hd + 0.02); box(g, new THREE.MeshBasicMaterial({ color: 0xffd23f }), w * 0.2, 0.12, 0.05, 0, 0.2, hd + 0.03)
+        box(g, woodM(0x3b2412), w + 0.2, 0.08, d + 0.1, 0, h, 0)
+        break
+      }
+      case 'pooltable': {
+        const wd = woodM(0x3b2412)
+        box(g, wd, w, 0.12, d, 0, 0.7, 0)
+        box(g, std('felt', () => new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 1 })), w - 0.3, 0.02, d - 0.3, 0, 0.82, 0)
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, wd, 0.14, 0.7, 0.14, sx * (hw - 0.15), 0, sz * (hd - 0.15))
+        for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(sph, m([0xdc2626, 0xfacc15, 0x2563eb, 0xf8fafc, 0x111827, 0xea580c][i], 0.3)); b.scale.set(0.03, 0.03, 0.03); b.position.set(0.5 + (i % 3) * 0.065, 0.86, (i - 2.5) * 0.05); g.add(b) }
+        break
+      }
+      case 'wine': {
+        box(g, woodM(0x2b1a10), w, h, d, 0, 0, 0)
+        box(g, std('glassC', () => new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.35, roughness: 0.05 })), w - 0.08, h - 0.1, 0.03, 0, 0.05, hd + 0.005)
+        for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++) cylinder(g, m([0x14532d, 0x7f1d1d][(r + c) % 2], 0.3), 0.045, 0.24, -w * 0.33 + c * (w * 0.22), 0.15 + r * 0.31, 0.02)
+        break
+      }
+      case 'statue': {
+        const mar = marbleM()
+        box(g, mar, w * 0.8, 0.7, d * 0.8, 0, 0, 0)
+        const body = new THREE.Mesh(sph, mar); body.scale.set(0.22, 0.5, 0.18); body.position.y = 1.2; g.add(body)
+        const head = new THREE.Mesh(sph, mar); head.scale.set(0.12, 0.14, 0.12); head.position.y = 1.78; g.add(head)
+        box(g, mar, 0.08, 0.6, 0.08, 0.28, 1.05, 0); box(g, mar, 0.08, 0.5, 0.08, -0.26, 1.0, 0)
+        break
+      }
+      case 'aquarium': {
+        box(g, woodM(0x2b1a10), w, 0.55, d, 0, 0, 0)
+        box(g, std('aqua', () => new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5, roughness: 0.05 })), w - 0.06, h - 0.62, d - 0.06, 0, 0.58, 0)
+        box(g, m(0x0b0b0e, 0.5), w, 0.04, d, 0, h - 0.04, 0)
+        for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(sph, m([0xf97316, 0xfacc15, 0xe11d48][i % 3], 0.5)); f.scale.set(0.07, 0.04, 0.03); f.position.set(-w * 0.35 + i * (w * 0.14), 0.8 + (i % 3) * 0.12, (i % 2 ? 0.05 : -0.05)); g.add(f) }
+        box(g, m(0xd6c8a4, 1), w - 0.1, 0.06, d - 0.1, 0, 0.55, 0)
+        break
+      }
+      case 'kitchen': {
+        box(g, woodM(0x1f2937), w, 0.9, d, 0, 0, 0); box(g, marbleM(), w + 0.1, 0.06, d + 0.1, 0, 0.9, 0)
+        for (const sx of [-0.4, 0.4]) cylinder(g, m(0x111827, 0.4), 0.14, 0.02, sx, 0.96, -0.15)
+        box(g, metM(0xd1d5db), 0.5, 0.03, 0.4, 0.8, 0.96, 0.2)
+        for (const sx of [-0.7, 0, 0.7]) { cylinder(g, metM(0x9ca3af), 0.03, 0.62, sx, 0, hd + 0.5); cylinder(g, m(0x1f2937, 0.5), 0.18, 0.06, sx, 0.62, hd + 0.5) }
+        break
+      }
+      case 'bath': {
+        box(g, m(0xf8fafc, 0.2), w, h, d, 0, 0, 0)
+        box(g, std('bathw', () => new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.1, transparent: true, opacity: 0.85 })), w - 0.2, 0.02, d - 0.2, 0, h - 0.01, 0)
+        box(g, metM(0xd4af37), 0.05, 0.3, 0.05, 0, h, -hd + 0.06)
+        break
+      }
+      case 'desk': {
+        const t = woodM(0x2b1a10)
+        box(g, t, w, 0.06, d, 0, 0.72, 0); for (const sx of [-1, 1]) box(g, t, 0.06, 0.72, d, sx * (hw - 0.03), 0, 0)
+        box(g, m(0x0b0f17, 0.3), 0.7, 0.4, 0.03, 0, 0.98, -0.15); box(g, metM(0x6b7280), 0.12, 0.2, 0.1, 0, 0.78, -0.15)
+        box(g, m(0x111827, 0.6), 0.45, 0.02, 0.15, 0, 0.78, 0.15)
+        break
+      }
+      case 'chandelier': {
+        const y = 2.4
+        cylinder(g, metM(0xd4af37), 0.03, 0.55, 0, y + 0.35, 0)
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, rr = 0.25 + r * 0.3; box(g, metM(0xd4af37), 0.04, 0.04, 0.04, Math.cos(a) * rr, y + 0.1 - r * 0.15, Math.sin(a) * rr); const b = new THREE.Mesh(sph, lampM()); b.scale.set(0.05, 0.07, 0.05); b.position.set(Math.cos(a) * rr, y + 0.18 - r * 0.15, Math.sin(a) * rr); g.add(b) }
+        const cr = new THREE.Mesh(cyl, metM(0xd4af37)); cr.scale.set(0.6, 0.02, 0.6); cr.position.y = y + 0.05; g.add(cr)
         break
       }
       default: box(g, m(0x9ca3af), w, h, d, 0, 0, 0)
