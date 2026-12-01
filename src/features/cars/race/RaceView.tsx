@@ -63,6 +63,8 @@ import { buildingAt, layoutOf, walkNav } from './interior'
 import { raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
 import WeaponShop from './WeaponShop'
 import BikeShop from './BikeShop'
+import Movable from './HudMove'
+import { loadLayout, saveLayout, type HudLayout } from './hudLayout'
 import PianoPanel from './PianoPanel'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
@@ -224,6 +226,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const ironTpRef = useRef<() => void>(() => undefined)
   const lockRef = useRef<() => void>(() => undefined)
   const [pianoUi, setPianoUi] = useState(false)
+  const [hudEdit, setHudEdit] = useState(false)
+  const [hudPos, setHudPos] = useState<HudLayout>(() => loadLayout((() => { try { return localStorage } catch { return null } })()))
+  const moveHud = (id: string, x: number, y: number) => setHudPos((o) => { const n = { ...o, [id]: { x, y } }; saveLayout((() => { try { return localStorage } catch { return null } })(), n); return n })
+  const resetHud = () => { setHudPos({}); saveLayout((() => { try { return localStorage } catch { return null } })(), {}) }
   const [seatUi, setSeatUi] = useState<'sleep' | 'bath' | null>(null)
   const [lockUi, setLockUi] = useState<string | null>(null)
   const [lockShow, setLockShow] = useState(false)
@@ -1770,7 +1776,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const h: { furn: Furn[] } | undefined = houses.find((q) => q.bld === id) ?? otherHs.find((q) => q.bld === id) ?? botHs.find((q) => q.bld === id)
         if (!h) return null
         const fh = layoutOf(ib).fh, fl = Math.max(0, Math.floor((f.y + 0.3) / fh))
-        let best: FSpot | null = null, bd = 2.4
+        let best: FSpot | null = null, bd = 3.2
         for (const it of h.furn) {
           if ((it.f ?? 0) !== fl) continue
           const kind = it.k === 'bed' || it.k === 'kingbed' ? 'sleep' : it.k === 'piano' ? 'piano' : it.k === 'jacuzzi' || it.k === 'bath' ? 'bath' : null
@@ -3994,7 +4000,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <button type="button" disabled={reviveUi.busy} onClick={() => reviveRef.current()} className="min-h-[48px] rounded-xl border border-white/40 bg-emerald-400 px-4 text-sm font-bold text-slate-950 disabled:opacity-60">{isAdmin || pro ? 'Sofort wiederbeleben (gratis)' : 'Sofort wiederbeleben (10 Coins)'}</button>
         </div>
       )}
-      <div className="pointer-events-none absolute bottom-44 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2"><div className="pointer-events-auto flex flex-col items-center gap-2">
+      <Movable id="poi" label="Aktion (G)" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute bottom-44 right-3 z-20 flex flex-col items-end gap-2"><div className="pointer-events-auto flex flex-col items-end gap-2">
       {poiUi && footUi.on && !shopUi && (
         <button type="button" onClick={() => poiKey.current()} disabled={poiUi.kind === 'vault' && (bankWait > 0 || !!chaseUi.over)} className="min-h-[56px] rounded-xl border border-white/40 px-5 text-base font-bold text-slate-950 disabled:opacity-60" style={{ background: poiUi.kind === 'vault' ? POI_COLOR.bank : poiUi.kind === 'counter' ? POI_COLOR.shop : poiUi.kind === 'armory' || poiUi.kind === 'steal' ? POI_COLOR.police : poiUi.kind === 'dress' ? '#a5b4fc' : poiUi.kind === 'weapons' ? POI_COLOR.weapons : poiUi.kind === 'vest' || poiUi.kind === 'rifle' || poiUi.kind === 'sniper' || poiUi.kind === 'climb' || poiUi.kind === 'tank' || poiUi.kind === 'heli' || poiUi.kind === 'armycar' ? POI_COLOR.army : poiUi.kind === 'atm' ? POI_COLOR.bank : POI_COLOR.gym }}>
           {poiUi.kind === 'vault' ? (bankWait > 0 ? `Bank ruht noch ${Math.ceil(bankWait / 60)} Min` : 'TRESOR ÖFFNEN (G) – danach 6 Min Polizeijagd') : poiUi.kind === 'armory' ? 'WAFFENKAMMER AUFBRECHEN (G) – Schlagstock, 6 Min Polizeijagd' : poiUi.kind === 'steal' ? 'SWAT-WAGEN KLAUEN (G) – 6 Min Polizeijagd' : poiUi.kind === 'dress' ? `${poiUi.label} (G) – an/aus` : `${poiUi.label} (G)`}
@@ -4005,8 +4011,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         <button type="button" onClick={() => reviveUi.other && reviveOtherRef.current(reviveUi.other.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-emerald-400 px-4 text-sm font-bold text-slate-950">{reviveUi.other.name} gratis wiederbeleben</button>
       )}
       {sniperUi && <button type="button" onClick={() => { zoomKey.current = true }} className="min-h-[52px] rounded-xl bg-black/70 px-4 text-base font-bold text-white">🔭 Zoom (Z)</button>}
-      </div></div>
-      <div className="pointer-events-none absolute left-3 top-24 z-20"><div className="pointer-events-auto grid grid-cols-2 gap-1.5 rounded-2xl border border-white/20 bg-black/45 p-1.5 backdrop-blur-sm">
+      </div></Movable>
+      <Movable id="tools" label="Werkzeuge" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute left-3 top-24 z-20"><div className="pointer-events-auto grid grid-cols-2 gap-1.5 rounded-2xl border border-white/20 bg-black/45 p-1.5 backdrop-blur-sm">
       {def.mode === 'city' && <button type="button" onClick={() => egoRef.current()} aria-pressed={!!egoUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${egoUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>👁</span><span className="mt-0.5 text-[10px] font-bold leading-none">Ego</span></button>}
       {def.mode === 'city' && <button type="button" onClick={() => setWheelUi((w) => (w ? null : weaponInfoRef.current()))} aria-pressed={!!!!wheelUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${!!wheelUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🔫</span><span className="mt-0.5 text-[10px] font-bold leading-none">Waffen</span></button>}
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
@@ -4015,7 +4021,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {kskUi && def.mode === 'city' && <button type="button" onClick={() => quadCallRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🛞</span><span className="mt-0.5 text-[10px] font-bold leading-none">Quad</span></button>}
       {ironUi && def.mode === 'city' && <button type="button" onClick={() => ironTpRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>⚡</span><span className="mt-0.5 text-[10px] font-bold leading-none">Teleport</span></button>}
       <LangToggle className="!min-h-[54px] !w-[54px]" />
-      </div></div>
+      </div></Movable>
       {wheelUi && (
         <div className="absolute inset-0 z-30 bg-black/40" onClick={() => setWheelUi(null)} role="dialog" aria-label="Waffenrad">
           {wheelUi.list.length === 0 && <p className="absolute left-1/2 top-1/2 w-64 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-slate-900/90 p-3 text-center text-sm font-bold text-white">Im Anzug und in der KSK-Ausrüstung hast du deine Waffe schon.</p>}
@@ -4034,7 +4040,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>
       )}
       {def.mode === 'city' && (
-<button type="button" onClick={() => exitRef.current()} className={`absolute bottom-48 left-4 z-30 min-h-[60px] min-w-[132px] rounded-2xl border-2 border-white/50 px-5 text-lg font-black shadow-lg ${footUi.on ? (footUi.near ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800/85 text-white') : 'bg-slate-800/85 text-white'}`}>{footUi.on ? 'Einsteigen (X)' : 'Aussteigen (X)'}</button>
+<Movable id="exit" label="Einsteigen" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-48 left-4 z-30"><button type="button" onClick={() => exitRef.current()} className={`min-h-[60px] min-w-[132px] rounded-2xl border-2 border-white/50 px-5 text-lg font-black shadow-lg ${footUi.on ? (footUi.near ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800/85 text-white') : 'bg-slate-800/85 text-white'}`}>{footUi.on ? 'Einsteigen (X)' : 'Aussteigen (X)'}</button></Movable>
       )}
       {starsUi > 0 && <div className="pointer-events-none absolute left-1/2 top-28 -translate-x-1/2 rounded-full bg-black/60 px-3 py-0.5 text-lg font-black tracking-widest text-amber-300" role="status" aria-label={`Fahndungsstufe ${starsUi} von ${Math.max(5, starsUi)}`}>{starsUi > 7 ? `★ ${starsUi}` : '★'.repeat(starsUi)}<span className="text-white/30">{'★'.repeat(Math.max(0, 5 - starsUi))}</span></div>}
       {dutyUi && <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full px-3 py-0.5 text-xs font-bold text-white" style={{ background: dutyUi === 'p' ? '#2563eb' : dutyUi === 'f' ? '#ea580c' : '#dc2626' }} role="status">{dutyUi === 'p' ? '👮 Im Dienst: Polizei' : dutyUi === 'f' ? '🚒 Im Dienst: Feuerwehr' : '🚑 Im Dienst: Sanitäter'}</div>}
@@ -4056,6 +4062,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <p className="mt-2 text-xs text-white/70">Die Bots fahren, überfallen die Bank, klauen Panzer und Hubschrauber, löschen Brände, retten Verletzte und kämpfen manchmal gegen dich. Sie laufen nur, solange du im Spiel bist.</p>
         </div>
       )}
+      <div className="absolute right-3 top-1/2 z-[60] flex -translate-y-1/2 flex-col items-end gap-2">
+        <button type="button" onClick={() => setHudEdit((v) => !v)} aria-pressed={hudEdit} aria-label="Bedienelemente verschieben" className={`flex h-[54px] min-w-[54px] items-center justify-center gap-1 rounded-xl border px-2 text-sm font-black ${hudEdit ? 'border-amber-300 bg-amber-400 text-slate-950' : 'border-white/30 bg-slate-800/80 text-white'}`}><span className="text-xl leading-none" aria-hidden>✥</span>{hudEdit ? 'Fertig' : ''}</button>
+        {hudEdit && <button type="button" onClick={resetHud} className="min-h-[44px] rounded-xl border border-white/30 bg-slate-800/90 px-3 text-xs font-bold text-white">Zurücksetzen</button>}
+        {hudEdit && <p className="pointer-events-none w-40 rounded-lg bg-black/70 p-2 text-right text-[11px] font-bold text-amber-100">Ziehe die Felder an die gewünschte Stelle.</p>}
+      </div>
       {seatUi === 'sleep' && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black/50 pb-28 text-center text-lg font-bold text-white">💤 Du schläfst … (G oder Bewegen = aufstehen)</div>}
       {pianoUi && <PianoPanel onClose={() => setPianoUi(false)} />}
       {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
@@ -4126,20 +4137,22 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </div>
       {cityOpen && online && <ChasePanel ui={chaseUi} peers={peers} open={panel} onClose={() => setPanel(false)} api={{ invite: (a, b, c) => chaseApi.current.invite(a, b, c), start: () => chaseApi.current.start(), cancel: () => chaseApi.current.cancel(), answer: (ok) => chaseApi.current.answer(ok) }} meName={online.name ?? me.name} myId={online.userId} />}
       {/* Bedienung: links Lenken, rechts Gas und Bremse */}
+      <Movable id="steer" label="Lenken" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-3 left-3">
       {footUi.on ? (
-        <div ref={joyBase} aria-label="Steuerknüppel" role="group" className="absolute bottom-4 left-4 h-36 w-36 touch-none select-none rounded-full border border-white/30 bg-black/40 backdrop-blur"
+        <div ref={joyBase} aria-label="Steuerknüppel" role="group" className="relative h-36 w-36 touch-none select-none rounded-full border border-white/30 bg-black/40 backdrop-blur"
           onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); joyMove(e) }}
           onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') joyMove(e) }}
           onPointerUp={joyEnd} onPointerCancel={joyEnd} onLostPointerCapture={joyEnd} onContextMenu={(e) => e.preventDefault()}>
           <div className="pointer-events-none absolute h-14 w-14 rounded-full bg-white/60 shadow" style={{ left: `calc(50% - 28px + ${knob.x * 40}px)`, top: `calc(50% - 28px - ${knob.y * 40}px)` }} />
         </div>
       ) : (
-        <div className="absolute bottom-3 left-3 flex gap-3">
+        <div className="flex gap-3">
           <button type="button" aria-label="Nach links" {...hold('left')} className={`${btn} h-24 w-24 text-4xl`}>◀</button>
           <button type="button" aria-label="Nach rechts" {...hold('right')} className={`${btn} h-24 w-24 text-4xl`}>▶</button>
         </div>
       )}
-      <div className="absolute bottom-3 right-3 flex items-end gap-3">
+      </Movable>
+      <Movable id="pedals" label="Gas / Bremse" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-3 right-3 flex items-end gap-3">
         {footUi.on ? (
           <>
             <button type="button" aria-label="Rennen" {...hold('fly')} className={`${btn} h-20 w-24 text-base !bg-cyan-600/60`}>RENNEN</button>
@@ -4156,7 +4169,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             <button type="button" aria-label="Gas" {...hold('gas')} className={`${btn} h-28 w-28 text-xl !bg-emerald-600/65`}>GAS</button>
           </>
         )}
-      </div>
+      </Movable>
       {done && (
         <div className="absolute inset-0 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Ergebnis">
           <div className="w-full max-w-sm space-y-3 rounded-2xl bg-slate-900/95 p-5 text-center text-white">

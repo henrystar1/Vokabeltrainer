@@ -1133,6 +1133,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - Start im eigenen Haus: `startAtHome()` (nach `raceHouseList`): wer ein Haus hat und noch nicht losgefahren ist, steht zu Fuß in seinem ersten Haus (freier Platz zwischen den Möbeln), das Auto parkt vor der Garage (`mkParked`).
 - Lenkraketen-Zielwahl: `lock`/`lockList`/`rocketTarget` in RaceView (Heli, Iron Man, KSK-Quad mit Raketen); Knopf „Ziel: …“ oder Taste Y wechselt zwischen automatisch und den bis zu 12 nächsten Zielen (Spieler, Bots) in 600 m; ist das Ziel weg, wird automatisch gezielt. Test: `race/roles.test.ts`.
 
+## Update 166 – Bedienelemente verschieben, Aktions-Taste rechts
+- `race/HudMove.tsx` (`Movable`) + `race/hudLayout.ts`: Aktion (G), Werkzeuge, Einsteigen, Lenken, Gas/Bremse sind im Verschiebe-Modus (✥-Knopf rechts Mitte) per Ziehen/Pfeiltasten frei platzierbar, Position in % in localStorage `vt-hud-layout`, „Zurücksetzen". Aktions-Knopf (Bett/Klavier/Whirlpool, G) standardmäßig rechts; Möbel-Reichweite 3,2 m. Kein SQL.
+
 ## Update 165 – Fahrradlädle: zwei Etagen und Teststrecke
 - `poi.ts` (`kind === 'bikes'`): `setSpecial` mit 2 Etagen (fh 5, Treppe 12 wie Feuerwache). EG: Läufer, Theke mit Kasse, Werkstatt (Werkbank, Montageständer, Werkzeugwand), Zubehörwand (Helme/Reifen), Schild, je vier Rennräder und Gravel auf Podesten (Raster nach Hausgröße). OG (y 5): je vier Hardtails und Fullys und die Teststrecke (Rundkurs aus Belag mit Randlinien, Kegel, Wippe, Hindernisbrett, Start/Ziel; nur wenn Platz).
 - `Poi.display` hat jetzt `y` (Etage); RaceView stellt die Räder nur im 160-m-Umkreis auf. Neuer Spot `'testride'` (Probefahrt): `testRide` stellt ein Leihrad (abwechselnd alle vier Bauarten/Farben) vor die Tür (`setVehicle`, wie Ski/Mountainbike leihen). Kein SQL.

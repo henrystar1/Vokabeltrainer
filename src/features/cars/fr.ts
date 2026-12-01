@@ -191,6 +191,8 @@ export const FR: Record<string, string> = {
   'Du badest im Whirlpool – Leben füllt sich auf. G = aufstehen.': 'Tu te baignes dans le jacuzzi – ta vie se remplit. G = se lever.',
   'Guten Morgen! Mehr als die Hälfte hat geschlafen – die Nacht ist vorbei.': 'Bonjour ! Plus de la moitié a dormi – la nuit est finie.',
   '💤 Du schläfst … (G oder Bewegen = aufstehen)': '💤 Tu dors … (G ou bouger = se lever)', '🎹 Flügel – tippe die Tasten (oder A S D F G H J K)': '🎹 Piano – touche les touches (ou A S D F G H J K)', Fertig: 'Terminé',
+  'Aktion (G)': 'Action (G)', Werkzeuge: 'Outils', Lenken: 'Diriger', 'Gas / Bremse': 'Gaz / Frein', 'Ziehe die Felder an die gewünschte Stelle.': 'Fais glisser les champs à l’endroit voulu.', 'Bedienelemente verschieben': 'Déplacer les commandes',
+  Zurücksetzen: 'Réinitialiser',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 
