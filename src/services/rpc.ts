@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabaseClient'
-import { CACHED_READS, QUEUED_WRITES, cacheGet, cachePut, isNetworkError, queueFlush, queuePush, type KV } from '../lib/offlineCache'
+import { BOOK_READS, CACHED_READS, isPinned, QUEUED_WRITES, cacheGet, cachePut, isNetworkError, queueFlush, queuePush, type KV } from '../lib/offlineCache'
 
 const store = (): KV | null => { try { return typeof localStorage === 'undefined' ? null : localStorage } catch { return null } }
 
@@ -32,15 +32,16 @@ function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
  * Ruft eine Datenbankfunktion auf und wirft bei Fehlern das Fehlerobjekt (mit message/hint).
  * Offline: Lese-Aufrufe kommen aus dem Zwischenspeicher, `submit_session` wird vorgemerkt und beim nächsten Mal mit Verbindung nachgesendet.
  */
+export const offlineStore = store
 export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const kv = store()
   try {
     const data = await call<T>(fn, args)
-    if (kv && CACHED_READS.has(fn)) cachePut(kv, fn, args, data)
+    if (kv && (CACHED_READS.has(fn) || (BOOK_READS.has(fn) && isPinned(kv, String(args?.p_book_id))))) cachePut(kv, fn, args, data)
     return data
   } catch (e) {
     if (kv && isNetworkError(e)) {
-      if (CACHED_READS.has(fn)) { const c = cacheGet<T>(kv, fn, args); if (c.found) return c.data as T }
+      if (CACHED_READS.has(fn) || BOOK_READS.has(fn)) { const c = cacheGet<T>(kv, fn, args); if (c.found) return c.data as T }
       if (QUEUED_WRITES.has(fn)) { queuePush(kv, fn, args ?? {}); return `offline-${Date.now()}` as unknown as T }
     }
     throw e

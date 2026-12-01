@@ -5,7 +5,7 @@ import { BICYCLE_COLORS, BICYCLE_KINDS, BICYCLE_OFFERS, isBicycle } from './bicy
 import { CAR_KINDS } from './CarArt'
 import { isBike, kindDims, kindStats } from './stats'
 import { buildBicycle } from './race/bicycleMesh'
-import { buildingAt } from './race/interior'
+import { buildingAt, layoutOf } from './race/interior'
 import { pois } from './race/poi'
 
 describe('Fahrräder', () => {
@@ -43,5 +43,11 @@ describe('Fahrräder', () => {
     expect(new Set(d.map((x) => x.kind)).size).toBe(4)
     expect(new Set(d.map((x) => x.color)).size).toBeGreaterThanOrEqual(4)
     for (const x of d) expect(buildingAt(x.x, x.z)).toBe(p[0].b)
+    // zwei Etagen: Rennrad/Gravel unten, Mountainbikes oben; Teststrecke und Probefahrt
+    expect(layoutOf(p[0].b).floors).toBe(2)
+    expect(d.filter((x) => x.y < 1).map((x) => x.kind).sort().join()).toBe('gravel,gravel,gravel,gravel,rennrad,rennrad,rennrad,rennrad')
+    expect(d.filter((x) => x.y > 4).map((x) => x.kind).sort().join()).toBe('fully,fully,fully,fully,hardtail,hardtail,hardtail,hardtail')
+    expect(p[0].spots.some((s) => s.kind === 'testride')).toBe(true)
+    expect(p[0].solids.filter((q) => (q.y0 ?? 0) >= 5 && q.color === 0x1f2937).length).toBeGreaterThanOrEqual(4)
   })
 })

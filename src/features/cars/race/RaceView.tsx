@@ -57,12 +57,13 @@ interface Props {
   onExit?: () => void
 }
 
-interface Remote { gr?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
+interface Remote { zz?: number; gr?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
 
 import { buildingAt, layoutOf, walkNav } from './interior'
 import { raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
 import WeaponShop from './WeaponShop'
 import BikeShop from './BikeShop'
+import PianoPanel from './PianoPanel'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
 import { streetRoute } from './route'
@@ -78,9 +79,9 @@ import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHal
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
 import { raceKskGet, raceMyRoles, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
-import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
+import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, furnDef, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
-import { nightness } from './daynight'
+import { dawnDelta, nightness } from './daynight'
 import { FurnitureEditor, GaragePanel, MissionPanel, PlaneMapPanel } from './HousePanels'
 import type { Bld } from './city'
 import { armUp } from './gunMesh'
@@ -222,6 +223,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const applyLoadout = useCallback((l: KskLoadout) => { loadoutRef.current = l; setLoadout(l); bunkerQuadRef.current(l) }, [])
   const ironTpRef = useRef<() => void>(() => undefined)
   const lockRef = useRef<() => void>(() => undefined)
+  const [pianoUi, setPianoUi] = useState(false)
+  const [seatUi, setSeatUi] = useState<'sleep' | 'bath' | null>(null)
   const [lockUi, setLockUi] = useState<string | null>(null)
   const [lockShow, setLockShow] = useState(false)
   const gearRef = useRef<GearSet>(NO_GEAR)
@@ -484,6 +487,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       if (online) online.players.forEach((p, i) => { if (p.id !== online.userId) { const c = startCar(track, i); const oc = online.cars?.[p.id]; const r: Remote = { id: p.id, name: p.name, kind: oc?.kind ?? 'kleinwagen', color: oc?.color ?? '#94a3b8', x: c.x, z: c.z, h: c.h, v: 0, tx: c.x, tz: c.z, th: c.h, total: c.total, ft: null, seen: 0, dmg: 0, slip: 0, fl: 0 }; if (oc) { r.mesh = rs.makeCar(r.kind, r.color, r.name, false); r.mesh.position.set(c.x, 0, c.z); r.mesh.rotation.y = c.h; scene.add(r.mesh) } remotes.set(p.id, r) } })
 
       // Tastatur
+      let dayOff = 0 // Sekunden, um die übersprungene Nächte die gemeinsame Tag-Nacht-Uhr vorgestellt haben
       const keyMap: Record<string, Key> = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ' ': 'brake', e: 'fly', E: 'fly' }
       const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
       const ku = (e: KeyboardEvent) => { if (e.key === 'r' || e.key === 'R') heliDown.current = false; const k = keyMap[e.key]; if (k) { inp.current[k] = false; e.preventDefault() } else if (e.key === 'Shift') runRef.current = false; if (e.key === ' ') inp.current.jump = false }
@@ -540,6 +544,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         ch.on('broadcast', { event: 'r' }, ({ payload }) => onRLocal?.(payload))
         ch.on('broadcast', { event: 'ch' }, ({ payload }) => onCh(payload as Record<string, unknown>))
+        ch.on('broadcast', { event: 'zz' }, ({ payload }) => {
+          const p = payload as { u?: unknown; on?: unknown; off?: unknown }
+          if (typeof p.u !== 'string' || p.u === online.userId) return
+          const r = remotes.get(p.u); if (r) r.zz = p.on === true ? performance.now() : 0
+          if (typeof p.off === 'number' && p.off > dayOff && p.off < 1e7) dayOff = p.off
+        })
         ch.on('broadcast', { event: 'sk' }, ({ payload }) => {
           const p = payload as { u?: unknown; d?: unknown }
           if (typeof p.u !== 'string' || p.u === online.userId || typeof p.d !== 'string' || !p.d.startsWith('data:image/png;base64,') || p.d.length > 45000) return
@@ -1173,7 +1183,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const px = foot ? foot.x : car.x, pz = foot ? foot.z : car.z
           const near = Math.hypot(px - shop.b.x, pz - shop.b.z) < 160
           if (near && !shown.length) {
-            for (const d of shop.display ?? []) { const m = rs.makeCar(d.kind, d.color, '', true); m.position.set(d.x, 0.12, d.z); m.rotation.y = d.h; m.scale.setScalar(1.15); rs.scene.add(m); shown.push(m) }
+            for (const d of shop.display ?? []) { const m = rs.makeCar(d.kind, d.color, '', true); m.position.set(d.x, d.y, d.z); m.rotation.y = d.h; m.scale.setScalar(1.15); rs.scene.add(m); shown.push(m) }
           } else if (!near && shown.length) dropShown()
         }, 900) : 0
         cleanups.push(() => { if (iv) window.clearInterval(iv); dropShown() })
@@ -1738,6 +1748,88 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         setVehicle(kind, kind === 'ski' ? '#38bdf8' : '#f97316', null, undefined, false); myMesh.visible = true
         say(kind === 'ski' ? 'Ski geschnallt! Die Piste führt vom Berg ins Tal – W gibt Schub, A/D lenken, S bremst.' : 'Mountainbike geliehen! Der braune Trail führt den Berg hinunter.')
       }
+      // Fahrradlädle: Probefahrt – ein Leihrad (abwechselnd alle vier Bauarten) steht vor der Tür
+      let testIdx = 0
+      const testRide = (pi: { x: number; z: number; nx: number; nz: number }) => {
+        const f = foot as Walker | null
+        if (!f || chase || rescue || gond || alarm) return
+        const kinds = ['rennrad', 'gravel', 'hardtail', 'fully'], cols = ['#dc2626', '#2563eb', '#16a34a', '#facc15']
+        const kind = kinds[testIdx % 4], col = cols[Math.floor(testIdx / 4) % 4]; testIdx++
+        const x = pi.x + pi.nx * 4, z = pi.z + pi.nz * 4
+        car = { ...car, x, z, h: Math.atan2(pi.nx, pi.nz), v: 0, y: hillHeight(x, z), vy: 0, fly: 0, lvl: 0, dmg: 0, hit: 0, steer: 0, slip: 0 }
+        foot = null; if (footMesh) { scene.remove(footMesh); footMesh = null }
+        setVehicle(kind, col, null, undefined, false); myMesh.visible = true
+        say('Probefahrt! Fahr eine Runde – zum Aussteigen X. Kaufen kannst du das Rad an der Theke.')
+      }
+      // Möbel zum Benutzen: Flügel (spielen), Whirlpool/Badewanne (baden), Bett (schlafen; Nacht wird übersprungen, wenn über die Hälfte schläft)
+      type FSpot = { kind: 'sleep' | 'bath' | 'piano'; label: string; x: number; z: number; y: number; bld: number; fh: number }
+      let seat: (FSpot & { t0: number }) | null = null
+      const furnSpotNear = (f: Walker): FSpot | null => {
+        const ib = buildingAt(f.x, f.z); if (!ib) return null
+        const id = houseId(ib)
+        const h: { furn: Furn[] } | undefined = houses.find((q) => q.bld === id) ?? otherHs.find((q) => q.bld === id) ?? botHs.find((q) => q.bld === id)
+        if (!h) return null
+        const fh = layoutOf(ib).fh, fl = Math.max(0, Math.floor((f.y + 0.3) / fh))
+        let best: FSpot | null = null, bd = 2.4
+        for (const it of h.furn) {
+          if ((it.f ?? 0) !== fl) continue
+          const kind = it.k === 'bed' || it.k === 'kingbed' ? 'sleep' : it.k === 'piano' ? 'piano' : it.k === 'jacuzzi' || it.k === 'bath' ? 'bath' : null
+          if (!kind) continue
+          const d = Math.hypot(f.x - it.x, f.z - it.z); if (d >= bd) continue
+          const def = furnDef(it.k), base = fl * fh + (fl ? 0.06 : 0.3)
+          bd = d
+          best = { kind, label: kind === 'sleep' ? 'Im Bett schlafen' : kind === 'piano' ? 'Klavier spielen' : 'Im Whirlpool baden', x: it.x, z: it.z, y: base + (kind === 'sleep' ? (def?.h ?? 0.6) * 0.55 : kind === 'bath' ? (def?.h ?? 0.7) * 0.35 : 0), bld: id, fh }
+        }
+        return best
+      }
+      const standUp = (msg?: string) => {
+        if (!seat || !foot) { seat = null; setSeatUi(null); return }
+        const s0 = seat; seat = null; setSeatUi(null)
+        const b = houseById(s0.bld), h = houses.find((q) => q.bld === s0.bld) ?? otherHs.find((q) => q.bld === s0.bld) ?? botHs.find((q) => q.bld === s0.bld)
+        const rects = b && h ? furnRects(b, h.furn) : []
+        let nx = s0.x, nz = s0.z
+        out: for (let r = 1.4; r < 4; r += 0.6) for (let a2 = 0; a2 < 8; a2++) {
+          const x = s0.x + Math.cos((a2 * Math.PI) / 4) * r, z = s0.z + Math.sin((a2 * Math.PI) / 4) * r
+          if (!buildingAt(x, z)) continue
+          if (rects.some((q) => x > q.x0 - 0.5 && x < q.x1 + 0.5 && z > q.z0 - 0.5 && z < q.z1 + 0.5)) continue
+          nx = x; nz = z; break out
+        }
+        foot = { ...foot, x: nx, z: nz, y: s0.y - (s0.kind === 'sleep' ? 0 : 0) + 0.5, vx: 0, vy: 0, vz: 0, stun: 0 }
+        if (ready) void ch?.send({ type: 'broadcast', event: 'zz', payload: { u: online?.userId, on: false, off: dayOff } }).catch(() => undefined)
+        if (msg) say(msg)
+      }
+      const useFurn = (fs: FSpot) => {
+        const f = foot as Walker | null
+        if (!f || chase || rescue || gond || alarm) return
+        if (fs.kind === 'piano') { setPianoUi(true); return }
+        seat = { ...fs, t0: performance.now() }
+        foot = { ...f, x: fs.x, z: fs.z, y: fs.y, vx: 0, vy: 0, vz: 0, stun: 99 }
+        setSeatUi(fs.kind)
+        say(fs.kind === 'sleep' ? 'Du legst dich ins Bett. Schlafen mehr als die Hälfte, wird die Nacht übersprungen. G = aufstehen.' : 'Du badest im Whirlpool – Leben füllt sich auf. G = aufstehen.')
+      }
+      let lastZz = 0, lastSleepEval = 0
+      const tickSeat = (dt: number, nowT: number) => {
+        if (dayOff && !seat && nowT - lastZz > 10000) { lastZz = nowT; if (ready) void ch?.send({ type: 'broadcast', event: 'zz', payload: { u: online?.userId, on: false, off: dayOff } }).catch(() => undefined) } // neue Spieler übernehmen die vorgestellte Uhr
+        if (!seat || !foot) { if (seat && !foot) { seat = null; setSeatUi(null) } return }
+        const i = inp.current
+        if (nowT - seat.t0 > 600 && (i.left || i.right || i.gas || i.brake)) { standUp(); return }
+        foot = { ...foot, x: seat.x, z: seat.z, y: seat.y, vx: 0, vy: 0, vz: 0, stun: 99, hp: Math.min(1, (foot.hp ?? 1) + dt * (seat.kind === 'sleep' ? 0.08 : 0.05)) }
+        myHp = foot.hp
+        if (seat.kind !== 'sleep') return
+        // Schlafende melden (alle 3 s); über 50 % der Spieler im Bett → Nacht überspringen
+        if (nowT - lastZz > 3000) { lastZz = nowT; if (ready) void ch?.send({ type: 'broadcast', event: 'zz', payload: { u: online?.userId, on: true, off: dayOff } }).catch(() => undefined) }
+        if (nowT - lastSleepEval > 800) {
+          lastSleepEval = nowT
+          const humans = [...remotes.values()].filter((r) => !r.rd && !r.id.startsWith('pb-') && !r.id.startsWith('pk-') && nowT - r.seen < 6000)
+          const total = humans.length + 1, sleepers = humans.filter((r) => r.zz && nowT - r.zz < 8000).length + 1
+          const sec = Date.now() / 1000 + dayOff, nn = nightness(sec)
+          if (nn > 0.6 && sleepers / total > 0.5) {
+            dayOff += dawnDelta(sec)
+            if (ready) void ch?.send({ type: 'broadcast', event: 'zz', payload: { u: online?.userId, on: false, off: dayOff } }).catch(() => undefined)
+            standUp('Guten Morgen! Mehr als die Hälfte hat geschlafen – die Nacht ist vorbei.')
+          }
+        }
+      }
       const tickGond = () => {
         if (!gond || !foot) { if (gond && !foot) gond = null; return }
         const now = Date.now(), c = cabinState(now, gond.k), p = cablePointAt(c.s)
@@ -1824,7 +1916,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickFireBot(dt, nowT)
+        keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT)
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -2729,7 +2821,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const ib = foot ? buildingAt(foot.x, foot.z) : null
           houseWorld.setInside(ib ? houseId(ib) : -1)
           // Tag/Nacht: alle 5 Minuten Wechsel (für alle Spieler gleich, nach Uhrzeit), mit kurzem sanftem Übergang
-          const n = nightness(Date.now() / 1000)
+          const n = nightness(Date.now() / 1000 + dayOff)
           if (Math.abs(n - dayN) > 0.004) { dayN = n; rs.setNight(n) }
         }
         tickKMission(now)
@@ -3111,8 +3203,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       poiKey.current = () => {
         const f = foot as Walker | null
+        if (seat) { standUp(); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
+        const fsn = f && footKo <= 0 && !rescue && !gond && isCity ? furnSpotNear(f) : null
+        if (fsn) { useFurn(fsn); return }
         const bs = f && footKo <= 0 && !rescue && isCity ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null
         if (bs) { bunkerAct(bs.kind); return }
         const sn = f && footKo <= 0 && !rescue ? spotNear(f.x, f.z, f.y) : null
@@ -3127,6 +3222,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (sn.spot.kind === 'pole') slidePole()
         else if (sn.spot.kind === 'rest' || sn.spot.kind === 'kitchen') { if (foot) { foot = { ...foot, hp: 1 }; myHp = 1 }; say(sn.spot.kind === 'rest' ? 'Du ruhst dich aus – volle Leben.' : 'Du isst etwas – volle Leben.') }
         else if (sn.spot.kind === 'atm') atmRob()
+        else if (sn.spot.kind === 'testride') testRide(sn.poi)
         else setShopUi(sn.spot.kind === 'weapons' ? 'weapons' : sn.spot.kind === 'bikes' ? 'bikes' : sn.spot.kind === 'counter' ? 'shop' : 'gym')
       }
       chaseApi.current = {
@@ -3555,7 +3651,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (drown?.boat) { place(drown.boat, drown.x, drown.z, drown.h, drown.v, 0); rs.tickSiren(drown.boat, now) }
         rs.tickLake(now)
         for (const p of parked) { place(p.mesh, p.car.x, p.car.z, p.car.h, p.car.v, 0, p.car.dmg, p.car.slip, 0, p.car.lvl ?? 0, p.car.y ?? 0, pitchOf(p.car)); if (p.siren) rs.tickSiren(p.mesh, now) }
-        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); armUp(footMesh); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph) }
+        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); armUp(footMesh); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph); if (seat && (seat as { kind: string }).kind === 'sleep') lyingPose(footMesh) }
         botList.forEach((b, i) => place(botMeshes[i], b.car.x, b.car.z, b.car.h, b.car.v, b.car.steer, b.car.dmg, b.car.slip))
         for (const b of botList) carFx(b.kind, b.car.x, b.car.z, b.car.h, b.car.v, b.car.slip, 0, b.car.v > 5, dt)
         for (const r of remotes.values()) {
@@ -3567,7 +3663,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : 5000) && !r.rd && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
-          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? -0.3 : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; poseWalker(r.mesh, now / 140, r.v, 0, false, (now - (r.pcAt ?? -1e9)) / 320); armUp(r.mesh); if (rsw) swimPose(r.mesh, now / 300) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
+          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? -0.3 : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; poseWalker(r.mesh, now / 140, r.v, 0, false, (now - (r.pcAt ?? -1e9)) / 320); armUp(r.mesh); if (rsw) swimPose(r.mesh, now / 300); if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
           if (online?.open && now - r.seen > 15000) { scene.remove(r.mesh); remotes.delete(r.id) }
           if (r.mesh.visible && !r.wk) carFx(r.kind, r.x, r.z, r.h, r.v, r.slip, r.fl, r.v > 5, dt, isCity && (r.lv ?? 0) === 0 && (r.yy ?? 0) > camGround(r.x, r.z) + 1 ? r.yy ?? 0 : 0)
         }
@@ -3739,7 +3835,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
             const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
-            const bsn = ksn ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
+            const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
+            const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
             setPoiUi((o) => { const lab = bsn?.label ?? pn?.spot.label; return o?.label === lab ? o : bsn ? { kind: 'bunker', label: bsn.label } : pn ? { kind: pn.spot.kind, label: pn.spot.label } : null })
             { const ac = computeActs(), key = ac.map((a) => a.k).join('|'); setActs((o) => (o.map((a) => a.k).join('|') === key ? o : ac)); const mt = kmissionText(); setMissionTxt((o) => (o === mt ? o : mt)) }
@@ -3959,6 +4056,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <p className="mt-2 text-xs text-white/70">Die Bots fahren, überfallen die Bank, klauen Panzer und Hubschrauber, löschen Brände, retten Verletzte und kämpfen manchmal gegen dich. Sie laufen nur, solange du im Spiel bist.</p>
         </div>
       )}
+      {seatUi === 'sleep' && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black/50 pb-28 text-center text-lg font-bold text-white">💤 Du schläfst … (G oder Bewegen = aufstehen)</div>}
+      {pianoUi && <PianoPanel onClose={() => setPianoUi(false)} />}
       {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
       {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}
@@ -4080,6 +4179,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 }
 
 /** Schwimm-Haltung: Körper waagerecht im Wasser, Arme kraulen */
+/** Schlafend auf dem Rücken liegen */
+function lyingPose(m: import('three').Group): void {
+  const inner = m.children[0] as import('three').Group
+  inner.rotation.x = 1.5; inner.position.y = 0.3
+}
 function swimPose(m: import('three').Group, ph: number): void {
   const u = m.userData as Record<string, import('three').Group>
   const inner = m.children[0] as import('three').Group

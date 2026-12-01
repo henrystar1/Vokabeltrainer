@@ -6,7 +6,9 @@
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 /** Diese Funktionen dürfen aus dem Zwischenspeicher kommen. */
-export const CACHED_READS = new Set(['get_learning_pool', 'get_book_boxes', 'get_card_box'])
+export const CACHED_READS = new Set(['get_learning_pool', 'get_book_boxes', 'get_card_box', 'get_book_summaries'])
+/** Buch-Inhalte: nur für heruntergeladene Bücher (Offline-Buch) zwischengespeichert, Argument `p_book_id`. */
+export const BOOK_READS = new Set(['get_book_outline', 'get_book_entries'])
 /** Diese Schreib-Aufrufe werden ohne Verbindung vorgemerkt (kein Rückgabewert nötig außer einer Kennung). */
 export const QUEUED_WRITES = new Set(['submit_session'])
 const MAX_QUEUE = 200
@@ -47,4 +49,42 @@ export async function queueFlush(kv: KV, send: (fn: string, args: Record<string,
   }
   try { if (q.length) kv.setItem(QK, JSON.stringify(q)); else kv.removeItem(QK) } catch { /* ignorieren */ }
   return sent
+}
+
+/* ---------- Offline-Bücher: einmal herunterladen, dann ohne Netz nutzen ---------- */
+const PK = 'vt-ob-pins'
+export function pinnedBooks(kv: KV): string[] {
+  try { const v = JSON.parse(kv.getItem(PK) ?? '[]') as string[]; return Array.isArray(v) ? v : [] } catch { return [] }
+}
+export const isPinned = (kv: KV, id: string): boolean => pinnedBooks(kv).includes(id)
+function setPins(kv: KV, ids: string[]): void { try { kv.setItem(PK, JSON.stringify(ids)) } catch { /* ignorieren */ } }
+const bookFns = (id: string) => [
+  ['get_book_outline', { p_book_id: id }],
+  ['get_book_entries', { p_book_id: id }],
+  ['book_row', { id }],
+] as const
+/** Wie cachePut, wirft aber, wenn der Speicher voll ist (sonst wäre das Buch nur halb offline). */
+function putStrict(kv: KV, fn: string, args: Record<string, unknown>, data: unknown): void {
+  kv.setItem(cacheKey(fn, args), JSON.stringify({ t: Date.now(), d: data }))
+}
+/** Buch herunterladen. Wirft bei Netz- oder Speicherfehlern; dann bleibt nichts Halbes zurück. */
+export async function downloadBook(kv: KV, id: string, get: { row: () => Promise<unknown>; outline: () => Promise<unknown>; entries: () => Promise<unknown> }): Promise<number> {
+  const [row, outline, entries] = await Promise.all([get.row(), get.outline(), get.entries()])
+  try {
+    putStrict(kv, 'book_row', { id }, row)
+    putStrict(kv, 'get_book_outline', { p_book_id: id }, outline)
+    putStrict(kv, 'get_book_entries', { p_book_id: id }, entries)
+  } catch {
+    removeBookCache(kv, id)
+    throw new Error('Nicht genug Speicherplatz im Browser für dieses Buch.')
+  }
+  if (!isPinned(kv, id)) setPins(kv, [...pinnedBooks(kv), id])
+  return Array.isArray(entries) ? entries.length : 0
+}
+function removeBookCache(kv: KV, id: string): void {
+  for (const [fn, a] of bookFns(id)) { try { kv.removeItem(cacheKey(fn, a as unknown as Record<string, unknown>)) } catch { /* ignorieren */ } }
+}
+export function removeOfflineBook(kv: KV, id: string): void {
+  removeBookCache(kv, id)
+  setPins(kv, pinnedBooks(kv).filter((x) => x !== id))
 }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import CoinIcon from '../components/ui/CoinIcon'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Brain, ClipboardCheck, Download, Eye, Globe, Lock, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { Brain, CloudOff, ClipboardCheck, Download, Eye, Globe, Lock, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import { Field, Select, TextArea, TextInput } from '../components/ui/Field'
@@ -13,7 +13,7 @@ import { exportFileName } from '../features/books/exportFormat'
 import { errorMessage } from '../lib/errors'
 import { useAsync } from '../lib/useAsync'
 import { adminDeleteBook } from '../services/admin'
-import { deleteBook, deletePage, deleteUnit, getBook, getOutline, listBooks, listLanguages, updateBook } from '../services/books'
+import { deleteBook, deletePage, deleteUnit, downloadBookOffline, getBook, isBookOffline, removeBookOffline, getOutline, listBooks, listLanguages, updateBook } from '../services/books'
 import { addToLibrary, listPublicBooks, publishBook, setVocabActive, unpublishBook } from '../services/community'
 import ActivationPanel from '../components/books/ActivationPanel'
 import { adminSetBookPrice } from '../services/koins'
@@ -43,6 +43,9 @@ export default function BookDetail() {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [offline, setOffline] = useState(() => isBookOffline(bookId))
+  const [dl, setDl] = useState(false)
+  const [dlInfo, setDlInfo] = useState<string | null>(null)
 
   async function runConfirm() {
     if (!confirm) return
@@ -70,6 +73,14 @@ export default function BookDetail() {
     } finally {
       setBusy(false)
     }
+  }
+
+  async function toggleOffline() {
+    setError(null); setDlInfo(null)
+    if (offline) { removeBookOffline(bookId); setOffline(false); return }
+    setDl(true)
+    try { const n = await downloadBookOffline(bookId); setOffline(true); setDlInfo(`${n} Vokabeln gespeichert. Das Buch geht jetzt auch ohne Internet.`) }
+    catch (e) { setError(errorMessage(e)) } finally { setDl(false) }
   }
 
   async function doExport() {
@@ -220,6 +231,7 @@ export default function BookDetail() {
       )}
       {book.data.description && <p className="-mt-3 mb-6 text-slate-400">{book.data.description}</p>}
       {error && <div className="mb-4"><ErrorBox message={error} /></div>}
+      {dlInfo && <div className="mb-4"><Notice tone="ok">{dlInfo}</Notice></div>}
 
       <div className="mb-6 flex flex-wrap gap-2">
         {canEdit && (
@@ -237,6 +249,9 @@ export default function BookDetail() {
         )}
         <Button variant="secondary" onClick={() => void doExport()}>
           <Download size={16} /> Export
+        </Button>
+        <Button variant="secondary" disabled={dl} onClick={() => void toggleOffline()} aria-pressed={offline}>
+          <CloudOff size={16} /> {dl ? 'Lade …' : offline ? 'Offline: an (entfernen)' : 'Offline speichern'}
         </Button>
         {canPublish && (
           <Button variant="secondary" onClick={() => setConfirm({ kind: 'publish' })}>

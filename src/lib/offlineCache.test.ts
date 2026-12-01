@@ -29,3 +29,24 @@ describe('offlineCache', () => {
     expect(queueList(kv).length).toBe(0)
   })
 })
+
+import { downloadBook, isPinned, pinnedBooks, removeOfflineBook, cacheGet as cg } from './offlineCache'
+describe('Offline-Bücher', () => {
+  const mk = (limit = Infinity) => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (v.length > limit) throw new Error('quota'); m.set(k, v) }, removeItem: (k: string) => { m.delete(k) } } }
+  const get = { row: async () => ({ id: 'b1' }), outline: async () => [{ unit: 1 }], entries: async () => [1, 2, 3] }
+  it('lädt, merkt sich das Buch und liefert aus dem Speicher', async () => {
+    const kv = mk()
+    expect(await downloadBook(kv, 'b1', get)).toBe(3)
+    expect(isPinned(kv, 'b1')).toBe(true)
+    expect(cg(kv, 'get_book_entries', { p_book_id: 'b1' }).data).toEqual([1, 2, 3])
+    removeOfflineBook(kv, 'b1')
+    expect(pinnedBooks(kv)).toEqual([])
+    expect(cg(kv, 'get_book_entries', { p_book_id: 'b1' }).found).toBe(false)
+  })
+  it('bei vollem Speicher bleibt nichts Halbes zurück', async () => {
+    const kv = mk(30)
+    await expect(downloadBook(kv, 'b2', get)).rejects.toThrow(/Speicher/)
+    expect(isPinned(kv, 'b2')).toBe(false)
+    expect(kv.m.size).toBe(0)
+  })
+})

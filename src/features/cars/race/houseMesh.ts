@@ -126,8 +126,54 @@ export function makeHouseWorld(THREE: THREE, scene: T.Scene, hooks: HouseHooks =
     addBox(sh, stone, b.w + 0.3, 0.5, b.d + 0.3, b.x, 0.25, b.z)
     // Dachterrasse: Glasgeländer
     for (const [w, dd, x, z] of [[b.w + 2.8, 0.08, b.x, z1 + 1.4], [b.w + 2.8, 0.08, b.x, z0 - 1.4], [0.08, b.d + 2.8, x1 + 1.4, b.z], [0.08, b.d + 2.8, x0 - 1.4, b.z]] as const) addBox(sh, glass, w, 1.0, dd, x, top + 0.95, z)
+    // Terrassenhaus-Look: Steinverkleidung, auskragende Balkone mit Holzunterseite und Glasgeländer, Dachüberstand, Stützen, Solarfeld
+    {
+      const travertine = lm(0xd8ccb4, { roughness: 0.85 }), soffit = lm(0xb5835a, { roughness: 0.8 })
+      const fx = d.nx, fz = d.nz, ex = b.w / 2, ez = b.d / 2
+      const sidesAll = [{ nx: 0, nz: 1, len: b.w, wx: b.x, wz: z1, tx: 1, tz: 0 }, { nx: 0, nz: -1, len: b.w, wx: b.x, wz: z0, tx: 1, tz: 0 }, { nx: 1, nz: 0, len: b.d, wx: x1, wz: b.z, tx: 0, tz: 1 }, { nx: -1, nz: 0, len: b.d, wx: x0, wz: b.z, tx: 0, tz: 1 }]
+      sidesAll.forEach((sd, si) => {
+        const isFront = sd.nx === fx && sd.nz === fz
+        const doorU = isFront ? (d.x - sd.wx) * sd.tx + (d.z - sd.wz) * sd.tz : 1e9
+        for (let k = 0; k < L.floors; k++) {
+          // Steinfläche: abwechselnd links/rechts, ein Viertel der Länge
+          const a0 = (k + si) % 2 === 0 ? -sd.len / 2 : sd.len / 2 - sd.len * 0.28, a1 = a0 + sd.len * 0.28
+          if (k === 0 && isFront && doorU > a0 - 3.5 && doorU < a1 + 3.5) continue
+          const cu = (a0 + a1) / 2
+          addBox(sh, travertine, sd.tx ? a1 - a0 : 0.4, FH - 0.35, sd.tx ? 0.4 : a1 - a0, sd.wx + sd.tx * cu + sd.nx * 0.2, k * FH + FH / 2 - 0.05, sd.wz + sd.tz * cu + sd.nz * 0.2)
+        }
+      })
+      // Balkone auf der Seite mit der Haustür und auf der Gegenseite (Pool-/Gartenseite), je Obergeschoss
+      for (const sd of sidesAll.filter((q) => (q.nx === fx && q.nz === fz) || (q.nx === -fx && q.nz === -fz))) {
+        const dep = 3.0, wlen = sd.len * 0.78
+        for (let k = 1; k <= L.floors; k++) {
+          const y = k * FH - 0.12, last = k === L.floors
+          const cx = sd.wx + sd.nx * (dep / 2), cz = sd.wz + sd.nz * (dep / 2)
+          addBox(sh, slab, sd.tx ? wlen : dep, 0.3, sd.tx ? dep : wlen, cx, y, cz)
+          addBox(sh, soffit, sd.tx ? wlen - 0.1 : dep - 0.1, 0.06, sd.tx ? dep - 0.1 : wlen - 0.1, cx, y - 0.18, cz)
+          if (!last) { // Glasgeländer
+            addBox(sh, glass, sd.tx ? wlen : 0.06, 1.05, sd.tx ? 0.06 : wlen, sd.wx + sd.nx * dep, y + 0.65, sd.wz + sd.nz * dep)
+            for (const sg of [-1, 1]) addBox(sh, glass, sd.tx ? 0.06 : dep, 1.05, sd.tx ? dep : 0.06, sd.wx + sd.tx * sg * wlen / 2 + sd.nx * dep / 2, y + 0.65, sd.wz + sd.tz * sg * wlen / 2 + sd.nz * dep / 2)
+          }
+        }
+        // dünne dunkle Stützen am Balkonrand, nicht vor der Haustür
+        const nSup = Math.max(2, Math.round(wlen / 6))
+        const doorU2 = sd.nx === fx && sd.nz === fz ? (d.x - sd.wx) * sd.tx + (d.z - sd.wz) * sd.tz : 1e9
+        for (let i = 0; i <= nSup; i++) {
+          const u = -wlen / 2 + (wlen * i) / nSup
+          if (Math.abs(u - doorU2) < 2.6) continue
+          addBox(sh, dark, 0.18, top, 0.18, sd.wx + sd.tx * u + sd.nx * 3.0, top / 2, sd.wz + sd.tz * u + sd.nz * 3.0)
+        }
+        // Dachüberstand über dem Balkon (Holzunterseite)
+        addBox(sh, slab, sd.tx ? wlen + 1 : 3.8, 0.28, sd.tx ? 3.8 : wlen + 1, sd.wx + sd.nx * 1.9, top + 0.1, sd.wz + sd.nz * 1.9)
+        addBox(sh, soffit, sd.tx ? wlen + 0.9 : 3.7, 0.05, sd.tx ? 3.7 : wlen + 0.9, sd.wx + sd.nx * 1.9, top - 0.06, sd.wz + sd.nz * 1.9)
+      }
+      // Solarfeld und Dachgarten
+      const solar = lm(0x1e2a44, { roughness: 0.3, metalness: 0.6 })
+      for (let i = 0; i < 3; i++) { const pnl = addBox(sh, solar, b.w * 0.2, 0.05, 2.2, b.x - b.w * 0.25 + i * b.w * 0.25, top + 0.75, b.z - b.d * 0.2); pnl.rotation.x = -0.25 }
+      void ex; void ez
+    }
     // Garten: Rasen, niedrige Mauer mit Tor, Palmen, Pool, Terrasse
-    const grass = lm(0x3f8f3f, { roughness: 1 }), wall = lm(0xe5e7eb, { roughness: 0.7 })
+    const grass = lm(0x4a9a4a, { roughness: 1 }), wall = lm(0xb9ad92, { roughness: 0.95 })
     const sides = yardSides(b)
     sides.forEach((s, si) => {
       const o2 = (u: number, v: number) => ({ x: s.wx + s.tx * u + s.nx * v, z: s.wz + s.tz * u + s.nz * v })
@@ -136,13 +182,22 @@ export function makeHouseWorld(THREE: THREE, scene: T.Scene, hooks: HouseHooks =
       const lw = s.len + 2 * Math.min(s.gap, 6), c0 = o2(0, s.gap / 2)
       addBox(g, grass, s.tx ? lw : s.gap, 0.1, s.tx ? s.gap : lw, c0.x, 0.27, c0.z)
       const seg = (u0: number, u1: number) => { if (u1 - u0 < 0.3) return; const m2 = o2((u0 + u1) / 2, s.gap); addBox(g, wall, s.tx ? u1 - u0 : 0.3, 1.0, s.tx ? 0.3 : u1 - u0, m2.x, 0.8, m2.z); addBox(g, dark, s.tx ? u1 - u0 : 0.34, 0.08, s.tx ? 0.34 : u1 - u0, m2.x, 1.34, m2.z) }
-      if (hasDoor) { seg(-lw / 2, doorU - 1.8); seg(doorU + 1.8, lw / 2); const p = o2(doorU, s.gap / 2 + 0.5); addBox(g, lm(0xcfc9bd), s.tx ? 2.2 : s.gap + 1, 0.06, s.tx ? s.gap + 1 : 2.2, p.x, 0.33, p.z) } else seg(-lw / 2, lw / 2)
-      for (let t = 0; t < 2; t++) {
-        const u = (t ? 0.3 : -0.3) * s.len
+      if (hasDoor) { seg(-lw / 2, doorU - 1.8); seg(doorU + 1.8, lw / 2); const p = o2(doorU, s.gap / 2 + 0.5); addBox(g, lm(0xe7dcc4), s.tx ? 3.6 : s.gap + 1, 0.06, s.tx ? s.gap + 1 : 3.6, p.x, 0.33, p.z) } else seg(-lw / 2, lw / 2)
+      // Zypressen (schlank, dunkel), Olivenbaum (runde Krone), Agaven – wie im Terrassengarten am Mittelmeer
+      const cyp = lm(0x1f5a32, { roughness: 1 }), trunk = lm(0x7a5a3a), olive = lm(0x7f9a5a, { roughness: 1 }), agave = lm(0x5f8f6a, { roughness: 0.9 })
+      for (let t = 0; t < 4; t++) {
+        const u = (-0.38 + t * 0.25) * s.len
         if (hasDoor && Math.abs(u - doorU) < 5) continue
-        const p = o2(u, s.gap * 0.45), hgt = 5 + t * 1.2
-        addBox(g, lm(0x7a5a3a), 0.3, hgt, 0.3, p.x, hgt / 2 + 0.3, p.z)
-        for (let l = 0; l < 7; l++) { const lf = addBox(g, lm(0x2f9a4a), 2.6, 0.06, 0.45, p.x, hgt + 0.4, p.z); lf.rotation.set(0, (l / 7) * Math.PI * 2, -0.35); lf.translateX(1.2) }
+        const p = o2(u, s.gap * (0.3 + (t % 2) * 0.3))
+        if (t % 3 === 1) { // Olivenbaum
+          addBox(g, trunk, 0.35, 2.2, 0.35, p.x, 1.4, p.z)
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), olive); crown.scale.y = 0.75; crown.position.set(p.x, 3.5, p.z); g.add(crown)
+        } else { // Zypresse
+          const hgt = 6.5 + (t % 2) * 1.5
+          const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.85, hgt, 8), cyp); cone.position.set(p.x, hgt / 2 + 0.3, p.z); g.add(cone)
+        }
+        const q = o2(u + 1.8, s.gap * 0.7)
+        for (let l = 0; l < 6; l++) { const lf = addBox(g, agave, 0.2, 0.9, 0.08, q.x, 0.8, q.z); lf.rotation.set(0.5, (l / 6) * Math.PI * 2, 0); lf.translateZ(0.25) }
       }
       void si
     })

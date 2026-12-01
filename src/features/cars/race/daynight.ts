@@ -7,3 +7,8 @@ export function nightness(sec: number): number {
   if (x >= DAY_SEC / 2 && x < DAY_SEC * 1.5) return smooth(-8, 8, x - DAY_SEC)
   return 1 - smooth(-8, 8, x < DAY_SEC / 2 ? x : x - DAY_SEC * 2)
 }
+/** Sekunden, um die die Uhr vorgestellt wird, damit aus der Nacht der Morgen wird (Nacht wird übersprungen, wenn über die Hälfte schläft). */
+export function dawnDelta(sec: number): number {
+  const x = ((sec % (DAY_SEC * 2)) + DAY_SEC * 2) % (DAY_SEC * 2)
+  return (DAY_SEC * 2 + 8 - x) % (DAY_SEC * 2)
+}

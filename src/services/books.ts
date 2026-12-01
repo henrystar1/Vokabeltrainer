@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient'
 import type { BookEntry, BookSummary, OutlineUnit } from '../types'
-import { rpc } from './rpc'
+import { rpc, offlineStore } from './rpc'
+import { cacheGet, cachePut, downloadBook, isNetworkError, isPinned, pinnedBooks, removeOfflineBook } from '../lib/offlineCache'
 
 export interface Language {
   code: string
@@ -16,10 +17,30 @@ export const listLanguages = async (): Promise<Language[]> => {
 export const listBooks = () => rpc<BookSummary[]>('get_book_summaries')
 
 export async function getBook(id: string) {
-  const { data, error } = await supabase.from('books').select('id,name,language,description,is_public,owner_id').eq('id', id).maybeSingle()
-  if (error) throw error
-  return data as { id: string; name: string; language: string; description: string | null; is_public: boolean; owner_id: string } | null
+  type Row = { id: string; name: string; language: string; description: string | null; is_public: boolean; owner_id: string } | null
+  const kv = offlineStore()
+  try {
+    const { data, error } = await supabase.from('books').select('id,name,language,description,is_public,owner_id').eq('id', id).maybeSingle()
+    if (error) throw error
+    if (kv && isPinned(kv, id)) cachePut(kv, 'book_row', { id }, data)
+    return data as Row
+  } catch (e) {
+    if (kv && isNetworkError(e)) { const c = cacheGet<Row>(kv, 'book_row', { id }); if (c.found) return c.data as Row }
+    throw e
+  }
 }
+
+/** Offline-Buch: einmal herunterladen (Gliederung + Einträge), danach ohne Netz nutzbar. Liefert die Zahl der Einträge. */
+export async function downloadBookOffline(id: string): Promise<number> {
+  const kv = offlineStore(); if (!kv) throw new Error('Dieser Browser kann nichts offline speichern.')
+  return downloadBook(kv, id, {
+    row: async () => { const { data, error } = await supabase.from('books').select('id,name,language,description,is_public,owner_id').eq('id', id).maybeSingle(); if (error) throw error; return data },
+    outline: () => getOutline(id), entries: () => getBookEntries(id),
+  })
+}
+export const isBookOffline = (id: string): boolean => { const kv = offlineStore(); return !!kv && isPinned(kv, id) }
+export const offlineBookIds = (): string[] => { const kv = offlineStore(); return kv ? pinnedBooks(kv) : [] }
+export const removeBookOffline = (id: string): void => { const kv = offlineStore(); if (kv) removeOfflineBook(kv, id) }
 
 export async function createBook(name: string, language: string, description: string): Promise<string> {
   const { data, error } = await supabase

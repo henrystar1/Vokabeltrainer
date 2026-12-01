@@ -185,6 +185,12 @@ export const FR: Record<string, string> = {
   // Update 164
   'Du startest in deinem Haus. Dein Auto steht vor der Garage.': 'Tu commences dans ta maison. Ta voiture est garée devant le garage.', 'Raketen-Ziel: automatisch': 'Cible des missiles : automatique', 'Ziel verloren – Raketen suchen automatisch.': 'Cible perdue – les missiles cherchent automatiquement.',
   'Du bist jetzt KSK! Knopf „KSK“, dann Quad rufen.': 'Tu es maintenant KSK ! Bouton « KSK », puis appelle le quad.', 'Du hast jetzt den Iron-Man-Anzug! (I)': 'Tu as maintenant l’armure d’Iron Man ! (I)',
+  'Probefahrt: Rad ausleihen': 'Essai : emprunter un vélo', 'Probefahrt! Fahr eine Runde – zum Aussteigen X. Kaufen kannst du das Rad an der Theke.': 'Essai ! Fais un tour – X pour descendre. Tu peux acheter le vélo au comptoir.',
+  'Im Bett schlafen': 'Dormir dans le lit', 'Klavier spielen': 'Jouer du piano', 'Im Whirlpool baden': 'Se baigner dans le jacuzzi', Aufstehen: 'Se lever',
+  'Du legst dich ins Bett. Schlafen mehr als die Hälfte, wird die Nacht übersprungen. G = aufstehen.': 'Tu te couches. Si plus de la moitié dort, la nuit est passée. G = se lever.',
+  'Du badest im Whirlpool – Leben füllt sich auf. G = aufstehen.': 'Tu te baignes dans le jacuzzi – ta vie se remplit. G = se lever.',
+  'Guten Morgen! Mehr als die Hälfte hat geschlafen – die Nacht ist vorbei.': 'Bonjour ! Plus de la moitié a dormi – la nuit est finie.',
+  '💤 Du schläfst … (G oder Bewegen = aufstehen)': '💤 Tu dors … (G ou bouger = se lever)', '🎹 Flügel – tippe die Tasten (oder A S D F G H J K)': '🎹 Piano – touche les touches (ou A S D F G H J K)', Fertig: 'Terminé',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

@@ -3,7 +3,7 @@ import { canon, layoutOf, setSpecial, type Solid } from './interior'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
 export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes'
-export type SpotKind = 'vault' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes'
+export type SpotKind = 'vault' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number }
 export interface Poi {
   id: string; kind: PoiKind; name: string; b: Bld
@@ -15,7 +15,7 @@ export interface Poi {
   /** Bett-Plätze (Aufwachen nach dem Tod): Standort neben dem Bett und Blickrichtung */
   beds?: Array<{ x: number; z: number; h: number }>
   /** Ausgestellte Fahrräder (Fahrradlädle): Standort, Blickrichtung, Bauart, Farbe */
-  display?: Array<{ x: number; z: number; h: number; kind: string; color: string }>
+  display?: Array<{ x: number; z: number; h: number; kind: string; color: string; y: number }>
 }
 export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16' }
 export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R' }
@@ -176,27 +176,53 @@ function furnish(p: Poi): Poi {
     for (const u of [-W + 12, -W + 17]) solids.push(rect(u, u + 0.9, -D + 9, -D + 9.9, 0.9, 0x6b7280), rect(u + 0.15, u + 0.75, -D + 9.15, -D + 9.75, 0.7, 0x1e293b, { y0: 0.9, deco: true }), rect(u + 0.2, u + 0.7, -D + 9.2, -D + 9.7, 0.3, 0xf97316, { y0: 1.6, deco: true }))
     spot(-W + 10, D - 11.5, 4.6, 'weapons', 'Waffenladen öffnen')
   } else if (p.kind === 'bikes') {
-    // Fahrradlädle: Theke am Eingang, Podeste mit allen vier Bauarten in mehreren Farben, Werkstattwand
-    solids.push(rect(-W + 12, W - 10, D - 9, D - 7.8, 1.1, 0x365314), rect(-W + 12, W - 10, D - 9, D - 7.8, 0.12, 0x84cc16, { y0: 1.1, deco: true }))
-    solids.push(rect(-W + 0.6, -W + 1.6, -D + 8, D - 12, 2.4, 0x3f6212))
-    for (let i = 0; i < 6; i++) { const v = -D + 9 + i * ((2 * D - 24) / 6); solids.push(rect(-W + 1.6, -W + 2.0, v, v + 1.2, 0.5, i % 2 ? 0x111827 : 0xdc2626, { y0: 0.6 + (i % 3) * 0.6, deco: true })) }
+    // Fahrradlädle: 2 Etagen (Treppe links vom Eingang). EG: Rennräder und Gravel auf Podesten, Zubehör, Theke, Werkstatt.
+    // OG (Höhe 5 m): Mountainbikes (Hardtail, Fully) und die Teststrecke (Rundkurs mit Kegeln, Wippe und Start/Ziel).
+    const fl = 5, green = 0x84cc16
+    const cols = ['#dc2626', '#2563eb', '#16a34a', '#facc15']
+    // Boden: Holzparkett (Streifen) im EG, Läufer vom Eingang zur Theke
+    solids.push(rect(-W + 8, -W + 12, -D + 0.5, D - 9, 0.02, 0x3b3f46, { deco: true }))
+    for (let i = 0; i < 4; i++) solids.push(rect(-W + 8.6 + i, -W + 8.7 + i, -D + 0.5, D - 9, 0.025, 0xd1d5db, { deco: true }))
+    // Theke mit Kasse
+    solids.push(rect(-W + 12, W - 10, D - 9, D - 7.8, 1.1, 0x365314), rect(-W + 12, W - 10, D - 9, D - 7.8, 0.12, green, { y0: 1.1, deco: true }))
+    solids.push(rect(-W + 14, -W + 15.4, D - 8.8, D - 8.0, 0.35, 0x111827, { y0: 1.22, deco: true }))
+    // Werkstatt hinter der Theke: Werkbank, Montageständer, Werkzeugwand
+    solids.push(rect(W - 24, W - 12, D - 3.2, D - 1.8, 1.0, 0x6b7280), rect(W - 24, W - 12, D - 3.2, D - 1.8, 0.1, 0xfacc15, { y0: 1.0, deco: true }))
+    solids.push(rect(-W + 14, -W + 15, D - 3, D - 1.8, 1.5, 0x374151), rect(-W + 14.2, -W + 14.8, D - 3.2, D - 3, 0.5, 0xef4444, { y0: 1.5, deco: true }))
+    solids.push(rect(W - 24, W - 12, D - 1.5, D - 1.2, 1.4, 0x9ca3af, { deco: true }))
+    for (let i = 0; i < 10; i++) solids.push(rect(W - 23.6 + i * 1.15, W - 23.2 + i * 1.15, D - 1.5, D - 1.45, 0.5, i % 3 ? 0x1f2937 : 0xef4444, { y0: 1.5, deco: true }))
+    // Zubehörwand (Ost): Helme, Taschen, Reifen in Regalen
+    solids.push(rect(W - 1.8, W - 0.6, -D + 4, D - 12, 2.6, 0x3f6212))
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) { const v = -D + 5 + i * ((2 * D - 20) / 12); solids.push(rect(W - 2.5, W - 1.8, v, v + 1.2, 0.5, [0xef4444, 0x2563eb, 0xfacc15, 0x111827, 0x16a34a, 0xf8fafc][(i + k) % 6], { y0: 0.4 + k * 0.75, deco: true })) }
+    // Schild „Fahrradlädle“ über der Theke und Rahmen-Podest in der Raummitte (Rennrad im Schnitt)
+    solids.push(rect(-W + 12, W - 10, D - 1.0, D - 0.6, 1.0, 0x1f2937, { y0: 3.0, deco: true }), rect(-W + 13, W - 11, D - 1.1, D - 0.9, 0.5, green, { y0: 3.25, deco: true }))
     const display: NonNullable<Poi['display']> = []
-    const kinds = ['hardtail', 'rennrad', 'gravel', 'fully'], cols = ['#dc2626', '#2563eb', '#16a34a', '#facc15']
-    const ui = Math.max(1, Math.floor((2 * W - 16) / 4))
-    let n = 0
-    for (let j = 0; n < 16; j++) {
-      const v = -D + 13 + j * 5
-      if (v > D - 13) break
-      for (let i = 0; i < ui && n < 16; i++) {
-        const u = -W + 8 + i * 4
-        const w = toW(u, v), a = toW(u, v + 1)
-        solids.push(rect(u - 0.55, u + 0.55, v - 1.1, v + 1.1, 0.12, 0x1e293b, { deco: true }))
-        display.push({ x: w.x, z: w.z, h: Math.atan2(a.x - w.x, a.z - w.z), kind: kinds[n % 4], color: cols[Math.floor(n / 4) % 4] })
-        n++
-      }
+    const place = (u: number, v: number, kind: string, color: string, y: number, turn: number) => {
+      const w = toW(u, v), a = toW(u, v + 1)
+      solids.push(rect(u - 0.7, u + 0.7, v - 1.2, v + 1.2, 0.16, 0x1e293b, { y0: y, deco: true }), rect(u - 0.7, u + 0.7, v - 1.2, v - 1.0, 0.5, green, { y0: y + 0.16, deco: true }))
+      display.push({ x: w.x, z: w.z, h: Math.atan2(a.x - w.x, a.z - w.z) + turn, kind, color, y: y + 0.16 })
+    }
+    // EG: 2 Reihen à 4: Rennräder vorn, Gravel dahinter (Raster wächst mit der Hausgröße)
+    const gUs: number[] = []
+    for (let u = -W + 16; u <= W - 10 && gUs.length < 4; u += Math.max(5.5, (2 * W - 30) / 4)) gUs.push(u)
+    gUs.forEach((u, i) => { place(u, -D + 16, 'rennrad', cols[i % 4], 0, i % 2 ? 0.35 : -0.35); place(u, -D + 25, 'gravel', cols[i % 4], 0, i % 2 ? -0.35 : 0.35) })
+    // OG: Mountainbikes hinten, davor die Teststrecke
+    gUs.forEach((u, i) => { place(u, D - 10, 'hardtail', cols[i % 4], fl, i % 2 ? 0.3 : -0.3); place(u, D - 17, 'fully', cols[i % 4], fl, i % 2 ? -0.3 : 0.3) })
+    // Teststrecke (OG): Rundkurs aus dunklem Belag mit gelben Randlinien, Kegel, Wippe, Hindernisbrett, Start/Ziel
+    const tu0 = -W + 12, tu1 = W - 12, tv0 = -D + 7, tv1 = D - 24, tw = 2.2
+    if (tu1 - tu0 > 14 && tv1 - tv0 > 8) {
+      solids.push(rect(tu0, tu1, tv0, tv0 + tw, 0.03, 0x1f2937, { y0: fl, deco: true }), rect(tu0, tu1, tv1 - tw, tv1, 0.03, 0x1f2937, { y0: fl, deco: true }), rect(tu0, tu0 + tw, tv0, tv1, 0.03, 0x1f2937, { y0: fl, deco: true }), rect(tu1 - tw, tu1, tv0, tv1, 0.03, 0x1f2937, { y0: fl, deco: true }))
+      solids.push(rect(tu0, tu1, tv0 + tw - 0.1, tv0 + tw, 0.04, 0xfacc15, { y0: fl, deco: true }), rect(tu0, tu1, tv1 - tw, tv1 - tw + 0.1, 0.04, 0xfacc15, { y0: fl, deco: true }), rect(tu0 + tw - 0.1, tu0 + tw, tv0, tv1, 0.04, 0xfacc15, { y0: fl, deco: true }), rect(tu1 - tw, tu1 - tw + 0.1, tv0, tv1, 0.04, 0xfacc15, { y0: fl, deco: true }))
+      for (let i = 0; i < 8; i++) { const u = tu0 + 3 + i * ((tu1 - tu0 - 6) / 7); solids.push(rect(u - 0.15, u + 0.15, tv0 + 1.0, tv0 + 1.3, 0.35, i % 2 ? 0xf97316 : 0xf8fafc, { y0: fl, deco: true })) }
+      const mu = (tu0 + tu1) / 2
+      solids.push(rect(mu - 1.6, mu + 1.6, tv1 - 1.4, tv1 - 0.8, 0.22, 0x8b5a2b, { y0: fl, deco: true }), rect(mu - 0.1, mu + 0.1, tv1 - 1.45, tv1 - 0.75, 0.3, 0x4b5563, { y0: fl + 0.22, deco: true }))
+      for (let i = 0; i < 6; i++) solids.push(rect(tu0 + 8 + i * 0.9, tu0 + 8.5 + i * 0.9, tv0 + 0.4, tv0 + 1.9, 0.1 + (i % 2) * 0.06, 0x6b7280, { y0: fl, deco: true }))
+      for (let i = 0; i < 6; i++) solids.push(rect(tu0 + 0.2, tu0 + 0.9, tv0 + 1 + i * 0.9, tv0 + 1.4 + i * 0.9, 0.04, i % 2 ? 0x111827 : 0xf8fafc, { y0: fl + 0.03, deco: true }))
+      solids.push(rect(tu0 - 0.1, tu0 + 0.5, tv0 + tw + 0.5, tv0 + tw + 1.1, 1.8, 0x1f2937, { y0: fl, deco: true }), rect(tu0 - 0.1, tu0 + 0.5, tv0 + tw + 0.4, tv0 + tw + 1.2, 0.5, 0xf8fafc, { y0: fl + 1.3, deco: true }))
     }
     p.display = display
     spot(-W + 10, D - 11.5, 4.6, 'bikes', 'Fahrradlädle öffnen')
+    spot(-W + 10, -D + 4, 3.2, 'testride', 'Probefahrt: Rad ausleihen')
   } else {
     const beds: NonNullable<Poi['beds']> = []
     let i = 0
@@ -216,7 +242,7 @@ function furnish(p: Poi): Poi {
     spot(-W + 33, -D + 4.4, 3.2, 'dress', 'Ankleidezimmer: Sanitäter-Dienst')
   }
   // Bank (Schalterhalle + Obergeschoss auf Höhe 8,15) und Kaserne (2 Stockwerke à 5 m) haben ein 2. Stockwerk mit Treppe
-  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' ? { floors: 2, fh: 5, stair: 12 } : undefined)
+  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' ? { floors: 2, fh: 5, stair: 12 } : p.kind === 'bikes' ? { floors: 2, fh: 5, stair: 12 } : undefined)
   const d = layoutOf(p.b).door
   return { ...p, x: d.x, z: d.z, nx: d.nx, nz: d.nz, solids, spots }
 }
