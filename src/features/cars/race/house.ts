@@ -51,6 +51,9 @@ export const garageOut = (g: GarageDoor, dist = 4): { x: number; z: number } => 
 
 export interface FurnDef { id: string; name: string; icon: string; w: number; d: number; h: number; color: number; /** nur in der Villa wählbar */ lux?: boolean; /** ohne Kollision (Teppich, Kronleuchter) */ deco?: boolean }
 export const FURNITURE: ReadonlyArray<FurnDef> = [
+  // Trennwände: Räume selbst einteilen (Lücken lassen = Türen)
+  { id: 'wand3', name: 'Wand 3 m', icon: '🧱', w: 3, d: 0.2, h: 2.8, color: 0xf1f5f9 },
+  { id: 'wand5', name: 'Wand 5 m', icon: '🧱', w: 5, d: 0.2, h: 2.8, color: 0xf1f5f9 },
   { id: 'bed', name: 'Bett', icon: '🛏️', w: 2, d: 1.5, h: 0.6, color: 0x93c5fd },
   { id: 'sofa', name: 'Sofa', icon: '🛋️', w: 2.2, d: 0.9, h: 0.8, color: 0xb45309 },
   { id: 'table', name: 'Tisch', icon: '🍽️', w: 1.6, d: 0.9, h: 0.75, color: 0x92400e },
@@ -124,13 +127,13 @@ export const VILLA_MIN = 1_000_000_000_000n
 export const villaAllowed = (total: bigint, admin: boolean): boolean => admin || total >= VILLA_MIN
 /** Stil der gekauften Häuser (Hausnummer → Stil), vom Spiel gepflegt */
 export const houseStyles = new Map<number, HouseStyle>()
-export interface HouseData { bld: number; furn: Furn[]; garage: StoredCar[]; wall: string | null; style: HouseStyle }
+export interface HouseData { /** Besitzer (nur bei fremden Häusern) */ owner?: string; ownerId?: string; bld: number; furn: Furn[]; garage: StoredCar[]; wall: string | null; style: HouseStyle }
 export function parseHouses(j: unknown): HouseData[] {
   if (!Array.isArray(j)) return []
   const out: HouseData[] = []
   for (const o of j as Array<Record<string, unknown>>) {
     const bld = Number(o?.bld), b = Number.isInteger(bld) ? houseById(bld) : null
-    if (b) out.push({ bld, furn: sanitizeFurn(o.furniture, b), garage: sanitizeGarage(o.garage), wall: sanitizeWall(o.wall), style: sanitizeStyle(o.style) })
+    if (b) out.push({ bld, furn: sanitizeFurn(o.furniture, b), garage: sanitizeGarage(o.garage), wall: sanitizeWall(o.wall), style: sanitizeStyle(o.style), ...(typeof o.owner === 'string' ? { owner: o.owner.slice(0, 24) } : {}), ...(typeof o.owner_id === 'string' ? { ownerId: o.owner_id } : {}) })
   }
   return out
 }
@@ -242,4 +245,84 @@ export function autoLuxury(b: Bld, floor: number): Furn[] {
     }
   }
   return out.slice(0, MAX_FURN)
+}
+
+/* ---------- Bett ist Pflicht, Trennwände, Start im Bett ---------- */
+type R4 = { x0: number; x1: number; z0: number; z1: number }
+const isBedK = (k: string) => k === 'bed' || k === 'kingbed'
+export const hasBed = (furn: Furn[]): boolean => furn.some((f) => isBedK(f.k))
+export const isWallK = (k: string) => k === 'wand3' || k === 'wand5'
+const hit = (a: R4, c: R4, m = 0) => a.x0 < c.x1 + m && a.x1 > c.x0 - m && a.z0 < c.z1 + m && a.z1 > c.z0 - m
+/** Rechteck eines Möbelstücks in Weltkoordinaten */
+export function furnRect(b: Bld, f: Furn): R4 | null {
+  const d = furnDef(f.k); if (!d) return null
+  const w = f.r ? d.d : d.w, dd = f.r ? d.w : d.d, cx = b.x + f.x, cz = b.z + f.z
+  return { x0: cx - w / 2, x1: cx + w / 2, z0: cz - dd / 2, z1: cz + dd / 2 }
+}
+/** Bereiche, die frei bleiben müssen: Treppe samt Aufgängen und der Platz vor der Haustür */
+function keepClear(b: Bld): R4[] {
+  const lay = layoutOf(b), d = lay.door
+  return [lay.stairCell, ...lay.flights.map((f) => f.lane), { x0: d.x - 2.2, x1: d.x + 2.2, z0: d.z - 2.2, z1: d.z + 2.2 }]
+}
+/** Darf eine Wand hier stehen? (nicht auf Treppe oder vor der Tür, nicht in einer festen Wand) */
+export function wallOk(b: Bld, f: Furn): boolean {
+  const r = furnRect(b, f); if (!r) return false
+  const lay = layoutOf(b)
+  if (r.x0 < b.x - b.w / 2 + 0.3 || r.x1 > b.x + b.w / 2 - 0.3 || r.z0 < b.z - b.d / 2 + 0.3 || r.z1 > b.z + b.d / 2 - 0.3) return false
+  return !keepClear(b).some((k) => hit(r, k, 0.2)) && !lay.inner.some((k) => hit(r, k, -0.05))
+}
+/** Ergänzt ein Bett im Erdgeschoss, falls keines da ist (Pflicht). Liefert dieselbe Liste, wenn schon eines steht. Wählt die freie Stelle nahe der Haustür (mind. 5 m davon). */
+export function ensureBed(b: Bld, furn: Furn[]): Furn[] {
+  if (hasBed(furn)) return furn
+  const lay = layoutOf(b), clear = keepClear(b), d = lay.door
+  const others = furn.filter((f) => (f.f ?? 0) === 0).map((f) => furnRect(b, f)).filter((r): r is R4 => !!r)
+  const x0 = b.x - b.w / 2 + 0.6, x1 = b.x + b.w / 2 - 0.6, z0 = b.z - b.d / 2 + 0.6, z1 = b.z + b.d / 2 - 0.6
+  let best: { x: number; z: number; s: number } | null = null
+  for (let x = -b.w / 2; x <= b.w / 2; x += 1) for (let z = -b.d / 2; z <= b.d / 2; z += 1) {
+    const r: R4 = { x0: b.x + x - 1, x1: b.x + x + 1, z0: b.z + z - 0.75, z1: b.z + z + 0.75 }
+    if (r.x0 < x0 || r.x1 > x1 || r.z0 < z0 || r.z1 > z1) continue
+    const s = Math.hypot(b.x + x - d.x, b.z + z - d.z)
+    if (s < 5 || (best && s >= best.s)) continue
+    if (clear.some((k) => hit(r, k, 0.4)) || lay.inner.some((k) => hit(r, k, 0.4)) || others.some((k) => hit(r, k, 0.3))) continue
+    best = { x, z, s }
+  }
+  // kein Platz: das letzte Möbelstück im Erdgeschoss weicht – ein Bett ist Pflicht
+  if (!best) {
+    const i = [...furn].map((f, k) => ({ f, k })).reverse().find((q) => (q.f.f ?? 0) === 0)?.k
+    return i === undefined ? furn : ensureBed(b, furn.filter((_, k) => k !== i))
+  }
+  return [...furn, { k: 'bed', x: best.x, z: best.z, r: 0 }]
+}
+const GRID = 1
+/** Wo steht man nach dem Aufwachen: freier Platz neben dem Bett (Erdgeschoss), von dort in die Tür erreichbar. null = kein Bett oder eingesperrt. */
+export function bedWake(b: Bld, furn: Furn[]): { x: number; z: number; bedX: number; bedZ: number } | null {
+  const lay = layoutOf(b), rects = furn.filter((f) => (f.f ?? 0) === 0).map((f) => ({ f, r: furnRect(b, f) as R4 })).filter((q) => q.r && furnDef(q.f.k) && !furnDef(q.f.k)?.deco && (furnDef(q.f.k)?.h ?? 0) >= 0.2)
+  const solid = (x: number, z: number) => lay.inner.some((k) => hit({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 }, k)) || rects.some((q) => !isBedK(q.f.k) && hit({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 }, q.r))
+  const inside = (x: number, z: number) => x > b.x - b.w / 2 + 0.7 && x < b.x + b.w / 2 - 0.7 && z > b.z - b.d / 2 + 0.7 && z < b.z + b.d / 2 - 0.7
+  const key = (i: number, j: number) => i * 4096 + j, seen = new Set<number>(), q: Array<[number, number]> = []
+  const gi = (v: number, o: number) => Math.round((v - o) / GRID)
+  const ox = b.x, oz = b.z
+  // Flächenfüllung auf 0,5-m-Raster ab dem Platz hinter der Haustür (Betten zählen als begehbar)
+  for (const sg of [1, -1]) {
+    const x = lay.door.x - sg * lay.door.nx * 1.2, z = lay.door.z - sg * lay.door.nz * 1.2
+    if (!inside(x, z) || solid(x, z)) continue
+    const i = gi(x, ox), j = gi(z, oz); seen.add(key(i + 2048, j + 2048)); q.push([i, j])
+  }
+  while (q.length && seen.size < 20000) {
+    const [i, j] = q.shift() as [number, number]
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, kk = key(ni + 2048, nj + 2048), x = ox + ni * GRID, z = oz + nj * GRID
+      if (seen.has(kk) || !inside(x, z) || solid(x, z)) continue
+      seen.add(kk); q.push([ni, nj])
+    }
+  }
+  const reach = (x: number, z: number) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => seen.has(key(gi(x, ox) + di + 2048, gi(z, oz) + dj + 2048)))
+  for (const q2 of rects) {
+    if (!isBedK(q2.f.k)) continue
+    const r = q2.r, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2
+    const cand: Array<[number, number]> = []
+    for (const m of [0.9, 1.3]) cand.push([cx, r.z0 - m], [cx, r.z1 + m], [r.x0 - m, cz], [r.x1 + m, cz])
+    for (const [x, z] of cand) if (inside(x, z) && !solid(x, z) && reach(x, z)) return { x, z, bedX: cx, bedZ: cz }
+  }
+  return null
 }

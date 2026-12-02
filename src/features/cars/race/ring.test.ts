@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CITY, cityPush } from './city'
-import { RING, ringPath, outRoads, hillH } from './mountains'
+import { MOUNTAINS, RING, ringPath, outRoads, hillH } from './mountains'
 import { TREE_R, treePush, trees } from './forest'
 import { CATCH_DIST, copDrive, type BotMem } from './chase'
 import { TRACKS, buildTrack } from './track'
@@ -32,7 +32,7 @@ describe('Wald', () => {
   it('viele Bäume, nicht auf Straßen oder der Rennstrecke, Stämme blockieren', () => {
     const ts = trees()
     expect(ts.length).toBeGreaterThan(1500)
-    for (const t of ts) { expect(t.z).toBeGreaterThan(RING.h + RING.w); expect(hillH(t.x, t.z)).toBeLessThan(130) }
+    for (const t of ts) { expect(t.z).toBeGreaterThan(RING.h + RING.w); expect(hillH(t.x, t.z)).toBeLessThan(Math.max(...MOUNTAINS.map((m) => m.H)) * 0.72 + 0.5) }
     const t0 = ts[0]
     const p = treePush(t0.x + 0.1, t0.z)
     expect(p).not.toBeNull()

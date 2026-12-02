@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Bld } from './city'
 import { CITY } from './city'
-import { FURNITURE, HOUSE_STYLES, MAX_FURN, MAX_FURN_TOTAL, WALL_COLORS, autoLuxury, furnDef, type Furn, type HouseStyle, type StoredCar } from './house'
+import { FURNITURE, HOUSE_STYLES, MAX_FURN, MAX_FURN_TOTAL, ensureBed, hasBed, isWallK, wallOk, WALL_COLORS, autoLuxury, furnDef, type Furn, type HouseStyle, type StoredCar } from './house'
 import { layoutOf } from './interior'
 import { BUNKER } from './bunker'
 import { MOUNTAINS, WORLD } from './mountains'
@@ -14,6 +14,7 @@ export function FurnitureEditor({ b, furn, wall, style, villaOk, onChange, onWal
   const ref = useRef<HTMLCanvasElement>(null)
   const [tool, setTool] = useState<string | null>('sofa')
   const [sel, setSel] = useState<number | null>(null)
+  const [note, setNote] = useState('')
   const lay = layoutOf(b)
   const [floor, setFloor] = useState(0)
   const villa = style === 'villa'
@@ -51,14 +52,23 @@ export function FurnitureEditor({ b, furn, wall, style, villaOk, onChange, onWal
     const snap = (v: number) => Math.round(v * 2) / 2
     const hit = furn.findIndex((f) => { if (!onFloor(f)) return false; const dd = furnDef(f.k); if (!dd) return false; const w = f.r ? dd.d : dd.w, h = f.r ? dd.w : dd.d; return Math.abs(wx - f.x) <= w / 2 + 0.2 && Math.abs(wz - f.z) <= h / 2 + 0.2 })
     if (hit >= 0) { setSel(hit); setTool(null); return }
-    if (tool) { if (furn.filter(onFloor).length >= MAX_FURN || furn.length >= MAX_FURN_TOTAL) return; onChange([...furn, floor ? { k: tool, x: snap(wx), z: snap(wz), r: 0, f: floor } : { k: tool, x: snap(wx), z: snap(wz), r: 0 }]); setSel(furn.length); setTool(null) }
-    else if (sel !== null && furn[sel]) onChange(furn.map((f, i) => (i === sel ? { ...f, x: snap(wx), z: snap(wz) } : f)))
+    if (tool) {
+      if (furn.filter(onFloor).length >= MAX_FURN || furn.length >= MAX_FURN_TOTAL) return
+      const it: Furn = floor ? { k: tool, x: snap(wx), z: snap(wz), r: 0, f: floor } : { k: tool, x: snap(wx), z: snap(wz), r: 0 }
+      if (isWallK(tool) && !wallOk(b, it)) { setNote('Hier darf keine Wand stehen (Treppe, Haustür oder feste Wand im Weg).'); return }
+      setNote(''); onChange([...furn, it]); setSel(furn.length); if (!isWallK(tool)) setTool(null)
+    }
+    else if (sel !== null && furn[sel]) {
+      const mv = { ...furn[sel], x: snap(wx), z: snap(wz) }
+      if (isWallK(mv.k) && !wallOk(b, mv)) { setNote('Hier darf keine Wand stehen (Treppe, Haustür oder feste Wand im Weg).'); return }
+      setNote(''); onChange(furn.map((f, i) => (i === sel ? mv : f)))
+    }
   }
   return (
     <div className={box} role="dialog" aria-label="Haus einrichten">
       <div className={`${card} max-w-3xl`}>
         <div className="mb-2 flex items-center justify-between"><h2 className="text-lg font-black text-amber-300">Haus einrichten ({floor === 0 ? 'Erdgeschoss' : `${floor}. Obergeschoss`} von oben)</h2><button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-emerald-500 px-4 text-sm font-bold text-slate-950">Fertig &amp; speichern</button></div>
-        <p className="mb-2 text-xs text-slate-300">Möbel unten wählen, dann in den Grundriss tippen. Tippe ein Möbelstück an, dann kannst du es drehen, löschen oder durch Tippen woanders hin versetzen. Grün = Haustür, gelb = Treppe.</p>
+        <p className="mb-2 text-xs text-slate-300">Möbel unten wählen, dann in den Grundriss tippen. Mit den Wänden (🧱) teilst du die Räume selbst ein – lass Lücken als Türen. Ein Bett ist Pflicht: dort wachst du auf. Tippe ein Möbelstück an, dann kannst du es drehen, löschen oder durch Tippen woanders hin versetzen. Grün = Haustür, gelb = Treppe.</p>
         <h3 className="mb-1 text-sm font-bold">Haustyp</h3>
         <div className="mb-2 grid gap-1.5 sm:grid-cols-3">
           {HOUSE_STYLES.map((st) => {
@@ -74,8 +84,9 @@ export function FurnitureEditor({ b, furn, wall, style, villaOk, onChange, onWal
           {Array.from({ length: lay.floors }, (_, k) => (
             <button key={k} type="button" role="tab" aria-selected={floor === k} onClick={() => { setFloor(k); setSel(null) }} className={`min-h-[44px] min-w-[44px] rounded-lg border px-3 text-sm font-bold ${floor === k ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-white/10'}`}>{k === 0 ? 'EG' : `${k}. OG`}</button>
           ))}
-          {villa && <button type="button" onClick={() => onChange([...furn.filter((f) => !onFloor(f)), ...autoLuxury(b, floor)])} className="ml-auto min-h-[44px] rounded-lg bg-amber-400 px-3 text-sm font-black text-slate-950">✨ Luxus einrichten (dieses Stockwerk)</button>}
+          {villa && <button type="button" onClick={() => onChange(ensureBed(b, [...furn.filter((f) => !onFloor(f)), ...autoLuxury(b, floor)]))} className="ml-auto min-h-[44px] rounded-lg bg-amber-400 px-3 text-sm font-black text-slate-950">✨ Luxus einrichten (dieses Stockwerk)</button>}
         </div>
+        {note && <p role="alert" className="mb-1 rounded-lg bg-amber-400/20 px-2 py-1 text-xs font-bold text-amber-200">{note}</p>}
         <canvas ref={ref} width={W} height={H} onPointerDown={tap} className="mb-2 w-full touch-none rounded-xl border border-white/30" />
         <div className="mb-2 flex flex-wrap gap-1.5">
           {FURNITURE.filter((f) => !f.lux || villa).map((f) => <button key={f.id} type="button" aria-pressed={tool === f.id} onClick={() => { setTool(tool === f.id ? null : f.id); setSel(null) }} className={`min-h-[44px] rounded-lg border px-2 text-xs font-bold ${tool === f.id ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-white/10'}`}>{f.icon} {f.name}</button>)}
@@ -86,8 +97,8 @@ export function FurnitureEditor({ b, furn, wall, style, villaOk, onChange, onWal
           {WALL_COLORS.map((c) => <button key={c.hex} type="button" aria-label={c.name} aria-pressed={wall === c.hex} onClick={() => onWall(c.hex)} className={`h-11 w-11 rounded-full border-2 ${wall === c.hex ? 'border-amber-300 ring-2 ring-amber-300' : 'border-white/40'}`} style={{ background: c.hex }} />)}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={sel === null} onClick={() => sel !== null && onChange(furn.map((f, i) => (i === sel ? { ...f, r: f.r ? 0 : 1 } : f)))} className="min-h-[44px] rounded-lg bg-white/10 px-3 text-sm font-bold disabled:opacity-40">↻ Drehen</button>
-          <button type="button" disabled={sel === null} onClick={() => { if (sel !== null) { onChange(furn.filter((_, i) => i !== sel)); setSel(null) } }} className="min-h-[44px] rounded-lg bg-red-500/70 px-3 text-sm font-bold disabled:opacity-40">🗑 Löschen</button>
+          <button type="button" disabled={sel === null} onClick={() => { if (sel === null) return; const rt = { ...furn[sel], r: (furn[sel].r ? 0 : 1) as 0 | 1 }; if (isWallK(rt.k) && !wallOk(b, rt)) { setNote('So gedreht steht die Wand im Weg.'); return } setNote(''); onChange(furn.map((f, i) => (i === sel ? rt : f))) }} className="min-h-[44px] rounded-lg bg-white/10 px-3 text-sm font-bold disabled:opacity-40">↻ Drehen</button>
+          <button type="button" disabled={sel === null} onClick={() => { if (sel === null) return; const nx = furn.filter((_, i) => i !== sel); if (!hasBed(nx)) { setNote('Ein Bett ist Pflicht: Es muss mindestens eines im Haus stehen (dort wachst du auf).'); return } setNote(''); onChange(nx); setSel(null) }} className="min-h-[44px] rounded-lg bg-red-500/70 px-3 text-sm font-bold disabled:opacity-40">🗑 Löschen</button>
           <span className="ml-auto self-center text-xs text-slate-300">{furn.filter(onFloor).length}/{MAX_FURN} Möbel hier · {furn.length} gesamt</span>
         </div>
       </div>

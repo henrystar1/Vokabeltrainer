@@ -66,6 +66,7 @@ import BikeShop from './BikeShop'
 import Movable from './HudMove'
 import { loadLayout, saveLayout, type HudLayout } from './hudLayout'
 import PianoPanel from './PianoPanel'
+import { isBicycle } from '../bicycles'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
 import { streetRoute } from './route'
@@ -81,9 +82,10 @@ import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHal
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
 import { raceKskGet, raceMyRoles, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
-import { sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, furnDef, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
+import { bedWake, ensureBed, hasBed, sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, furnDef, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
 import { dawnDelta, nightness } from './daynight'
+import { weatherAt } from './weather'
 import { FurnitureEditor, GaragePanel, MissionPanel, PlaneMapPanel } from './HousePanels'
 import type { Bld } from './city'
 import { armUp } from './gunMesh'
@@ -1781,10 +1783,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if ((it.f ?? 0) !== fl) continue
           const kind = it.k === 'bed' || it.k === 'kingbed' ? 'sleep' : it.k === 'piano' ? 'piano' : it.k === 'jacuzzi' || it.k === 'bath' ? 'bath' : null
           if (!kind) continue
-          const d = Math.hypot(f.x - it.x, f.z - it.z); if (d >= bd) continue
+          const wx = ib.x + it.x, wz = ib.z + it.z, d = Math.hypot(f.x - wx, f.z - wz); if (d >= bd) continue
           const def = furnDef(it.k), base = fl * fh + (fl ? 0.06 : 0.3)
           bd = d
-          best = { kind, label: kind === 'sleep' ? 'Im Bett schlafen' : kind === 'piano' ? 'Klavier spielen' : 'Im Whirlpool baden', x: it.x, z: it.z, y: base + (kind === 'sleep' ? (def?.h ?? 0.6) * 0.55 : kind === 'bath' ? (def?.h ?? 0.7) * 0.35 : 0), bld: id, fh }
+          best = { kind, label: kind === 'sleep' ? 'Im Bett schlafen' : kind === 'piano' ? 'Klavier spielen' : 'Im Whirlpool baden', x: wx, z: wz, y: base + (kind === 'sleep' ? (def?.h ?? 0.6) * 0.55 : kind === 'bath' ? (def?.h ?? 0.7) * 0.35 : 0), bld: id, fh }
         }
         return best
       }
@@ -1835,6 +1837,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             standUp('Guten Morgen! Mehr als die Hälfte hat geschlafen – die Nacht ist vorbei.')
           }
         }
+      }
+      // Scheinwerfer: nachts leuchten Lichtkegel nach vorn (eigenes Fahrzeug + die drei nächsten fremden)
+      const tickHeadlights = () => {
+        const hl = rs.headlights; if (!hl) return
+        const n = dayN < 0 ? 0 : dayN
+        if (n <= 0.25) { hl.update(0, []); return }
+        const items: Array<{ x: number; y: number; z: number; h: number }> = []
+        const motor = (k: string) => !isBicycle(k) && k !== 'ski' && !isBoat(k)
+        if (!foot && myMesh.visible && motor(eff.kind)) items.push({ x: myMesh.position.x, y: myMesh.position.y, z: myMesh.position.z, h: myMesh.rotation.y })
+        const o = foot ?? car
+        const others = [...remotes.values()].filter((r) => r.mesh?.visible && !r.wk && !r.rd && motor(r.kind) && Math.hypot(r.mesh.position.x - o.x, r.mesh.position.z - o.z) < 160)
+          .sort((a, b) => Math.hypot(a.mesh!.position.x - o.x, a.mesh!.position.z - o.z) - Math.hypot(b.mesh!.position.x - o.x, b.mesh!.position.z - o.z)).slice(0, 4 - items.length)
+        for (const r of others) items.push({ x: r.mesh!.position.x, y: r.mesh!.position.y, z: r.mesh!.position.z, h: r.mesh!.rotation.y })
+        hl.update(n, items)
       }
       const tickGond = () => {
         if (!gond || !foot) { if (gond && !foot) gond = null; return }
@@ -1922,7 +1938,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT)
+        rs.snow?.tick(nowT); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -2521,19 +2537,23 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (Math.hypot(car.x - c0.x, car.z - c0.z) > 8 || Math.abs(car.v) > 1) return
         const h = houses[0], b = houseById(h.bld); if (!b) return
         homeStarted = true
+        // Bett ist Pflicht: fehlt es (alte Häuser), wird eines ergänzt und gespeichert
+        if (!hasBed(h.furn)) { const f2 = ensureBed(b, h.furn); if (f2 !== h.furn) { const h2 = { ...h, furn: f2 }; setHouse(h2); houseWorld.setFurn(h.bld, f2); saveHouse(h2); h.furn = f2 } }
         const rects = furnRects(b, h.furn), g = garageDoor(b), o = garageOut(g, 3.5)
         let sx = b.x, sz = b.z
-        search: for (let r = 0; r <= 14; r += 1.5) for (let a = 0; a < 8; a++) {
+        const wake = bedWake(b, h.furn)
+        if (wake) { sx = wake.x; sz = wake.z }
+        else search: for (let r = 0; r <= 14; r += 1.5) for (let a = 0; a < 8; a++) {
           const x = b.x + Math.cos((a * Math.PI) / 4) * r, z = b.z + Math.sin((a * Math.PI) / 4) * r
           if (Math.abs(x - b.x) > b.w / 2 - 3 || Math.abs(z - b.z) > b.d / 2 - 3) continue
           if (rects.some((q) => x > q.x0 - 0.9 && x < q.x1 + 0.9 && z > q.z0 - 0.9 && z < q.z1 + 0.9)) continue
           sx = x; sz = z; break search
         }
         mkParked({ ...car, x: o.x, z: o.z, h: Math.atan2(g.nx, g.nz), v: 0, lvl: 0, y: 0 }, eff.kind, eff.color, myStats, topNow, eff.up, false)
-        foot = newWalker(sx, sz, Math.atan2(g.x - sx, g.z - sz), 0.3)
+        foot = newWalker(sx, sz, wake ? Math.atan2(wake.bedX - sx, wake.bedZ - sz) + Math.PI : Math.atan2(g.x - sx, g.z - sz), 0.3)
         makeFootMesh(); myMesh.visible = false; footKo = 0
         car = { ...car, x: sx, z: sz }
-        say('Du startest in deinem Haus. Dein Auto steht vor der Garage.')
+        say(wake ? 'Du wachst neben deinem Bett auf. Dein Auto steht vor der Garage.' : 'Du startest in deinem Haus. Dein Auto steht vor der Garage.')
       }
       if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld(); startAtHome() }).catch(() => undefined)
       let homeCache: Bld[] | null = null
@@ -2797,7 +2817,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       interface CamEntry { cam: WallCam; find: () => CamPick | null }
       let camS: { list: CamEntry[]; i: number } | null = null
       let camUiT = 0
-      let dayT = 0, dayN = -1
+      let dayT = 0, dayN = -1, snowW = { cover: 0, snowing: 0 }
       const openCams = () => {
         const persons: Array<{ x: number; y: number; z: number; name: string; w: number; find: () => CamPick | null }> = []
         for (const r of remotes.values()) if (!r.id.startsWith('pb-') && !r.id.startsWith('pk-') && !r.id.endsWith('w') && !r.rd && fresh(r) && !r.hd) { const id = r.id; persons.push({ x: r.x, y: 1.2, z: r.z, name: r.name, w: 0, find: () => { const q = remotes.get(id); return q ? { x: q.x, y: (q.yy ?? 0) + 1.2, z: q.z, name: q.name } : null } }) }
@@ -2824,11 +2844,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         houseWorld.tick((foot ?? car).x, (foot ?? car).z, dt)
         if (isCity && now - dayT > 500) {
           dayT = now
-          const ib = foot ? buildingAt(foot.x, foot.z) : null
+          const ib0 = foot ? buildingAt(foot.x, foot.z) : null, ib = ib0 && foot && foot.y <= ib0.h + 0.3 ? ib0 : null
           houseWorld.setInside(ib ? houseId(ib) : -1)
           // Tag/Nacht: alle 5 Minuten Wechsel (für alle Spieler gleich, nach Uhrzeit), mit kurzem sanftem Übergang
           const n = nightness(Date.now() / 1000 + dayOff)
           if (Math.abs(n - dayN) > 0.004) { dayN = n; rs.setNight(n) }
+          { const w = weatherAt(Date.now() / 1000); if (w.snowing > 0.5 && snowW.snowing <= 0.5) say('❄ Es schneit! Der Schnee bleibt eine Weile liegen.'); else if (snowW.cover > 0.5 && w.cover <= 0.5) say('Der Schnee ist weggetaut.'); snowW = w; rs.snow?.set(w.cover, w.snowing, !ib) }
         }
         tickKMission(now)
         tickPlaneMesh(dt)
@@ -2840,7 +2861,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const [kind, ids] = String(a).split(':'), id = Number(ids), b = houseById(id)
           if (kind === 'qauto') { quadAutoOn = !quadAutoOn; say(quadAutoOn ? 'Quad: Auto-Schuss an.' : 'Quad: Auto-Schuss aus – schieße selbst mit der Schuss-Taste.'); return }
           if (!b) return
-          if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); setHouse({ bld: id, furn: [], garage: [], wall: null, style: 'standard' }); refreshHouseWorld(); say('Das Haus gehört jetzt dir! Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
+          if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); const hf = ensureBed(b, []), nh = { bld: id, furn: hf, garage: [], wall: null, style: 'standard' as HouseStyle }; setHouse(nh); saveHouse(nh); refreshHouseWorld(); say('Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
           else if (kind === 'furn') { const h = houseOf(id); if (h) { furnOpen = { b, furn: h.furn, wall: h.wall, style: h.style, villaOk: villaAllowed(walletRef.current?.total ?? 0n, adminRef.current) }; setFurnUi(furnOpen) } }
           else if (kind === 'gin') enterGarage(id)
         } else if (cmd === 'furnChange') {
@@ -2859,7 +2880,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           setHouse({ ...h, style: st }); houseWorld.setStyle(id, st); furnOpen = { ...fu, style: st }; setFurnUi(furnOpen)
           say(st === 'villa' ? 'Deine Glas-Villa mit Pool steht!' : st === 'landhaus' ? 'Dein Landhaus steht.' : 'Wieder ein Stadthaus.')
         } else if (cmd === 'furnDone') {
-          const fu = furnOpen; if (fu) { const h = houseOf(houseId(fu.b)); if (h) saveHouse(h) }
+          const fu = furnOpen; if (fu) { const h = houseOf(houseId(fu.b)); if (h) { if (!hasBed(h.furn)) { const f2 = ensureBed(fu.b, h.furn); setHouse({ ...h, furn: f2 }); houseWorld.setFurn(houseId(fu.b), f2); saveHouse({ ...h, furn: f2 }) } else saveHouse(h) } }
           furnOpen = null; setFurnUi(null)
         } else if (cmd === 'take') leaveGarage(Number(a))
         else if (cmd === 'gfoot') leaveGarage(null)
@@ -3373,8 +3394,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (adminRef.current && isPl) { let px = sx(r.x, r.z), py = sy(r.x, r.z); const dx = px - cx, dy = py - cx, dl = Math.hypot(dx, dy); if (dl < rad - 24) { g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(r.name, px, py - 6); g.fillStyle = '#fff'; g.fillText(r.name, px, py - 6) } }
         }
         // Bot-Häuser (in der Farbe des Bots) und eigene Häuser auf der Karte
-        for (const bh of botHs) { const hb = houseById(bh.bld); if (!hb) continue; const px = sx(hb.x, hb.z), py = sy(hb.x, hb.z), dl = Math.hypot(px - cx, py - cx); if (dl > rad - 6) continue; g.fillStyle = '#000'; g.fillRect(px - 6, py - 6, 12, 12); g.fillStyle = bh.col; g.fillRect(px - 4.5, py - 4.5, 9, 9); g.fillStyle = '#0f172a'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', px, py + 0.5); if (adminRef.current) { g.lineWidth = 3; g.strokeStyle = '#000'; g.font = 'bold 8px sans-serif'; g.textBaseline = 'bottom'; g.strokeText(bh.name, px, py - 7); g.fillStyle = '#fff'; g.fillText(bh.name, px, py - 7) } }
-        for (const h of houses) { const hb = houseById(h.bld); if (!hb) continue; const px = sx(hb.x, hb.z), py = sy(hb.x, hb.z), dl = Math.hypot(px - cx, py - cx); if (dl > rad - 6) continue; g.fillStyle = '#000'; g.fillRect(px - 6, py - 6, 12, 12); g.fillStyle = '#facc15'; g.fillRect(px - 4.5, py - 4.5, 9, 9); g.fillStyle = '#0f172a'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', px, py + 0.5) }
+        const label = (t: string, px: number, py: number) => { g.lineWidth = 3; g.strokeStyle = '#000'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.strokeText(t, px, py - 7); g.fillStyle = '#fff'; g.fillText(t, px, py - 7) }
+        for (const bh of botHs) { const hb = houseById(bh.bld); if (!hb) continue; const px = sx(hb.x, hb.z), py = sy(hb.x, hb.z), dl = Math.hypot(px - cx, py - cx); if (dl > rad - 6) continue; g.fillStyle = '#000'; g.fillRect(px - 6, py - 6, 12, 12); g.fillStyle = bh.col; g.fillRect(px - 4.5, py - 4.5, 9, 9); g.fillStyle = '#0f172a'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', px, py + 0.5); label(bh.name, px, py) }
+        for (const oh of otherHs) { const hb = houseById(oh.bld); if (!hb) continue; const px = sx(hb.x, hb.z), py = sy(hb.x, hb.z), dl = Math.hypot(px - cx, py - cx); if (dl > rad - 6) continue; g.fillStyle = '#000'; g.fillRect(px - 6, py - 6, 12, 12); g.fillStyle = oh.ownerId ? playerColor(oh.ownerId, false) : '#94a3b8'; g.fillRect(px - 4.5, py - 4.5, 9, 9); g.fillStyle = '#0f172a'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', px, py + 0.5); if (oh.owner) label(oh.owner, px, py) }
+        for (const h of houses) { const hb = houseById(h.bld); if (!hb) continue; const px = sx(hb.x, hb.z), py = sy(hb.x, hb.z), dl = Math.hypot(px - cx, py - cx); if (dl > rad - 6) continue; g.fillStyle = '#000'; g.fillRect(px - 6, py - 6, 12, 12); g.fillStyle = '#facc15'; g.fillRect(px - 4.5, py - 4.5, 9, 9); g.fillStyle = '#0f172a'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', px, py + 0.5); label('Mein Haus', px, py) }
         g.restore()
         // Rand und Nordmarke
         g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cx, rad, 0, 7); g.stroke()
@@ -3747,7 +3770,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // zu Fuß: Kamera dicht hinter der Figur
           myMesh.visible = false
           const fx0 = foot.x - Math.sin(camH) * 4.4, fz0 = foot.z - Math.cos(camH) * 4.4
-          const inB = buildingAt(foot.x, foot.z)
+          // nur „im Haus“, wenn die Figur nicht über dem Dach schwebt (Iron Man, KSK-Absprung): sonst läge die Kamera im Obergeschoss und alles wäre weiß
+          const inB0 = buildingAt(foot.x, foot.z), inB = inB0 && foot.y <= inB0.h + 0.3 ? inB0 : null
           rs.showInterior(inB)
           if (inB) {
             // im Haus: Kamera bleibt zwischen den Außenwänden und unter der Decke

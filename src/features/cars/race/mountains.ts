@@ -1,4 +1,5 @@
 import { CITY } from './city'
+import { bumpH, pruneBumps } from './skislope'
 
 /** Gelände hinter der Stadt: Außenbereich nördlich der Stadtmauer (Tor in der Mitte) mit drei Bergen und Straßen darüber. */
 export const OUT = { x0: -900, x1: 900, z0: CITY.half, z1: 2150 }
@@ -27,13 +28,13 @@ export type Pt = [number, number]
 export interface Mountain { x: number; z: number; R: number; H: number; a0: number; dir: 1 | -1; turns: number }
 /** Winkel a: Punkt = (x + r·sin a, z + r·cos a). Die Serpentine beginnt am Fuß auf der Seite der Hauptstraße. */
 export const MOUNTAINS: ReadonlyArray<Mountain> = [
-  { x: -480, z: 1250, R: 330, H: 110, a0: Math.PI / 2, dir: -1, turns: 1.5 },
-  { x: 480, z: 1250, R: 330, H: 110, a0: -Math.PI / 2, dir: 1, turns: 1.5 },
-  { x: 0, z: 1750, R: 330, H: 130, a0: Math.PI, dir: 1, turns: 1.75 },
+  { x: -480, z: 1250, R: 330, H: 190, a0: Math.PI / 2, dir: -1, turns: 3.0 },
+  { x: 480, z: 1250, R: 330, H: 230, a0: -Math.PI / 2, dir: 1, turns: 3.75 },
+  { x: 0, z: 1750, R: 330, H: 270, a0: Math.PI, dir: 1, turns: 4.5 },
 ]
 const sm = (t: number) => t * t * (3 - 2 * t)
-/** Höhe des Geländes bei (x, z): 0 überall außer an den Bergen (glatte Kuppen, oben fast flach). */
-export function hillH(x: number, z: number): number {
+/** Grundform des Geländes (ohne Schanzen und Buckel): 0 überall außer an den Bergen (glatte Kuppen, oben fast flach). */
+export function baseHillH(x: number, z: number): number {
   if (z < OUT.z0) return 0
   let h = 0
   for (const m of MOUNTAINS) {
@@ -41,6 +42,10 @@ export function hillH(x: number, z: number): number {
     if (r < m.R) h = Math.max(h, m.H * sm(1 - r / m.R))
   }
   return h
+}
+/** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */
+export function hillH(x: number, z: number): number {
+  return baseHillH(x, z) + bumpH(x, z)
 }
 /** Steigung (Höhe pro Meter) in Blickrichtung h. */
 export function hillSlope(x: number, z: number, h: number): number {
@@ -70,3 +75,6 @@ export function outRoads(): Pt[][] {
 }
 /** Liegt der Punkt im Außenbereich (hinter dem Tor/der Mauer)? */
 export const inOutland = (x: number, z: number): boolean => z > OUT.z0 && z <= OUT.z1 && x >= OUT.x0 && x <= OUT.x1
+
+// Schanzen/Buckel nie auf der Bergstraße des Skibergs
+pruneBumps(spiral(MOUNTAINS[0]))

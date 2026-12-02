@@ -258,6 +258,11 @@ export function makeFurnKit(THREE: THREE): FurnKit {
         const cr = new THREE.Mesh(cyl, metM(0xd4af37)); cr.scale.set(0.6, 0.02, 0.6); cr.position.y = y + 0.05; g.add(cr)
         break
       }
+      case 'wand3': case 'wand5': {
+        box(g, m(0xf1f5f9, 0.9), w, h, d, 0, 0, 0)
+        box(g, m(0x94a3b8, 0.8), w, 0.1, d + 0.02, 0, 0, 0)
+        break
+      }
       default: box(g, m(0x9ca3af), w, h, d, 0, 0, 0)
     }
     return g

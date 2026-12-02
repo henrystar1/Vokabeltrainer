@@ -1,4 +1,5 @@
-import { MOUNTAINS, hillH, type Pt } from './mountains'
+import { MOUNTAINS, hillH } from './mountains'
+import { MTB_TRAIL, PISTE_W, SKI_PISTE, TRAIL_W, distLine } from './skislope'
 
 /** Skigebiet am westlichen Berg: Talstation am Fuß, Bergstation oben, dazwischen die Seilbahn mit zwei Gondeln; Skipiste (weiß) und Mountainbike-Trail (braun) führen talwärts. */
 export const SKI = {
@@ -38,21 +39,10 @@ export function dockedCabin(tMs: number, st: SkiStation): { k: 0 | 1 } | { wait:
   return { wait: SKI.wait }
 }
 
-const line = (pts: Pt[]) => pts
-/** Skipiste vom Gipfel ins Tal (Mittellinie) */
-export const SKI_PISTE: Pt[] = line([[-530, 1262], [-575, 1215], [-630, 1265], [-690, 1220], [-745, 1262], [-790, 1272]])
-/** Mountainbike-Trail */
-export const MTB_TRAIL: Pt[] = line([[-528, 1236], [-570, 1290], [-625, 1318], [-690, 1296], [-740, 1332], [-790, 1296]])
-export const PISTE_W = 11, TRAIL_W = 6
-function distSeg(px: number, pz: number, a: Pt, b: Pt): number {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
-  const t = l2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / l2)) : 0
-  return Math.hypot(px - (a[0] + dx * t), pz - (a[1] + dz * t))
-}
-const distLine = (px: number, pz: number, l: Pt[]) => { let d = 1e9; for (let i = 0; i < l.length - 1; i++) d = Math.min(d, distSeg(px, pz, l[i], l[i + 1])); return d }
+export { MTB_TRAIL, PISTE_W, SKI_PISTE, TRAIL_W }
 /** Was liegt hier am Boden? 'snow' = Skipiste, 'trail' = Mountainbike-Trail */
 export function groundKind(x: number, z: number): 'snow' | 'trail' | null {
-  if (x > -500 || x < -820 || z < 1180 || z > 1360) return null
+  if (x > -500 || x < -830 || z < 1100 || z > 1400) return null
   if (distLine(x, z, SKI_PISTE) < PISTE_W) return 'snow'
   if (distLine(x, z, MTB_TRAIL) < TRAIL_W) return 'trail'
   return null
@@ -82,7 +72,7 @@ export const cabinFloorY = (s: number): number => cablePoint(s).y - 1.75
 
 /** Freifläche fürs Skigebiet (keine Bäume): Pisten, Trail, Stationen und Seilbahn-Schneise */
 export function skiClear(x: number, z: number): boolean {
-  if (x > -495 || x < -830 || z < 1170 || z > 1350) return false
+  if (x > -495 || x < -830 || z < 1090 || z > 1410) return false
   if (distLine(x, z, SKI_PISTE) < PISTE_W + 5 || distLine(x, z, MTB_TRAIL) < TRAIL_W + 5) return true
   if (Math.abs(z - SKI.tal.z) < 8) return true
   for (const st of [SKI.tal, SKI.berg]) if (Math.hypot(x - st.x, z - st.z) < 22) return true

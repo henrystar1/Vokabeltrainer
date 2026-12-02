@@ -193,6 +193,16 @@ export const FR: Record<string, string> = {
   '💤 Du schläfst … (G oder Bewegen = aufstehen)': '💤 Tu dors … (G ou bouger = se lever)', '🎹 Flügel – tippe die Tasten (oder A S D F G H J K)': '🎹 Piano – touche les touches (ou A S D F G H J K)', Fertig: 'Terminé',
   'Aktion (G)': 'Action (G)', Werkzeuge: 'Outils', Lenken: 'Diriger', 'Gas / Bremse': 'Gaz / Frein', 'Ziehe die Felder an die gewünschte Stelle.': 'Fais glisser les champs à l’endroit voulu.', 'Bedienelemente verschieben': 'Déplacer les commandes',
   Zurücksetzen: 'Réinitialiser',
+  'Mein Haus': 'Ma maison',
+  'Wand 3 m': 'Mur 3 m',
+  'Wand 5 m': 'Mur 5 m',
+  'Hier darf keine Wand stehen (Treppe, Haustür oder feste Wand im Weg).': 'Un mur ne peut pas être ici (escalier, porte d’entrée ou mur fixe).',
+  'So gedreht steht die Wand im Weg.': 'Ainsi tourné, le mur gêne.',
+  'Ein Bett ist Pflicht: Es muss mindestens eines im Haus stehen (dort wachst du auf).': 'Un lit est obligatoire : il faut au moins un lit dans la maison (tu t’y réveilles).',
+  'Du wachst neben deinem Bett auf. Dein Auto steht vor der Garage.': 'Tu te réveilles à côté de ton lit. Ta voiture est devant le garage.',
+  'Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.': 'La maison est à toi – avec un lit où tu te réveilles. Tu peux l’aménager et tu as un garage.',
+  '❄ Es schneit! Der Schnee bleibt eine Weile liegen.': '❄ Il neige ! La neige reste un moment.',
+  'Der Schnee ist weggetaut.': 'La neige a fondu.',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

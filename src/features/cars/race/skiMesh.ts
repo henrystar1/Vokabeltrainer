@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { PYLONS, SKI, SKI_PISTE, MTB_TRAIL, cablePoint, cabinState, skiSpots, stationPos } from './skiarea'
 import { hillH } from './mountains'
+import { KICKERS, MOGULS } from './skislope'
 type THREE = typeof T
 
 /** Skifahrer-Modell (gleiche Schnittstelle wie die Zweirad-Modelle): Fahrer in geduckter Haltung auf zwei Skiern, Stöcke in den Händen. */
@@ -79,6 +80,31 @@ export function buildSkiArea(THREE: THREE, scene: T.Scene): { tick: (ms: number)
     const [x, z] = pts[i]; const gy = hillH(x, z + off)
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 4), steel); pole.position.set(x, gy + 1.2, z + off); root.add(pole)
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), flagM[col]); flag.position.set(x + 0.45, gy + 2.1, z + off); flag.material.side = 2; root.add(flag)
+  }
+  // Schanzen und Buckel: Geländeflicken aus derselben Höhenfunktion wie die Physik (was man sieht, ist auch fahrbar)
+  const patch = (x0: number, x1: number, z0: number, z1: number, step: number, color: number): T.Mesh => {
+    const nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), pos: number[] = [], idx: number[] = []
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const x = x0 + (i / nx) * (x1 - x0), z = z0 + (j / nz) * (z1 - z0); pos.push(x, hillH(x, z) + 0.04, z) }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = i * (nz + 1) + j, b = a + 1, c = a + nz + 1, d = c + 1; idx.push(a, b, c, b, d, c) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.frustumCulled = false; return mesh
+  }
+  const lipM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+  for (const k of KICKERS) {
+    const xs = [k.x, k.x + k.dx * k.len, k.x - k.dz * k.w / 2, k.x + k.dz * k.w / 2, k.x + k.dx * k.len - k.dz * k.w / 2, k.x + k.dx * k.len + k.dz * k.w / 2]
+    const zs = [k.z, k.z + k.dz * k.len, k.z + k.dx * k.w / 2, k.z - k.dx * k.w / 2, k.z + k.dz * k.len + k.dx * k.w / 2, k.z + k.dz * k.len - k.dx * k.w / 2]
+    root.add(patch(Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...zs) - 1, Math.max(...zs) + 1, 0.8, k.kind === 'piste' ? 0xf8fafc : 0x8a6a45))
+    // rote Kante an der Abbruchstelle
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(k.w, 0.18, 0.25), lipM)
+    const lx = k.x + k.dx * (k.len + 0.1), lz = k.z + k.dz * (k.len + 0.1)
+    lip.position.set(lx, hillH(lx - k.dx * 0.5, lz - k.dz * 0.5) + 0.1, lz); lip.rotation.y = Math.atan2(k.dx, k.dz); root.add(lip)
+  }
+  // Buckelfelder: Mulden pro Pistenstück zusammenfassen (Gruppen ab 40 m Abstand)
+  const groups: Array<typeof MOGULS> = []
+  for (const m of MOGULS) { const g = groups.find((q) => q.some((n) => Math.hypot(n.x - m.x, n.z - m.z) < 40)); if (g) g.push(m); else groups.push([m]) }
+  for (const g of groups) {
+    const xs = g.map((m) => m.x), zs = g.map((m) => m.z), r = g[0].r + 1
+    root.add(patch(Math.min(...xs) - r, Math.max(...xs) + r, Math.min(...zs) - r, Math.max(...zs) + r, 1.2, 0xf1f5f9))
   }
   const cabs = [cabinModel(THREE), cabinModel(THREE)]; cabs.forEach((c) => root.add(c))
   const tick = (ms: number) => {

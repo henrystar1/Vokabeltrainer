@@ -1133,6 +1133,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - Start im eigenen Haus: `startAtHome()` (nach `raceHouseList`): wer ein Haus hat und noch nicht losgefahren ist, steht zu Fuß in seinem ersten Haus (freier Platz zwischen den Möbeln), das Auto parkt vor der Garage (`mkParked`).
 - Lenkraketen-Zielwahl: `lock`/`lockList`/`rocketTarget` in RaceView (Heli, Iron Man, KSK-Quad mit Raketen); Knopf „Ziel: …“ oder Taste Y wechselt zwischen automatisch und den bis zu 12 nächsten Zielen (Spieler, Bots) in 600 m; ist das Ziel weg, wird automatisch gezielt. Test: `race/roles.test.ts`.
 
+## Update 167 – Nacht, Schnee, Skigebiet, Häuser
+- **Tag/Nacht** (`daynight.ts`): 400 s Tag, 200 s Nacht (`CYCLE_SEC`, `DUSK_SEC`). **Straßenlaternen** (`lights.ts` `buildStreetLamps`, instanziert, Lichtfleck am Boden) und **Scheinwerfer** (`buildHeadlights`: 4 SpotLights + Strahl für eigenes und die 3 nächsten fremden Fahrzeuge, `tickHeadlights` in RaceView).
+- **Kamera-Fix**: „im Haus“ (Innenraum, Kamera) gilt nur, wenn `foot.y <= Haushöhe`; über dem Dach (Iron Man, KSK) bleibt die Kamera draußen.
+- **Schnee** (`weather.ts`, `snowMesh.ts`): alle 20 min mit ~35 % Schneephase (gemeinsame UTC-Uhr), Decke bleibt danach 8 min liegen und taut ab; Bodenplatte (mit See-Loch), Dachplatten, Flocken um die Kamera (im Haus aus).
+- **Skigebiet**: Berge 190/230/270 m (Serpentinen mit mehr Kehren, Steigung < 14 %); `skislope.ts` (Pistenlinie ~1,26 km, Trail, `KICKERS`, `MOGULS`, `bumpH`), `hillH = baseHillH + bumpH` (Physik hebt an Schanzen ab), Terrain-Mesh nutzt `baseHillH`, `skiMesh.ts` zeichnet Schanzen/Buckel als Geländeflicken aus derselben Funktion. `pruneBumps` entfernt Hindernisse auf der Bergstraße.
+- **Minimap**: fremde Häuser in Spielerfarbe mit Besitzername (`race_houses_public` liefert `owner`/`owner_id`, **SQL 0127**), eigenes „Mein Haus“.
+- **Haus**: Bett ist Pflicht (`ensureBed`, Editor sperrt Löschen des letzten Betts, Kauf/alte Häuser bekommen eins), Start neben dem Bett (`bedWake`, nur an von der Tür erreichbarer Stelle, sonst alter Ersatz), Trennwände `wand3`/`wand5` als Möbel (`wallOk`: nicht auf Treppe/vor der Tür). Fix: Möbelpositionen sind relativ zur Hausmitte (Bett/Klavier-Interaktion war dadurch nicht erreichbar).
+
 ## Update 166 – Bedienelemente verschieben, Aktions-Taste rechts
 - `race/HudMove.tsx` (`Movable`) + `race/hudLayout.ts`: Aktion (G), Werkzeuge, Einsteigen, Lenken, Gas/Bremse sind im Verschiebe-Modus (✥-Knopf rechts Mitte) per Ziehen/Pfeiltasten frei platzierbar, Position in % in localStorage `vt-hud-layout`, „Zurücksetzen". Aktions-Knopf (Bett/Klavier/Whirlpool, G) standardmäßig rechts; Möbel-Reichweite 3,2 m. Kein SQL.
 

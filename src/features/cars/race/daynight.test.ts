@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { nightness } from './daynight'
+import { CYCLE_SEC, DUSK_SEC, nightness } from './daynight'
 
 describe('Tag-Nacht', () => {
-  it('wechselt alle 5 Minuten, stetig', () => {
+  it('Nacht ist kürzer als der Tag, Übergänge stetig', () => {
     expect(nightness(60)).toBe(0)
-    expect(nightness(400)).toBe(1)
-    expect(nightness(300)).toBeCloseTo(0.5, 5)
-    expect(nightness(600)).toBeCloseTo(0.5, 5)
-    expect(nightness(1200 + 60)).toBe(0)
-    for (let t = 0; t < 1200; t += 0.5) expect(Math.abs(nightness(t + 0.5) - nightness(t))).toBeLessThan(0.08)
+    expect(nightness(DUSK_SEC)).toBeCloseTo(0.5, 5)
+    expect(nightness(DUSK_SEC + 100)).toBe(1)
+    expect(nightness(CYCLE_SEC)).toBeCloseTo(0.5, 5)
+    expect(nightness(CYCLE_SEC * 2 + 60)).toBe(0)
+    let night = 0, day = 0
+    for (let t = 0; t < CYCLE_SEC; t += 0.5) { if (nightness(t) > 0.5) night++; else day++; expect(Math.abs(nightness(t + 0.5) - nightness(t))).toBeLessThan(0.08) }
+    expect(night).toBeLessThan(day)
   })
 })
