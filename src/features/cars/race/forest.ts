@@ -1,4 +1,6 @@
 import { BUNKER } from './bunker'
+import { farmClear, farmPush } from './farm'
+import { airportClear, airportPush } from './airport'
 import { skiClear } from './skiarea'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
@@ -39,6 +41,7 @@ export function trees(): Tree[] {
       if (Math.abs(x) < 24) continue                      // Hauptstraße
       if (Math.hypot(x - BUNKER.ex, z - BUNKER.ez) < 26) continue // Bunker-Eingang bleibt frei
       if (nearRoad(roads, x, z, 15)) continue
+      if (farmClear(x, z, 14) || airportClear(x, z, 14)) continue // Martinshof und Flughafen
       if (skiClear(x, z)) continue                       // Skigebiet bleibt frei
       out.push({ x, z, s: 0.8 + rnd() * 0.9 })
     }
@@ -58,6 +61,7 @@ function gridOf(): Map<string, Tree[]> {
 /** Stößt ein Punkt gegen einen Baumstamm? Gibt die Richtung weg vom Stamm und die Eindringtiefe zurück. */
 export function treePush(x: number, z: number): { nx: number; nz: number; depth: number } | null {
   if (z < RING.h) return null
+  const fp = farmPush(x, z) ?? airportPush(x, z); if (fp) return fp
   const g = gridOf(), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL)
   let best: { nx: number; nz: number; depth: number } | null = null
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {

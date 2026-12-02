@@ -2,6 +2,7 @@ import type * as T from 'three'
 import { addBaton } from './swatMan'
 import { makeGunModel } from './gunMesh'
 import { addIronSuit } from './ironSuit'
+import { makeBlackHole } from './aircraftMesh'
 
 type THREE = typeof T
 
@@ -38,6 +39,14 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.5 }))
     visor.position.set(0, 1.78, 0.25)
     inner.add(helm, visor)
+  }
+  // Schwarzes-Loch-Design (Admin): der Körper verschwindet, an seiner Stelle schwebt das Loch mit Akkretionsscheibe
+  if (mask & 512 && !(done & 512)) {
+    for (const c of inner.children) c.visible = false
+    const hg = makeBlackHole(THREE); hg.position.y = 1.9; m.add(hg); m.userData.holeG = hg
+  } else if (!(mask & 512) && done & 512) {
+    const hg = m.userData.holeG as T.Object3D | undefined; if (hg) { m.remove(hg); m.userData.holeG = undefined }
+    for (const c of inner.children) c.visible = true
   }
   if (mask & 64 && !(done & 64)) addIronSuit(THREE, m)
   if (mask & 128 && !(done & 128)) {

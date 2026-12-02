@@ -30,7 +30,7 @@ export interface Mountain { x: number; z: number; R: number; H: number; a0: numb
 export const MOUNTAINS: ReadonlyArray<Mountain> = [
   { x: -480, z: 1250, R: 330, H: 190, a0: Math.PI / 2, dir: -1, turns: 3.0 },
   { x: 480, z: 1250, R: 330, H: 230, a0: -Math.PI / 2, dir: 1, turns: 3.75 },
-  { x: 0, z: 1750, R: 330, H: 270, a0: Math.PI, dir: 1, turns: 4.5 },
+  { x: 0, z: 1750, R: 330, H: 400, a0: Math.PI, dir: 1, turns: 6.6 },
 ]
 const sm = (t: number) => t * t * (3 - 2 * t)
 /** Grundform des Geländes (ohne Schanzen und Buckel): 0 überall außer an den Bergen (glatte Kuppen, oben fast flach). */
@@ -77,4 +77,4 @@ export function outRoads(): Pt[][] {
 export const inOutland = (x: number, z: number): boolean => z > OUT.z0 && z <= OUT.z1 && x >= OUT.x0 && x <= OUT.x1
 
 // Schanzen/Buckel nie auf der Bergstraße des Skibergs
-pruneBumps(spiral(MOUNTAINS[0]))
+for (const m of MOUNTAINS) pruneBumps(spiral(m))

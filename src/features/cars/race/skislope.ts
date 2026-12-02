@@ -1,10 +1,28 @@
 /** Geometrie von Skipiste, Mountainbike-Trail, Schanzen und Buckeln (rein mathematisch, ohne Abhängigkeiten, damit mountains.ts sie fürs Gelände nutzen kann). */
 export type Pt = [number, number]
 
-/** Skipiste vom Gipfel ins Tal (Mittellinie): lange Serpentine quer zum Hang, ein steiles Stück direkt unterhalb der Bergstation */
-export const SKI_PISTE: Pt[] = [[-530, 1250], [-548, 1215], [-562, 1150], [-600, 1352], [-642, 1140], [-684, 1362], [-722, 1150], [-760, 1338], [-790, 1262], [-806, 1252]]
+/** Muster-Layout (Koordinaten relativ zum Berggipfel, Talseite bei −x): Skipiste vom Gipfel ins Tal – lange Serpentine quer zum Hang, ein steiles Stück direkt unterhalb der Bergstation */
+const PISTE_LOCAL: Pt[] = [[-50, 0], [-68, -35], [-82, -100], [-120, 102], [-162, -110], [-204, 112], [-242, -100], [-280, 88], [-310, 12], [-326, 2]]
 /** Mountainbike-Trail: engere Kurven zwischen den Pistenschleifen */
-export const MTB_TRAIL: Pt[] = [[-534, 1238], [-572, 1196], [-612, 1306], [-654, 1190], [-696, 1310], [-738, 1198], [-780, 1286], [-806, 1262]]
+const TRAIL_LOCAL: Pt[] = [[-54, -12], [-92, -54], [-132, 56], [-174, -60], [-216, 60], [-258, -52], [-300, 36], [-326, 12]]
+/** Skigebiete: Gipfelmitte des Berges (muss zu MOUNTAINS passen) und ob das Layout gespiegelt wird (Talseite bei +x) */
+export const AREA_CFG: ReadonlyArray<{ cx: number; cz: number; mirror: boolean; spiral?: boolean }> = [
+  { cx: -480, cz: 1250, mirror: false },
+  { cx: 480, cz: 1250, mirror: true },
+  { cx: 0, cz: 1750, mirror: false, spiral: true },
+]
+/** Spiralpiste um den Gipfel (für den sehr hohen Berg: die Zickzack-Piste wäre dort zu steil). Endet auf der Westseite im Tal. */
+function spiralLocal(r0: number, r1: number, turns: number, dir: 1 | -1, step = 22): Pt[] {
+  const len = Math.PI * (r0 + r1) * turns, n = Math.ceil(len / step), pts: Pt[] = []
+  for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t, th = -Math.PI / 2 + dir * 2 * Math.PI * turns * (t - 1); pts.push([r * Math.sin(th), r * Math.cos(th)]) }
+  return pts
+}
+const place = (l: Pt[], c: (typeof AREA_CFG)[number]): Pt[] => l.map(([x, z]) => [c.cx + (c.mirror ? -x : x), c.cz + z] as Pt)
+/** Pisten und Trails aller Skigebiete */
+export const AREA_PISTE: Pt[][] = AREA_CFG.map((c) => place(c.spiral ? spiralLocal(50, 316, 1.0, 1) : PISTE_LOCAL, c))
+export const AREA_TRAIL: Pt[][] = AREA_CFG.map((c) => place(c.spiral ? spiralLocal(56, 316, 0.9, -1) : TRAIL_LOCAL, c))
+export const SKI_PISTE: Pt[] = AREA_PISTE[0]
+export const MTB_TRAIL: Pt[] = AREA_TRAIL[0]
 export const PISTE_W = 9, TRAIL_W = 4.5
 
 export function distSeg(px: number, pz: number, a: Pt, b: Pt): number {
@@ -31,28 +49,34 @@ const mk = (line: Pt[], kind: 'piste' | 'trail', fr: number[], len: number, w: n
   return fr.map((f) => { const p = alongLine(line, L * f - minL); return { x: p.x, z: p.z, dx: p.dx, dz: p.dz, len, w, ht, kind } })
 }
 /** Schanzen: Rampe beginnt bei (x, z) und steigt in Fahrtrichtung (dx, dz) auf ht an, danach fällt das Gelände ab. */
-export const KICKERS: Kicker[] = [
-  ...mk(SKI_PISTE, 'piste', [0.16, 0.2, 0.31, 0.37, 0.44, 0.5, 0.56, 0.62, 0.69, 0.76, 0.82, 0.9, 0.95], 11, 8, 2.6),
-  ...mk(MTB_TRAIL, 'trail', [0.1, 0.16, 0.24, 0.3, 0.37, 0.45, 0.52, 0.6, 0.68, 0.75, 0.82, 0.9], 8, 4.2, 1.5),
-]
+export const KICKERS: Kicker[] = AREA_PISTE.flatMap((pi, i) => [
+  ...mk(pi, 'piste', [0.16, 0.2, 0.31, 0.37, 0.44, 0.5, 0.56, 0.62, 0.69, 0.76, 0.82, 0.9, 0.95], 11, 8, 2.6),
+  ...mk(AREA_TRAIL[i], 'trail', [0.1, 0.16, 0.24, 0.3, 0.37, 0.45, 0.52, 0.6, 0.68, 0.75, 0.82, 0.9], 8, 4.2, 1.5),
+])
 
 export interface Mogul { x: number; z: number; r: number; ht: number }
-/** Buckelpiste: Hügelchen im Wechsel links und rechts auf einem geraden Stück der Piste */
+/** Buckelpiste: Hügelchen im Wechsel links und rechts auf geraden Stücken jeder Piste */
 export const MOGULS: Mogul[] = (() => {
   const out: Mogul[] = []
-  for (const [i0, i1] of [[2, 3], [4, 5], [6, 7]]) {
-    const a = SKI_PISTE[i0], b = SKI_PISTE[i1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L
-    for (let s = 22, i = 0; s < L - 22; s += 13, i++) { const o = i % 2 ? 2.8 : -2.8; out.push({ x: a[0] + dx * s - dz * o, z: a[1] + dz * s + dx * o, r: 3.6, ht: 0.9 }) }
-  }
+  AREA_PISTE.forEach((pi, ai) => {
+    // Zickzack-Pisten: gerade Beine; Spiralpiste: drei Abschnitte nach Bogenlänge
+    const wins: Array<[number, number]> = []
+    if (AREA_CFG[ai].spiral) { const L = lineLen(pi); for (const [f0, f1] of [[0.3, 0.4], [0.52, 0.62], [0.72, 0.82]]) wins.push([L * f0, L * f1]) }
+    else for (const [i0, i1] of [[2, 3], [4, 5], [6, 7]]) { let s0 = 0; for (let i = 0; i < i0; i++) s0 += Math.hypot(pi[i + 1][0] - pi[i][0], pi[i + 1][1] - pi[i][1]); wins.push([s0, s0 + Math.hypot(pi[i1][0] - pi[i0][0], pi[i1][1] - pi[i0][1])]) }
+    for (const [w0, w1] of wins) for (let s = w0 + 22, i = 0; s < w1 - 22; s += 13, i++) {
+      const p = alongLine(pi, s), o = i % 2 ? 2.8 : -2.8
+      out.push({ x: p.x - p.dz * o, z: p.z + p.dx * o, r: 3.6, ht: 0.9 })
+    }
+  })
   return out
 })()
 
 /** Gebiet, in dem überhaupt Buckel/Schanzen liegen (schneller Ausschluss) */
-const BOX = { x0: -840, x1: -500, z0: 1100, z1: 1400 }
+const BOXES = AREA_CFG.map((c) => ({ x0: c.cx - 345, x1: c.cx + 345, z0: c.cz - 345, z1: c.cz + 345 }))
 const smooth01 = (t: number) => t * t * (3 - 2 * t)
 /** Zusatzhöhe durch Schanzen und Buckel an dieser Stelle (0 fast überall) */
 export function bumpH(x: number, z: number): number {
-  if (x < BOX.x0 || x > BOX.x1 || z < BOX.z0 || z > BOX.z1) return 0
+  if (!BOXES.some((B) => x >= B.x0 && x <= B.x1 && z >= B.z0 && z <= B.z1)) return 0
   let h = 0
   for (const k of KICKERS) {
     const rx = x - k.x, rz = z - k.z, al = rx * k.dx + rz * k.dz

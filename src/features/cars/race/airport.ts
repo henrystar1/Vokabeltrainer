@@ -1,0 +1,40 @@
+/** Flughafen am südöstlichen Kartenrand (hinter den Bergen): Start-/Landebahn, Hangars, Tower, Terminal. Daten + Kollision; das Aussehen steht in airportMesh.ts. */
+export interface ARect { x0: number; x1: number; z0: number; z1: number }
+const rc = (cx: number, cz: number, w: number, d: number): ARect => ({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 })
+
+export const AIRPORT = {
+  name: 'Flughafen Martinsfeld',
+  /** Gelände */
+  area: { x0: 440, x1: 890, z0: 1860, z1: 2110 } as ARect,
+  /** Start-/Landebahn (Mittellinie bei z), von West nach Ost */
+  runway: { x0: 470, x1: 880, z: 1930, w: 36 },
+  /** Vorfeld mit den Jets */
+  apron: { x0: 480, x1: 700, z0: 1955, z1: 1995 } as ARect,
+  hangars: [rc(520, 2040, 56, 36), rc(600, 2040, 56, 36)],
+  tower: rc(690, 2020, 10, 10),
+  terminal: rc(780, 2030, 80, 24),
+  /** Stellplätze der geparkten Kampfjets (Nase zur Bahn = −z) */
+  jetSlots: [0, 1, 2, 3].map((i) => ({ x: 505 + i * 36, z: 1975 })),
+  /** Startpunkt der Jets auf der Bahn */
+  spawn: { x: 480, z: 1930 },
+}
+export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.terminal]
+
+export function airportClear(x: number, z: number, m = 0): boolean {
+  const a = AIRPORT.area
+  return x > a.x0 - m && x < a.x1 + m && z > a.z0 - m && z < a.z1 + m
+}
+/** Kollision (Kreis gegen die festen Rechtecke) */
+export function airportPush(x: number, z: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
+  if (!airportClear(x, z, 4)) return null
+  for (const o of AIRPORT_SOLIDS) {
+    const cx = Math.max(o.x0, Math.min(o.x1, x)), cz = Math.max(o.z0, Math.min(o.z1, z))
+    const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz)
+    if (d < r) {
+      if (d > 1e-6) return { nx: dx / d, nz: dz / d, depth: r - d }
+      const l = x - o.x0, rr = o.x1 - x, t = z - o.z0, b = o.z1 - z, m = Math.min(l, rr, t, b)
+      return m === l ? { nx: -1, nz: 0, depth: m + r } : m === rr ? { nx: 1, nz: 0, depth: m + r } : m === t ? { nx: 0, nz: -1, depth: m + r } : { nx: 0, nz: 1, depth: m + r }
+    }
+  }
+  return null
+}

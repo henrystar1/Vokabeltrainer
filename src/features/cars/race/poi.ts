@@ -1,3 +1,4 @@
+import { POI_WALL } from './poiWall'
 import { ARMY, city, type Bld } from './city'
 import { canon, layoutOf, setSpecial, type Solid } from './interior'
 
@@ -35,6 +36,7 @@ export function pois(): Poi[] {
     for (const b of list) {
       if (k >= n) break
       if (out.some((p) => Math.hypot(p.b.x - b.x, p.b.z - b.z) < minGap)) continue
+      if (POI_WALL[kind]) b.col = POI_WALL[kind]
       out.push(furnish({ id: `${kind}${k}`, kind, name: n > 1 ? `${name} ${k + 1}` : name, b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] }))
       k++
     }

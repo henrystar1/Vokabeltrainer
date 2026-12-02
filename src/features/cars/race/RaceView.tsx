@@ -11,6 +11,8 @@ import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
 import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD } from './city'
 import { MOUNTAINS, WORLD, hillH, hillSlope, outRoads } from './mountains'
+import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
+import { AIRPORT } from './airport'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
 import ChasePanel, { type ChaseApi, type ChaseUi, type Peer } from './ChasePanel'
 import type { Up } from '../tuning'
@@ -93,7 +95,7 @@ import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, n
 import { stepIron } from './ironman'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
-import { cablePoint as cablePointAt, cabinFloorY, cabinState, dockedCabin, skiSpotNear, stationPos, type SkiSpot, type SkiStation } from './skiarea'
+import { axisOf, cabinFloorY, cabinState, dockedCabin, skiSpotNear, stationPos, type SkiSpot, type SkiStation } from './skiarea'
 import { POI_COLOR, POI_LETTER, hospitalBed, pois, spotNear, type SpotKind } from './poi'
 import VocabShop from './VocabShop'
 import { racePerkInfo, raceBankClaim, raceBankPay, raceBankStatus, type RacePerks } from '../../../services/cars'
@@ -190,6 +192,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const punchReq = useRef(false)
   const heliDown = useRef(false)
   const ironRef = useRef<() => void>(() => undefined)
+  const holeRef = useRef<() => void>(() => undefined)
+  const forceKillRef = useRef<(m: string) => void>(() => undefined)
   const bombRef = useRef<(x: number, z: number) => void>(() => undefined)
   const mapPos = useRef<{ x: number; z: number; h: number }>({ x: 0, z: 0, h: 0 })
   const rocketRef = useRef<() => void>(() => undefined)
@@ -202,6 +206,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [heliUi, setHeliUi] = useState(false)
   const ironKeyRef = useRef<() => boolean>(() => false)
   const [ironUi, setIronUi] = useState(false)
+  const [holeUi, setHoleUi] = useState(false)
   const [ironOk, setIronOk] = useState(false)
   const ironGrantRef = useRef(false)
   const [botUi, setBotUi] = useState<{ open: boolean; n: number; skill: number }>({ open: false, n: 0, skill: 3 })
@@ -497,7 +502,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Tastatur
       let dayOff = 0 // Sekunden, um die übersprungene Nächte die gemeinsame Tag-Nacht-Uhr vorgestellt haben
       const keyMap: Record<string, Key> = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ' ': 'brake', e: 'fly', E: 'fly' }
-      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
+      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 'o' || e.key === 'O') holeRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
       const ku = (e: KeyboardEvent) => { if (e.key === 'r' || e.key === 'R') heliDown.current = false; const k = keyMap[e.key]; if (k) { inp.current[k] = false; e.preventDefault() } else if (e.key === 'Shift') runRef.current = false; if (e.key === ' ') inp.current.jump = false }
       window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
       cleanups.push(() => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) })
@@ -542,7 +547,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.tx = Number(payload.x) || 0; r.tz = Number(payload.z) || 0; r.th = Number(payload.h) || 0; r.v = Number(payload.v) || 0
           r.dmg = Number(payload.d) || 0; r.slip = Number(payload.sl) || 0; r.fl = Number(payload.fl) || 0
           { const wasDn = r.dn; r.dn = !!payload.dn; if (r.dn && !wasDn && lastHit.id === r.id && performance.now() - lastHit.t < 8000 && !r.id.startsWith('pb-')) { lastHit.id = ''; killedPlayer(r.name ?? 'Spieler') } } r.dc = String(payload.dc ?? ''); r.od = String(payload.od ?? ''); r.bt = !!payload.bt; if (r.bt && r.mesh && r.wk && !r.mesh.userData.bt) addBaton(THREE, r.mesh)
-          r.gr = Number(payload.gr) || 0; if (r.gr && r.mesh && r.wk && (r.mesh.userData.gr ?? 0) !== r.gr) addGear(THREE, r.mesh, r.gr)
+          r.gr = Number(payload.gr) || 0; if (r.mesh && r.wk && (r.mesh.userData.gr ?? 0) !== r.gr) addGear(THREE, r.mesh, r.gr)
           r.total = Number(payload.t) || 0; r.ft = typeof payload.f === 'number' ? payload.f : null; r.seen = performance.now()
           if (typeof payload.k === 'string' && (payload.k !== r.kind || payload.c !== r.color || (r.mesh && r.mesh.userData.ro !== r.ro))) {
             r.kind = payload.k; r.color = String(payload.c || '#94a3b8')
@@ -581,6 +586,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         ch.on('broadcast', { event: 'mh' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
         ch.on('broadcast', { event: 'fo' }, ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
         ch.on('broadcast', { event: 'qa' }, ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
+        ch.on('broadcast', { event: 'hk' }, ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to === online.userId && f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!') })
         ch.on('broadcast', { event: 'rv' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
         ch.on('broadcast', { event: 'sd' }, ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
@@ -785,7 +791,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         starCd = nowT + 3500
         setStars(stars + n); say(`Fahndungsstufe: ${'★'.repeat(stars)}`)
         if (stars >= 2 && (!chase || chase.over || myRole === 'cop')) startWanted('crime', 'Die Polizei jagt dich – 6 Minuten durchhalten!')
-        if (chase && !chase.over && myRole === 'bandit') { if (stars >= 3) callSwat(); if (stars >= 5) callSwat(); armyWave(); kskWave(); ironWave() }
+        if (chase && !chase.over && myRole === 'bandit') { if (stars >= 3) callSwat(); if (stars >= 5) callSwat(); armyWave(); kskWave(); ironWave(); airWave() }
       }
       /** Wen habe ich zuletzt getroffen? Geht er innerhalb von 8 s zu Boden, zählt das als Mord */
       const lastHit = { id: '', t: 0 }
@@ -1034,6 +1040,165 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
       }
       cleanups.push(() => { for (const ib of ironBots) scene.remove(ib.m) })
+      // ═══ Update 168: Kampfjets (ab 5 Sternen), Star-Wars-Schiffe (ab 10) und das Schwarze Loch des Admins ═══
+      type AirBot = { kind: AirKind; m: import('three').Group; x: number; y: number; z: number; h: number; pitch: number; v: number; cd: number; hits: number; dead: number; ph: number; mode: 'take' | 'fly' | 'away'; t: number }
+      const airBots: AirBot[] = []
+      let airReq = { id: '', n: 0 }
+      const airKinds = (st: number): AirKind[] => {
+        const l: AirKind[] = []
+        if (st >= 5) for (let i = 0; i < Math.min(6, 2 + (st - 5)); i++) l.push('jet')
+        if (st >= 10) for (let i = 0; i < Math.min(6, 2 + (st - 10) * 2); i++) l.push(i % 2 ? 'tie' : 'xwing')
+        if (st >= 12) l.push('destroyer')
+        return l
+      }
+      const mkAir = (kind: AirKind) => {
+        const me = foot ?? car, my = foot ? foot.y : (car.y ?? 0), a = Math.random() * Math.PI * 2, m = makeAircraft(THREE, kind)
+        m.rotation.order = 'YXZ'; scene.add(m)
+        const jet = kind === 'jet', r = kind === 'destroyer' ? 420 : 320
+        const x = jet ? AIRPORT.spawn.x : me.x + Math.sin(a) * r, z = jet ? AIRPORT.spawn.z : me.z + Math.cos(a) * r, y = jet ? 1.4 : my + (kind === 'destroyer' ? 150 : 70)
+        if (!jet) { blastAt(x, y, z, '#a5d8ff'); fx.emit('smoke', x, y, z, 0, 0, 0, 1.2) }
+        airBots.push({ kind, m, x, y, z, h: jet ? Math.PI / 2 : Math.atan2(me.x - x, me.z - z), pitch: 0, v: jet ? 0 : AIR_SPEC[kind].sp, cd: 4 + Math.random() * 3, hits: 0, dead: 0, ph: Math.random() * 6, mode: jet ? 'take' : 'fly', t: 0 })
+      }
+      const airWave = () => {
+        const c = chase
+        if (!c || c.over || c.from !== online?.userId || stars < 5) return
+        if (airReq.id !== c.id) airReq = { id: c.id, n: 0 }
+        const l = airKinds(stars), first = airReq.n === 0, had = airReq.n
+        for (let k = 0; airReq.n < l.length; airReq.n++, k++) { const kd2 = l[airReq.n]; window.setTimeout(() => { if (!dead && chase === c && !c.over) mkAir(kd2) }, 3000 + 2200 * k) }
+        if (first && stars >= 5) say('Kampfjets starten vom Flughafen – sie jagen dich mit Raketen!')
+        if (stars >= 10 && had < l.length && l.slice(had).some((q) => q !== 'jet')) say('Star-Wars-Schiffe fallen aus dem Hyperraum – Laserfeuer!')
+      }
+      const killAir = (ab: AirBot) => { if (ab.dead > 0) return; ab.dead = 3; blastAt(ab.x, ab.y, ab.z); say(`${AIR_SPEC[ab.kind].name} abgeschossen!`) }
+      const dropAir = (ab: AirBot) => { scene.remove(ab.m); const i = airBots.indexOf(ab); if (i >= 0) airBots.splice(i, 1) }
+      const hitAir = (ab: AirBot, n: number) => { if (ab.dead > 0) return; ab.hits += n; if (ab.hits >= AIR_SPEC[ab.kind].hp) killAir(ab); else fx.emit('smoke', ab.x, ab.y, ab.z, 0, 1, 0, 0.5) }
+      // Laserblitze der Star-Wars-Schiffe
+      type Laser = { m: import('three').Mesh; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; dmg: number }
+      const lasers: Laser[] = []
+      const laserMats = [0xef4444, 0x22c55e].map((c) => new THREE.MeshBasicMaterial({ color: c }))
+      const fireLaser = (x: number, y: number, z: number, tx: number, ty: number, tz: number, col: 0 | 1, dmg: number, sp = 150, big = 1) => {
+        while (lasers.length > 60) { const o = lasers.shift(); if (o) scene.remove(o.m) }
+        const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.hypot(dx, dy, dz) || 1
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.2 * big, 0.2 * big, 4 * big), laserMats[col]); m.position.set(x, y, z); m.lookAt(tx, ty, tz); scene.add(m)
+        lasers.push({ m, x, y, z, vx: dx / l * sp, vy: dy / l * sp, vz: dz / l * sp, t: 0, dmg })
+      }
+      /** Treffer durch Laser: Iron Man und KSK-Quad halten einiges aus (wie bei Raketen), alle anderen erleiden normalen Schaden */
+      const laserHitMe = (dmg: number) => {
+        if (inBunkerNow()) return
+        if (foot && ironOn) { if (footKo > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - dmg * 0.8 * hpCfg.armor), stun: Math.max(foot.stun, 0.05) }; lastRegenHit = performance.now(); return }
+        if (!foot && eff.kind === 'quad') { car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + DMG_MAX * dmg / 200) }; return }
+        hurtByShot(dmg, !!foot, true)
+      }
+      const tickAir = (dt: number) => {
+        const want = !!chase && !chase.over && stars >= 5
+        if (airBots.length && !want) { for (const ab of [...airBots]) dropAir(ab); airReq = { id: '', n: 0 } }
+        const me = foot ?? car, my = foot ? foot.y : (car.y ?? 0)
+        for (const ab of [...airBots]) {
+          ab.ph += dt; ab.t += dt
+          const sp = AIR_SPEC[ab.kind]
+          if (ab.dead > 0) {
+            ab.dead -= dt; ab.y -= 24 * dt; ab.pitch = Math.min(1.2, ab.pitch + dt * 0.6); ab.x += Math.sin(ab.h) * ab.v * 0.5 * dt; ab.z += Math.cos(ab.h) * ab.v * 0.5 * dt
+            ab.m.rotation.z += dt * 4
+            fx.emit('fire', ab.x, ab.y, ab.z, 0, 1, 0, 0.6)
+            if (ab.y <= hillH(ab.x, ab.z) + 0.5 || ab.dead <= 0) { blastAt(ab.x, Math.max(ab.y, 0.5), ab.z); dropAir(ab); continue }
+          } else if (ab.mode === 'take') {
+            ab.v = Math.min(75, ab.v + 22 * dt); ab.x += ab.v * dt; ab.h = Math.PI / 2
+            if (ab.v > 52) { ab.y += (ab.v - 48) * 0.9 * dt; ab.pitch = Math.max(0, ab.pitch - 0.3 * dt) ; ab.pitch = -0.28 }
+            if (ab.y > 28) { ab.mode = 'fly'; ab.pitch = 0 }
+          } else if (ab.kind === 'destroyer') {
+            const dx = me.x - ab.x, dz = me.z - ab.z, d = Math.hypot(dx, dz) || 1
+            const h0 = Math.atan2(dx, dz); let dh = h0 - ab.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
+            ab.h += dh * Math.min(1, dt * 0.5)
+            const go = d > 260 ? 1 : d < 180 ? -0.6 : 0
+            ab.x += Math.sin(ab.h) * go * 24 * dt; ab.z += Math.cos(ab.h) * go * 24 * dt
+            ab.y += (Math.max(my + 150, hillH(ab.x, ab.z) + 60) - ab.y) * Math.min(1, dt * 0.6)
+            ab.cd -= dt
+            if (ab.cd <= 0 && d < 520) { ab.cd = 3.2; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 14, ab.y + 4, ab.z - Math.sin(ab.h) * s * 14, me.x + (Math.random() - 0.5) * 6, my + 1, me.z + (Math.random() - 0.5) * 6, 1, 30, 130, 3) }
+          } else {
+            const dx = me.x - ab.x, dz = me.z - ab.z, d = Math.hypot(dx, dz) || 1
+            if (ab.mode === 'fly' && d < 60) { ab.mode = 'away'; ab.t = 0 }
+            else if (ab.mode === 'away' && (ab.t > 4 || d > 380)) ab.mode = 'fly'
+            const turn = ab.kind === 'tie' ? 1.9 : ab.kind === 'xwing' ? 1.5 : 1.15
+            if (ab.mode === 'fly') { let dh = Math.atan2(dx, dz) - ab.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; const st = Math.max(-turn * dt, Math.min(turn * dt, dh)); ab.h += st; ab.m.rotation.z = -st / Math.max(dt, 1e-3) * 0.5 }
+            ab.v += (sp.sp * (d > 500 ? 1.4 : 1) - ab.v) * Math.min(1, dt)
+            ab.x += Math.sin(ab.h) * ab.v * dt; ab.z += Math.cos(ab.h) * ab.v * dt
+            const wy = Math.max(my + (ab.mode === 'away' ? 40 : 22), hillH(ab.x, ab.z) + 24, roofH(ab.x, ab.z) + 16), dy = Math.max(-16, Math.min(18, wy - ab.y))
+            ab.y += dy * dt; ab.pitch += (Math.atan2(dy, ab.v) - ab.pitch) * Math.min(1, dt * 3)
+            ab.cd -= dt
+            let al = Math.atan2(dx, dz) - ab.h; while (al > Math.PI) al -= Math.PI * 2; while (al < -Math.PI) al += Math.PI * 2
+            if (ab.cd <= 0 && d < 420 && d > 35 && Math.abs(al) < 0.35 && !inBunkerNow()) {
+              if (ab.kind === 'jet') { ab.cd = 6.5 + Math.random() * 2; launchRocket(ab.x + Math.sin(ab.h) * 6, ab.y - 0.5, ab.z + Math.cos(ab.h) * 6, me.x - ab.x, my + 1 - ab.y, me.z - ab.z, false, () => { const m2 = foot ?? car; return { x: m2.x, y: (foot ? foot.y : (car.y ?? 0)) + 1, z: m2.z } }, 70, 2, false) }
+              else { ab.cd = ab.kind === 'tie' ? 0.9 : 1.2; const col = ab.kind === 'tie' ? 1 : 0, j = () => (Math.random() - 0.5) * 7; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 2.6, ab.y, ab.z - Math.sin(ab.h) * s * 2.6, me.x + j(), my + 1 + j() * 0.3, me.z + j(), col, 8) }
+            }
+            fx.emit('fire', ab.x - Math.sin(ab.h) * 6, ab.y, ab.z - Math.cos(ab.h) * 6, 0, 0, 0, 0.2)
+          }
+          ab.m.position.set(ab.x, ab.y, ab.z)
+          ab.m.rotation.y = ab.h; ab.m.rotation.x = -ab.pitch
+          if (ab.dead <= 0 && ab.kind !== 'destroyer') ab.m.rotation.z *= 0.9
+        }
+        // Laserblitze
+        for (let i = lasers.length - 1; i >= 0; i--) {
+          const l = lasers[i]; l.t += dt; l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; l.m.position.set(l.x, l.y, l.z)
+          const m2 = foot ?? car, hy = (foot ? foot.y : (car.y ?? 0)) + 1
+          let gone = l.t > 3.2 || l.y < hillH(l.x, l.z)
+          if (!gone && Math.hypot(l.x - m2.x, l.y - hy, l.z - m2.z) < 2.6) { laserHitMe(l.dmg); gone = true }
+          if (gone) { scene.remove(l.m); l.m.geometry.dispose(); lasers.splice(i, 1) }
+        }
+      }
+      cleanups.push(() => { for (const ab of airBots) scene.remove(ab.m); for (const l of lasers) scene.remove(l.m) })
+      // — Schwarzes Loch (nur Admin): er ist ein Loch; Laserstrahlen vernichten alles in Reichweite, auch Iron Man und KSK-Quad —
+      let holeOn = false
+      let lastHole = 0
+      const forceKillMe = (msg: string) => {
+        if (inBunkerNow()) return
+        if (foot) foot = { ...foot, hp: 0 }
+        else car = { ...car, dmg: DMG_MAX }
+        say(msg)
+      }
+      const toggleHole = () => {
+        if (!adminRef.current || !isCity) return
+        if (!holeOn) { if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } }
+        holeOn = !holeOn; setHoleUi(holeOn)
+        if (foot) { const f = foot; makeFootMesh(); foot = f }
+        say(holeOn ? 'Du bist ein Schwarzes Loch! Klick/Tippen: Laserstrahlen auf alles in der Nähe – auch Iron Man und KSK-Quad.' : 'Du bist wieder ein Mensch.')
+      }
+      holeRef.current = toggleHole
+      forceKillRef.current = forceKillMe
+      const fireHole = (auto: boolean) => {
+        const t0 = nowMs()
+        if (!foot || t0 - lastHole < 650) return
+        lastHole = t0
+        type Hit = { x: number; y: number; z: number; d: number; kill: () => void }
+        const hits: Hit[] = [], R = 170, ox = foot.x, oy = foot.y + 1.9, oz = foot.z
+        const add = (x: number, y: number, z: number, kill: () => void) => { const d = Math.hypot(x - ox, y - oy, z - oz); if (d < R && d > 1.2) hits.push({ x, y, z, d, kill }) }
+        for (const q of soldiers) if (q.dead <= 0) add(q.w.x, q.w.y + 1, q.w.z, () => killSoldier(q))
+        for (const pd of peds) if (pd.st !== 'dead') add(pd.w.x, pd.w.y + 1, pd.w.z, () => killPed(pd))
+        for (const kb of kskBots) if (kb.dead <= 0) add(kb.w.x, kb.w.y + 1, kb.w.z, () => killKskBot(kb))
+        for (const ib of ironBots) if (ib.dead <= 0) add(ib.x, ib.y + 1, ib.z, () => killIronBot(ib))
+        for (const ab of airBots) if (ab.dead <= 0) add(ab.x, ab.y, ab.z, () => killAir(ab))
+        for (const pk of [...parked]) add(pk.car.x, (pk.car.y ?? 0) + 1, pk.car.z, () => blowParked(pk))
+        for (const b of botList) add(b.car.x, (b.car.y ?? 0) + 1, b.car.z, () => { b.car = { ...b.car, dmg: DMG_MAX } })
+        for (const r of remotes.values()) {
+          if (r.rd || r.id.startsWith('pb-') || r.id.startsWith('bot-') || r.id.startsWith('pk-') || r.id === online?.userId || performance.now() - r.seen > 2500) continue
+          add(r.x, (r.yy ?? 0) + 1, r.z, () => { markHit(r.id); if (ready) void ch?.send({ type: 'broadcast', event: 'hk', payload: { to: r.id, from: online?.userId } }).catch(() => undefined) })
+        }
+        hits.sort((a, b) => a.d - b.d)
+        const pick = hits.slice(0, 8)
+        if (!pick.length) { if (!auto) say('Kein Ziel in Reichweite.'); return }
+        for (const h of pick) {
+          const len = h.d, m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, len), holeBeamMat)
+          m.position.set((ox + h.x) / 2, (oy + h.y) / 2, (oz + h.z) / 2); m.lookAt(h.x, h.y, h.z); scene.add(m); tracers.push({ m, t: 0.4 })
+          blastAt(h.x, h.y, h.z, '#c026d3'); h.kill()
+        }
+      }
+      const spinHole = (m: import('three').Object3D | null | undefined, tt: number, dt: number) => {
+        const g = m?.userData.holeG as import('three').Group | undefined; if (!g) return
+        const d = g.userData.disc as import('three').Object3D; d.rotation.z += dt * 3.2; g.position.y = 1.9 + Math.sin(tt * 2) * 0.14
+      }
+      const tickHole = (dt: number) => {
+        const tt = performance.now() / 1000
+        spinHole(footMesh, tt, dt)
+        for (const r of remotes.values()) if (r.mesh) spinHole(r.mesh, tt, dt)
+      }
       /** Feindliche KSK-Soldaten (ab 6 Sternen): laufen auf dich zu, schießen, einige mit Panzerfaust */
       type KskBot = { w: Walker; m: import('three').Group; cd: number; rk: number; dead: number; n: number }
       const kskBots: KskBot[] = []
@@ -1252,6 +1417,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const mkParked = (c: Car, kind: string, color: string, st: CarStats, top: number | null | undefined, up: typeof me.up, siren: boolean): Parked => {
         const mesh = rs.makeCar(kind, color, '', false)
         { const rd = mesh.userData.rider as import('three').Group | undefined; if (rd) rd.visible = false }
+        // Ski stecken ohne Fahrer schräg im Schnee (Skier werden angezogen, nicht gefahren)
+        if (kind === 'ski') { const ln = mesh.userData.lean as import('three').Group | undefined; if (ln) { ln.rotation.x = -0.95; ln.position.y = 0.72 } }
         if (siren) rs.addSiren(mesh)
         scene.add(mesh)
         const p: Parked = { id: `pk${++parkN}`, car: c, kind, color, st, top, up, siren, mesh }
@@ -1738,15 +1905,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say('Du rutschst die Stange runter …')
       }
       // Skigebiet: Seilbahn (Gondel fährt mit) sowie Ski und Mountainbike zum Leihen
-      let gond: { k: 0 | 1; to: SkiStation } | null = null
+      let gond: { k: number; to: SkiStation; area: number } | null = null
       const skiAct = (sp: SkiSpot) => {
         const f = foot as Walker | null
         if (!f || gond || chase || rescue || alarm) return
         if (sp.kind === 'gondola') {
-          const d = dockedCabin(Date.now(), sp.station)
+          const d = dockedCabin(Date.now(), sp.station, sp.area)
           if ('wait' in d) { say(`Die Gondel kommt in etwa ${d.wait} s – kurz warten.`); return }
-          gond = { k: d.k, to: sp.station === 'tal' ? 'berg' : 'tal' }
-          const c = cabinState(Date.now(), d.k); foot = { ...f, x: stationPos(sp.station).x, z: stationPos(sp.station).z, y: cabinFloorY(c.s), vx: 0, vy: 0, vz: 0, stun: 99 }
+          gond = { k: d.k, to: sp.station === 'tal' ? 'berg' : 'tal', area: sp.area }
+          const c = cabinState(Date.now(), d.k, sp.area); foot = { ...f, x: c.x, z: c.z, y: cabinFloorY(c), vx: 0, vy: 0, vz: 0, stun: 99 }
           say(sp.station === 'tal' ? 'Die Seilbahn fährt zur Bergstation …' : 'Die Seilbahn fährt ins Tal …')
           return
         }
@@ -1854,15 +2021,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       const tickGond = () => {
         if (!gond || !foot) { if (gond && !foot) gond = null; return }
-        const now = Date.now(), c = cabinState(now, gond.k), p = cablePointAt(c.s)
+        const now = Date.now(), c = cabinState(now, gond.k, gond.area)
         const dock = c.docked
         if (dock === gond.to) {
-          const st = stationPos(dock)
-          foot = { ...foot, x: st.x + (dock === 'tal' ? 5 : -5), z: st.z, y: hillHeight(st.x, st.z), vx: 0, vy: 0, vz: 0, stun: 0 }
-          gond = null; say(dock === 'berg' ? 'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!' : 'Talstation erreicht.')
+          const st = stationPos(dock, gond.area), ax = axisOf(gond.area), sg = dock === 'tal' ? 1 : -1
+          const ox = st.x + ax.ex * sg * 9, oz = st.z + ax.ez * sg * 9
+          foot = { ...foot, x: ox, z: oz, y: hillHeight(ox, oz), vx: 0, vy: 0, vz: 0, stun: 0 }
+          gond = null; say(dock === 'berg' ? 'Bergstation erreicht. Ski anziehen oder Mountainbike leihen und talwärts!' : 'Talstation erreicht.')
           return
         }
-        foot = { ...foot, x: p.x, z: p.z, y: cabinFloorY(c.s), vx: 0, vy: 0, vz: 0, stun: 99 }
+        foot = { ...foot, x: c.x, z: c.z, y: cabinFloorY(c), vx: 0, vy: 0, vz: 0, stun: 99 }
       }
       const tickAlarm = (nowT: number) => {
         if (!alarm || !foot) { if (alarm && !foot) alarm = null; return }
@@ -1938,7 +2106,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        rs.snow?.tick(nowT); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -2173,6 +2341,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         tickRockets(dt)
         if (isCity) tickFire(dt, performance.now())
         tickIronBots(dt)
+        tickAir(dt)
+        tickHole(dt)
         tickKskBots(dt)
         tickArmyBase(performance.now())
         tickTracers(dt)
@@ -2185,6 +2355,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 
       // ── Schüsse: sichtbare Leuchtspur, Treffer auf mich, SWAT-Geschütz (Taste Q im SWAT-Wagen) ──
       const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      const holeBeamMat = new THREE.MeshBasicMaterial({ color: 0xe879f9 })
       const tracers: Array<{ m: import('three').Mesh; t: number }> = []
       const tracer = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
         const len = Math.hypot(bx - ax, by - ay, bz - az) || 1
@@ -2227,7 +2398,27 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const l = Math.hypot(dx, dy, dz) || 1
         rockets.push({ m, x, y, z, dx: dx / l, dy: dy / l, dz: dz / l, t: 0, mine, home, sp, turn, mega })
       }
-      const rocketHitMe = (mega = false) => { if (inBunkerNow()) return; hurtByShot(eff.kind === 'tank' && !foot && !mega ? 55 : 9999, !!foot, true, true) }
+      /** Iron Man und KSK-Quad halten Raketen aus, aber nicht ewig: Iron Man verliert Lebenspunkte, das Quad Schaden (Salve = mehrere Treffer nötig) */
+      let lastRocketOnMe = 0
+      const rocketHitMe = (mega = false) => {
+        if (inBunkerNow()) return
+        const tn = performance.now()
+        if (foot && ironOn) {
+          if (footKo > 0 || tn - lastRocketOnMe < 400) return
+          lastRocketOnMe = tn
+          foot = { ...foot, hp: Math.max(0, foot.hp - (mega ? 22 : 14) * hpCfg.armor), stun: Math.max(foot.stun, 0.1) }
+          lastRegenHit = tn; say('Rakete trifft deinen Anzug!')
+          return
+        }
+        if (!foot && eff.kind === 'quad') {
+          if (tn - lastRocketOnMe < 400) return
+          lastRocketOnMe = tn
+          car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + DMG_MAX * (mega ? 0.28 : 0.18)) }
+          say('Rakete trifft dein Quad!')
+          return
+        }
+        hurtByShot(eff.kind === 'tank' && !foot && !mega ? 55 : 9999, !!foot, true, true)
+      }
       const rocketBlast = (x: number, y: number, z: number, mine: boolean, mega = false, rad = 1) => {
         blastAt(x, y, z)
         const near = (px: number, py: number, pz: number, r = 7) => Math.hypot(px - x, py - y, pz - z) < r * rad
@@ -2240,6 +2431,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         for (const pk of [...parked]) if (near(pk.car.x, (pk.car.y ?? 0) + 1, pk.car.z, 8)) blowParked(pk)
         if (mine) for (const ib of [...ironBots]) if (ib.dead <= 0 && near(ib.x, ib.y + 1, ib.z, 8)) { ib.hits += mega ? 12 : 8; if (ib.hits >= 24) killIronBot(ib); else fx.emit('smoke', ib.x, ib.y + 1, ib.z, 0, 1, 0, 0.6) }
+        if (mine) for (const ab of [...airBots]) if (ab.dead <= 0 && near(ab.x, ab.y, ab.z, 8 + AIR_SPEC[ab.kind].len / 2.5)) hitAir(ab, mega ? 12 : 8)
         if (mine) for (const kb of [...kskBots]) if (kb.dead <= 0 && near(kb.w.x, kb.w.y + 0.9, kb.w.z, 8)) killKskBot(kb)
         for (const b of botList) if (near(b.car.x, (b.car.y ?? 0) + 1, b.car.z, 8)) b.car = { ...b.car, dmg: DMG_MAX }
         if (mine) for (const r of remotes.values()) { if (r.rd || r.id.startsWith('pb-') || r.id === online?.userId) continue; if (near(r.x, (r.yy ?? 0) + 1, r.z, 8) && !shotBlocked(x, y, z, r.x, (r.yy ?? 0) + 1, r.z) && ready) void (markHit(r.id), ch)?.send({ type: 'broadcast', event: 'rk', payload: { to: r.id } }).catch(() => undefined) }
@@ -2321,6 +2513,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!humans) for (const pk of parked) consider(() => parked.includes(pk) ? { x: pk.car.x, y: (pk.car.y ?? 0) + 1, z: pk.car.z } : null)
         for (const kb of kskBots) consider(() => kb.dead <= 0 ? { x: kb.w.x, y: kb.w.y + 1, z: kb.w.z } : null)
         for (const ib of ironBots) consider(() => ib.dead <= 0 ? { x: ib.x, y: ib.y + 1, z: ib.z } : null)
+        for (const ab of airBots) consider(() => ab.dead <= 0 ? { x: ab.x, y: ab.y, z: ab.z } : null)
         return pick.get
       }
       // Zielwahl für Lenkraketen: Knopf/Taste Y wechselt zwischen „automatisch“ und den Zielen in Reichweite (Spieler, Bots, Fahrzeuge)
@@ -2405,6 +2598,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const tickQuad = (dt: number, nowT: number) => {
         // fremde Quads: Fahrer nur sichtbar, solange jemand drauf sitzt; Beifahrer, wenn mitgefahren wird
         for (const r of remotes.values()) {
+          if (r.mesh && (r.kind === 'ski' || isBicycle(r.kind)) && r.id.startsWith('pk-')) { const rd0 = r.mesh.userData.rider as import('three').Group | undefined; if (rd0) rd0.visible = false }
           if (!r.mesh || r.kind !== 'quad') continue
           const rd = r.mesh.userData.rider as import('three').Group | undefined, r2 = r.mesh.userData.rider2 as import('three').Group | undefined
           if (rd) rd.visible = !r.id.startsWith('pk-')
@@ -2471,7 +2665,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const ownLong = { rifle: false, sniper: false }
       const haveBaton = () => batonRef.current || myRole === 'cop'
       const melee = (): 'fist' | 'baton' | 'pistol' => (sel0 === 'baton' && haveBaton() ? 'baton' : sel0 === 'pistol' && gearRef.current.pistol ? 'pistol' : sel0 === 'fist' ? 'fist' : sel0 === 'auto' ? (gearRef.current.pistol ? 'pistol' : haveBaton() ? 'baton' : 'fist') : 'fist')
-      const myMask = (): number => ironOn ? 64 : (kskOn ? 256 | 1 | 2 | 16 : (gearMask(gearRef.current) & 3) | (armyGun ? 0 : melee() === 'pistol' ? 8 : melee() === 'baton' ? 4 : 0)) | (dutyRef.current === 'f' ? 128 : 0) | (armyGun === 'rifle' ? 16 : armyGun === 'sniper' ? 32 : 0)
+      const myMask = (): number => holeOn ? 512 : ironOn ? 64 : (kskOn ? 256 | 1 | 2 | 16 : (gearMask(gearRef.current) & 3) | (armyGun ? 0 : melee() === 'pistol' ? 8 : melee() === 'baton' ? 4 : 0)) | (dutyRef.current === 'f' ? 128 : 0) | (armyGun === 'rifle' ? 16 : armyGun === 'sniper' ? 32 : 0)
       const curGun = (): 'pistol' | 'rifle' | 'sniper' => ironOn ? 'rifle' : armyGun ?? (kskOn ? 'rifle' : 'pistol')
       const toggleIron = () => {
         if (!(adminRef.current || ironGrantRef.current) || !isCity) return
@@ -2994,7 +3188,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const swatArmed = () => gunCar() && !foot && !ride
       /** Feuerwehrmann im Dienst zu Fuß: Q/Tippen spritzt mit dem Schlauch (statt zu schießen) */
       const hoseReady = () => !!foot && !rescue && footKo <= 0 && !alarm && dutyRef.current === 'f' && !armyGun && !ironOn
-      const pistolArmed = () => !!foot && !rescue && footKo <= 0 && (melee() === 'pistol' || !!armyGun || ironOn || kskOn)
+      const pistolArmed = () => !!foot && !rescue && footKo <= 0 && (melee() === 'pistol' || !!armyGun || ironOn || kskOn || holeOn)
       const hitCount = new WeakMap<object, number>()
       const onPtrRot = (e: PointerEvent) => { if (lastPtr && (e.buttons & 1 || e.pointerType === 'touch') && !foot && !ride && (eff.kind === 'tank' || eff.kind === 'heli') && performance.now() - lastPtr.t < 120) car = { ...car, h: car.h - (e.clientX - lastPtr.x) * 0.006 } }
       const onPtrMove = (e: PointerEvent) => { lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() } }
@@ -3011,6 +3205,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (gun === 'swat' && eff.kind === 'firetruck' && !foot && !ride) { sprayTruck(); return }
         if (gun === 'pistol' && hoseReady()) { sprayHose(); return }
         if (gun === 'swat' ? (!gunCar() || foot || ride) : !pistolArmed()) return
+        if (gun === 'pistol' && holeOn) { fireHole(auto); return }
         if (gun === 'pistol' && ironOn) { if (suitReady(footMesh)) fireIronRocket(auto); return }
         const nowT = performance.now()
         if (nowT - lastShot < (gun === 'pistol' ? (curGun() === 'rifle' ? 110 : curGun() === 'sniper' ? 1100 : 450) : eff.kind === 'heli' ? 170 : eff.kind === 'tank' ? 800 : eff.kind === 'quad' ? (loadoutRef.current.items.includes('rate') ? 46 : 70) : 330)) return
@@ -3053,6 +3248,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           ib.hits += gun === 'swat' ? (eff.kind === 'quad' ? 2 : 4) : curGun() === 'sniper' ? 6 : curGun() === 'rifle' ? 2 : 1
           if (ib.hits >= 24) killIronBot(ib); else fx.emit('smoke', ib.x, ib.y + 1, ib.z, 0, 1, 0, 0.4)
         } })
+        for (const ab of airBots) if (ab.dead <= 0) tgs.push({ x: ab.x, y: ab.y, z: ab.z, r: Math.max(2, AIR_SPEC[ab.kind].len / 3.5), apply: () => hitAir(ab, gun === 'swat' ? (eff.kind === 'quad' ? 2 : 4) : curGun() === 'sniper' ? 6 : curGun() === 'rifle' ? 2 : 1) })
         for (const q of soldiers) if (q.dead <= 0) tgs.push({ x: q.w.x, y: q.w.y + 0.9, z: q.w.z, r: 0.9, apply: () => hits(q, 3, () => killSoldier(q)) })
         for (const kb of kskBots) if (kb.dead <= 0) tgs.push({ x: kb.w.x, y: kb.w.y + 0.9, z: kb.w.z, r: 0.9, apply: () => hits(kb, 7, () => killKskBot(kb)) })
         for (const pd of peds) if (pd.st !== 'dead') tgs.push({ x: pd.w.x, y: pd.w.y + 0.9, z: pd.w.z, r: 0.9, apply: () => hits(pd, 2, () => killPed(pd)) })
@@ -4041,6 +4237,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {def.mode === 'city' && <button type="button" onClick={() => setWheelUi((w) => (w ? null : weaponInfoRef.current()))} aria-pressed={!!!!wheelUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${!!wheelUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🔫</span><span className="mt-0.5 text-[10px] font-bold leading-none">Waffen</span></button>}
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
       {isAdmin && online && def.mode === 'city' && <button type="button" onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} aria-pressed={botUi.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${botUi.n > 0 ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🤖</span><span className="mt-0.5 text-[10px] font-bold leading-none">Bots {botUi.n}</span></button>}
+      {isAdmin && def.mode === 'city' && <button type="button" onClick={() => holeRef.current()} aria-pressed={!!holeUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holeUi ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🕳️</span><span className="mt-0.5 text-[10px] font-bold leading-none">Loch</span></button>}
       {(isAdmin || kskOk) && def.mode === 'city' && <button type="button" onClick={() => kskRef.current()} aria-pressed={!!kskUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${kskUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🪖</span><span className="mt-0.5 text-[10px] font-bold leading-none">KSK</span></button>}
       {kskUi && def.mode === 'city' && <button type="button" onClick={() => quadCallRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🛞</span><span className="mt-0.5 text-[10px] font-bold leading-none">Quad</span></button>}
       {ironUi && def.mode === 'city' && <button type="button" onClick={() => ironTpRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>⚡</span><span className="mt-0.5 text-[10px] font-bold leading-none">Teleport</span></button>}

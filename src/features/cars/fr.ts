@@ -179,7 +179,7 @@ export const FR: Record<string, string> = {
   // Skigebiet
   'Seilbahn fahren': 'Prendre le téléphérique', 'Ski leihen': 'Louer des skis', 'Mountainbike leihen': 'Louer un VTT',
   'Die Seilbahn fährt zur Bergstation …': 'Le téléphérique monte à la station du sommet …', 'Die Seilbahn fährt ins Tal …': 'Le téléphérique descend dans la vallée …',
-  'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Loue des skis ou un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
+  'Bergstation erreicht. Ski oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Loue des skis ou un VTT et descends !',
   'Ski geschnallt! Die Piste führt vom Berg ins Tal – W gibt Schub, A/D lenken, S bremst.': 'Skis aux pieds ! La piste descend vers la vallée – W pousse, A/D dirigent, S freine.',
   'Mountainbike geliehen! Der braune Trail führt den Berg hinunter.': 'VTT loué ! Le sentier brun descend la montagne.',
   // Update 164
@@ -203,6 +203,15 @@ export const FR: Record<string, string> = {
   'Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.': 'La maison est à toi – avec un lit où tu te réveilles. Tu peux l’aménager et tu as un garage.',
   '❄ Es schneit! Der Schnee bleibt eine Weile liegen.': '❄ Il neige ! La neige reste un moment.',
   'Der Schnee ist weggetaut.': 'La neige a fondu.',
+  'Rakete trifft deinen Anzug!': 'Un missile touche ta combinaison !', 'Rakete trifft dein Quad!': 'Un missile touche ton quad !',
+  'Kampfjets starten vom Flughafen – sie jagen dich mit Raketen!': "Des avions de chasse décollent de l'aéroport – ils te poursuivent avec des missiles !",
+  'Star-Wars-Schiffe fallen aus dem Hyperraum – Laserfeuer!': "Des vaisseaux Star Wars sortent de l'hyperespace – tirs laser !",
+  'Kampfjet abgeschossen!': 'Avion de chasse abattu !', 'X-Flügler abgeschossen!': 'X-Wing abattu !', 'TIE-Jäger abgeschossen!': 'Chasseur TIE abattu !', 'Sternzerstörer abgeschossen!': 'Destroyer stellaire abattu !',
+  'Du bist ein Schwarzes Loch! Klick/Tippen: Laserstrahlen auf alles in der Nähe – auch Iron Man und KSK-Quad.': 'Tu es un trou noir ! Clic/toucher : rayons laser sur tout ce qui est proche – même Iron Man et le quad KSK.',
+  'Du bist wieder ein Mensch.': 'Tu es de nouveau humain.', 'Kein Ziel in Reichweite.': 'Aucune cible à portée.',
+  'Das Schwarze Loch des Admins hat dich verschluckt!': "Le trou noir de l'admin t'a avalé !",
+  'Bergstation erreicht. Ski anziehen oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Mets les skis ou loue un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
+  Loch: 'Trou',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

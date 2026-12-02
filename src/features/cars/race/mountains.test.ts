@@ -50,7 +50,7 @@ describe('Berge hinter der Stadt', () => {
     const mem: BotMem = { stuck: 0 }
     car = { ...car, x: road[0][0], z: road[0][1], h: Math.atan2(road[3][0] - road[0][0], road[3][1] - road[0][1]), v: 8 }
     let k = 3
-    for (let i = 0; i < 30 * 200 && k < road.length - 2; i++) {
+    for (let i = 0; i < 30 * 420 && k < road.length - 2; i++) {
       while (k < road.length - 2 && Math.hypot(road[k][0] - car.x, road[k][1] - car.z) < 18) k++
       const tx = road[k][0], tz = road[k][1]
       const diff = Math.atan2(tx - car.x, tz - car.z) - car.h, d = Math.atan2(Math.sin(diff), Math.cos(diff))

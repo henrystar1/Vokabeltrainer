@@ -6,6 +6,8 @@ import { buildLake } from './lakeMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
 import { buildHouseDecor } from './houseDecor'
+import { buildPoiFacades } from './poiFacade'
+import { pois } from './poi'
 import { houseId, houseStyles } from './house'
 import { makeQuadModel } from './quad'
 import type * as T from 'three'
@@ -23,6 +25,8 @@ import { ARMY, BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, T
 import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
 import { MOUNTAINS, OUT, RING, baseHillH, hillH, outRoads, ringPath } from './mountains'
 import { trees } from './forest'
+import { buildFarm, type FarmView } from './farmMesh'
+import { buildAirport } from './airportMesh'
 import { makeSkinWalker, makeWalkerModel, skinCanvas } from './walkerMesh'
 import { makeInteriorViewer } from './interiorMesh'
 import { layoutOf } from './interior'
@@ -122,6 +126,10 @@ export interface RaceScene {
   /** Scheinwerfer-Lichtkegel (nur Stadt) */
   headlights?: Headlights
   /** Schnee (nur Stadt): Decke 0–1, Schneefall 0–1, Flocken zeigen */
+  /** Martinshof mit laufenden Tieren (nur Stadt) */
+  farm?: FarmView
+  /** Flughafen am Kartenrand (nur Stadt) */
+  airport?: { dispose: () => void }
   snow?: Snow
   /** Innenraum des aktuellen Hauses neu aufbauen (z. B. nach Wandfarbe) */
   refreshInterior: () => void
@@ -370,7 +378,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     ;(ground.material as T.MeshStandardMaterial).color.copy(cDay(th.ground)).lerp(tmpC.set(NT.ground), n)
     cityNight(n)
   }
-  return { scene, sun, theme: th, headlights: mode === 'city' ? buildHeadlights(THREE, scene) : undefined, snow: mode === 'city' ? buildSnow(THREE, scene, follow) : undefined, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin) => {
+  return { scene, sun, theme: th, headlights: mode === 'city' ? buildHeadlights(THREE, scene) : undefined, snow: mode === 'city' ? buildSnow(THREE, scene, follow) : undefined, farm: mode === 'city' ? buildFarm(THREE, scene) : undefined, airport: mode === 'city' ? buildAirport(THREE, scene) : undefined, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin) => {
     const g = makeWalkerModel(THREE, shirt, pants)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     if (skin) {
@@ -1180,6 +1188,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   wg.fillStyle = '#ffffff'; wg.fillRect(0, 0, 64, 64)
   const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace; wt.wrapS = wt.wrapT = THREE.RepeatWrapping
   const pal = [0xe7e5e4, 0xfca5a5, 0xfde68a, 0xa5b4fc, 0x99f6e4, 0xd6a77a].map((c) => new THREE.Color(c).multiplyScalar(night ? 0.6 : 1))
+  pois() // färbt die Wände der Läden um (b.col), bevor die Außenwände gebaut werden
   const { buildings, parks } = city()
   const nightHooks: Array<(n: number) => void> = []
   nightHooks.push((n) => { asphaltMat.emissiveIntensity = 0.4 * (1 - 0.75 * n) })
@@ -1335,6 +1344,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     }
   }
   const houseDecor = buildHouseDecor(THREE, scene, night, buildings)
+  const poiFx = buildPoiFacades(THREE, scene)
   armyDecor(THREE, scene, night, buildings)
   blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
   const viewer = makeInteriorViewer(THREE, scene, { geo: bg, ranges }, night)
@@ -1594,14 +1604,14 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
       for (const m of [trunk, c1, c2]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; scene.add(m) }
     }
     for (const m of MOUNTAINS) {
-      const skiM = m === MOUNTAINS[0]
-      const RA = skiM ? 160 : 72, RR = skiM ? 100 : 44, pos: number[] = [], col: number[] = [], idx: number[] = []
+      const RA = 160, RR = 100, // feines Netz: auf jedem Berg liegen Piste, Trail, Schanzen und Buckel
+      pos: number[] = [], col: number[] = [], idx: number[] = []
       for (let i = 0; i <= RR; i++) for (let j = 0; j < RA; j++) {
         const r = (i / RR) * m.R, a = (j / RA) * Math.PI * 2
         const x = m.x + r * Math.sin(a), z = m.z + r * Math.cos(a), h = baseHillH(x, z), f = h / m.H
         pos.push(x, h, z)
         const c = f < 0.12 ? [0.27, 0.5, 0.22] : f < 0.5 ? [0.36, 0.45, 0.25] : f < 0.82 ? [0.45, 0.42, 0.36] : f < 0.94 ? [0.55, 0.55, 0.57] : [0.94, 0.95, 0.98]
-        if (skiM) { const gk = groundKind(x, z); if (gk === 'snow') { c[0] = 0.96; c[1] = 0.97; c[2] = 1 } else if (gk === 'trail') { c[0] = 0.46; c[1] = 0.31; c[2] = 0.18 } }
+        { const gk = groundKind(x, z); if (gk === 'snow') { c[0] = 0.96; c[1] = 0.97; c[2] = 1 } else if (gk === 'trail') { c[0] = 0.46; c[1] = 0.31; c[2] = 0.18 } }
         col.push(c[0], c[1], c[2])
       }
       for (let i = 0; i < RR; i++) for (let j = 0; j < RA; j++) {
@@ -1665,7 +1675,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   }
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()) }, decorHide: houseDecor.hide, hideBuilding }
+  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
 }
 
 

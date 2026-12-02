@@ -24,12 +24,14 @@ export function buildBicycle(THREE: THREE, kind: string, color: string): T.Group
   const helm = new THREE.MeshStandardMaterial({ color: kind === 'rennrad' ? 0xf8fafc : 0x22d3ee, roughness: 0.3 })
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
   const up = v(0, 1, 0)
+  const riderG = new THREE.Group()
+  let into: T.Object3D = lean
   const tube = (a: T.Vector3, b: T.Vector3, r: number, m: T.Material) => {
     const d = b.clone().sub(a), len = d.length()
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), m)
     mesh.position.copy(a).addScaledVector(d, 0.5)
     mesh.quaternion.setFromUnitVectors(up, d.normalize())
-    lean.add(mesh); return mesh
+    into.add(mesh); return mesh
   }
   const wheels: T.Group[] = []
   for (const sz of [1, -1]) {
@@ -78,12 +80,13 @@ export function buildBicycle(THREE: THREE, kind: string, color: string): T.Group
   tube(bb, v(0, rear.y, rear.z + 0.02), 0.004, dark) // Kette (angedeutet)
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6c8 })); lamp.position.set(0, barP.y - 0.04, barP.z + 0.06); lean.add(lamp)
   const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); tailL.position.set(0, sad.y - 0.05, sad.z - 0.17); lean.add(tailL)
-  // Fahrer
+  // Fahrer (eigene Gruppe: steht das Rad nur herum, wird sie ausgeblendet)
+  lean.add(riderG); into = riderG
   const hip = sad.clone().add(v(0, 0.1, -0.02))
   const sh = hip.clone().add(v(0, Math.cos(c.torso) * 0.5, Math.sin(c.torso) * 0.5))
   const torso = tube(hip, sh, 0.085, jersey); torso.scale.x = 1.3
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), skin); head.position.copy(sh).add(v(0, 0.12, 0.08)); lean.add(head)
-  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), helm); hat.position.copy(head.position).add(v(0, 0.02, -0.01)); lean.add(hat)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), skin); head.position.copy(sh).add(v(0, 0.12, 0.08)); riderG.add(head)
+  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), helm); hat.position.copy(head.position).add(v(0, 0.02, -0.01)); riderG.add(hat)
   for (const sx of [-1, 1]) {
     const shoulder = sh.clone().add(v(sx * 0.15, 0, 0))
     const hand = v(sx * (hw - 0.02), barP.y + 0.02, barP.z)
@@ -96,6 +99,7 @@ export function buildBicycle(THREE: THREE, kind: string, color: string): T.Group
   }
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.6, c.wb + 0.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; g.add(shadow)
+  g.userData.rider = riderG
   g.userData.wheels = wheels
   g.userData.wheelR = c.R
   g.userData.lean = lean
