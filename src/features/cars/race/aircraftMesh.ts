@@ -37,6 +37,15 @@ export function makeAircraft(THREE: THREE, kind: AirKind): T.Group {
       box(dark, 0.14, 0.14, 1.2, sx * 4.4, -0.05, -1.5)                       // Raketen unter den Flügeln
     }
     const cp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), glass); cp.scale.set(0.9, 0.7, 2); add(cp, 0, 0.7, 2.4)
+    const red = mt(0xdc2626, { roughness: 0.4 }), white = mt(0xe5e7eb)
+    for (const sx of [-1, 1]) {
+      box(dark, 0.7, 0.6, 2.4, sx * 0.95, -0.25, 1.2)                             // Lufteinlässe
+      box(red, 0.12, 1.4, 0.8, sx * 1.1, 1.6, -4.0).rotation.z = sx * -0.2          // rote Leitwerksspitzen
+      box(white, 0.1, 0.1, 6, sx * 5.8, 0.12, -3.6)                                 // Randstreifen
+      box(red, 1.4, 0.05, 1.2, sx * 3.2, 0.12, -2.4)                                // Kokarde
+    }
+    cylZ(dark, 0.05, 0.05, 2.4, 0, 0, 7.6, 6)                                       // Pitotrohr
+    box(dark, 0.9, 0.3, 2.2, 0, -0.55, -0.5)                                        // Bauchpylon
   } else if (kind === 'xwing') {
     const body = mt(0xe5e7eb, { metalness: 0.2 }), red = mt(0xdc2626), dark = mt(0x374151), glass = mt(0x7dd3fc, { transparent: true, opacity: 0.7 })
     cylZ(body, 0.6, 0.45, 7, 0, 0, 0)

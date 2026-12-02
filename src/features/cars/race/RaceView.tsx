@@ -12,7 +12,7 @@ import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
 import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD } from './city'
 import { MOUNTAINS, WORLD, hillH, hillSlope, outRoads } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
-import { AIRPORT } from './airport'
+import { AIRPORT, airSpotNear } from './airport'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
 import ChasePanel, { type ChaseApi, type ChaseUi, type Peer } from './ChasePanel'
 import type { Up } from '../tuning'
@@ -193,6 +193,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const heliDown = useRef(false)
   const ironRef = useRef<() => void>(() => undefined)
   const holeRef = useRef<() => void>(() => undefined)
+  const holeStrikeRef = useRef<(x: number, z: number) => void>(() => undefined)
+  const remoteListRef = useRef<() => Array<{ id: string; name: string }>>(() => [])
+  const holeKillRef = useRef<(id: string) => void>(() => undefined)
+  const airTheftRef = useRef<(sp: { id: string }) => void>(() => undefined)
   const forceKillRef = useRef<(m: string) => void>(() => undefined)
   const bombRef = useRef<(x: number, z: number) => void>(() => undefined)
   const mapPos = useRef<{ x: number; z: number; h: number }>({ x: 0, z: 0, h: 0 })
@@ -207,6 +211,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const ironKeyRef = useRef<() => boolean>(() => false)
   const [ironUi, setIronUi] = useState(false)
   const [holeUi, setHoleUi] = useState(false)
+  const [holePick, setHolePick] = useState<{ open: boolean; list: Array<{ id: string; name: string }> }>({ open: false, list: [] })
   const [ironOk, setIronOk] = useState(false)
   const ironGrantRef = useRef(false)
   const [botUi, setBotUi] = useState<{ open: boolean; n: number; skill: number }>({ open: false, n: 0, skill: 3 })
@@ -1150,6 +1155,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let lastHole = 0
       const forceKillMe = (msg: string) => {
         if (inBunkerNow()) return
+        const me0 = foot ?? car, y0 = foot ? foot.y : (car.y ?? 0)
+        for (let k = 0; k < 4; k++) blastAt(me0.x + (Math.random() - 0.5) * 3, y0 + 0.5 + k * 0.6, me0.z + (Math.random() - 0.5) * 3, k % 2 ? '#ffd23a' : '#ff5a1a')
         if (foot) foot = { ...foot, hp: 0 }
         else car = { ...car, dmg: DMG_MAX }
         say(msg)
@@ -1190,6 +1197,53 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           blastAt(h.x, h.y, h.z, '#c026d3'); h.kill()
         }
       }
+      /** Laserstrahl vom Himmel (Minimap-Tipp im Loch-Modus): wird breiter und vernichtet alles darin, auch Iron Man und KSK-Quad */
+      type HoleBeam = { m: import('three').Mesh; x: number; z: number; t: number; sweep: number; sent: Set<string> }
+      const holeBeams: HoleBeam[] = []
+      const holeBeamGlow = new THREE.MeshBasicMaterial({ color: 0xf0abfc, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+      const holeStrike = (x: number, z: number) => {
+        if (!holeOn || !adminRef.current) return
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 700, 20, 1, true), holeBeamGlow)
+        const gy = hillH(x, z); m.position.set(x, gy + 350, z); scene.add(m)
+        holeBeams.push({ m, x, z, t: 0, sweep: 0, sent: new Set() })
+        say('Laserstrahl ausgelöst!')
+      }
+      holeStrikeRef.current = holeStrike
+      const holeSweep = (hb: HoleBeam, r: number) => {
+        const inR = (px: number, pz: number) => Math.hypot(px - hb.x, pz - hb.z) < r
+        for (const q of soldiers) if (q.dead <= 0 && inR(q.w.x, q.w.z)) killSoldier(q)
+        for (const pd of peds) if (pd.st !== 'dead' && inR(pd.w.x, pd.w.z)) killPed(pd)
+        for (const kb of [...kskBots]) if (kb.dead <= 0 && inR(kb.w.x, kb.w.z)) killKskBot(kb)
+        for (const ib of [...ironBots]) if (ib.dead <= 0 && inR(ib.x, ib.z)) killIronBot(ib)
+        for (const ab of [...airBots]) if (ab.dead <= 0 && inR(ab.x, ab.z)) killAir(ab)
+        for (const pk of [...parked]) if (inR(pk.car.x, pk.car.z)) blowParked(pk)
+        for (const b of botList) if (inR(b.car.x, b.car.z)) b.car = { ...b.car, dmg: DMG_MAX }
+        for (const r2 of remotes.values()) {
+          if (r2.rd || r2.id.startsWith('pb-') || r2.id.startsWith('bot-') || r2.id.startsWith('pk-') || r2.id === online?.userId || hb.sent.has(r2.id) || performance.now() - r2.seen > 2500) continue
+          if (inR(r2.x, r2.z)) { hb.sent.add(r2.id); markHit(r2.id); if (ready) void ch?.send({ type: 'broadcast', event: 'hk', payload: { to: r2.id, from: online?.userId } }).catch(() => undefined) }
+        }
+      }
+      const tickHoleBeams = (dt: number) => {
+        for (let i = holeBeams.length - 1; i >= 0; i--) {
+          const hb = holeBeams[i]; hb.t += dt
+          const r = 1.5 + 5.5 * hb.t
+          hb.m.scale.set(r, 1, r); hb.m.rotation.y += dt * 3
+          hb.sweep -= dt
+          if (hb.sweep <= 0) { hb.sweep = 0.2; holeSweep(hb, r); blastAt(hb.x + (Math.random() - 0.5) * r, hillH(hb.x, hb.z) + 1, hb.z + (Math.random() - 0.5) * r, '#e879f9') }
+          if (hb.t > 4.5) { scene.remove(hb.m); hb.m.geometry.dispose(); holeBeams.splice(i, 1) }
+        }
+      }
+      cleanups.push(() => { for (const hb of holeBeams) scene.remove(hb.m) })
+      /** Admin im Loch-Modus: gewählten Spieler irgendwo auf der Karte explodieren lassen */
+      remoteListRef.current = () => [...remotes.values()].filter((r2) => !r2.rd && !r2.id.startsWith('pb-') && !r2.id.startsWith('bot-') && !r2.id.startsWith('pk-') && r2.id !== online?.userId && performance.now() - r2.seen < 4000).map((r2) => ({ id: r2.id, name: r2.name }))
+      holeKillRef.current = (id: string) => {
+        if (!holeOn || !adminRef.current) return
+        const r2 = remotes.get(id); if (!r2) return
+        markHit(id); if (ready) void ch?.send({ type: 'broadcast', event: 'hk', payload: { to: id, from: online?.userId } }).catch(() => undefined)
+        for (let k = 0; k < 5; k++) blastAt(r2.x + (Math.random() - 0.5) * 3, (r2.yy ?? 0) + 0.5 + k * 0.7, r2.z + (Math.random() - 0.5) * 3, k % 2 ? '#ffd23a' : '#ff5a1a')
+        say(`${r2.name || 'Spieler'} ist explodiert!`)
+        setHolePick((o) => ({ ...o, open: false }))
+      }
       const spinHole = (m: import('three').Object3D | null | undefined, tt: number, dt: number) => {
         const g = m?.userData.holeG as import('three').Group | undefined; if (!g) return
         const d = g.userData.disc as import('three').Object3D; d.rotation.z += dt * 3.2; g.position.y = 1.9 + Math.sin(tt * 2) * 0.14
@@ -1200,15 +1254,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const r of remotes.values()) if (r.mesh) spinHole(r.mesh, tt, dt)
       }
       /** Feindliche KSK-Soldaten (ab 6 Sternen): laufen auf dich zu, schießen, einige mit Panzerfaust */
-      type KskBot = { w: Walker; m: import('three').Group; cd: number; rk: number; dead: number; n: number }
+      type KskBot = { w: Walker; m: import('three').Group; cd: number; rk: number; dead: number; n: number; g?: boolean }
       const kskBots: KskBot[] = []
       let kskReq = { id: '', n: 0 }
-      const mkKskBot = (n: number) => {
+      const mkKskBot = (n: number, guard?: { x: number; z: number }) => {
         const me = foot ?? car
         let x = me.x + 80, z = me.z
-        for (let t = 0; t < 14; t++) { const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 40, px = me.x + Math.sin(a) * r, pz = me.z + Math.cos(a) * r; if (roofH(px, pz) <= 0.5 && Math.abs(px) < 1400 && Math.abs(pz) < 1400) { x = px; z = pz; break } }
-        const m = rs.makeWalker('#3d4a32', '#2b3523'); addGear(THREE, m, 256 | 1 | 2 | 16); scene.add(m)
-        kskBots.push({ w: newWalker(x, z, 0), m, cd: 1.5, rk: 4 + Math.random() * 3, dead: 0, n })
+        if (guard) { x = guard.x + (Math.random() - 0.5) * 8; z = guard.z + (Math.random() - 0.5) * 6 }
+        else for (let t = 0; t < 14; t++) { const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 40, px = me.x + Math.sin(a) * r, pz = me.z + Math.cos(a) * r; if (roofH(px, pz) <= 0.5 && Math.abs(px) < 1400 && Math.abs(pz) < 1400) { x = px; z = pz; break } }
+        const m = guard ? rs.makeWalker('#ca8a04', '#1f2937') : rs.makeWalker('#3d4a32', '#2b3523'); addGear(THREE, m, guard ? 1 | 2 | 8 : 256 | 1 | 2 | 16); scene.add(m)
+        kskBots.push({ w: newWalker(x, z, 0), m, cd: 1.5, rk: 4 + Math.random() * 3, dead: 0, n: guard ? 1 : n, g: !!guard })
       }
       const kskWave = () => {
         const c = chase
@@ -1219,8 +1274,24 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (announce) say('Die KSK rückt an – Elitesoldaten mit Sturmgewehren und Panzerfäusten!')
       }
       const killKskBot = (kb: KskBot) => { if (kb.dead > 0) return; kb.dead = 20; kb.m.rotation.x = -Math.PI / 2; kb.m.position.set(kb.w.x, kb.w.y + 0.25, kb.w.z); say('KSK-Soldat ausgeschaltet!') }
+      /** Flughafen: Fracht/Bordraketen stehlen löst die Flugwache aus (gelbe Wachleute mit Pistole, kommen vom Terminal) */
+      const airStolen = new Map<string, number>()
+      const airTheft = (sp: { id: string }) => {
+        const t0 = performance.now(), last = airStolen.get(sp.id) ?? -1e9
+        if (t0 - last < 300000) { say('Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.'); return }
+        airStolen.set(sp.id, t0)
+        addStar(Math.max(1, 3 - stars))
+        say('Alarm am Flughafen! Die Flugwache rückt an!')
+        const n = 4 + Math.min(4, stars)
+        for (let k = 0; k < n; k++) window.setTimeout(() => { if (!dead) mkKskBot(k, AIRPORT.guardPost) }, 900 + 700 * k)
+      }
+      airTheftRef.current = airTheft
       const tickKskBots = (dt: number) => {
-        if (kskBots.length && (!chase || chase.over || stars < 6)) { for (const kb of kskBots) scene.remove(kb.m); kskBots.length = 0; kskReq = { id: '', n: 0 } }
+        if (kskBots.length) {
+          const over = !chase || chase.over
+          for (const kb of [...kskBots]) if (over || (!kb.g && stars < 6)) { scene.remove(kb.m); kskBots.splice(kskBots.indexOf(kb), 1) }
+          if (over || stars < 6) kskReq = { id: '', n: 0 }
+        }
         const me = foot ?? car, my = foot ? foot.y : (car.y ?? 0)
         for (const kb of [...kskBots]) {
           if (kb.dead > 0) { kb.dead -= dt; if (kb.dead <= 0) { scene.remove(kb.m); kskBots.splice(kskBots.indexOf(kb), 1) } continue }
@@ -2343,6 +2414,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         tickIronBots(dt)
         tickAir(dt)
         tickHole(dt)
+        tickHoleBeams(dt)
         tickKskBots(dt)
         tickArmyBase(performance.now())
         tickTracers(dt)
@@ -3427,6 +3499,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       poiKey.current = () => {
         const f = foot as Walker | null
         if (seat) { standUp(); return }
+        const as0 = f && footKo <= 0 && !rescue && !gond && isCity ? airSpotNear(f.x, f.z, f.y) : null
+        if (as0) { airTheft(as0); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
         const fsn = f && footKo <= 0 && !rescue && !gond && isCity ? furnSpotNear(f) : null
@@ -4060,7 +4134,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
+            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? skiSpotNear(f.x, f.z, f.y)) : null
             const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
             const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
@@ -4145,12 +4219,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         )}
       </div>
       {def.mode === 'city' && mapUi.on && <canvas ref={cmini} width={220} height={220} aria-label="Karte" style={{ width: MAP_SIZES[mapUi.s], height: MAP_SIZES[mapUi.s] }} className={`absolute right-2 top-2 rounded-full bg-black/40 ${ironUi ? 'pointer-events-auto cursor-crosshair ring-2 ring-red-500' : 'pointer-events-none'}`}
-        onPointerDown={ironUi ? (e) => {
+        onPointerDown={ironUi || holeUi ? (e) => {
           e.stopPropagation()
           const r = e.currentTarget.getBoundingClientRect(), S = 220, cx = S / 2, k = (S / 2 - 3) / MAP_RANGES[mapUi.r]
           const a = ((e.clientX - r.left) / r.width * S - cx) / k, b = (cx - (e.clientY - r.top) / r.height * S) / k
           const { x, z, h } = mapPos.current, ch = Math.cos(h), sh = Math.sin(h)
-          bombRef.current(x + (-ch * a + sh * b), z + (sh * a + ch * b))
+          if (holeUi) holeStrikeRef.current(x + (-ch * a + sh * b), z + (sh * a + ch * b)); else bombRef.current(x + (-ch * a + sh * b), z + (sh * a + ch * b))
         } : undefined} />}
       {def.mode === 'city' && (
         <div className="absolute right-2 z-20 text-right" style={{ top: (mapUi.on ? MAP_SIZES[mapUi.s] : 0) + 12 }}>
@@ -4238,6 +4312,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
       {isAdmin && online && def.mode === 'city' && <button type="button" onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} aria-pressed={botUi.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${botUi.n > 0 ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🤖</span><span className="mt-0.5 text-[10px] font-bold leading-none">Bots {botUi.n}</span></button>}
       {isAdmin && def.mode === 'city' && <button type="button" onClick={() => holeRef.current()} aria-pressed={!!holeUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holeUi ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🕳️</span><span className="mt-0.5 text-[10px] font-bold leading-none">Loch</span></button>}
+      {isAdmin && holeUi && def.mode === 'city' && <button type="button" onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} aria-pressed={holePick.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holePick.open ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>💥</span><span className="mt-0.5 text-[10px] font-bold leading-none">Wen?</span></button>}
+      {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-2 top-24 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}
       {(isAdmin || kskOk) && def.mode === 'city' && <button type="button" onClick={() => kskRef.current()} aria-pressed={!!kskUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${kskUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🪖</span><span className="mt-0.5 text-[10px] font-bold leading-none">KSK</span></button>}
       {kskUi && def.mode === 'city' && <button type="button" onClick={() => quadCallRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🛞</span><span className="mt-0.5 text-[10px] font-bold leading-none">Quad</span></button>}
       {ironUi && def.mode === 'city' && <button type="button" onClick={() => ironTpRef.current()} aria-pressed={!!false} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${false? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>⚡</span><span className="mt-0.5 text-[10px] font-bold leading-none">Teleport</span></button>}

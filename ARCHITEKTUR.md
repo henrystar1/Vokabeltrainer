@@ -1163,3 +1163,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Flughafen** (`airport.ts`, `airportMesh.ts`) bei (440–890, 1860–2110): Bahn, Vorfeld, 2 Hangars, Tower, Terminal, 4 geparkte Jets. **Luftgegner** (RaceView `airBots`): ab 5 Sternen Kampfjets (starten von der Bahn, Lenkraketen), ab 10 X-Flügler/TIE-Jäger (Laserblitze, `laserHitMe`: Iron/Quad nur Teilschaden), ab 12 Sternzerstörer. Abschuss per Raketen/Waffen (`hitAir`).
 - **Schwarzes Loch** (nur Admin, Taste O / Knopf „Loch"): Gear-Bit 512 (`makeBlackHole`, Scheibe dreht); Klick = Laserstrahlen auf bis zu 8 Ziele im Umkreis 170 m, auch Spieler per Broadcast `hk` (Empfänger prüft `ad` des Absenders) → `forceKillMe` tötet auch Iron Man/Quad.
 - Keine neue SQL. Nicht im Browser getestet (nur tsc/Tests/Build und Vorschaubilder der Bauten).
+
+## Update 169 – Loch-Funktionen, Flugwache, Flughafen-Ausbau, Trail
+- **Loch + Minimap**: im Loch-Modus löst ein Tipp auf die Minimap `holeStrike` aus: Lichtsäule (Zylinder, additiv) wächst 4,5 s lang (r = 1,5 + 5,5·t), `holeSweep` (alle 0,2 s) vernichtet darin alles inkl. Iron Man/Quad; Spieler per Broadcast `hk` (nur einmal je Strahl).
+- **Loch + Auswahl**: Knopf „Wen?" listet Online-Spieler (`remoteListRef`), Tipp → `holeKillRef` sendet `hk`; der Empfänger prüft `ad` des Absenders, `forceKillMe` zeigt 4 Explosionen und tötet.
+- **Flugwache**: `AIRPORT.spots` (2× Fracht am Terminal, 4× Bordraketen an den Jets), G in der Nähe → `airTheft`: Fahndung mind. 3 Sterne, 4–8 gelbe Wachleute (`KskBot` mit `g`) vom Terminal, 5 min Sperre je Stelle. Wachleute bleiben bis zum Jagdende (nicht an Sterne gebunden).
+- **Flughafen-Ausbau** (`airportMesh.ts`): Bahnnummern, Schwellen, Anflugfeuer, PAPI, Rollwege mit gelben Linien, 2 Vorfelder, Glas-Terminal mit Vordach/Schild/Fluggastbrücken, Passagierflugzeug, Tower mit Radar, offener Hangar mit Jet, Tanklager, Feuerwache + Löschfahrzeuge, Bodenfahrzeuge, Container, Parkplatz, Zaun, Flutlichter. Jets mit Einlässen, Kokarden, Pitotrohr.
+- **Trail** (`skislope.ts` `TRAIL_LOCAL`): eigene Strecke auf der Nordseite, ≥ 24 m von der Piste (Berg 3 mit Spiralpiste kreuzt sie stellenweise).
+- Keine neue SQL. Nicht im Browser getestet.

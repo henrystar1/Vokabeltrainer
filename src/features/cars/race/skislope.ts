@@ -3,8 +3,8 @@ export type Pt = [number, number]
 
 /** Muster-Layout (Koordinaten relativ zum Berggipfel, Talseite bei −x): Skipiste vom Gipfel ins Tal – lange Serpentine quer zum Hang, ein steiles Stück direkt unterhalb der Bergstation */
 const PISTE_LOCAL: Pt[] = [[-50, 0], [-68, -35], [-82, -100], [-120, 102], [-162, -110], [-204, 112], [-242, -100], [-280, 88], [-310, 12], [-326, 2]]
-/** Mountainbike-Trail: engere Kurven zwischen den Pistenschleifen */
-const TRAIL_LOCAL: Pt[] = [[-54, -12], [-92, -54], [-132, 56], [-174, -60], [-216, 60], [-258, -52], [-300, 36], [-326, 12]]
+/** Mountainbike-Trail: eigene Strecke auf der Nordseite des Berges, weit weg von der Piste (gut zu erkennen) */
+const TRAIL_LOCAL: Pt[] = [[-42, 70], [-34, 118], [-70, 196], [-132, 248], [-200, 236], [-252, 192], [-292, 132], [-314, 68], [-326, 34]]
 /** Skigebiete: Gipfelmitte des Berges (muss zu MOUNTAINS passen) und ob das Layout gespiegelt wird (Talseite bei +x) */
 export const AREA_CFG: ReadonlyArray<{ cx: number; cz: number; mirror: boolean; spiral?: boolean }> = [
   { cx: -480, cz: 1250, mirror: false },
@@ -20,7 +20,7 @@ function spiralLocal(r0: number, r1: number, turns: number, dir: 1 | -1, step = 
 const place = (l: Pt[], c: (typeof AREA_CFG)[number]): Pt[] => l.map(([x, z]) => [c.cx + (c.mirror ? -x : x), c.cz + z] as Pt)
 /** Pisten und Trails aller Skigebiete */
 export const AREA_PISTE: Pt[][] = AREA_CFG.map((c) => place(c.spiral ? spiralLocal(50, 316, 1.0, 1) : PISTE_LOCAL, c))
-export const AREA_TRAIL: Pt[][] = AREA_CFG.map((c) => place(c.spiral ? spiralLocal(56, 316, 0.9, -1) : TRAIL_LOCAL, c))
+export const AREA_TRAIL: Pt[][] = AREA_CFG.map((c) => place(TRAIL_LOCAL, c))
 export const SKI_PISTE: Pt[] = AREA_PISTE[0]
 export const MTB_TRAIL: Pt[] = AREA_TRAIL[0]
 export const PISTE_W = 9, TRAIL_W = 4.5

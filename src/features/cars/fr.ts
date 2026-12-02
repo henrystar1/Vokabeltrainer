@@ -212,6 +212,10 @@ export const FR: Record<string, string> = {
   'Das Schwarze Loch des Admins hat dich verschluckt!': "Le trou noir de l'admin t'a avalé !",
   'Bergstation erreicht. Ski anziehen oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Mets les skis ou loue un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
   Loch: 'Trou',
+  'Laserstrahl ausgelöst!': 'Rayon laser déclenché !', 'Alarm am Flughafen! Die Flugwache rückt an!': "Alerte à l'aéroport ! La sécurité arrive !",
+  'Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.': "Il n'y a plus rien à prendre – la sécurité est déjà en alerte.",
+  'FRACHT STEHLEN (G) – Flugwache rückt an': 'VOLER DU FRET (G) – la sécurité arrive', 'BORDRAKETEN STEHLEN (G) – Flugwache rückt an': 'VOLER DES MISSILES (G) – la sécurité arrive',
+  'Wer explodiert?': 'Qui explose ?', 'Niemand online.': 'Personne en ligne.', 'Wen?': 'Qui ?',
   Name: 'Nom', 'Preis (Coins)': 'Prix (pièces)', Grundfarbe: 'Couleur de base', 'Höchstgeschw. km/h': 'Vit. max km/h', Lenkung: 'Direction', Bremsen: 'Freins', Motorrad: 'Moto',
 }
 

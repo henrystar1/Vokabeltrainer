@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import view from './RaceView.tsx?raw'
 import gear from './gear.ts?raw'
-import { AIRPORT, AIRPORT_SOLIDS, airportClear, airportPush } from './airport'
+import { AIRPORT, AIRPORT_SOLIDS, airSpotNear, airportClear, airportPush } from './airport'
+import { AREAS } from './skiarea'
+import { alongLine, distLine, lineLen } from './skislope'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
 import { trees } from './forest'
 import { MOUNTAINS, OUT, WORLD, baseHillH } from './mountains'
@@ -39,5 +41,33 @@ describe('Flugzeuge und Schwarzes Loch', () => {
     expect(view).toContain('airWave()')
     expect(view).toContain('laserHitMe')
     expect(view).toMatch(/st >= 10[\s\S]*tie/)
+  })
+})
+
+describe('Update 169', () => {
+  it('Diebstahlstellen liegen frei, sind erreichbar und die Flugwache erscheint am Terminal', () => {
+    expect(AIRPORT.spots.length).toBeGreaterThanOrEqual(6)
+    for (const sp of AIRPORT.spots) {
+      expect(AIRPORT_SOLIDS.some((r) => sp.x > r.x0 && sp.x < r.x1 && sp.z > r.z0 && sp.z < r.z1)).toBe(false)
+      expect(airSpotNear(sp.x, sp.z, 0)?.id).toBe(sp.id)
+      expect(airportClear(sp.x, sp.z)).toBe(true)
+    }
+    expect(airSpotNear(0, 0, 0)).toBeNull(); expect(airSpotNear(AIRPORT.spots[0].x, AIRPORT.spots[0].z, 20)).toBeNull()
+    expect(airportClear(AIRPORT.guardPost.x, AIRPORT.guardPost.z)).toBe(true)
+    expect(airportPush(AIRPORT.guardPost.x, AIRPORT.guardPost.z)).toBeNull()
+  })
+  it('Mountainbike-Trail liegt abseits der Piste (Berge 1/2 durchgehend, auf der Spiralpiste des hohen Bergs zu mehr als 70 %)', () => {
+    for (const A of AREAS) {
+      const L = lineLen(A.trail); let far = 0, n = 0
+      for (let s = 0; s < L - 90; s += 6) { const p = alongLine(A.trail, s), d = distLine(p.x, p.z, A.piste); n++; if (d > 24) far++; if (A.i < 2) expect(d).toBeGreaterThan(24) }
+      expect(far / n).toBeGreaterThan(A.i < 2 ? 0.99 : 0.7)
+    }
+  })
+  it('Loch: Minimap-Laser, Spielerauswahl und Flugwache sind verdrahtet', () => {
+    expect(view).toContain('holeStrikeRef.current(')
+    expect(view).toContain('holeKillRef.current(p.id)')
+    expect(view).toContain('airTheftRef')
+    expect(view).toContain('airSpotNear(')
+    expect(view).toContain('Wer explodiert?')
   })
 })

@@ -17,8 +17,30 @@ export const AIRPORT = {
   jetSlots: [0, 1, 2, 3].map((i) => ({ x: 505 + i * 36, z: 1975 })),
   /** Startpunkt der Jets auf der Bahn */
   spawn: { x: 480, z: 1930 },
+  /** zweites Vorfeld am Terminal mit Passagierflugzeug */
+  apron2: { x0: 700, x1: 885, z0: 1955, z1: 2018 } as ARect,
+  airliner: { x: 790, z: 1984 },
+  fuel: rc(862, 2084, 36, 30),
+  fire: rc(668, 2062, 26, 16),
+  /** Orte, an denen man etwas stehlen kann (löst die Flugwache aus) */
+  spots: [
+    { id: 'cargo1', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 748, z: 2010 },
+    { id: 'cargo2', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 834, z: 2010 },
+    ...[0, 1, 2, 3].map((i) => ({ id: `jet${i}`, label: 'BORDRAKETEN STEHLEN (G) – Flugwache rückt an', x: 511 + i * 36, z: 1979 })),
+  ],
+  /** Eingang der Wache (Terminal-Tür) – hier erscheint die Flugwache */
+  guardPost: { x: 790, z: 2012 },
 }
-export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.terminal]
+export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.terminal, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
+
+export interface AirSpot { kind: 'air'; id: string; label: string; x: number; z: number }
+/** Diebstahlstelle in Reichweite (zu Fuß) */
+export function airSpotNear(x: number, z: number, y: number): AirSpot | null {
+  if (!airportClear(x, z) || y > 3) return null
+  let best: AirSpot | null = null, bd = 4.2
+  for (const sp of AIRPORT.spots) { const d = Math.hypot(x - sp.x, z - sp.z); if (d < bd) { bd = d; best = { kind: 'air', ...sp } } }
+  return best
+}
 
 export function airportClear(x: number, z: number, m = 0): boolean {
   const a = AIRPORT.area
