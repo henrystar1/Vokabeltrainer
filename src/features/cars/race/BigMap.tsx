@@ -93,6 +93,6 @@ export default function BigMap({ data, onPick, onClose }: { data: () => BigMapDa
         onPointerUp={(e) => { const d = drag.current; drag.current = null; if (d && !d.moved) onPick(toWorld(e)) }}
         onWheel={(e) => zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15)} />
     </div>,
-    document.body,
+    (document.fullscreenElement as HTMLElement | null) ?? document.body,
   )
 }

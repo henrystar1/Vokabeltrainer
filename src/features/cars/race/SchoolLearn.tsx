@@ -70,6 +70,6 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
         )}
       </div>
     </div>,
-    document.body,
+    (document.fullscreenElement as HTMLElement | null) ?? document.body,
   )
 }

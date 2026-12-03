@@ -1205,3 +1205,8 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Flughafen begehbar**: `AIRPORT_BUILDINGS` (Terminal, Passagierflugzeug) als `Bld` kind 'airport' (hid), Innenräume via `airportRooms.ts` (`initAirport` in pois()); Guards `airportClear` in city.ts/interior.ts. Terminal-Mesh hohl, Flugzeug auf Bodenhöhe abgesenkt.
 - **Pilotenjob**: Schalter im Terminal (G) → Cockpit (G) → Jet-Flug über `PILOT_ROUTE` → Landung am Flughafen; Lohn über `raceDutyPay('medic')` (kein SQL nötig).
 - **Wheelie** (Taste B / Knopf, Fahrrad/Motorrad): Nickwinkel auf dem Mesh, wird per `pt` mitgesendet.
+
+## Update 174
+- Große Karte und Schul-Lernfenster hängen per Portal am `document.fullscreenElement` (sonst im echten Browser-Vollbild unsichtbar).
+- Terminal aus `AIRPORT_SOLIDS` entfernt (unsichtbare Wand vor der Tür; Wände kommen vom Gebäude-/Innenraumsystem).
+- Admin-Laserstrahl: Broadcast `hs` (x, z, sid; nur von Admin akzeptiert), alle sehen den Strahl; er wächst 14 s lang (r = 1,5 + 7·t). Spieler-Treffer (`hk`) sendet weiterhin nur der Admin.

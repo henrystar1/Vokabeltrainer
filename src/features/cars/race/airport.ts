@@ -38,7 +38,7 @@ export const AIRPORT = {
   /** Eingang der Wache (Terminal-Tür) – hier erscheint die Flugwache */
   guardPost: { x: 790, z: 2012 },
 }
-export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.terminal, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
+export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
 
 export interface AirSpot { kind: 'air'; id: string; label: string; x: number; z: number }
 /** Diebstahlstelle in Reichweite (zu Fuß) */

@@ -216,6 +216,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [heliUi, setHeliUi] = useState(false)
   const ironKeyRef = useRef<() => boolean>(() => false)
   const wheelieKey = useRef(false)
+  const strikeRemoteRef = useRef<(x: number, z: number, sid: string) => void>(() => undefined)
   const [ironUi, setIronUi] = useState(false)
   const [holeUi, setHoleUi] = useState(false)
   const [, setPlaneUi] = useState(false)
@@ -612,6 +613,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         ch.on('broadcast', { event: 'mh' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
         ch.on('broadcast', { event: 'fo' }, ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
         ch.on('broadcast', { event: 'qa' }, ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
+        ch.on('broadcast', { event: 'hs' }, ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
         ch.on('broadcast', { event: 'hk' }, ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
         ch.on('broadcast', { event: 'rv' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
         ch.on('broadcast', { event: 'sd' }, ({ payload }) => {
@@ -1244,16 +1246,24 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
       }
       /** Laserstrahl vom Himmel (Minimap-Tipp im Loch-Modus): wird breiter und vernichtet alles darin, auch Iron Man und KSK-Quad */
-      type HoleBeam = { m: import('three').Mesh; x: number; z: number; t: number; sweep: number; sent: Set<string> }
+      type HoleBeam = { m: import('three').Mesh; x: number; z: number; t: number; sweep: number; sent: Set<string>; own: boolean }
       const holeBeams: HoleBeam[] = []
       const holeBeamGlow = new THREE.MeshBasicMaterial({ color: 0xf0abfc, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
-      const holeStrike = (x: number, z: number) => {
-        if (!holeOn || !adminRef.current) return
+      const beamSeen = new Set<string>()
+      const spawnBeam = (x: number, z: number, own: boolean) => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 700, 20, 1, true), holeBeamGlow)
         const gy = hillH(x, z); m.position.set(x, gy + 350, z); scene.add(m)
-        holeBeams.push({ m, x, z, t: 0, sweep: 0, sent: new Set() })
+        holeBeams.push({ m, x, z, t: 0, sweep: 0, sent: new Set(), own })
+      }
+      const holeStrike = (x: number, z: number) => {
+        if (!holeOn || !adminRef.current) return
+        spawnBeam(x, z, true)
+        const sid = `${online?.userId ?? 'x'}-${Date.now()}`
+        beamSeen.add(sid)
+        if (ready) for (const dl of [0, 400, 1100]) window.setTimeout(() => { if (!dead) void ch?.send({ type: 'broadcast', event: 'hs', payload: { x, z, sid, from: online?.userId } }).catch(() => undefined) }, dl)
         say('Laserstrahl ausgelöst!')
       }
+      strikeRemoteRef.current = (x, z, sid) => { if (beamSeen.has(sid)) return; beamSeen.add(sid); spawnBeam(x, z, false); say('Ein Laserstrahl des Admins breitet sich aus!') }
       holeStrikeRef.current = holeStrike
       const holeSweep = (hb: HoleBeam, r: number) => {
         const inR = (px: number, pz: number) => Math.hypot(px - hb.x, pz - hb.z) < r
@@ -1267,17 +1277,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const b of botList) if (inR(b.car.x, b.car.z)) b.car = { ...b.car, dmg: DMG_MAX }
         for (const r2 of remotes.values()) {
           if (r2.rd || r2.id.startsWith('pb-') || r2.id.startsWith('bot-') || r2.id.startsWith('pk-') || r2.id === online?.userId || hb.sent.has(r2.id) || performance.now() - r2.seen > 2500) continue
-          if (inR(r2.x, r2.z)) { hb.sent.add(r2.id); markHit(r2.id); if (ready) sendHk(r2.id) }
+          if (hb.own && inR(r2.x, r2.z)) { hb.sent.add(r2.id); markHit(r2.id); if (ready) sendHk(r2.id) }
         }
       }
       const tickHoleBeams = (dt: number) => {
         for (let i = holeBeams.length - 1; i >= 0; i--) {
           const hb = holeBeams[i]; hb.t += dt
-          const r = 1.5 + 5.5 * hb.t
+          const r = 1.5 + 7 * hb.t
           hb.m.scale.set(r, 1, r); hb.m.rotation.y += dt * 3
           hb.sweep -= dt
           if (hb.sweep <= 0) { hb.sweep = 0.2; holeSweep(hb, r); blastAt(hb.x + (Math.random() - 0.5) * r, hillH(hb.x, hb.z) + 1, hb.z + (Math.random() - 0.5) * r, '#e879f9') }
-          if (hb.t > 4.5) { scene.remove(hb.m); hb.m.geometry.dispose(); holeBeams.splice(i, 1) }
+          if (hb.t > 14) { scene.remove(hb.m); hb.m.geometry.dispose(); holeBeams.splice(i, 1) }
         }
       }
       cleanups.push(() => { for (const hb of holeBeams) scene.remove(hb.m) })
