@@ -70,6 +70,16 @@ export const ANIMALS: ReadonlyArray<Animal> = (() => {
   return out
 })()
 
+/** Tier in Reichweite (zum Füttern, Melken …) mit Tätigkeit */
+export function farmSpotNear(x: number, z: number, y: number, t: number): { label: string; kind: AnimalKind; verb: string } | null {
+  if (y > 3 || x < FARM.pen.x0 - 20 || x > FARM.pen.x1 + 20 || z < FARM.pen.z0 - 20 || z > FARM.pen.z1 + 20) return null
+  let best: { a: Animal; d: number } | null = null
+  for (const a of ANIMALS) { const p = animalAt(a, t), d = Math.hypot(p.x - x, p.z - z); if (d < 4.5 && (!best || d < best.d)) best = { a, d } }
+  if (!best) return null
+  const V: Record<AnimalKind, [string, string]> = { cow: ['Kuh melken (G)', 'Du melkst die Kuh und trinkst frische Milch.'], pig: ['Schwein füttern (G)', 'Das Schwein frisst gierig – es grunzt zufrieden.'], sheep: ['Schaf streicheln (G)', 'Das Schaf blökt und lässt sich kraulen.'], chicken: ['Eier einsammeln (G)', 'Du sammelst frische Eier ein und isst eins roh.'], horse: ['Pferd striegeln (G)', 'Das Pferd schnaubt – du hast es gestriegelt.'] }
+  return { label: V[best.a.kind][0], kind: best.a.kind, verb: V[best.a.kind][1] }
+}
+
 /** Ort eines Tieres zur Zeit t (s): Position und Blickrichtung. */
 export function animalAt(a: Animal, t: number): { x: number; z: number; h: number } {
   const u = a.w * t + a.ph

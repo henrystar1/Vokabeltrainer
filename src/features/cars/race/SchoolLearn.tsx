@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { buildIndexes, getLearningPool, isAnswerCorrect, listBooks, makeQuestion, type Question } from '../../vocabApi'
 import { errorMessage } from '../../../lib/errors'
 import type { BookSummary, PoolVocab } from '../../../types'
@@ -37,7 +38,7 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
     setScore((s) => ({ ok: s.ok + (ok ? 1 : 0), n: s.n + 1 }))
     setFb(ok ? { ok: true, text: 'Richtig!' } : { ok: false, text: `Falsch – richtig: ${q.accepted.join(' / ')}` })
   }
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col overflow-auto bg-slate-900 p-4 text-white sm:p-8" role="dialog" aria-label="Klassenzimmer">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col space-y-4">
         <div className="flex items-center justify-between">
@@ -68,6 +69,7 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

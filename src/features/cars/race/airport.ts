@@ -32,8 +32,8 @@ export const AIRPORT = {
   spots: [
     { id: 'cargo1', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 748, z: 2010 },
     { id: 'cargo2', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 834, z: 2010 },
-    ...[0, 1, 2, 3].map((i) => ({ id: `jet${i}`, label: 'KAMPFJET KLAUEN (G) – Flugwache rückt an', x: 511 + i * 36, z: 1979 })),
-    ...AIRPORT_SW.map((q, i) => ({ id: `${q.kind}${i}`, label: `${q.kind === 'xwing' ? 'X-FLÜGLER' : 'TIE-JÄGER'} KLAUEN (G) – Flugwache rückt an`, x: q.x, z: q.z + 4 })),
+    ...[0, 1, 2, 3].map((i) => ({ id: `jet${i}`, label: 'KAMPFJET KLAUEN (X) – Flugwache rückt an', x: 511 + i * 36, z: 1979 })),
+    ...AIRPORT_SW.map((q, i) => ({ id: `${q.kind}${i}`, label: `${q.kind === 'xwing' ? 'X-FLÜGLER' : 'TIE-JÄGER'} KLAUEN (X) – Flugwache rückt an`, x: q.x, z: q.z + 4 })),
   ],
   /** Eingang der Wache (Terminal-Tür) – hier erscheint die Flugwache */
   guardPost: { x: 790, z: 2012 },

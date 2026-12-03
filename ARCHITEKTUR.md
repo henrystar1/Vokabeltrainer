@@ -1185,3 +1185,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Lernfenster** (`SchoolLearn`) Vollbild, „Abbrechen“ + Esc. `listBooks` läuft über `vocabApi`.
 - **Loch-Laser** (`fireHole`, `holeSweep`): Polizei (pbots inkl. Männer, Patrouillen), Armee/Feinde und Autos; Passanten und Spieler nur noch über die Ziel-Auswahl (Raketen-Ziel-Knopf, `lock`) bzw. „Wen?“. Der Ziel-Knopf erscheint auch im Loch- und Flugzeug-Modus.
 - **Flugzeuge**: Schub nur mit W/Gas (wie ein Auto); „Runter“-Knopf bzw. R wie bisher über `heliDown`.
+
+
+## Update 172 – Flugzeuge wie Autos, Bauernhof, R/Runter
+- **Flugzeuge**: `planeOffRef` stellt das Flugzeug als Mesh ab (`parkedPlanes`, nur lokal), Wiedereinsteigen mit G (`planeBoard`, Hinweis über `planeHint`); `enterCar` ist gesperrt, solange man im Flugzeug sitzt. `stepIron` hat `plane`/`mult` (volle Fahrt am Boden; X-Flügler 2,2×, TIE 2,6×, Jet 1×).
+- **R/Runter** galt nur für Iron Man: `ironKeyRef` gilt jetzt auch für Loch und Flugzeug.
+- **Bauernhof**: `farmSpotNear` (farm.ts): Tier in 4,5 m → G = melken/füttern/streicheln/Eier/striegeln, +25 Leben, 15 s Pause.
+- **Lernfenster** per `createPortal` in `document.body` (echtes Vollbild).
+- (172, Nachtrag) **Einsteigen per X**: `enterCar` → `planeBoard()` bzw. Flughafen-Plane-Spot (`airTheft`), `exitCar` bei `planeOn` → `planeOffRef`; kein Extra-Knopf mehr, G gilt nicht für Flugzeuge.
+- **Leben-Deckel**: Schlafen/Whirlpool setzten `hp` mit `Math.min(1, …)` (HP-Einheiten) – jetzt `hpCfg.max`; Ausruhen/Essen auch `hpCfg.max`.
+- **Loch-Kill** (`hk`): Sender dreifach (`sendHk`), Empfänger mit 4 s Sperre und `pendingHk` (Sender noch nicht als Admin bekannt → Kill wird nachgeholt, sobald dessen Flag `ad` eintrifft).
+- **Reconnects**: `onGameDbsChange` verbindet nur neu, wenn sich der Client des Slots wirklich ändert.
+- **FPS-Anzeige**: Knopf „FPS“ (localStorage `rc-fps`), `Movable id="fps"`, mit „Bewegen“ verschiebbar.
