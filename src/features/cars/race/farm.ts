@@ -1,3 +1,4 @@
+import { codeOff } from './customData'
 /** Martinshof: Bauernhof im Außenbereich (östlich der Hauptstraße, vor dem rechten Berg). Daten + Kollision; das Aussehen steht in farmMesh.ts. */
 export const FARM_NAME = 'Martinshof'
 export interface FRect { x0: number; x1: number; z0: number; z1: number }
@@ -41,6 +42,7 @@ export function farmClear(x: number, z: number, m = 0): boolean {
 
 /** Kollision zu Fuß/mit Fahrzeug: Richtung weg vom Rechteck und Eindringtiefe (Kreis r gegen die festen Rechtecke). */
 export function farmPush(x: number, z: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
+  if (codeOff.farm) return null
   if (!farmClear(x, z, 4)) return null
   for (const o of FARM_SOLIDS) {
     const cx = Math.max(o.x0, Math.min(o.x1, x)), cz = Math.max(o.z0, Math.min(o.z1, z))

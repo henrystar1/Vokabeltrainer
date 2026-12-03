@@ -39,7 +39,7 @@ function airliner(THREE: THREE): T.Group {
 
 /** Flughafen "Martinsfeld": Bahn mit Nummern, Schwellenbalken und Anflugfeuern, Rollweg mit gelber Linie, zwei Vorfelder, Terminal mit Glasfassade, Dachkante, Fluggastbrücken und Passagierflugzeug, Tower mit Radar, Hangars (einer offen mit Jet), Tanklager, Feuerwehrwache, Bodenfahrzeuge, Container, Parkplatz, Zaun, Flutlichter und Schild. */
 export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => void } {
-  const root = new THREE.Group(); scene.add(root)
+  const root = new THREE.Group(); root.name = 'Flughafen'; scene.add(root)
   const mat = (c: number, o: Partial<T.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o })
   const flat = (c: number | T.Material, x0: number, x1: number, z0: number, z1: number, y: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), typeof c === 'number' ? mat(c) : c); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); return m

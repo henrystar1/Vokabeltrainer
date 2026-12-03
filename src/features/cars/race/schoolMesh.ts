@@ -26,7 +26,7 @@ export function buildSchool(THREE: THREE, scene: T.Scene, night: boolean): void 
     if (!m) { m = new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(k), roughness: o.rough ?? 0.9, metalness: o.metal ?? 0, emissive: o.em ? c : 0x000000, emissiveIntensity: o.em ?? 0, transparent: o.op !== undefined, opacity: o.op ?? 1 }); mats.set(key, m) }
     return m
   }
-  const root = new THREE.Group(); scene.add(root)
+  const root = new THREE.Group(); root.name = 'Schule'; scene.add(root)
   const bx = (w: number, h: number, d: number, m: T.Material, x: number, y: number, z: number, ry = 0, rx = 0) => {
     const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.rotation.x = rx; root.add(o); return o
   }

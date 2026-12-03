@@ -1210,3 +1210,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - Große Karte und Schul-Lernfenster hängen per Portal am `document.fullscreenElement` (sonst im echten Browser-Vollbild unsichtbar).
 - Terminal aus `AIRPORT_SOLIDS` entfernt (unsichtbare Wand vor der Tür; Wände kommen vom Gebäude-/Innenraumsystem).
 - Admin-Laserstrahl: Broadcast `hs` (x, z, sid; nur von Admin akzeptiert), alle sehen den Strahl; er wächst 14 s lang (r = 1,5 + 7·t). Spieler-Treffer (`hk`) sendet weiterhin nur der Admin.
+
+## Update 175
+- **Welt als 3D-Modell**: `export-welt.html` + `race/exportWelt.ts` (Dev-Seite, nicht im Build) und `scripts/export-welt.py` (Playwright, `npm run export:welt`) schreiben GLB-Teile nach `welt-modelle/` (schule, flughafen, bauernhof, welt-rest-1/2 (je < 25 MB, GitHub), Beispiel). Teile-Gruppen heißen jetzt 'Schule', 'Flughafen', 'Bauernhof' (schoolMesh/airportMesh/farmMesh). Code-Hitboxen werden als `hit_*`-Wireboxen mitexportiert.
+- **Zurückladen**: `race/customWorld.ts` lädt `public/welt/welt.json` (leer = nichts) → GLB-Teile mit Position/Drehung/Skala; `ersetzt` blendet Code-Gruppe aus, `codeHitboxenAus` schaltet Code-Kollision ab (Schule/Flughafen: Bld winzig, `codeOff` für airportPush/farmPush). Namensregeln: `hit_` (Box, Fuß-Oberkante begehbar, Auto fest), `boden_` (Höhenraster 1,5 m → `hillH` per `customGround`), `lern_` (Lernplatz, G).
+- `race/customData.ts`: Hitbox-Raster, Bodenraster, Abfragen; eingehängt in `hillH` (mountains.ts), `groundAt`/`pushAt` (foot.ts), Auto-Push (physics.ts). Anleitung: `welt-modelle/ANLEITUNG.md`.
+- Grenzen: nicht auf Minimap, keine Nacht-/Wassereffekte, Innenräume Schule/Terminal bleiben Code (außer codeHitboxenAus).

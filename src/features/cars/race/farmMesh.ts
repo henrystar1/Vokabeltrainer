@@ -58,7 +58,7 @@ function animalModel(THREE: THREE, kind: AnimalKind): T.Group {
 
 /** Martinshof: Scheune, Silo, Wohnhaus, Zaun, Acker, Heuballen, Traktor, Bäume, Schild und laufende Tiere. */
 export function buildFarm(THREE: THREE, scene: T.Scene): FarmView {
-  const root = new THREE.Group(); scene.add(root)
+  const root = new THREE.Group(); root.name = 'Bauernhof'; scene.add(root)
   const mat = (c: number) => new THREE.MeshLambertMaterial({ color: c })
   const add = (m: T.Mesh, x: number, y: number, z: number, ry = 0): T.Mesh => { m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; root.add(m); return m }
   const box = (c: number, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0) => add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)), x, y, z, ry)

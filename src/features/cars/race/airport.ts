@@ -1,3 +1,4 @@
+import { codeOff } from './customData'
 /** Flughafen am südöstlichen Kartenrand (hinter den Bergen): Start-/Landebahn, Hangars, Tower, Terminal. Daten + Kollision; das Aussehen steht in airportMesh.ts. */
 export interface ARect { x0: number; x1: number; z0: number; z1: number }
 const rc = (cx: number, cz: number, w: number, d: number): ARect => ({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 })
@@ -55,6 +56,7 @@ export function airportClear(x: number, z: number, m = 0): boolean {
 }
 /** Kollision (Kreis gegen die festen Rechtecke) */
 export function airportPush(x: number, z: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
+  if (codeOff.airport) return null
   if (!airportClear(x, z, 4)) return null
   for (const o of AIRPORT_SOLIDS) {
     const cx = Math.max(o.x0, Math.min(o.x1, x)), cz = Math.max(o.z0, Math.min(o.z1, z))

@@ -1,3 +1,4 @@
+import { customGround, customOn } from './customData'
 import { CITY } from './city'
 import { WORLD_SOUTH } from './school'
 import { bumpH, pruneBumps } from './skislope'
@@ -62,7 +63,8 @@ function roadCut(m: Mountain, dx: number, dz: number, r: number, hTerrain: numbe
 }
 /** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */
 export function hillH(x: number, z: number): number {
-  return baseHillH(x, z) + bumpH(x, z)
+  const h = baseHillH(x, z) + bumpH(x, z)
+  return customOn ? Math.max(h, customGround(x, z)) : h
 }
 /** Steigung (Höhe pro Meter) in Blickrichtung h. */
 export function hillSlope(x: number, z: number, h: number): number {

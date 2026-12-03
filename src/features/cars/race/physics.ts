@@ -3,6 +3,7 @@ import { canFly, carKmh, flyConfig, flyHeight, isBike, kindDims, kindStats, toug
 import { hillH, hillSlope } from './mountains'
 import { treePush } from './forest'
 import { stationPush } from './skiarea'
+import { customPush } from './customData'
 import { PARK, PARK_TOP, PARK_TUNNEL, inParkXZ, parkPush, parkShaft, parkSurfaces } from './parkhaus'
 import { CITY, bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { G, STUNT, arenaPush, groundH, loopPoint } from './stunt'
@@ -232,7 +233,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
     if (lvl <= 0) {
       let bd = 0, bnx = 0, bnz = 0
       for (const [cx, cz] of corners({ x, z, h, l: st.len, w: st.wid })) {
-        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) : null)
+        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) ?? customPush(cx, cz, -99, 1.2) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) : null)
         if (p && !((p as { lo?: number }).lo !== undefined && (c.y ?? 0) + 2 < ((p as { lo?: number }).lo as number)) && (lvl === 0 || Math.abs(cx) > CITY.half || Math.abs(cz) > CITY.half) && (('top' in p ? p.top : undefined) === undefined || inp.chase || (c.y ?? 0) < (('top' in p ? p.top : 0) as number) - 0.4 || lvl !== 0) && p.depth > bd) { bd = p.depth; bnx = p.nx; bnz = p.nz }
       }
       if (bd > 0) {

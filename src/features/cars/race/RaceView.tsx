@@ -16,6 +16,8 @@ import { AIRPORT, PILOT_COCKPIT, PILOT_LANDING, PILOT_ROUTE, airSpotNear, airpor
 import { inSchoolArea } from './school'
 import { farmSpotNear } from './farm'
 import { pilotSpotNear } from './airportRooms'
+import { lernSpotNear } from './customData'
+import { loadCustomWorld } from './customWorld'
 import { schoolSpotNear } from './schoolRooms'
 import SchoolLearn from './SchoolLearn'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
@@ -394,6 +396,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const track = buildTrack(def)
       const rs = build(THREE, track)
       const scene = rs.scene
+      if (def.mode === 'city') void loadCustomWorld(THREE, scene).then((undo) => { if (dead) undo(); else cleanups.push(undo) }).catch(() => undefined)
       const renderer = new THREE.WebGLRenderer({ antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
       renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -3663,6 +3666,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         const sc0 = f && footKo <= 0 && !rescue && !gond && isCity ? schoolSpotNear(f.x, f.z, f.y) : null
         if (sc0) { setSchoolUi(sc0.name); return }
+        const ln0 = f && footKo <= 0 && !rescue && !gond && isCity ? lernSpotNear(f.x, f.z, f.y) : null
+        if (ln0) { setSchoolUi(ln0.name); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
         const fsn = f && footKo <= 0 && !rescue && !gond && isCity ? furnSpotNear(f) : null
@@ -4305,7 +4310,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? skiSpotNear(f.x, f.z, f.y)) : null
+            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? (() => { const l = lernSpotNear(f.x, f.z, f.y); return l ? { label: `${l.name}: Vokabeln lernen (G)` } : null })() ?? skiSpotNear(f.x, f.z, f.y)) : null
             const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
             const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
