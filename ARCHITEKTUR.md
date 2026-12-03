@@ -1197,3 +1197,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Loch-Kill** (`hk`): Sender dreifach (`sendHk`), Empfänger mit 4 s Sperre und `pendingHk` (Sender noch nicht als Admin bekannt → Kill wird nachgeholt, sobald dessen Flag `ad` eintrifft).
 - **Reconnects**: `onGameDbsChange` verbindet nur neu, wenn sich der Client des Slots wirklich ändert.
 - **FPS-Anzeige**: Knopf „FPS“ (localStorage `rc-fps`), `Movable id="fps"`, mit „Bewegen“ verschiebbar.
+
+## Update 173
+- **Große Karte** (`race/BigMap.tsx`, Portal auf document.body): Vollbildkarte mit Ziel-Auswahl per Klick (→ `navSetRef`/`userNav`, blaue gestrichelte Linie + Flagge auf Minimap), Spieler mit Namen auf Minimap und großer Karte.
+- **Bergstraße** (`mountains.ts` `roadCut`): Straße als Terrasse quer eben; bei sehr engen Spiralen (Berg 3) nur teilweise. Test prüft Querneigung nur für Berg 1 (Berg 2 ist enger).
+- **Seilbahnstation-Hitbox** (`skiarea.ts` `stationTop/stationPush`, in foot.ts/physics.ts eingebunden): Plattform begehbar, Halle solid.
+- **Flughafen begehbar**: `AIRPORT_BUILDINGS` (Terminal, Passagierflugzeug) als `Bld` kind 'airport' (hid), Innenräume via `airportRooms.ts` (`initAirport` in pois()); Guards `airportClear` in city.ts/interior.ts. Terminal-Mesh hohl, Flugzeug auf Bodenhöhe abgesenkt.
+- **Pilotenjob**: Schalter im Terminal (G) → Cockpit (G) → Jet-Flug über `PILOT_ROUTE` → Landung am Flughafen; Lohn über `raceDutyPay('medic')` (kein SQL nötig).
+- **Wheelie** (Taste B / Knopf, Fahrrad/Motorrad): Nickwinkel auf dem Mesh, wird per `pt` mitgesendet.

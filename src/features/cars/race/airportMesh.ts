@@ -75,8 +75,13 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   for (const x of [484, 710]) for (let i = 0; i < 2; i++) flat(0xfacc15, x - 9, x + 9, r.z + r.w / 2 + 1 + i * 0.9, r.z + r.w / 2 + 1.4 + i * 0.9, 0.12)
   // ── Terminal ──
   const tm = AIRPORT.terminal, mx = (tm.x0 + tm.x1) / 2, mz = (tm.z0 + tm.z1) / 2, tw = tm.x1 - tm.x0, td = tm.z1 - tm.z0
-  box(0xe2e8f0, tw, 9, td, mx, 4.5, mz)
-  box(glass, tw - 3, 7, 0.3, mx, 4.4, tm.z0 - 0.2)
+  // Hohle Halle (innen zeichnet der Innenraum-Betrachter die Wände): Außenhaut knapp außerhalb, Eingang bei x0+10
+  const dX = tm.x0 + 10, wallM = mat(0xe2e8f0)
+  box(wallM, 0.5, 9, td + 0.6, tm.x0 - 0.3, 4.5, mz); box(wallM, 0.5, 9, td + 0.6, tm.x1 + 0.3, 4.5, mz); box(wallM, tw + 1.1, 9, 0.5, mx, 4.5, tm.z1 + 0.3)
+  box(wallM, dX - 1.6 - tm.x0 + 0.6, 9, 0.5, (tm.x0 - 0.6 + dX - 1.6) / 2, 4.5, tm.z0 - 0.3); box(wallM, tm.x1 + 0.6 - (dX + 1.6), 9, 0.5, (dX + 1.6 + tm.x1 + 0.6) / 2, 4.5, tm.z0 - 0.3)
+  box(wallM, 3.2, 3.2, 0.5, dX, 7.4, tm.z0 - 0.3)
+  box(0xcbd5e1, tw + 1.2, 0.5, td + 1.2, mx, 9.0, mz)
+  box(glass, dX - 2 - (tm.x0 + 1.5), 7, 0.3, (tm.x0 + 1.5 + dX - 2) / 2, 4.4, tm.z0 - 0.6); box(glass, (tm.x1 - 1.5) - (dX + 2), 7, 0.3, (dX + 2 + tm.x1 - 1.5) / 2, 4.4, tm.z0 - 0.6)
   for (let x = tm.x0 + 2; x <= tm.x1 - 1; x += 4) box(steel, 0.35, 8, 0.5, x, 4.2, tm.z0 - 0.35)
   box(0x1d4ed8, tw + 4, 1.2, td + 8, mx, 9.6, mz - 2)                                     // Dachkante, nach vorn auskragend
   for (let x = tm.x0 + 4; x <= tm.x1 - 3; x += 12) box(steel, 0.8, 9, 0.8, x, 4.5, tm.z0 - 5.5) // Stützen unter dem Vordach
@@ -85,7 +90,7 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   box(steel, 0.5, 4, 0.5, mx - 10, 11, tm.z0 - 0.7); box(steel, 0.5, 4, 0.5, mx + 10, 11, tm.z0 - 0.7)
   // Fluggastbrücken zum Passagierflugzeug
   for (const dx of [-9, 9]) { const j = box(0x94a3b8, 3, 3, 16, mx + dx * 0.45, 4.2, tm.z0 - 9); j.rotation.y = 0; box(0x475569, 3.4, 3.4, 3, mx + dx * 0.45, 4.2, tm.z0 - 17.5) }
-  const al = airliner(THREE); al.position.set(AIRPORT.airliner.x, 4.6, AIRPORT.airliner.z); al.rotation.y = Math.PI; root.add(al)
+  const al = airliner(THREE); al.position.set(AIRPORT.airliner.x, 1.6, AIRPORT.airliner.z); al.rotation.y = Math.PI; root.add(al)
   // ── Tower mit Radar ──
   const t = AIRPORT.tower, tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 26, 12), mat(0xe5e7eb)); shaft.position.set(tx, 13, tz); root.add(shaft)

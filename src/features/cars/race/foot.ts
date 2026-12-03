@@ -2,6 +2,7 @@ import { BUNKER, bunkerClamp } from './bunker'
 import { bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD } from './city'
 import { hillH } from './mountains'
 import { treePush } from './forest'
+import { stationPush, stationTop } from './skiarea'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
 import { inWater } from './lake'
@@ -47,6 +48,10 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
+  const g0 = groundAt0(x, z, y, lvl)
+  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y)) : g0
+}
+function groundAt0(x: number, z: number, y: number, lvl: number): number {
   if (lvl === -2) return BUNKER.y
   if (lvl === -1) return -tunnelD(x, z)
   if (lvl === 1) return bridgeH(x, z)
@@ -74,7 +79,7 @@ export function groundAt(x: number, z: number, y: number, lvl = 0): number {
 function pushAt(x: number, z: number, px: number, pz: number, y: number) {
   const bi = buildingAt(x, z)
   if (bi) return interiorPush(bi, x, z, y)
-  return cityPush(x, z) ?? treePush(x, z) ?? parkPush(x, z, y, px, pz)
+  return cityPush(x, z) ?? treePush(x, z) ?? stationPush(x, z, y) ?? parkPush(x, z, y, px, pz)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */

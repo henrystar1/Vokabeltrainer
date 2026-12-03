@@ -1,6 +1,7 @@
 import { CITY, CELL, city, type Bld } from './city'
 import { inGlassHole } from './glass'
 import { inSchoolArea } from './school'
+import { airportClear } from './airport'
 
 /** Innenräume der Häuser (nur zu Fuß): Tür zur Straße, Treppenhaus mit gegenläufigen Treppen, mehrere Zimmer. Rein rechnerisch aus der Gebäudegröße (feste Aufteilung je Haus). */
 export const FLOOR_H = 3.6
@@ -30,7 +31,7 @@ export interface Layout {
 
 /** Gebäude, das den Punkt enthält (Garagenhäuser mit Sturz zählen nicht). */
 export function buildingAt(x: number, z: number): Bld | null {
-  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z)) return null
+  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z) && !airportClear(x, z)) return null
   const c = city()
   const list = c.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
   if (!list) return null

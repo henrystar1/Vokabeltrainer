@@ -126,3 +126,47 @@ export function skiClear(x: number, z: number): boolean {
   }
   return false
 }
+
+// ───────── Hitbox der Gondelstationen ─────────
+// Lokal (siehe stationModel): Bahnsteig x ±13, z −30…6, Oberkante +0,5; Halle x ±12, z −30…−8, ca. 9 m hoch. Lokal +z zeigt zur Bahn.
+const ST_PLAT = { x0: -13, x1: 13, z0: -30, z1: 6 }, ST_HALL = { x0: -12, x1: 12, z0: -30, z1: -8 }
+const ST_TOP = 0.5, ST_HALL_H = 9.5
+interface StInfo { px: number; pz: number; gy: number; ox: number; oz: number }
+let stInfos: StInfo[] | null = null
+function stationInfos(): StInfo[] {
+  if (stInfos) return stInfos
+  const out: StInfo[] = []
+  for (const A of AREAS) {
+    const { ex, ez } = axisOf(A.i)
+    for (const st of ['tal', 'berg'] as const) { const p = stationPos(st, A.i); out.push({ px: p.x, pz: p.z, gy: hillH(p.x, p.z), ox: st === 'tal' ? ex : -ex, oz: st === 'tal' ? ez : -ez }) }
+  }
+  return (stInfos = out)
+}
+const stLocal = (s: StInfo, x: number, z: number) => ({ lx: (x - s.px) * s.oz - (z - s.pz) * s.ox, lz: (x - s.px) * s.ox + (z - s.pz) * s.oz })
+/** Oberkante des Bahnsteigs (Weltkoordinaten), wenn man (Füße auf Höhe y) darauf steht oder höchstens ~1,2 m darunter ist; sonst −Infinity. */
+export function stationTop(x: number, z: number, y: number): number {
+  for (const s of stationInfos()) {
+    if (Math.abs(x - s.px) > 40 || Math.abs(z - s.pz) > 40) continue
+    const { lx, lz } = stLocal(s, x, z)
+    if (lx >= ST_PLAT.x0 && lx <= ST_PLAT.x1 && lz >= ST_PLAT.z0 && lz <= ST_PLAT.z1 && y >= s.gy + ST_TOP - 1.2) return s.gy + ST_TOP
+  }
+  return -Infinity
+}
+/** Rückschub von Bahnsteig-Fundament (unterhalb der Platte) und Halle (darüber); y ≤ −90: Auto (immer fest). */
+export function stationPush(x: number, z: number, y: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
+  for (const s of stationInfos()) {
+    if (Math.abs(x - s.px) > 40 || Math.abs(z - s.pz) > 40) continue
+    const top = s.gy + ST_TOP, car = y <= -90
+    let R: typeof ST_PLAT | null = null
+    if (car || y < top - 1.2) R = ST_PLAT
+    else if (y < top + ST_HALL_H) R = ST_HALL
+    if (!R) continue
+    const { lx, lz } = stLocal(s, x, z)
+    const d = [lx - (R.x0 - r), R.x1 + r - lx, lz - (R.z0 - r), R.z1 + r - lz]
+    if (d.some((v) => v <= 0)) continue
+    let k = 0; for (let i = 1; i < 4; i++) if (d[i] < d[k]) k = i
+    const nlx = k === 0 ? -1 : k === 1 ? 1 : 0, nlz = k === 2 ? -1 : k === 3 ? 1 : 0
+    return { nx: nlx * s.oz + nlz * s.ox, nz: -nlx * s.ox + nlz * s.oz, depth: d[k] }
+  }
+  return null
+}

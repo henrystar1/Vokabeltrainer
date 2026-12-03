@@ -15,7 +15,7 @@ describe('Stadt', () => {
     expect(c.parks.length).toBeGreaterThan(0)
     // Straßen bleiben frei: kein Haus ragt in eine Straße (Mittellinien bei Vielfachen von 120, 24 m breit)
     for (const b of c.buildings) {
-      if (b.kind === 'school') continue
+      if (b.kind === 'school' || b.kind === 'airport') continue
       for (const [lo, hi] of [[b.x - b.w / 2, b.x + b.w / 2], [b.z - b.d / 2, b.z + b.d / 2]]) {
         const k = Math.round((lo + hi) / 2 / CITY.pitch - 0.5)
         expect(lo).toBeGreaterThanOrEqual(k * CITY.pitch + CITY.pitch / 2 - 48 - 1e-6)

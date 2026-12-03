@@ -20,10 +20,11 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
   { bz: 0, bx0: -240, bx1: 240 },
 ]
 
-export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLake } from './lake'
+import { AIRPORT_BUILDINGS, airportClear } from './airport'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
 
 export const CELL = 40
@@ -132,6 +133,8 @@ export function city(): CityData {
   for (let i = parks.length - 1; i >= 0; i--) if (inLake(parks[i].x, parks[i].z, -1)) parks.splice(i, 1)
   // Schule (hinten angehängt, damit die gespeicherten Haus-Nummern gleich bleiben): eigenes Modell, Innenräume wie bei Stadthäusern
   for (const sb of SCHOOL_BUILDINGS) buildings.push({ x: (sb.rect.x0 + sb.rect.x1) / 2, z: (sb.rect.z0 + sb.rect.z1) / 2, w: sb.rect.x1 - sb.rect.x0, d: sb.rect.z1 - sb.rect.z0, h: sb.h, c: 0, col: 0xe8e4da, door: sb.door, kind: 'school', hid: true })
+  // Flughafen: Terminal und Passagierflugzeug (begehbar)
+  for (const ab of AIRPORT_BUILDINGS) buildings.push({ x: (ab.rect.x0 + ab.rect.x1) / 2, z: (ab.rect.z0 + ab.rect.z1) / 2, w: ab.rect.x1 - ab.rect.x0, d: ab.rect.z1 - ab.rect.z0, h: ab.h, c: 0, col: 0xe2e8f0, door: ab.door, kind: 'airport', hid: true })
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue
@@ -157,7 +160,7 @@ export function city(): CityData {
 
 /** Dachhöhe des Hauses an diesem Punkt (0 = kein Haus): darauf kann man mit dem Flugmodus landen und fahren. */
 export function roofH(x: number, z: number): number {
-  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z)) return 0
+  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z) && !airportClear(x, z)) return 0
   const c = city()
   const list = c.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
   if (!list) return 0
@@ -179,7 +182,7 @@ export function cityPush(x: number, z: number): { nx: number; nz: number; depth:
   if (z > o.z1) return { nx: 0, nz: -1, depth: z - o.z1 }
   if (z < -o.zs) return { nx: 0, nz: 1, depth: -o.zs - z }
   // Keine Stadtmauer mehr: aus der Stadt kommt man überall hinaus zur Rennstrecke
-  if (Math.max(Math.abs(x), Math.abs(z)) > H + 2 && !inSchoolArea(x, z)) return null
+  if (Math.max(Math.abs(x), Math.abs(z)) > H + 2 && !inSchoolArea(x, z) && !airportClear(x, z)) return null
   const c = city()
   const list = c.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
   if (!list) return null

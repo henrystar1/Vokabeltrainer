@@ -67,3 +67,18 @@ export function airportPush(x: number, z: number, r = 0.6): { nx: number; nz: nu
   }
   return null
 }
+
+/** Begehbare Gebäude: Terminal (Tür nach Süden zum Vorfeld) und Passagierflugzeug (Tür an der Westseite, Rumpf liegt entlang z) */
+export interface AirBuilding { id: 'terminal' | 'plane'; name: string; rect: ARect; h: number; door: 0 | 1 | 2 | 3 }
+export const AIRPORT_BUILDINGS: ReadonlyArray<AirBuilding> = [
+  { id: 'terminal', name: 'Terminal', rect: AIRPORT.terminal, h: 9, door: 0 },
+  { id: 'plane', name: 'Passagierflugzeug', rect: { x0: 787.9, x1: 792.1, z0: 1966, z1: 2002 }, h: 4.2, door: 1 },
+]
+/** Pilotenschalter im Terminal und Cockpit im Flugzeug */
+export const PILOT_DESK = { x: 752, z: 2024 }
+export const PILOT_COCKPIT = { x: 790, z: 1969.2 }
+/** Flugroute des Pilotenjobs (Checkpoints in der Luft), danach Landung am Flughafen */
+export const PILOT_ROUTE: ReadonlyArray<{ x: number; z: number; name: string }> = [
+  { x: -250, z: 1350, name: 'Berge' }, { x: 0, z: 0, name: 'Stadt' }, { x: 420, z: 1100, name: 'Wiesen' },
+]
+export const PILOT_LANDING = { x: 640, z: 1930 }

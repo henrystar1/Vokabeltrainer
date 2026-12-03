@@ -40,9 +40,25 @@ export function baseHillH(x: number, z: number): number {
   let h = 0
   for (const m of MOUNTAINS) {
     const r = Math.hypot(x - m.x, z - m.z)
-    if (r < m.R) h = Math.max(h, m.H * sm(1 - r / m.R))
+    if (r < m.R) h = Math.max(h, roadCut(m, x - m.x, z - m.z, r, m.H * sm(1 - r / m.R)))
   }
   return h
+}
+/** Straßenterrasse: die Serpentine läuft quer zum Hang, deshalb wird das Gelände auf ihrer Breite auf Höhe der Mittellinie eingeebnet (Böschung davor/dahinter), die Straße liegt also eben und nicht schräg. */
+const ROAD_HALF = 9, ROAD_BLEND = 16
+function roadCut(m: Mountain, dx: number, dz: number, r: number, hTerrain: number): number {
+  if (r > m.R * 0.97 + ROAD_HALF + ROAD_BLEND || r < m.R * 0.12 - ROAD_HALF) return hTerrain
+  const u = ((Math.atan2(dx, dz) - m.a0) * m.dir) / (Math.PI * 2)
+  let best = Infinity, rk = 0
+  for (let k = Math.ceil(-u - 0.001); k <= Math.floor(m.turns - u + 0.001); k++) {
+    const t = Math.max(0, Math.min(1, (u + k) / m.turns)), rr = m.R * (0.96 - 0.84 * t), d = Math.abs(r - rr)
+    if (d < best) { best = d; rk = rr }
+  }
+  // Abstand zweier Windungen: die Böschungen dürfen sich nicht überlappen (sonst Klippen); sehr eng gewickelte Straßen werden nur teilweise eingeebnet
+  const gap = (0.84 * m.R) / m.turns, blend = Math.max(4, Math.min(ROAD_BLEND, gap / 2 - ROAD_HALF)), F = Math.min(1, gap / 80)
+  if (best >= ROAD_HALF + blend) return hTerrain
+  const w = (best <= ROAD_HALF ? 1 : 1 - sm((best - ROAD_HALF) / blend)) * F
+  return hTerrain * (1 - w) + m.H * sm(1 - rk / m.R) * w
 }
 /** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */
 export function hillH(x: number, z: number): number {
