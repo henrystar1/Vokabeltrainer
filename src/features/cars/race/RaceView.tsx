@@ -1174,10 +1174,21 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!holeOn) { if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } }
         holeOn = !holeOn; setHoleUi(holeOn)
         if (foot) { const f = foot; makeFootMesh(); foot = f }
-        say(holeOn ? 'Du bist ein Schwarzes Loch! Klick/Tippen: Laserstrahlen auf alles in der Nähe – auch Iron Man und KSK-Quad.' : 'Du bist wieder ein Mensch.')
+        say(holeOn ? 'Du bist ein Schwarzes Loch! Klick/Tippen: Laserstrahlen auf Polizei, Autos und Feinde (Passanten bleiben verschont). Ziel wie bei Raketen einstellbar.' : 'Du bist wieder ein Mensch.')
       }
       holeRef.current = toggleHole
       forceKillRef.current = forceKillMe
+      /** Polizei- und Armee-Fahrzeuge des Loch-Lasers zerstören (Streifen-/SWAT-Wagen, Panzer, Heli) samt Männern */
+      const holeKillPbot = (pb: PBot) => { if (pb.kind === 'heli' || pb.kind === 'tank') wreckBot(pb); else blowPbot(pb, false) }
+      const holeKillPatrol = (pt: Patrol) => { if (pt.sleep > 0) return; blastAt(pt.car.x, (pt.car.y ?? 0) + 1, pt.car.z, '#ff5a1a'); pt.sleep = 25 }
+      /** Ziel nach Schlüssel (Raketen-Ziel-Auswahl) vernichten */
+      const holeKillKey = (key: string): boolean => {
+        const r2 = remotes.get(key)
+        if (r2) { markHit(key); if (ready) void ch?.send({ type: 'broadcast', event: 'hk', payload: { to: key, from: online?.userId } }).catch(() => undefined); return true }
+        const pb = pbots.find((q) => q.id === key); if (pb) { holeKillPbot(pb); return true }
+        const bt = botList.find((q) => `bot:${q.name}` === key); if (bt) { bt.car = { ...bt.car, dmg: DMG_MAX }; return true }
+        return false
+      }
       const fireHole = (auto: boolean) => {
         const t0 = nowMs()
         if (!foot || t0 - lastHole < 650) return
@@ -1186,15 +1197,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const hits: Hit[] = [], R = 170, ox = foot.x, oy = foot.y + 1.9, oz = foot.z
         const add = (x: number, y: number, z: number, kill: () => void) => { const d = Math.hypot(x - ox, y - oy, z - oz); if (d < R && d > 1.2) hits.push({ x, y, z, d, kill }) }
         for (const q of soldiers) if (q.dead <= 0) add(q.w.x, q.w.y + 1, q.w.z, () => killSoldier(q))
-        for (const pd of peds) if (pd.st !== 'dead') add(pd.w.x, pd.w.y + 1, pd.w.z, () => killPed(pd))
+        for (const pb of [...pbots]) { if (!pb.carGone) add(pb.car.x, (pb.car.y ?? 0) + 1, pb.car.z, () => holeKillPbot(pb)); for (const mn of [...(pb.men ?? [])]) add(mn.w.x, mn.w.y + 1, mn.w.z, () => killMan(pb, mn)) }
+        for (const pt of patrols) if (pt.sleep <= 0) add(pt.car.x, (pt.car.y ?? 0) + 1, pt.car.z, () => holeKillPatrol(pt))
         for (const kb of kskBots) if (kb.dead <= 0) add(kb.w.x, kb.w.y + 1, kb.w.z, () => killKskBot(kb))
         for (const ib of ironBots) if (ib.dead <= 0) add(ib.x, ib.y + 1, ib.z, () => killIronBot(ib))
         for (const ab of airBots) if (ab.dead <= 0) add(ab.x, ab.y, ab.z, () => killAir(ab))
         for (const pk of [...parked]) add(pk.car.x, (pk.car.y ?? 0) + 1, pk.car.z, () => blowParked(pk))
         for (const b of botList) add(b.car.x, (b.car.y ?? 0) + 1, b.car.z, () => { b.car = { ...b.car, dmg: DMG_MAX } })
-        for (const r of remotes.values()) {
-          if (r.rd || r.id.startsWith('pb-') || r.id.startsWith('bot-') || r.id.startsWith('pk-') || r.id === online?.userId || performance.now() - r.seen > 2500) continue
-          add(r.x, (r.yy ?? 0) + 1, r.z, () => { markHit(r.id); if (ready) void ch?.send({ type: 'broadcast', event: 'hk', payload: { to: r.id, from: online?.userId } }).catch(() => undefined) })
+        if (lock) {
+          // eingestelltes Raketen-Ziel: nur dieses (auch Spieler)
+          const c = lockList().find((x) => x.key === lock?.key), p = c?.get()
+          hits.length = 0
+          if (c && p) { const key = c.key; add(p.x, p.y, p.z, () => { holeKillKey(key) }) }
         }
         hits.sort((a, b) => a.d - b.d)
         const pick = hits.slice(0, 8)
@@ -1220,7 +1234,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const holeSweep = (hb: HoleBeam, r: number) => {
         const inR = (px: number, pz: number) => Math.hypot(px - hb.x, pz - hb.z) < r
         for (const q of soldiers) if (q.dead <= 0 && inR(q.w.x, q.w.z)) killSoldier(q)
-        for (const pd of peds) if (pd.st !== 'dead' && inR(pd.w.x, pd.w.z)) killPed(pd)
+        for (const pb of [...pbots]) { if (!pb.carGone && inR(pb.car.x, pb.car.z)) holeKillPbot(pb); else for (const mn of [...(pb.men ?? [])]) if (inR(mn.w.x, mn.w.z)) killMan(pb, mn) }
+        for (const pt of patrols) if (pt.sleep <= 0 && inR(pt.car.x, pt.car.z)) holeKillPatrol(pt)
         for (const kb of [...kskBots]) if (kb.dead <= 0 && inR(kb.w.x, kb.w.z)) killKskBot(kb)
         for (const ib of [...ironBots]) if (ib.dead <= 0 && inR(ib.x, ib.z)) killIronBot(ib)
         for (const ab of [...airBots]) if (ab.dead <= 0 && inR(ab.x, ab.z)) killAir(ab)
@@ -2367,7 +2382,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const m = inp.current
         const suitBusy = ironOn && !suitReady(footMesh)
         if (suitBusy) w = stepWalker(w, { fwd: false, back: false, left: false, right: false, run: false }, dt)
-        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3 || true, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
+        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: m.fly || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt)
         if (ironOn) {

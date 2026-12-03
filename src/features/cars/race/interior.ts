@@ -52,8 +52,8 @@ export function doorSide(b: Bld): 0 | 1 | 2 | 3 {
 const cache = new WeakMap<Bld, Layout>()
 const specials = new WeakMap<Bld, Solid[]>()
 /** Haus als Halle mit Einrichtung (Bank, Shop, Fitnessstudio, Krankenhaus): ein großer Raum, ein Geschoss, keine Treppen. */
-export function setSpecial(b: Bld, solids: Solid[], opts?: { floors: number; fh: number; stair: number }): void { specials.set(b, solids); if (opts) specialOpts.set(b, opts); cache.delete(b) }
-const specialOpts = new WeakMap<Bld, { floors: number; fh: number; stair: number }>()
+export function setSpecial(b: Bld, solids: Solid[], opts?: { floors: number; fh: number; stair: number; /** normale Zimmerzellen statt einer Halle */ rooms?: boolean }): void { specials.set(b, solids); if (opts) specialOpts.set(b, opts); cache.delete(b) }
+const specialOpts = new WeakMap<Bld, { floors: number; fh: number; stair: number; rooms?: boolean }>()
 /** Kanonische Hausmaße (Tür im Süden bei Querposition −w/2+10): Breite cw, Tiefe cd und Umrechnung (u quer, v Tiefe) → Welt */
 export function canon(b: Bld): { cw: number; cd: number; toW: (u: number, v: number) => { x: number; z: number } } {
   const rot = doorSide(b), swap = rot % 2 === 1
@@ -69,8 +69,8 @@ export function layoutOf(b: Bld): Layout {
   const swap = rot % 2 === 1
   const cw = swap ? b.d : b.w, cd = swap ? b.w : b.d
   const hw = cw / 2, hd = cd / 2
-  const hall = specials.has(b)
   const so = specialOpts.get(b)
+  const hall = specials.has(b) && !so?.rooms
   const fh = so?.fh ?? FLOOR_H
   const nx = hall ? 1 : Math.max(1, Math.floor(cw / 16)), nz = hall ? 1 : Math.max(1, Math.floor(cd / 16))
   const cwid = cw / nx, cdep = cd / nz
@@ -99,8 +99,8 @@ export function layoutOf(b: Bld): Layout {
   const v0 = -hd + T_OUT + 2.2, L = hall && so ? Math.min(cdep - T_OUT - 2.2 - 2.6, so.stair) : cdep - T_OUT - 2.2 - 2.6
   const laneA: Rect = { x0: -hw + 0.8, x1: -hw + 0.8 + STAIR_W, z0: v0, z1: v0 + L }
   const laneB: Rect = { x0: laneA.x1 + 0.4, x1: laneA.x1 + 0.4 + STAIR_W, z0: v0, z1: v0 + L }
-  if (!hall) innerC.push({ x0: laneA.x1 + 0.1, x1: laneA.x1 + 0.3, z0: v0, z1: v0 + L })
-  const floors = hall ? (so?.floors ?? 1) : Math.max(2, Math.floor(b.h / FLOOR_H))
+  if (!hall && !(so?.rooms && so.floors < 2)) innerC.push({ x0: laneA.x1 + 0.1, x1: laneA.x1 + 0.3, z0: v0, z1: v0 + L })
+  const floors = hall || so?.rooms ? (so?.floors ?? 1) : Math.max(2, Math.floor(b.h / FLOOR_H))
   const flights: Flight[] = []
   // Steigrichtung kanonisch +v (gerade k) bzw. −v (ungerade k), in Weltrichtung gedreht
   const rotVec = (u: number, v: number) => (rot === 0 ? [u, v] : rot === 1 ? [v, -u] : rot === 2 ? [-u, -v] : [-v, u])

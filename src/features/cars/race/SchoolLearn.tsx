@@ -14,6 +14,7 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
   const [fb, setFb] = useState<{ ok: boolean; text: string } | null>(null)
   const [score, setScore] = useState({ ok: 0, n: 0 })
   const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   useEffect(() => { let off = false; listBooks().then((b) => { if (!off) setBooks(b) }).catch((e) => { if (!off) setErr(errorMessage(e)) }); return () => { off = true } }, [])
   useEffect(() => {
     if (!bookId) return
@@ -37,11 +38,11 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
     setFb(ok ? { ok: true, text: 'Richtig!' } : { ok: false, text: `Falsch – richtig: ${q.accepted.join(' / ')}` })
   }
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-auto bg-black/60 p-3" role="dialog" aria-label="Klassenzimmer">
-      <div className="w-full max-w-sm space-y-3 rounded-2xl border border-white/15 bg-slate-900/95 p-4 text-white">
+    <div className="fixed inset-0 z-[90] flex flex-col overflow-auto bg-slate-900 p-4 text-white sm:p-8" role="dialog" aria-label="Klassenzimmer">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-bold">📚 {room}</h2>
-          <button type="button" onClick={onClose} className="min-h-[40px] rounded-lg bg-white/15 px-3 text-sm">Schließen</button>
+          <button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-rose-600 px-4 text-sm font-semibold">Abbrechen</button>
         </div>
         {err && <p className="text-sm text-red-300">{err}</p>}
         {!bookId && (
@@ -57,8 +58,8 @@ export default function SchoolLearn({ room, onClose }: { room: string; onClose: 
         {bookId && q && (
           <div className="space-y-2">
             <p className="text-xs text-slate-300">Richtig: {score.ok} von {score.n}</p>
-            <p className="rounded-lg bg-white/10 p-3 text-center text-lg font-bold">{q.prompt}</p>
-            <input ref={input} value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') submit() }} readOnly={!!fb} autoCapitalize="off" autoCorrect="off" className="min-h-[44px] w-full rounded-lg bg-slate-800 px-3 text-white" aria-label="Antwort" />
+            <p className="rounded-lg bg-white/10 p-3 text-center text-2xl font-bold sm:text-3xl">{q.prompt}</p>
+            <input ref={input} value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') submit() }} readOnly={!!fb} autoCapitalize="off" autoCorrect="off" className="min-h-[56px] w-full rounded-lg bg-slate-800 px-3 text-xl text-white" aria-label="Antwort" />
             {fb && <p className={`text-sm font-semibold ${fb.ok ? 'text-emerald-300' : 'text-red-300'}`}>{fb.text}</p>}
             <div className="flex gap-2">
               <button type="button" onClick={submit} className="min-h-[44px] flex-1 rounded-lg bg-indigo-600 text-sm font-semibold">{fb ? 'Weiter' : 'Prüfen'}</button>

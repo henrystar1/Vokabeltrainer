@@ -19,11 +19,12 @@ describe('Schule', () => {
       expect(b.kind).toBe('school')
       expect(cityPush(cx, cz)).not.toBeNull()
       expect(bAt(cx, cz)).toBe(b)
-      expect(roofH(cx, cz)).toBeGreaterThan(5)
-      expect(layoutOf(b).floors).toBe(sb.hall ? 1 : Math.max(2, Math.floor(sb.h / 3.6)))
+      expect(roofH(cx, cz)).toBeGreaterThan(4)
+      expect(layoutOf(b).floors).toBe(sb.floors)
     }
-    expect(layoutOf(schoolBld(SCHOOL_BUILDINGS[0])).floors).toBe(3)
-    expect(classrooms().length).toBeGreaterThan(100)
+    expect(layoutOf(schoolBld(SCHOOL_BUILDINGS[0])).floors).toBe(2)
+    expect(SCHOOL_BUILDINGS.filter((b) => b.floors > 1).map((b) => b.id)).toEqual(['main'])
+    expect(classrooms().length).toBeGreaterThan(20)
   })
   it('im Klassenzimmer gibt es einen Lernplatz, draußen nicht', () => {
     const r = classrooms()[0]

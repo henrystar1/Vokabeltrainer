@@ -1178,3 +1178,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Flugzeuge klauen**: Spots `jet*`, `xwing*`, `tie*` (AIRPORT_SW) → `planeOn` (Maske 1024/2048/4096 in `gear.ts`), Start auf der Startbahn, Flug über `stepIron`, Raketen über `fireIronRocket`, Knopf „Aussteigen“.
 - **Loch**: Spieler unsichtbar (alle Kinder außer Namensschild), Loch 0,45×, Kamera weiter/höher, Flug über stepIron.
 - **Kampf**: Iron Man nimmt Schaden (halb), Star-Wars-Laser 25 pro Treffer (feste Schaden, 4 Treffer = −100). **Fahrphysik**: steile Bergab-Strecken beschleunigen bis ca. 200 km/h (`steepDown` in physics.ts). **Feuerwehr**: Bremsen im Stand schob rückwärts → v ≥ 0 beim Halten.
+
+
+## Update 171 – Schule umgebaut, Loch-Laser, Lernfenster
+- **Schule** kleiner (x −190…230, z −1420…−880) und einstöckig; nur `main` hat 2 Etagen. `setSpecial(..., { rooms: true })` (interior.ts) liefert Zimmerzellen auch mit `floors` < 2 (ohne Treppenhaus-Stummelwand). Anordnung nach Luftbild: Haupthaus (Solardach, Oberlicht), drei Glas-Pavillons (`glass: true`: Bodenplatte, Glasfronten mit Pfosten, Gründach), Quadratbau mit Vier-Felder-Oberlicht, Turnhalle rechts, Pausenhof, Sport unten.
+- **Lernfenster** (`SchoolLearn`) Vollbild, „Abbrechen“ + Esc. `listBooks` läuft über `vocabApi`.
+- **Loch-Laser** (`fireHole`, `holeSweep`): Polizei (pbots inkl. Männer, Patrouillen), Armee/Feinde und Autos; Passanten und Spieler nur noch über die Ziel-Auswahl (Raketen-Ziel-Knopf, `lock`) bzw. „Wen?“. Der Ziel-Knopf erscheint auch im Loch- und Flugzeug-Modus.
+- **Flugzeuge**: Schub nur mit W/Gas (wie ein Auto); „Runter“-Knopf bzw. R wie bisher über `heliDown`.

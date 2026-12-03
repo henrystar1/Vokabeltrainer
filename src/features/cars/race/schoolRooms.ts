@@ -8,7 +8,7 @@ export const schoolBld = (sb: SchoolBuilding): Bld => city().buildings.find((b) 
 export function initSchool(): void {
   if (inited) return
   inited = true
-  for (const sb of SCHOOL_BUILDINGS) if (sb.hall) setSpecial(schoolBld(sb), [], { floors: 1, fh: sb.h, stair: 0 })
+  for (const sb of SCHOOL_BUILDINGS) setSpecial(schoolBld(sb), [], sb.hall ? { floors: 1, fh: sb.h, stair: 0 } : { floors: sb.floors, fh: 3.6, stair: 0, rooms: true })
 }
 export const schoolOf = (b: Bld): SchoolBuilding | null => (b.kind === 'school' ? SCHOOL_BUILDINGS.find((s) => schoolBld(s) === b) ?? null : null)
 
@@ -26,7 +26,7 @@ export function classrooms(): Classroom[] {
     for (let fl = 0; fl < lay.floors; fl++) {
       let n = 1
       for (let j = 0; j < lay.nz; j++) for (let i = 0; i < lay.nx; i++) {
-        if (i === 0 && j === 0) continue
+        if (i === 0 && j === 0 && lay.floors > 1) continue
         const u = -cw / 2 + (i + 0.5) * cwid, v = -cd / 2 + (j + 0.5) * cdep
         const c = toW(u, v), bd = toW(u, v + cdep / 2 - 0.35)
         out.push({ b, name: `Raum ${sb.id === 'main' ? 'H' : sb.id === 'gym' ? 'T' : sb.name[0]}${fl}.${String(n++).padStart(2, '0')}`, floor: fl, cell: j * lay.nx + i, x: c.x, z: c.z, bx: bd.x, bz: bd.z, rot: doorSide(b), cw: cwid, cd: cdep, y: fl * lay.fh })
