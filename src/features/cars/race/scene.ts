@@ -23,6 +23,8 @@ import { addGlassHole, clearGlassHoles } from './glass'
 import { facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
 import { ARMY, BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
 import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
+import { WORLD_SOUTH } from './school'
+import { buildSchool } from './schoolMesh'
 import { MOUNTAINS, OUT, RING, baseHillH, hillH, outRoads, ringPath } from './mountains'
 import { trees } from './forest'
 import { buildFarm, type FarmView } from './farmMesh'
@@ -378,6 +380,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     ;(ground.material as T.MeshStandardMaterial).color.copy(cDay(th.ground)).lerp(tmpC.set(NT.ground), n)
     cityNight(n)
   }
+  if (mode === 'city') buildSchool(THREE, scene, !!th.night)
   return { scene, sun, theme: th, headlights: mode === 'city' ? buildHeadlights(THREE, scene) : undefined, snow: mode === 'city' ? buildSnow(THREE, scene, follow) : undefined, farm: mode === 'city' ? buildFarm(THREE, scene) : undefined, airport: mode === 'city' ? buildAirport(THREE, scene) : undefined, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin) => {
     const g = makeWalkerModel(THREE, shirt, pants)
     if (name) g.add(nameSprite(THREE, name, 2.35))
@@ -1543,7 +1546,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     for (let i = 0; i < 8; i++) { cg.fillStyle = i % 2 ? '#f8fafc' : '#dc2626'; cg.fillRect(i * 16, 0, 16, 32) }
     const bt = new THREE.CanvasTexture(cv); bt.wrapS = THREE.RepeatWrapping; bt.colorSpace = THREE.SRGBColorSpace
     const segs: Array<[number, number, number, number]> = [
-      [-OUT.x1 - 1, (OUT.z1 - OUT.x1) / 2, OUT.z1 + OUT.x1, Math.PI / 2], [OUT.x1 + 1, (OUT.z1 - OUT.x1) / 2, OUT.z1 + OUT.x1, Math.PI / 2], [0, OUT.z1 + 1, OUT.x1 * 2 + 4, 0], [0, -OUT.x1 - 1, OUT.x1 * 2 + 4, 0],
+      [-OUT.x1 - 1, (OUT.z1 + WORLD_SOUTH) / 2, OUT.z1 - WORLD_SOUTH, Math.PI / 2], [OUT.x1 + 1, (OUT.z1 + WORLD_SOUTH) / 2, OUT.z1 - WORLD_SOUTH, Math.PI / 2], [0, OUT.z1 + 1, OUT.x1 * 2 + 4, 0], [0, WORLD_SOUTH - 1, OUT.x1 * 2 + 4, 0],
     ]
     for (const [x, z, ln, ry] of segs) {
       const t2 = bt.clone(); t2.needsUpdate = true; t2.repeat.set(ln / 8, 1)
@@ -1560,7 +1563,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.02, (OUT.z0 + OUT.z1) / 2); scene.add(grass)
     // Wiese rund um die Stadt (Süd, West, Ost) bis zur Weltgrenze – darauf liegt die Rennstrecke
     const gmat = new THREE.MeshStandardMaterial({ color: night ? 0x1d3a22 : 0x4a8a3c, roughness: 1 })
-    for (const [w, d, x, z] of [[1800, 180, 0, -810], [180, 1440, -810, 0], [180, 1440, 810, 0]] as const) {
+    for (const [w, d, x, z] of [[1800, 180, 0, -810], [180, 1440, -810, 0], [180, 1440, 810, 0], [1800, -WORLD_SOUTH - 900 + 0.0, 0, (WORLD_SOUTH - 900) / 2]] as const) {
       const gm = new THREE.Mesh(new THREE.PlaneGeometry(w, d), gmat); gm.rotation.x = -Math.PI / 2; gm.position.set(x, 0, z); scene.add(gm)
     }
     // Start/Ziel der Rennstrecke (Schachbrett) mit Torbogen

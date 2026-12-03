@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { AIRPORT } from './airport'
+import { AIRPORT, AIRPORT_SW } from './airport'
 import { makeAircraft } from './aircraftMesh'
 type THREE = typeof T
 
@@ -133,5 +133,6 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })); sock.rotation.z = -Math.PI / 2; sock.position.set(562.4, 9.5, 1900); root.add(sock)
   // ── geparkte Kampfjets (Nase zur Bahn) ──
   for (const s of AIRPORT.jetSlots) { const j = makeAircraft(THREE, 'jet'); j.position.set(s.x, 1.2, s.z); j.rotation.y = Math.PI; root.add(j) }
+  for (const q of AIRPORT_SW) { const j = makeAircraft(THREE, q.kind); j.position.set(q.x, q.kind === 'tie' ? 3.2 : 1.6, q.z); j.rotation.y = Math.PI; root.add(j) }
   return { dispose: () => { scene.remove(root) } }
 }

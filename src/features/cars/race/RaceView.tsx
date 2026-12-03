@@ -13,6 +13,9 @@ import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt
 import { MOUNTAINS, WORLD, hillH, hillSlope, outRoads } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
 import { AIRPORT, airSpotNear } from './airport'
+import { inSchoolArea } from './school'
+import { schoolSpotNear } from './schoolRooms'
+import SchoolLearn from './SchoolLearn'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
 import ChasePanel, { type ChaseApi, type ChaseUi, type Peer } from './ChasePanel'
 import type { Up } from '../tuning'
@@ -211,6 +214,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const ironKeyRef = useRef<() => boolean>(() => false)
   const [ironUi, setIronUi] = useState(false)
   const [holeUi, setHoleUi] = useState(false)
+  const [planeUi, setPlaneUi] = useState(false)
+  const [schoolUi, setSchoolUi] = useState<string | null>(null)
+  const planeOffRef = useRef<() => void>(() => undefined)
   const [holePick, setHolePick] = useState<{ open: boolean; list: Array<{ id: string; name: string }> }>({ open: false, list: [] })
   const [ironOk, setIronOk] = useState(false)
   const ironGrantRef = useRef(false)
@@ -1089,7 +1095,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Treffer durch Laser: Iron Man und KSK-Quad halten einiges aus (wie bei Raketen), alle anderen erleiden normalen Schaden */
       const laserHitMe = (dmg: number) => {
         if (inBunkerNow()) return
-        if (foot && ironOn) { if (footKo > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - dmg * 0.8 * hpCfg.armor), stun: Math.max(foot.stun, 0.05) }; lastRegenHit = performance.now(); return }
+        if (foot && ironOn) { if (footKo > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - dmg), stun: Math.max(foot.stun, 0.05) }; lastRegenHit = performance.now(); return }
         if (!foot && eff.kind === 'quad') { car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + DMG_MAX * dmg / 200) }; return }
         hurtByShot(dmg, !!foot, true)
       }
@@ -1117,7 +1123,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             ab.x += Math.sin(ab.h) * go * 24 * dt; ab.z += Math.cos(ab.h) * go * 24 * dt
             ab.y += (Math.max(my + 150, hillH(ab.x, ab.z) + 60) - ab.y) * Math.min(1, dt * 0.6)
             ab.cd -= dt
-            if (ab.cd <= 0 && d < 520) { ab.cd = 3.2; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 14, ab.y + 4, ab.z - Math.sin(ab.h) * s * 14, me.x + (Math.random() - 0.5) * 6, my + 1, me.z + (Math.random() - 0.5) * 6, 1, 30, 130, 3) }
+            if (ab.cd <= 0 && d < 520) { ab.cd = 3.2; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 14, ab.y + 4, ab.z - Math.sin(ab.h) * s * 14, me.x + (Math.random() - 0.5) * 6, my + 1, me.z + (Math.random() - 0.5) * 6, 1, 50, 130, 3) }
           } else {
             const dx = me.x - ab.x, dz = me.z - ab.z, d = Math.hypot(dx, dz) || 1
             if (ab.mode === 'fly' && d < 60) { ab.mode = 'away'; ab.t = 0 }
@@ -1132,7 +1138,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             let al = Math.atan2(dx, dz) - ab.h; while (al > Math.PI) al -= Math.PI * 2; while (al < -Math.PI) al += Math.PI * 2
             if (ab.cd <= 0 && d < 420 && d > 35 && Math.abs(al) < 0.35 && !inBunkerNow()) {
               if (ab.kind === 'jet') { ab.cd = 6.5 + Math.random() * 2; launchRocket(ab.x + Math.sin(ab.h) * 6, ab.y - 0.5, ab.z + Math.cos(ab.h) * 6, me.x - ab.x, my + 1 - ab.y, me.z - ab.z, false, () => { const m2 = foot ?? car; return { x: m2.x, y: (foot ? foot.y : (car.y ?? 0)) + 1, z: m2.z } }, 70, 2, false) }
-              else { ab.cd = ab.kind === 'tie' ? 0.9 : 1.2; const col = ab.kind === 'tie' ? 1 : 0, j = () => (Math.random() - 0.5) * 7; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 2.6, ab.y, ab.z - Math.sin(ab.h) * s * 2.6, me.x + j(), my + 1 + j() * 0.3, me.z + j(), col, 8) }
+              else { ab.cd = ab.kind === 'tie' ? 0.9 : 1.2; const col = ab.kind === 'tie' ? 1 : 0, j = () => (Math.random() - 0.5) * 7; for (const s of [-1, 1]) fireLaser(ab.x + Math.cos(ab.h) * s * 2.6, ab.y, ab.z - Math.sin(ab.h) * s * 2.6, me.x + j(), my + 1 + j() * 0.3, me.z + j(), col, 25) }
             }
             fx.emit('fire', ab.x - Math.sin(ab.h) * 6, ab.y, ab.z - Math.cos(ab.h) * 6, 0, 0, 0, 0.2)
           }
@@ -1152,6 +1158,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       cleanups.push(() => { for (const ab of airBots) scene.remove(ab.m); for (const l of lasers) scene.remove(l.m) })
       // — Schwarzes Loch (nur Admin): er ist ein Loch; Laserstrahlen vernichten alles in Reichweite, auch Iron Man und KSK-Quad —
       let holeOn = false
+      /** geklautes Flugzeug: 0 = keins, 1024 Jet, 2048 X-Flügler, 4096 TIE */
+      let planeOn = 0
       let lastHole = 0
       const forceKillMe = (msg: string) => {
         if (inBunkerNow()) return
@@ -1162,7 +1170,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say(msg)
       }
       const toggleHole = () => {
-        if (!adminRef.current || !isCity) return
+        if (!adminRef.current || !isCity || planeOn) return
         if (!holeOn) { if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } }
         holeOn = !holeOn; setHoleUi(holeOn)
         if (foot) { const f = foot; makeFootMesh(); foot = f }
@@ -1278,7 +1286,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const airStolen = new Map<string, number>()
       const airTheft = (sp: { id: string }) => {
         const t0 = performance.now(), last = airStolen.get(sp.id) ?? -1e9
-        if (t0 - last < 300000) { say('Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.'); return }
+        const pk = sp.id.startsWith('jet') ? 1024 : sp.id.startsWith('xwing') ? 2048 : sp.id.startsWith('tie') ? 4096 : 0
+        if (pk && foot && !planeOn) {
+          if (holeOn) toggleHole()
+          if (ironOn) toggleIron()
+          if (kskOn) { kskOn = false; setKskUi(false) }
+          planeOn = pk; setPlaneUi(true)
+          const rw = AIRPORT.runway
+          foot = { ...foot, x: rw.x0 + 30, z: rw.z, y: 1.2, h: Math.PI / 2, vx: 0, vz: 0 }
+          makeFootMesh(); say('Du sitzt im ' + (pk === 1024 ? 'Kampfjet' : pk === 2048 ? 'X-Flügler' : 'TIE-Jäger') + ' auf der Startbahn! W/S fliegen, A/D drehen, E hoch, R runter, Klick/Tippen feuert Raketen. „Aussteigen“ nach der Landung.')
+        }
+        if (t0 - last < 300000) { if (!pk) say('Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.'); return }
         airStolen.set(sp.id, t0)
         addStar(Math.max(1, 3 - stars))
         say('Alarm am Flughafen! Die Flugwache rückt an!')
@@ -1286,6 +1304,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (let k = 0; k < n; k++) window.setTimeout(() => { if (!dead) mkKskBot(k, AIRPORT.guardPost) }, 900 + 700 * k)
       }
       airTheftRef.current = airTheft
+      planeOffRef.current = () => {
+        if (!planeOn || !foot) return
+        if (foot.y > groundAt(foot.x, foot.z, foot.y, 0) + 3) { say('Erst landen – dann aussteigen!'); return }
+        planeOn = 0; setPlaneUi(false); const f = foot; makeFootMesh(); foot = f; say('Du bist ausgestiegen.')
+      }
       const tickKskBots = (dt: number) => {
         if (kskBots.length) {
           const over = !chase || chase.over
@@ -1754,7 +1777,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cy = a.car.y ?? 0, alt = land && d < 26 ? 0 : Math.max(26, roofH(a.car.x, a.car.z) + 10)
         a.car = stepHeli(a.car, { gas: d > 16 && Math.abs(dh) < 0.8, brake: d < 14 && a.car.v > 5, left: dh > 0.06, right: dh < -0.06, fly: cy < alt - 1 }, cy > alt + 1, dt, camGround)
       }
-      const holdCar = (a: PBot, dt: number) => { a.car = a.kind === 'heli' ? { ...stepHeli({ ...a.car, v: 0 }, { gas: false, brake: false, left: false, right: false }, true, dt, camGround), v: 0, x: a.car.x, z: a.car.z, h: a.car.h } : stepCar(a.car, { ...idleIn, brake: true }, dt, track, a.st, true) }
+      const holdCar = (a: PBot, dt: number) => { a.car = a.kind === 'heli' ? { ...stepHeli({ ...a.car, v: 0 }, { gas: false, brake: false, left: false, right: false }, true, dt, camGround), v: 0, x: a.car.x, z: a.car.z, h: a.car.h } : (() => { const c = stepCar(a.car, { ...idleIn, brake: true }, dt, track, a.st, true); return c.v < 0 ? { ...c, v: 0 } : c })() }
       const mkStretcher = (): import('three').Group => {
         const g = new THREE.Group()
         const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 2.0), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.6 }))
@@ -2340,13 +2363,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           foot = w
           return
         }
+        if (planeOn && (footKo > 0 || w.hp <= 0)) { planeOn = 0; setPlaneUi(false); if (footMesh) makeFootMesh() }
         const m = inp.current
         const suitBusy = ironOn && !suitReady(footMesh)
         if (suitBusy) w = stepWalker(w, { fwd: false, back: false, left: false, right: false, run: false }, dt)
-        else if (ironOn && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
+        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3 || true, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
+        else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: m.fly || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt)
         if (ironOn) {
-          w = { ...w, hp: hpCfg.max }
           const gy = groundAt(w.x, w.z, w.y, 0)
           if (!suitBusy && w.y > gy + 0.6) for (let i = 0; i < 2; i++) fx.emit('fire', w.x + (Math.random() - 0.5) * 0.4, w.y + 0.05, w.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 2, -7 - Math.random() * 3, (Math.random() - 0.5) * 2, 0.35)
         }
@@ -2626,7 +2650,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Iron Man: Lenkrakete aus der Handfläche, ohne Wartezeit; Q zielt aufs nächste Ziel vor mir, Tippen in die Zielrichtung des Fingers */
       let lastIronRk = 0
       const fireIronRocket = (auto: boolean) => {
-        if (!foot || !ironOn) return
+        if (!foot || !(ironOn || planeOn)) return
+        if (inSchoolArea(foot.x, foot.z, 6)) return
         const nowT = performance.now(); if (nowT - lastIronRk < 130) return
         lastIronRk = nowT
         let h = foot.h
@@ -2639,8 +2664,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       rocketRef.current = fireRocket
       function hurtByShot(d: number, onFootHit: boolean, army = false, rocket = false) {
         if (inBunkerNow()) return // im Bunker wird nicht hineingeschossen
-        if (ironOn && foot) return // Iron-Man-Anzug: kein Schaden
         if (foot) {
+          if (ironOn || planeOn) d *= 0.5 // Iron-Man-Anzug: halber Schaden
           if (footKo > 0 || foot.inv > 0.2) return
           foot = { ...foot, hp: Math.max(0, foot.hp - d * hpCfg.armor), stun: Math.max(foot.stun, 0.12), vx: foot.vx + (Math.random() - 0.5) * 2, vz: foot.vz + (Math.random() - 0.5) * 2 }
           lastRegenHit = performance.now(); say('Du wirst beschossen!')
@@ -2737,10 +2762,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const ownLong = { rifle: false, sniper: false }
       const haveBaton = () => batonRef.current || myRole === 'cop'
       const melee = (): 'fist' | 'baton' | 'pistol' => (sel0 === 'baton' && haveBaton() ? 'baton' : sel0 === 'pistol' && gearRef.current.pistol ? 'pistol' : sel0 === 'fist' ? 'fist' : sel0 === 'auto' ? (gearRef.current.pistol ? 'pistol' : haveBaton() ? 'baton' : 'fist') : 'fist')
-      const myMask = (): number => holeOn ? 512 : ironOn ? 64 : (kskOn ? 256 | 1 | 2 | 16 : (gearMask(gearRef.current) & 3) | (armyGun ? 0 : melee() === 'pistol' ? 8 : melee() === 'baton' ? 4 : 0)) | (dutyRef.current === 'f' ? 128 : 0) | (armyGun === 'rifle' ? 16 : armyGun === 'sniper' ? 32 : 0)
+      const myMask = (): number => planeOn ? planeOn : holeOn ? 512 : ironOn ? 64 : (kskOn ? 256 | 1 | 2 | 16 : (gearMask(gearRef.current) & 3) | (armyGun ? 0 : melee() === 'pistol' ? 8 : melee() === 'baton' ? 4 : 0)) | (dutyRef.current === 'f' ? 128 : 0) | (armyGun === 'rifle' ? 16 : armyGun === 'sniper' ? 32 : 0)
       const curGun = (): 'pistol' | 'rifle' | 'sniper' => ironOn ? 'rifle' : armyGun ?? (kskOn ? 'rifle' : 'pistol')
       const toggleIron = () => {
-        if (!(adminRef.current || ironGrantRef.current) || !isCity) return
+        if (!(adminRef.current || ironGrantRef.current) || !isCity || planeOn) return
         if (!ironOn && kskOn) { kskOn = false; setKskUi(false) }
         ironOn = !ironOn; setIronUi(ironOn)
         if (foot) { const f = foot; makeFootMesh(); foot = f }
@@ -3260,7 +3285,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const swatArmed = () => gunCar() && !foot && !ride
       /** Feuerwehrmann im Dienst zu Fuß: Q/Tippen spritzt mit dem Schlauch (statt zu schießen) */
       const hoseReady = () => !!foot && !rescue && footKo <= 0 && !alarm && dutyRef.current === 'f' && !armyGun && !ironOn
-      const pistolArmed = () => !!foot && !rescue && footKo <= 0 && (melee() === 'pistol' || !!armyGun || ironOn || kskOn || holeOn)
+      const pistolArmed = () => !!foot && !rescue && footKo <= 0 && (melee() === 'pistol' || !!armyGun || ironOn || kskOn || holeOn || !!planeOn)
       const hitCount = new WeakMap<object, number>()
       const onPtrRot = (e: PointerEvent) => { if (lastPtr && (e.buttons & 1 || e.pointerType === 'touch') && !foot && !ride && (eff.kind === 'tank' || eff.kind === 'heli') && performance.now() - lastPtr.t < 120) car = { ...car, h: car.h - (e.clientX - lastPtr.x) * 0.006 } }
       const onPtrMove = (e: PointerEvent) => { lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() } }
@@ -3272,12 +3297,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       cleanups.push(() => { renderer.domElement.removeEventListener('pointermove', onPtrRot); renderer.domElement.removeEventListener('pointermove', onPtrMove); renderer.domElement.removeEventListener('pointerdown', onPtrDown) })
       /** SWAT-Geschütz (jeder im SWAT-Wagen, 400 m, auch nach oben/unten) und Pistole zu Fuß (150 m). Zielt dorthin, wo man auf den Bildschirm tippt – inkl. Höhe. */
       const fireGun = (gun: 'swat' | 'pistol', straight = false, auto = false) => {
+        { const pp = foot ?? car; if (pp && inSchoolArea(pp.x, pp.z, 6)) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('In der Schule wird nicht geschossen.') } return } }
         if (inBunkerNow()) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('Im Bunker wird nicht geschossen.') } return }
         if (eff.kind === 'quad' && loadoutRef.current.weapon === 'rocket') return // Raketen feuert tickQuad
         if (gun === 'swat' && eff.kind === 'firetruck' && !foot && !ride) { sprayTruck(); return }
         if (gun === 'pistol' && hoseReady()) { sprayHose(); return }
         if (gun === 'swat' ? (!gunCar() || foot || ride) : !pistolArmed()) return
         if (gun === 'pistol' && holeOn) { fireHole(auto); return }
+        if (gun === 'pistol' && planeOn) { fireIronRocket(auto); return }
         if (gun === 'pistol' && ironOn) { if (suitReady(footMesh)) fireIronRocket(auto); return }
         const nowT = performance.now()
         if (nowT - lastShot < (gun === 'pistol' ? (curGun() === 'rifle' ? 110 : curGun() === 'sniper' ? 1100 : 450) : eff.kind === 'heli' ? 170 : eff.kind === 'tank' ? 800 : eff.kind === 'quad' ? (loadoutRef.current.items.includes('rate') ? 46 : 70) : 330)) return
@@ -3501,6 +3528,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (seat) { standUp(); return }
         const as0 = f && footKo <= 0 && !rescue && !gond && isCity ? airSpotNear(f.x, f.z, f.y) : null
         if (as0) { airTheft(as0); return }
+        const sc0 = f && footKo <= 0 && !rescue && !gond && isCity ? schoolSpotNear(f.x, f.z, f.y) : null
+        if (sc0) { setSchoolUi(sc0.name); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
         const fsn = f && footKo <= 0 && !rescue && !gond && isCity ? furnSpotNear(f) : null
@@ -4039,7 +4068,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (foot) {
           // zu Fuß: Kamera dicht hinter der Figur
           myMesh.visible = false
-          const fx0 = foot.x - Math.sin(camH) * 4.4, fz0 = foot.z - Math.cos(camH) * 4.4
+          const cd0 = planeOn ? 16 : holeOn ? 9 : 4.4, fx0 = foot.x - Math.sin(camH) * cd0, fz0 = foot.z - Math.cos(camH) * cd0
           // nur „im Haus“, wenn die Figur nicht über dem Dach schwebt (Iron Man, KSK-Absprung): sonst läge die Kamera im Obergeschoss und alles wäre weiß
           const inB0 = buildingAt(foot.x, foot.z), inB = inB0 && foot.y <= inB0.h + 0.3 ? inB0 : null
           rs.showInterior(inB)
@@ -4066,7 +4095,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             camera.position.set(c ? c.x : bx, foot.y + 1.9, c ? c.z : bz)
           } else {
             const gh = camGround(fx0, fz0)
-            camera.position.set(fx0, foot.y < gh - 0.5 ? foot.y + 2.3 : Math.max(foot.y + 2.3, gh + 1.4), fz0)
+            camera.position.set(fx0, foot.y < gh - 0.5 ? foot.y + 2.3 : Math.max(foot.y + (planeOn ? 6 : holeOn ? 5.5 : 2.3), gh + 1.4), fz0)
           }
           camera.up.set(0, 1, 0)
           const ego = egoOn || (zoomOn && armyGun === 'sniper')
@@ -4134,7 +4163,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? skiSpotNear(f.x, f.z, f.y)) : null
+            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? schoolSpotNear(f.x, f.z, f.y) ?? skiSpotNear(f.x, f.z, f.y)) : null
             const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
             const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
@@ -4218,7 +4247,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           </>
         )}
       </div>
-      {def.mode === 'city' && mapUi.on && <canvas ref={cmini} width={220} height={220} aria-label="Karte" style={{ width: MAP_SIZES[mapUi.s], height: MAP_SIZES[mapUi.s] }} className={`absolute right-2 top-2 rounded-full bg-black/40 ${ironUi ? 'pointer-events-auto cursor-crosshair ring-2 ring-red-500' : 'pointer-events-none'}`}
+      {def.mode === 'city' && mapUi.on && <canvas ref={cmini} width={220} height={220} aria-label="Karte" style={{ width: MAP_SIZES[mapUi.s], height: MAP_SIZES[mapUi.s] }} className={`absolute right-2 top-2 rounded-full bg-black/40 ${ironUi || holeUi ? 'pointer-events-auto cursor-crosshair ring-2 ring-red-500' : 'pointer-events-none'}`}
         onPointerDown={ironUi || holeUi ? (e) => {
           e.stopPropagation()
           const r = e.currentTarget.getBoundingClientRect(), S = 220, cx = S / 2, k = (S / 2 - 3) / MAP_RANGES[mapUi.r]
@@ -4311,6 +4340,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {def.mode === 'city' && <button type="button" onClick={() => setWheelUi((w) => (w ? null : weaponInfoRef.current()))} aria-pressed={!!!!wheelUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${!!wheelUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🔫</span><span className="mt-0.5 text-[10px] font-bold leading-none">Waffen</span></button>}
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
       {isAdmin && online && def.mode === 'city' && <button type="button" onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} aria-pressed={botUi.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${botUi.n > 0 ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🤖</span><span className="mt-0.5 text-[10px] font-bold leading-none">Bots {botUi.n}</span></button>}
+      {schoolUi && <SchoolLearn room={schoolUi} onClose={() => setSchoolUi(null)} />}
+      {planeUi && def.mode === 'city' && <button type="button" onClick={() => planeOffRef.current()} className="flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border border-amber-300 bg-slate-800/80 text-white"><span className="text-xl leading-none" aria-hidden>🛬</span><span className="mt-0.5 text-[9px] font-bold leading-none">Aussteigen</span></button>}
       {isAdmin && def.mode === 'city' && <button type="button" onClick={() => holeRef.current()} aria-pressed={!!holeUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holeUi ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🕳️</span><span className="mt-0.5 text-[10px] font-bold leading-none">Loch</span></button>}
       {isAdmin && holeUi && def.mode === 'city' && <button type="button" onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} aria-pressed={holePick.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holePick.open ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>💥</span><span className="mt-0.5 text-[10px] font-bold leading-none">Wen?</span></button>}
       {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-2 top-24 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}

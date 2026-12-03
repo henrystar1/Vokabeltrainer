@@ -2,7 +2,7 @@ import type * as T from 'three'
 import { addBaton } from './swatMan'
 import { makeGunModel } from './gunMesh'
 import { addIronSuit } from './ironSuit'
-import { makeBlackHole } from './aircraftMesh'
+import { makeAircraft, makeBlackHole } from './aircraftMesh'
 
 type THREE = typeof T
 
@@ -42,11 +42,21 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
   }
   // Schwarzes-Loch-Design (Admin): der Körper verschwindet, an seiner Stelle schwebt das Loch mit Akkretionsscheibe
   if (mask & 512 && !(done & 512)) {
-    for (const c of inner.children) c.visible = false
-    const hg = makeBlackHole(THREE); hg.position.y = 1.9; m.add(hg); m.userData.holeG = hg
+    for (const c of m.children) if (!(c as T.Sprite).isSprite) c.visible = false
+    const hg = makeBlackHole(THREE); hg.scale.setScalar(0.45); hg.position.y = 1.9; m.add(hg); m.userData.holeG = hg
   } else if (!(mask & 512) && done & 512) {
     const hg = m.userData.holeG as T.Object3D | undefined; if (hg) { m.remove(hg); m.userData.holeG = undefined }
-    for (const c of inner.children) c.visible = true
+    for (const c of m.children) c.visible = true
+  }
+  // geklautes Flugzeug (Jet 1024, X-Flügler 2048, TIE 4096): die Figur verschwindet, das Fluggerät trägt den Spieler
+  const PL = 1024 | 2048 | 4096
+  if (mask & PL && (mask & PL) !== (done & PL)) {
+    const old0 = m.userData.planeG as T.Object3D | undefined; if (old0) m.remove(old0)
+    for (const c of m.children) if (!(c as T.Sprite).isSprite) c.visible = false
+    const pg = makeAircraft(THREE, mask & 1024 ? 'jet' : mask & 2048 ? 'xwing' : 'tie'); pg.scale.setScalar(0.6); pg.position.y = 1.2; m.add(pg); m.userData.planeG = pg
+  } else if (!(mask & PL) && done & PL) {
+    const pg = m.userData.planeG as T.Object3D | undefined; if (pg) { m.remove(pg); m.userData.planeG = undefined }
+    for (const c of m.children) c.visible = true
   }
   if (mask & 64 && !(done & 64)) addIronSuit(THREE, m)
   if (mask & 128 && !(done & 128)) {

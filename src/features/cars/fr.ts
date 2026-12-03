@@ -211,6 +211,7 @@ export const FR: Record<string, string> = {
   'Du bist wieder ein Mensch.': 'Tu es de nouveau humain.', 'Kein Ziel in Reichweite.': 'Aucune cible à portée.',
   'Das Schwarze Loch des Admins hat dich verschluckt!': "Le trou noir de l'admin t'a avalé !",
   'Bergstation erreicht. Ski anziehen oder Mountainbike leihen und talwärts!': 'Station du sommet atteinte. Mets les skis ou loue un VTT et descends !', 'Talstation erreicht.': 'Station de la vallée atteinte.',
+  'In der Schule wird nicht geschossen.': "On ne tire pas à l'école.", 'Erst landen – dann aussteigen!': "Atterris d'abord, puis descends !", 'Du bist ausgestiegen.': 'Tu es descendu.', 'Aussteigen': 'Descendre', 'KAMPFJET KLAUEN (G) – Flugwache rückt an': 'VOLER LE CHASSEUR (G) – la garde arrive', 'X-FLÜGLER KLAUEN (G) – Flugwache rückt an': "VOLER LE X-WING (G) – la garde arrive", 'TIE-JÄGER KLAUEN (G) – Flugwache rückt an': 'VOLER LE TIE (G) – la garde arrive', 'Welches Buch möchtest du lernen?': 'Quel livre veux-tu réviser ?', 'Alle Bücher': 'Tous les livres', 'Anderes Buch': 'Autre livre',
   Loch: 'Trou',
   'Laserstrahl ausgelöst!': 'Rayon laser déclenché !', 'Alarm am Flughafen! Die Flugwache rückt an!': "Alerte à l'aéroport ! La sécurité arrive !",
   'Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.': "Il n'y a plus rien à prendre – la sécurité est déjà en alerte.",

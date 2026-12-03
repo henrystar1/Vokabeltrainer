@@ -2,6 +2,12 @@
 export interface ARect { x0: number; x1: number; z0: number; z1: number }
 const rc = (cx: number, cz: number, w: number, d: number): ARect => ({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 })
 
+/** Geparkte Star-Wars-Schiffe auf dem Vorfeld (Nase zur Bahn) */
+export const AIRPORT_SW: ReadonlyArray<{ kind: 'xwing' | 'tie'; x: number; z: number }> = [
+  { kind: 'xwing', x: 650, z: 1975 }, { kind: 'xwing', x: 678, z: 1975 },
+  { kind: 'tie', x: 650, z: 1962 }, { kind: 'tie', x: 678, z: 1962 },
+]
+
 export const AIRPORT = {
   name: 'Flughafen Martinsfeld',
   /** Gelände */
@@ -26,7 +32,8 @@ export const AIRPORT = {
   spots: [
     { id: 'cargo1', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 748, z: 2010 },
     { id: 'cargo2', label: 'FRACHT STEHLEN (G) – Flugwache rückt an', x: 834, z: 2010 },
-    ...[0, 1, 2, 3].map((i) => ({ id: `jet${i}`, label: 'BORDRAKETEN STEHLEN (G) – Flugwache rückt an', x: 511 + i * 36, z: 1979 })),
+    ...[0, 1, 2, 3].map((i) => ({ id: `jet${i}`, label: 'KAMPFJET KLAUEN (G) – Flugwache rückt an', x: 511 + i * 36, z: 1979 })),
+    ...AIRPORT_SW.map((q, i) => ({ id: `${q.kind}${i}`, label: `${q.kind === 'xwing' ? 'X-FLÜGLER' : 'TIE-JÄGER'} KLAUEN (G) – Flugwache rückt an`, x: q.x, z: q.z + 4 })),
   ],
   /** Eingang der Wache (Terminal-Tür) – hier erscheint die Flugwache */
   guardPost: { x: 790, z: 2012 },

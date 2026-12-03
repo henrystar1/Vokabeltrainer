@@ -1,4 +1,5 @@
 import { POI_WALL } from './poiWall'
+import { initSchool } from './schoolRooms'
 import { ARMY, city, type Bld } from './city'
 import { canon, layoutOf, setSpecial, type Solid } from './interior'
 
@@ -26,6 +27,7 @@ export const POI_RANGE = 7
 let cache: Poi[] | null = null
 export function pois(): Poi[] {
   if (cache) return cache
+  initSchool()
   const c = city()
   const ok = c.buildings.filter((b) => b.lo === undefined && Math.min(b.w, b.d) >= 33 && Math.abs(b.x) < 640 && Math.abs(b.z) < 640)
   const hash = (b: Bld, k = 0) => { const s = Math.sin(b.x * 12.9898 + b.z * 78.233 + k) * 43758.5453; return s - Math.floor(s) }

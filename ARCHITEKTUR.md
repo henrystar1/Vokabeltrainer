@@ -1171,3 +1171,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Flughafen-Ausbau** (`airportMesh.ts`): Bahnnummern, Schwellen, Anflugfeuer, PAPI, Rollwege mit gelben Linien, 2 Vorfelder, Glas-Terminal mit Vordach/Schild/Fluggastbrücken, Passagierflugzeug, Tower mit Radar, offener Hangar mit Jet, Tanklager, Feuerwache + Löschfahrzeuge, Bodenfahrzeuge, Container, Parkplatz, Zaun, Flutlichter. Jets mit Einlässen, Kokarden, Pitotrohr.
 - **Trail** (`skislope.ts` `TRAIL_LOCAL`): eigene Strecke auf der Nordseite, ≥ 24 m von der Piste (Berg 3 mit Spiralpiste kreuzt sie stellenweise).
 - Keine neue SQL. Nicht im Browser getestet.
+
+
+## Update 170 – Schule, Flugzeug-Diebstahl, Loch-Flug, Kampfwerte
+- **Schule Martinsfeld** (`race/school.ts` Daten, `schoolRooms.ts` Klassenzimmer/Lernplatz, `schoolMesh.ts` Modell, `SchoolLearn.tsx` Lern-UI): Gelände x ±320, z −1560…−880 (hinter der Rennstrecke). Die Welt reicht jetzt bis `WORLD_SOUTH = −1700` (OUTLAND.zs, Mauern/Wiese/Karte). Gebäude hängen als `Bld` (kind 'school', hid) hinten an `city()` an (Haus-Nummern bleiben); `buildingAt/roofH/cityPush` gelten auch in `inSchoolArea`. Innenräume = normale Zellen-Layouts (Etagen, Treppen); Turnhalle via `setSpecial` (initSchool, aus `pois()`). Taste G im Klassenzimmer öffnet `SchoolLearn` (Buch wählen, Üben ohne Server-Fortschritt). Im Schulgelände kein Schießen (`fireGun`, `fireIronRocket`).
+- **Flugzeuge klauen**: Spots `jet*`, `xwing*`, `tie*` (AIRPORT_SW) → `planeOn` (Maske 1024/2048/4096 in `gear.ts`), Start auf der Startbahn, Flug über `stepIron`, Raketen über `fireIronRocket`, Knopf „Aussteigen“.
+- **Loch**: Spieler unsichtbar (alle Kinder außer Namensschild), Loch 0,45×, Kamera weiter/höher, Flug über stepIron.
+- **Kampf**: Iron Man nimmt Schaden (halb), Star-Wars-Laser 25 pro Treffer (feste Schaden, 4 Treffer = −100). **Fahrphysik**: steile Bergab-Strecken beschleunigen bis ca. 200 km/h (`steepDown` in physics.ts). **Feuerwehr**: Bremsen im Stand schob rückwärts → v ≥ 0 beim Halten.

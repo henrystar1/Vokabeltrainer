@@ -127,16 +127,19 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   const off = pr.dist > half
   // Schotterfeld: außen in manchen Kurven – deutlich langsamer, aber ohne Schaden
   const gravel = off && !free && !disc && t.gr[pr.i] > 0 && Math.sign(pr.lat) === t.gs[pr.i]
-  const top = st.top * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
+  // steile Bergabfahrt: Schwerkraft darf bis ca. 200 km/h beschleunigen
+  const dsl = city && !flying && (c.lvl ?? 0) === 0 && v > 5 ? hillSlope(c.x, c.z, c.h) : 0
+  const steepDown = dsl < -0.18 ? Math.min(1, (-dsl - 0.18) / 0.5) : 0
+  const top = Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
   const acc = st.acc * (1 - 0.55 * d)
   const target = (inp.right ? -1 : 0) + (inp.left ? 1 : 0)
   const auto = !!inp.drift
   const drifting = drift && can && (auto ? v > 14 : brake && target !== 0 && v > 14)
   if (gas) v += acc * (1 - Math.max(0, v) / (st.top * 1.08)) * dt
   if (brake) v -= (v > 0 ? st.brake * (drifting && !auto ? 0.3 : 1) : st.acc * 0.6) * dt
-  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), (4 + v * v * 0.004 + (wrecked ? 10 : 0)) * dt)
+  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), (4 + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
   if (waiting) v -= Math.sign(v) * Math.min(Math.abs(v), 40 * dt)
-  if (v > top) v -= (v - top) * Math.min(1, 2.4 * dt)
+  if (v > top) v -= (v - top) * Math.min(1, (steepDown > 0 ? 0.6 : 2.4) * dt)
   if (gravel && !flying) v -= v * Math.min(1, 0.5 * dt)
   v = Math.max(-10, v)
   // Lenkung läuft sanft auf den Zielwert (weniger Zappeln mit Tasten)
@@ -269,7 +272,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
       } else { y = gh; vy = 0 }
       if (y < gh) { y = gh; vy = Math.max(vy, 0) }
       // Steigung bremst bergauf und beschleunigt bergab
-      if (hillH(x, z) > 0.05 && y <= gh + 0.3 && !flying) v -= G * 0.55 * hillSlope(x, z, h) * Math.sign(v || 1) * Math.min(1, Math.abs(v) / 3) * dt
+      if (hillH(x, z) > 0.05 && y <= gh + 0.3 && !flying) v -= G * (hillSlope(x, z, h) < 0 ? 0.9 : 0.55) * hillSlope(x, z, h) * Math.sign(v || 1) * Math.min(1, Math.abs(v) / 3) * dt
     } else { y = 0; vy = 0 }
   }
   let lp: Car['lp']

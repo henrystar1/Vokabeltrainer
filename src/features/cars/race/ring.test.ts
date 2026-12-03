@@ -24,7 +24,7 @@ describe('Rennstrecke um die Stadt', () => {
     expect(cityPush(H + 40, 0)).toBeNull()
     expect(cityPush(0, -H - 80)).toBeNull()
     expect(cityPush(-905, 0)?.nx).toBe(1)
-    expect(cityPush(0, -905)?.nz).toBe(1)
+    expect(cityPush(0, -1705)?.nz).toBe(1)
   })
 })
 
