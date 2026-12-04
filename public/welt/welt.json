@@ -1,5 +1,5 @@
 {
   "teile": [
-    { "datei": "schule.glb", "ersetzt": "Schule" }
+    { "bau": "schule.bau.json", "ersetzt": "Schule", "codeHitboxenAus": true }
   ]
 }
