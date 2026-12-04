@@ -1,5 +1,5 @@
 {
   "teile": [
-    { "bau": "schule.bau.json", "ersetzt": "Schule", "codeHitboxenAus": true }
+    { "bau": "Schule.bau.json", "ersetzt": "Schule", "codeHitboxenAus": true }
   ]
 }
