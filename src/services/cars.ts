@@ -27,9 +27,10 @@ export const adminSuperSpeed = (kmh: number) => rpc<void>('admin_super_speed', {
 export const adminSuperAssist = (user: string, on: boolean) => rpc<void>('admin_super_assist', { p_user: user, p_on: on })
 /** Tempo des Supercars für einen Nutzer (null = Standard). */
 export const adminSuperUserSpeed = (user: string, kmh: number | null) => rpc<void>('admin_super_user_speed', { p_user: user, p_kmh: kmh })
-export interface SuperInfo { ok: boolean; kmh: number; /** Fahrassistent (nur Admins) */ assist: boolean; /** Flug-Einstellungen des Admins (Sekunden; Rolle an/aus) */ fly?: { sec: number; cool: number; roll: boolean }; /** Sitzplätze je Auto (Admin, Standard 4) */ seats?: number; /** Lauf- und Sprinttempo zu Fuß (m/s) */ walk?: number; run?: number }
+export interface SuperInfo { /** Schaden-Schalter je Autotyp: Bit 1 = kein Aufprallschaden, Bit 2 = kein Schussschaden */ dmg?: Record<string, number>; ok: boolean; kmh: number; /** Fahrassistent (nur Admins) */ assist: boolean; /** Flug-Einstellungen des Admins (Sekunden; Rolle an/aus) */ fly?: { sec: number; cool: number; roll: boolean }; /** Sitzplätze je Auto (Admin, Standard 4) */ seats?: number; /** Lauf- und Sprinttempo zu Fuß (m/s) */ walk?: number; run?: number }
 export const adminFlySet = (sec: number, cool: number, roll: boolean) => rpc<void>('admin_fly_set', { p_sec: sec, p_cool: cool, p_roll: roll })
 export const adminFootSet = (walk: number, run: number) => rpc<void>('admin_foot_set', { p_walk: walk, p_run: run })
+export const adminCarDmgSet = (kind: string, crash: boolean, shot: boolean) => rpc<void>('admin_car_dmg_set', { p_kind: kind, p_crash: crash, p_shot: shot })
 export const adminSeatsSet = (n: number) => rpc<void>('admin_seats_set', { p_n: n })
 export const raceSuperInfo = () => rpc<SuperInfo>('race_super_info')
 export interface CarUpRow { car_id: string; motor: number; reifen: number; bremse: number }

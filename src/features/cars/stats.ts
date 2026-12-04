@@ -76,6 +76,13 @@ export const KIND_TOUGH: Record<string, number> = { swat: 0.24, tank: 0.04, heli
 /** Armee-Fahrzeuge: nur Beschuss der Armee verletzt den Fahrer (Rammen und Polizei nicht) */
 export const isArmored = (kind: string): boolean => kind === 'swat' || kind === 'tank' || kind === 'heli' || kind === 'quad'
 export const toughOf = (kind: string): number => KIND_TOUGH[kind] ?? 1
+/** Admin je Autotyp: Bit 1 = kein Aufprallschaden, Bit 2 = kein Schussschaden (gilt für alle Spieler, kommt aus race_super_info) */
+export const dmgOff: Record<string, number> = {}
+export const setDmgConfig = (c: Record<string, number> | null | undefined): void => { for (const k of Object.keys(dmgOff)) delete dmgOff[k]; for (const [k, v] of Object.entries(c ?? {})) if (typeof v === 'number' && v > 0) dmgOff[k] = v }
+export const crashDmgOn = (kind: string): boolean => ((dmgOff[kind] ?? 0) & 1) === 0
+export const shotDmgOn = (kind: string): boolean => ((dmgOff[kind] ?? 0) & 2) === 0
+/** Schussschaden-Faktor eines Autotyps (0 = Admin hat Schussschaden ausgeschaltet) */
+export const shotTough = (kind: string): number => (shotDmgOn(kind) ? toughOf(kind) : 0)
 /** Plätze im Auto: SWAT-Wagen 10, sonst die Einstellung des Admins */
 export const seatsOf = (kind: string): number => (kind === 'swat' ? 10 : kind === 'quad' ? 2 : seatConfig.n)
 export const FLY_SECONDS = 2

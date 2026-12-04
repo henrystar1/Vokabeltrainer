@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
-import { adminFootSet, adminSeatsSet, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
+import { adminCarDmgSet, adminFootSet, adminSeatsSet, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
 import { setFootSpeeds } from './race/foot'
-import { setSeats } from './stats'
+import { setDmgConfig, setSeats } from './stats'
 import { useWallet } from '../koins/WalletProvider'
 import RaceMenu from './race/RaceMenu'
 import AdminCarBuilder from './AdminCarBuilder'
@@ -148,6 +148,46 @@ function FootSettings() {
   )
 }
 
+/** Admin: je Autotyp Aufprallschaden und Schussschaden ein-/ausschalten (gilt für alle Spieler). */
+function DamageSettings({ shop }: { shop: CarRow[] }) {
+  const info = useAsync(raceSuperInfo, [])
+  const [msg, setMsg] = useState<string | null>(null)
+  const dmg = info.data?.dmg ?? {}
+  const kinds = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const c of shop) m.set(c.kind, [...(m.get(c.kind) ?? []), c.name])
+    for (const k of ['supercar', 'swat', 'armycar', 'tank', 'heli', 'quad']) if (!m.has(k)) m.set(k, [k])
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [shop])
+  async function set(kind: string, crash: boolean, shot: boolean) {
+    setMsg(null)
+    try {
+      await adminCarDmgSet(kind, crash, shot)
+      const next = { ...dmg, [kind]: (crash ? 0 : 1) + (shot ? 0 : 2) }
+      setDmgConfig(next); await info.reload(); setMsg('Gespeichert (andere Spieler sehen es nach dem nächsten Laden).')
+    } catch (e) { setMsg(errorMessage(e)) }
+  }
+  return (
+    <section className="space-y-2 rounded-xl border border-white/10 p-3">
+      <h3 className="font-semibold">Schaden je Autotyp (Admin)</h3>
+      <p className="text-sm text-slate-400">Pro Autotyp festlegen, ob solche Autos bei Aufprall und/oder durch Beschuss Schaden nehmen. Gilt für alle Autos dieses Typs.</p>
+      <ul className="space-y-1 text-sm">
+        {kinds.map(([kind, names]) => {
+          const bits = dmg[kind] ?? 0, crash = (bits & 1) === 0, shot = (bits & 2) === 0
+          return (
+            <li key={kind} className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 px-2 py-1">
+              <span className="min-w-[8rem] font-medium" title={names.join(', ')}>{kind}</span>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={crash} onChange={(e) => void set(kind, e.target.checked, shot)} />Aufprallschaden</label>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={shot} onChange={(e) => void set(kind, crash, e.target.checked)} />Schussschaden</label>
+            </li>
+          )
+        })}
+      </ul>
+      {msg && <p className="text-sm text-amber-200" role="status">{msg}</p>}
+    </section>
+  )
+}
+
 /** Showroom: Autos in 3D ansehen, wechseln, kaufen, umlackieren, tunen und von hier aus losfahren. */
 export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: { shop: CarRow[]; cars: RaceCarOption[]; superOk: boolean; assistOk: boolean; onChanged: () => Promise<void> }) {
   const wallet = useWallet()
@@ -270,6 +310,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
       </div>
       {!cur.owned && <p className="text-xs text-slate-400">Kaufe das Auto, um damit zu fahren.</p>}
       {isAdmin && <FootSettings />}
+      {isAdmin && <DamageSettings shop={shop} />}
       {isAdmin && <AdminCarBuilder onSaved={onChanged} />}
     </div>
   )

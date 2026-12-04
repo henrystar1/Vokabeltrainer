@@ -6,7 +6,7 @@ import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, typ
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
 import { inLake, inWater, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
-import { canFly, carKmh, flyHeight, flyRoll, isArmored, isBike, kindDims, seatsOf, toughOf } from '../stats'
+import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
 import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD } from './city'
@@ -2801,7 +2801,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (eff.kind === 'swat') swatHurt += d * 0.55
           else if (eff.kind === 'tank') { if (!rocket) return; swatHurt += d * 0.55 } // Panzer: Schüsse prallen ab, nur Panzerfaust/Raketen wirken
           else if (eff.kind === 'heli') { if (!army) return; swatHurt += d * 0.55 }
-          else car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + d * toughOf(eff.kind)) }
+          else car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + d * shotTough(eff.kind)) }
           say('Dein Auto wird beschossen!')
         }
       }
@@ -3443,7 +3443,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const RANGE = gun === 'pistol' ? (curGun() === 'sniper' ? 600 : curGun() === 'rifle' ? 230 : 150) : eff.kind === 'heli' ? 260 : eff.kind === 'tank' ? 320 : eff.kind === 'quad' ? 180 : 400, MUZ = gun === 'pistol' ? 0.9 : eff.kind === 'tank' ? 5 : eff.kind === 'heli' ? 4.5 : eff.kind === 'quad' ? 1.6 : 3.6
         type Tg = { x: number; y: number; z: number; r: number; apply: () => void }
         const tgs: Tg[] = []
-        const dmgCar = (b: { car: Car; kind: string }, k: number) => { b.car = { ...b.car, dmg: Math.min(DMG_MAX, b.car.dmg + k * toughOf(b.kind)) } }
+        const dmgCar = (b: { car: Car; kind: string }, k: number) => { b.car = { ...b.car, dmg: Math.min(DMG_MAX, b.car.dmg + k * shotTough(b.kind)) } }
         const hits = (o: object, need0: number, kill: () => void) => { const need = curGun() === 'sniper' ? 1 : curGun() === 'rifle' ? need0 + 2 : need0; if (gun === 'swat') { kill(); return } const n = (hitCount.get(o) ?? 0) + 1; hitCount.set(o, n); if (n >= need) kill() }
         for (const b of botList) tgs.push({ x: b.car.x, y: (b.car.y ?? 0) + 1, z: b.car.z, r: 2.4, apply: () => dmgCar(b, gun === 'swat' ? (big ? 24 : 14) : curGun() === 'sniper' ? 20 : curGun() === 'rifle' ? 3 : 5) })
         for (const pb of pbots) {
@@ -3977,7 +3977,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (eff.kind === 'heli') car = stepHeli(car, input, heliDown.current, dt / nSub, camGround)
           else {
             if (eff.kind === 'tank' && Math.abs(car.v) < 3) { const tr = (input.left ? 1 : 0) - (input.right ? 1 : 0); if (tr) car = { ...car, h: car.h + tr * 1.25 * dt / nSub } }
-            car = stepCar(car, chase && !chase.over ? { ...input, chase: true } : input, dt / nSub, track, myStats, go, true)
+            { const d0 = car.dmg; car = stepCar(car, chase && !chase.over ? { ...input, chase: true } : input, dt / nSub, track, myStats, go, true); if (car.dmg > d0 && !crashDmgOn(eff.kind)) car = { ...car, dmg: d0 } }
           }
           if (car.fly > 0 || eff.kind === 'heli') continue
           for (const b of botList) {

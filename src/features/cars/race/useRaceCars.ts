@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { carList, carUpgrades, raceSuperInfo, type SuperInfo } from '../../../services/cars'
-import { SUPERCAR, setFlyConfig, setSeats } from '../stats'
+import { SUPERCAR, setDmgConfig, setFlyConfig, setSeats } from '../stats'
 import { NO_UP, type Up } from '../tuning'
 import type { RaceCarInfo } from './RaceView'
 import { setFootSpeeds } from './foot'
@@ -19,6 +19,7 @@ export function useRaceCars(): State & { reload: () => Promise<void> } {
     const [list, ups, info] = await Promise.all([carList().catch(() => []), carUpgrades().catch(() => []), raceSuperInfo().catch((): SuperInfo => ({ ok: false, kmh: 700, assist: false }))])
     setFlyConfig(info.fly)
     setSeats(info.seats)
+    setDmgConfig(info.dmg)
     setFootSpeeds(info.walk, info.run)
     const upOf = (id: string): Up => { const u = ups.find((x) => x.car_id === id); return u ? { motor: u.motor, reifen: u.reifen, bremse: u.bremse } : NO_UP }
     const own: RaceCarOption[] = list.filter((c) => c.owned).map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: getColor(c.id) ?? c.color, top: c.top_kmh, up: upOf(c.id) }))

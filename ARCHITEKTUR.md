@@ -1225,3 +1225,6 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Format/Logik** `race/bau.ts`: `parseDoc`, `wallPieces` (Wand → orientierte Quader um Öffnungen), `deriveBau` (OBBs, begehbare `Surface`s, Lernplätze), `buildBauGroup` (gleiche Meshes in Spiel und Editor).
 - `customData.ts`: `setObbs`/`setSurfaces`, `customPush` mit orientierten Quadern (Auto ignoriert Stücke ab y0 > 1,5), `customTop` mit begehbaren Flächen (Decke nur wenn man oben steht).
 - `customWorld.ts`: `welt.json`-Eintrag `{ "bau": "x.bau.json", "ersetzt": "Schule", "codeHitboxenAus": true }`. Anleitung `welt-modelle/EDITOR.md`, Startdatei `welt-modelle/schule-start.bau.json`.
+
+## Update 178
+- **Schaden je Autotyp** (Admin): `app_settings` `dmg_<autotyp>` (Bit 1 = kein Aufprallschaden, Bit 2 = kein Schussschaden), SQL `0128_car_damage_switch.sql` (`admin_car_dmg_set`, `race_super_info().dmg`). Client: `stats.ts` `dmgOff`/`setDmgConfig`/`crashDmgOn`/`shotTough` (geladen in `useRaceCars`), Aufprall: Schaden aus `stepCar` des eigenen Autos wird verworfen; Schuss: `shotTough` statt `toughOf` (Treffer auf mich und Bots). Admin-UI `Showroom.tsx` `DamageSettings`. Gilt je Autotyp (kind), nicht je Einzelauto.
