@@ -2,6 +2,8 @@
 
 Alles ist optional: Solange `public/welt/welt.json` `{ "teile": [] }` enthält, läuft das Spiel wie bisher.
 
+> **Schule:** schon vorbereitet und eingebunden, siehe `SCHULE.md`.
+
 ## Was liegt wo?
 
 | Datei | Inhalt |

@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: env.VITE_BASE || '/',
     plugins: [react()],
+    build: { rollupOptions: { input: { main: 'index.html', editor: 'editor.html' } } },
     test: {
       environment: 'node',
       include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/**/*.test.ts'],

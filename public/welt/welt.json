@@ -1,1 +1,5 @@
-{ "teile": [] }
+{
+  "teile": [
+    { "datei": "schule.glb", "ersetzt": "Schule" }
+  ]
+}

@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { TRACKS, buildTrack } from './track'
 import { buildScene } from './scene'
 import { SCHOOL_BUILDINGS } from './school'
+import { classrooms, schoolOf } from './schoolRooms'
 import { AIRPORT, AIRPORT_SOLIDS } from './airport'
 import { FARM_SOLIDS } from './farm'
 
@@ -15,6 +16,28 @@ const refMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, wireframe: true })
 function hitBox(name: string, x0: number, x1: number, z0: number, z1: number, h: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), refMat)
   m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); m.name = name; return m
+}
+
+/** Schule für Blender ordnen: Gebäude einzeln, Boden/Wege, Außenanlagen; dazu lern_-Plätze je Klassenraum. */
+function organizeSchool(root: THREE.Object3D): void {
+  const kids = [...root.children].filter((c) => !c.name.startsWith('hit_'))
+  const mk = (n: string) => { const g = new THREE.Group(); g.name = n; root.add(g); return g }
+  const gb = new Map(SCHOOL_BUILDINGS.map((b) => [b.id, mk(`Gebaeude_${b.name.replace(/\s+/g, '_')}`)]))
+  const boden = mk('Boden_Wege_Hof'), aussen = mk('Aussenanlagen'), inst = mk('Instanzen')
+  const cnt: Record<string, number> = {}
+  const name = (o: THREE.Object3D, p: string) => { cnt[p] = (cnt[p] ?? 0) + 1; o.name = `${p}_${String(cnt[p]).padStart(3, '0')}` }
+  for (const c of kids) {
+    const m = c as THREE.Mesh
+    const type = m.geometry?.type ?? c.type
+    const b = SCHOOL_BUILDINGS.find((sb) => c.position.x > sb.rect.x0 - 3 && c.position.x < sb.rect.x1 + 3 && c.position.z > sb.rect.z0 - 3 && c.position.z < sb.rect.z1 + 3 && c.position.y > 0.4)
+    let target: THREE.Object3D, p: string
+    if ((c as THREE.InstancedMesh).isInstancedMesh) { target = inst; p = 'instanz' }
+    else if (b) { target = gb.get(b.id)!; p = 'teil' }
+    else if (type === 'CircleGeometry' || type === 'ShapeGeometry' || (type === 'BoxGeometry' && (m.geometry as THREE.BoxGeometry).parameters.height <= 0.1)) { target = boden; p = 'flaeche' }
+    else { target = aussen; p = 'objekt' }
+    target.add(c); if (!c.name) name(c, p)
+  }
+  for (const r of classrooms()) { const e = new THREE.Object3D(); e.name = `lern_${(schoolOf(r.b)?.name ?? 'Raum').replace(/\s+/g, '_')}_E${r.floor}_${r.name.slice(r.name.indexOf('.') + 1)}`; e.position.set(r.x, r.y + 0.1, r.z); root.add(e) }
 }
 async function glb(obj: THREE.Object3D): Promise<string> {
   const buf = (await new GLTFExporter().parseAsync(obj, { binary: true, onlyVisible: false, maxTextureSize: 1024 })) as ArrayBuffer
@@ -63,6 +86,7 @@ try {
   AIRPORT_SOLIDS.forEach((r, i) => parts.Flughafen!.add(hitBox(`hit_flughafen_${i}`, r.x0, r.x1, r.z0, r.z1, 9)))
   parts.Flughafen!.add(hitBox('hit_flughafen_terminal', AIRPORT.terminal.x0, AIRPORT.terminal.x1, AIRPORT.terminal.z0, AIRPORT.terminal.z1, 9))
   FARM_SOLIDS.forEach((r, i) => parts.Bauernhof!.add(hitBox(`hit_bauernhof_${i}`, r.x0, r.x1, r.z0, r.z1, 4)))
+  organizeSchool(parts.Schule!)
   const names: Record<string, string> = { Schule: 'schule.glb', Bauernhof: 'bauernhof.glb', Flughafen: 'flughafen.glb' }
   for (const [k, o] of Object.entries(parts)) if (o) w.__files[names[k]] = await glb(o)
   // Rest: Stadt, Straßen, Berge … (ohne Licht, Himmel, riesige Bodenplatte und die schon exportierten Teile). GitHub-Upload im Browser blockt Dateien > 25 MB: in Pakete < 18 MB aufteilen.

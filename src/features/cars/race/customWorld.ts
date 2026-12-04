@@ -1,9 +1,10 @@
 import type * as T from 'three'
 import { city } from './city'
-import { addGround, codeOff, resetCustom, setHits, setLern, type HitBox, type LernSpot } from './customData'
+import { addGround, codeOff, resetCustom, setHits, setLern, setObbs, setSurfaces, type HitBox, type LernSpot } from './customData'
+import { buildBauGroup, deriveBau, parseDoc, type Piece, type Surface } from './bau'
 
 /** Eintrag in public/welt/welt.json */
-export interface TeilCfg { datei: string; /** Name eines Code-Teils, der ausgeblendet wird: "Schule", "Flughafen", "Bauernhof" */ ersetzt?: string; /** Hitboxen des ersetzten Code-Teils abschalten (dann gelten nur noch die hit_-Boxen im Modell) */ codeHitboxenAus?: boolean; x?: number; y?: number; z?: number; /** Drehung um die senkrechte Achse in Grad */ drehung?: number; skala?: number }
+export interface TeilCfg { /** GLB-Datei in public/welt/ (oder leer, wenn `bau` gesetzt ist) */ datei?: string; /** Editor-Datei (*.bau.json) in public/welt/ – Wände, Flächen, Treppen aus editor.html */ bau?: string; /** Name eines Code-Teils, der ausgeblendet wird: "Schule", "Flughafen", "Bauernhof" */ ersetzt?: string; /** Hitboxen des ersetzten Code-Teils abschalten (dann gelten nur noch die hit_-Boxen im Modell) */ codeHitboxenAus?: boolean; x?: number; y?: number; z?: number; /** Drehung um die senkrechte Achse in Grad */ drehung?: number; skala?: number }
 export interface WeltCfg { teile: TeilCfg[] }
 
 const KEY: Record<string, 'school' | 'airport' | 'farm'> = { Schule: 'school', Flughafen: 'airport', Bauernhof: 'farm' }
@@ -50,15 +51,24 @@ export async function loadCustomWorld(THREE: typeof T, scene: T.Scene): Promise<
   if (!cfg?.teile?.length) return () => undefined
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
   const loader = new GLTFLoader()
-  const groups: T.Group[] = [], hitsAll: HitBox[] = [], lernAll: LernSpot[] = [], hidden: T.Object3D[] = []
+  const groups: T.Group[] = [], hitsAll: HitBox[] = [], lernAll: LernSpot[] = [], hidden: T.Object3D[] = [], obbAll: Piece[] = [], surfAll: Surface[] = []
   resetCustom()
   for (const t of cfg.teile) {
     try {
-      const gltf = await loader.loadAsync(`${base}welt/${encodeURIComponent(t.datei)}`)
-      const g = new THREE.Group(); g.add(gltf.scene)
-      g.position.set(t.x ?? 0, t.y ?? 0, t.z ?? 0); g.rotation.y = ((t.drehung ?? 0) * Math.PI) / 180; g.scale.setScalar(t.skala ?? 1)
-      const sc = scanModel(THREE, g)
-      hitsAll.push(...sc.hits); lernAll.push(...sc.lern); for (const tr of sc.tris) addGround(tr)
+      const g = new THREE.Group()
+      if (t.bau) {
+        // Editor-Datei: Platzierung/Drehung/Skala gelten hier nicht (Koordinaten sind schon Weltkoordinaten)
+        const r = await fetch(`${base}welt/${encodeURIComponent(t.bau)}`, { cache: 'no-cache' })
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const doc = parseDoc(await r.json()), d = deriveBau(doc)
+        g.add(buildBauGroup(THREE, doc)); obbAll.push(...d.obbs); surfAll.push(...d.surfaces); lernAll.push(...d.lern)
+      } else if (t.datei) {
+        const gltf = await loader.loadAsync(`${base}welt/${encodeURIComponent(t.datei)}`)
+        g.add(gltf.scene)
+        g.position.set(t.x ?? 0, t.y ?? 0, t.z ?? 0); g.rotation.y = ((t.drehung ?? 0) * Math.PI) / 180; g.scale.setScalar(t.skala ?? 1)
+        const sc = scanModel(THREE, g)
+        hitsAll.push(...sc.hits); lernAll.push(...sc.lern); for (const tr of sc.tris) addGround(tr)
+      } else continue
       g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true } })
       scene.add(g); groups.push(g)
       if (t.ersetzt) {
@@ -67,8 +77,8 @@ export async function loadCustomWorld(THREE: typeof T, scene: T.Scene): Promise<
         const k = KEY[t.ersetzt]
         if (k && t.codeHitboxenAus) switchOffCode(k)
       }
-    } catch (e) { console.warn('Welt-Teil nicht geladen:', t.datei, e) }
+    } catch (e) { console.warn('Welt-Teil nicht geladen:', t.datei ?? t.bau, e) }
   }
-  setHits(hitsAll); setLern(lernAll)
+  setHits(hitsAll); setObbs(obbAll); setSurfaces(surfAll); setLern(lernAll)
   return () => { for (const g of groups) scene.remove(g); for (const o of hidden) o.visible = true; resetCustom() }
 }

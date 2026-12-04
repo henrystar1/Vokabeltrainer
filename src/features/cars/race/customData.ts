@@ -1,3 +1,4 @@
+import { surfaceHeight, type Piece, type Surface } from './bau'
 /** Eigene Welt-Teile (aus public/welt/*.glb): Hitboxen (`hit_*`), Boden-Netze (`boden_*`) und Lernplätze (`lern_*`). Reine Daten und Abfragen – das Laden steht in customWorld.ts. */
 export interface HitBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 interface Ground { x0: number; z0: number; cell: number; nx: number; nz: number; h: Float32Array }
@@ -8,6 +9,10 @@ let hits: HitBox[] = []
 let hitGrid = new Map<string, number[]>()
 let grounds: Ground[] = []
 let lern: LernSpot[] = []
+let obbs: Piece[] = []
+let obbGrid = new Map<string, number[]>()
+let surfs: Surface[] = []
+let surfGrid = new Map<string, number[]>()
 /** Welche Code-Hitboxen sind abgeschaltet (Teil wurde durch ein eigenes Modell ersetzt)? */
 export const codeOff = { school: false, airport: false, farm: false }
 /** schnelle Abfrage: überhaupt etwas geladen? */
@@ -19,8 +24,23 @@ export function setHits(list: HitBox[]): void {
   list.forEach((b, i) => { for (let gx = Math.floor((b.x0 - 3) / CELL); gx <= Math.floor((b.x1 + 3) / CELL); gx++) for (let gz = Math.floor((b.z0 - 3) / CELL); gz <= Math.floor((b.z1 + 3) / CELL); gz++) { const k = key(gx, gz); const a = hitGrid.get(k); if (a) a.push(i); else hitGrid.set(k, [i]) } })
   customOn = hits.length > 0 || grounds.length > 0
 }
+function indexInto(grid: Map<string, number[]>, i: number, x0: number, x1: number, z0: number, z1: number): void {
+  for (let gx = Math.floor((x0 - 3) / CELL); gx <= Math.floor((x1 + 3) / CELL); gx++) for (let gz = Math.floor((z0 - 3) / CELL); gz <= Math.floor((z1 + 3) / CELL); gz++) { const k = key(gx, gz); const a = grid.get(k); if (a) a.push(i); else grid.set(k, [i]) }
+}
+/** Schräge Wandstücke (orientierte Quader) */
+export function setObbs(list: Piece[]): void {
+  obbs = list; obbGrid = new Map()
+  list.forEach((p, i) => { const ex = Math.abs(p.ux) * p.hx + Math.abs(p.uz) * p.hz, ez = Math.abs(p.uz) * p.hx + Math.abs(p.ux) * p.hz; indexInto(obbGrid, i, p.cx - ex, p.cx + ex, p.cz - ez, p.cz + ez) })
+  customOn = hits.length > 0 || grounds.length > 0 || obbs.length > 0 || surfs.length > 0
+}
+/** Begehbare Flächen (Böden, Decken, Treppen) */
+export function setSurfaces(list: Surface[]): void {
+  surfs = list; surfGrid = new Map()
+  list.forEach((q, i) => indexInto(surfGrid, i, q.x0, q.x1, q.z0, q.z1))
+  customOn = hits.length > 0 || grounds.length > 0 || obbs.length > 0 || surfs.length > 0
+}
 export function setLern(list: LernSpot[]): void { lern = list }
-export function resetCustom(): void { hits = []; hitGrid = new Map(); grounds = []; lern = []; codeOff.school = codeOff.airport = codeOff.farm = false; customOn = false }
+export function resetCustom(): void { hits = []; hitGrid = new Map(); grounds = []; lern = []; obbs = []; obbGrid = new Map(); surfs = []; surfGrid = new Map(); codeOff.school = codeOff.airport = codeOff.farm = false; customOn = false }
 
 /** Dreiecke (Weltkoordinaten, flach: x,y,z,…) in ein Höhenraster legen (höchster Punkt je Zelle). */
 export function addGround(tris: ArrayLike<number>, cell = 1.5): void {
@@ -61,18 +81,31 @@ export function customGround(x: number, z: number): number {
 }
 /** Oberkante einer Hitbox, auf der man steht (Füße höchstens 0,6 m darunter) */
 export function customTop(x: number, z: number, y: number): number {
-  if (!hits.length) return -Infinity
-  const ids = hitGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
+  if (!hits.length && !surfs.length) return -Infinity
   let top = -Infinity
+  const sids = surfs.length ? surfGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) : undefined
+  if (sids) for (const i of sids) { const h = surfaceHeight(surfs[i], x, z); if (h <= y + 0.6) top = Math.max(top, h) }
+  const ids = hits.length ? hitGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) : undefined
   if (ids) for (const i of ids) { const b = hits[i]; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= y + 0.6) top = Math.max(top, b.y1) }
   return top
 }
 /** Rückschub: y ≤ −90 bedeutet Auto (immer fest, solange der Wagen nicht über der Box ist) */
 export function customPush(x: number, z: number, y: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
-  if (!hits.length) return null
+  if (!hits.length && !obbs.length) return null
+  const car = y <= -90
+  const oids = obbs.length ? obbGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) : undefined
+  if (oids) for (const i of oids) {
+    const p = obbs[i]
+    if (car ? p.y0 > 1.5 : y >= p.y1 - 0.35 || y + 1.8 <= p.y0) continue
+    const dx = x - p.cx, dz = z - p.cz, lx = dx * p.ux + dz * p.uz, lz = -dx * p.uz + dz * p.ux
+    const d = [lx + p.hx + r, p.hx + r - lx, lz + p.hz + r, p.hz + r - lz]
+    if (d.some((v) => v <= 0)) continue
+    let k = 0; for (let q = 1; q < 4; q++) if (d[q] < d[k]) k = q
+    const sgn = k % 2 === 0 ? -1 : 1
+    return k < 2 ? { nx: sgn * p.ux, nz: sgn * p.uz, depth: d[k] } : { nx: sgn * -p.uz, nz: sgn * p.ux, depth: d[k] }
+  }
   const ids = hitGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
   if (!ids) return null
-  const car = y <= -90
   for (const i of ids) {
     const b = hits[i]
     if (!car && (y >= b.y1 - 0.35 || y + 1.8 <= b.y0)) continue

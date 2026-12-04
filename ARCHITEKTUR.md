@@ -1216,3 +1216,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Zurückladen**: `race/customWorld.ts` lädt `public/welt/welt.json` (leer = nichts) → GLB-Teile mit Position/Drehung/Skala; `ersetzt` blendet Code-Gruppe aus, `codeHitboxenAus` schaltet Code-Kollision ab (Schule/Flughafen: Bld winzig, `codeOff` für airportPush/farmPush). Namensregeln: `hit_` (Box, Fuß-Oberkante begehbar, Auto fest), `boden_` (Höhenraster 1,5 m → `hillH` per `customGround`), `lern_` (Lernplatz, G).
 - `race/customData.ts`: Hitbox-Raster, Bodenraster, Abfragen; eingehängt in `hillH` (mountains.ts), `groundAt`/`pushAt` (foot.ts), Auto-Push (physics.ts). Anleitung: `welt-modelle/ANLEITUNG.md`.
 - Grenzen: nicht auf Minimap, keine Nacht-/Wassereffekte, Innenräume Schule/Terminal bleiben Code (außer codeHitboxenAus).
+
+## Update 176
+- Schule für Blender vorbereitet: `exportWelt.ts` `organizeSchool` ordnet `schule.glb` in Gruppen (Gebaeude_*, Boden_Wege_Hof, Aussenanlagen, Instanzen) und setzt `lern_<Gebäude>_E<Etage>_<Nr>` je Klassenraum. `public/welt/schule.glb` + `welt.json` (ersetzt "Schule") sind aktiv eingebunden; Anleitung `welt-modelle/SCHULE.md`. Rückfall: `welt.json` auf `{ "teile": [] }`.
+
+## Update 177
+- **Bau-Editor** (`editor.html`, `src/bau/editor.ts`, `src/bau/schulStart.ts`; Vite-Multipage-Input): 2D-Plan (Canvas) + 3D-Vorschau (three/OrbitControls). Elemente: Wand (2 Punkte, Dicke, Höhe, y0, Farbe/Glas, Türen/Fenster als Öffnungen), Fläche (Polygon, Unterkante, Dicke), Treppe, Lernplatz. Datei laden/speichern (`*.bau.json`), GLB-Export, Vorlagenbild, Undo/Redo, Autosave (localStorage).
+- **Format/Logik** `race/bau.ts`: `parseDoc`, `wallPieces` (Wand → orientierte Quader um Öffnungen), `deriveBau` (OBBs, begehbare `Surface`s, Lernplätze), `buildBauGroup` (gleiche Meshes in Spiel und Editor).
+- `customData.ts`: `setObbs`/`setSurfaces`, `customPush` mit orientierten Quadern (Auto ignoriert Stücke ab y0 > 1,5), `customTop` mit begehbaren Flächen (Decke nur wenn man oben steht).
+- `customWorld.ts`: `welt.json`-Eintrag `{ "bau": "x.bau.json", "ersetzt": "Schule", "codeHitboxenAus": true }`. Anleitung `welt-modelle/EDITOR.md`, Startdatei `welt-modelle/schule-start.bau.json`.
