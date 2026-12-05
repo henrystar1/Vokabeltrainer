@@ -311,7 +311,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
       {!cur.owned && <p className="text-xs text-slate-400">Kaufe das Auto, um damit zu fahren.</p>}
       {isAdmin && <FootSettings />}
       {isAdmin && <DamageSettings shop={shop} />}
-      {isAdmin && <AdminCarBuilder onSaved={onChanged} />}
+      {isAdmin && <AdminCarBuilder onSaved={onChanged} shop={shop} />}
     </div>
   )
 }

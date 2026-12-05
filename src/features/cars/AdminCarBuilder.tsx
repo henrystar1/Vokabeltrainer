@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
-import { adminCarCustomSave } from '../../services/cars'
+import { adminCarCustomSave, adminCarDelete, type CarRow } from '../../services/cars'
 import { Turntable } from './Showroom'
 import { SAMPLE_SPEC, carPrompt, parseCarSpec, registerCustom } from './customCar'
 
 /** Nur für den Admin: eigenes Auto per KI-Bauplan (JSON) anlegen, ansehen, Werte und Preis setzen, speichern. */
-export default function AdminCarBuilder({ onSaved }: { onSaved: () => Promise<void> }) {
+export default function AdminCarBuilder({ onSaved, shop = [] }: { onSaved: () => Promise<void>; shop?: CarRow[] }) {
   const [open, setOpen] = useState(false)
   const [wish, setWish] = useState('')
   const [text, setText] = useState('')
@@ -35,9 +35,34 @@ export default function AdminCarBuilder({ onSaved }: { onSaved: () => Promise<vo
     try { await adminCarCustomSave(id.trim(), name.trim(), price, kmh, color, spec); await onSaved(); setMsg(`„${name}“ ist im Autohaus.`) } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
   const inp = 'min-h-[40px] w-full rounded-lg border border-white/15 bg-black/30 px-2 text-sm'
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="min-h-[44px] rounded-lg border border-dashed border-accent-cyan/60 px-4 text-sm text-accent-cyan hover:bg-accent-cyan/10">＋ Neues Auto per KI-Bauplan (Admin)</button>
+  const mine = shop.filter((c) => c.kind.startsWith('c_') && c.spec)
+  const [del, setDel] = useState<string | null>(null)
+  const copyJson = async (c: CarRow) => { const txt = JSON.stringify(c.spec); try { await navigator.clipboard.writeText(txt); setMsg(`JSON von „${c.name}“ kopiert – im Auto-Editor (editor.html, Reiter Auto-Editor) unter „JSON“ einfügen und „Eingefügtes laden“.`) } catch { setText(txt); setOpen(true); setMsg('Kopieren nicht erlaubt – das JSON steht im Feld unten.') } }
+  const edit = (c: CarRow) => { setText(JSON.stringify(c.spec)); setId(c.id); setName(c.name); setPrice(c.price); setColor(c.color); if (c.top_kmh) setKmh(c.top_kmh); const sp = c.spec as { fly?: boolean; bike?: boolean; acc?: number; turn?: number; brake?: number }; setFly(!!sp.fly); setBike(!!sp.bike); if (sp.acc) setAcc(sp.acc); if (sp.turn) setTurn(sp.turn); if (sp.brake) setBrake(sp.brake); setOpen(true); setMsg(`„${c.name}“ geladen – ändern und speichern (gleiche ID überschreibt).`) }
+  async function remove(c: CarRow) {
+    setBusy(true); setMsg(null)
+    try { const n = await adminCarDelete(c.id); await onSaved(); setMsg(`„${c.name}“ gelöscht${n ? ` – ${n} Besitzer haben den Preis zurückbekommen` : ''}.`) } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false); setDel(null) }
+  }
+  const manage = mine.length > 0 && (
+    <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4">
+      <h3 className="font-semibold">Eigene Autos verwalten (Admin)</h3>
+      <ul className="space-y-1">
+        {mine.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-[8rem] flex-1">{c.name} <span className="text-xs text-slate-400">({c.id})</span></span>
+            <button type="button" onClick={() => void copyJson(c)} className="rounded-lg border border-white/15 px-3 py-1 text-xs hover:bg-white/10">JSON kopieren</button>
+            <button type="button" onClick={() => edit(c)} className="rounded-lg border border-white/15 px-3 py-1 text-xs hover:bg-white/10">Laden</button>
+            {del === c.id ? <button type="button" disabled={busy} onClick={() => void remove(c)} className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white">Wirklich löschen?</button> : <button type="button" onClick={() => setDel(c.id)} className="rounded-lg border border-rose-400/50 px-3 py-1 text-xs text-rose-300 hover:bg-rose-500/10">Löschen</button>}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-slate-400">Löschen entfernt das Auto für alle; Besitzer bekommen den bezahlten Preis zurück. Zum Bearbeiten: JSON kopieren → Auto-Editor (<code>editor.html</code>) → bearbeiten → JSON zurück hier einfügen (gleiche ID überschreibt).</p>
+      {!open && msg && <p className="text-sm text-slate-200" role="status">{msg}</p>}
+    </div>
+  )
+  if (!open) return <><button type="button" onClick={() => setOpen(true)} className="min-h-[44px] rounded-lg border border-dashed border-accent-cyan/60 px-4 text-sm text-accent-cyan hover:bg-accent-cyan/10">＋ Neues Auto per KI-Bauplan (Admin)</button>{manage}</>
   return (
-    <div className="space-y-3 rounded-2xl border border-accent-cyan/40 bg-white/5 p-4">
+    <>{manage}<div className="space-y-3 rounded-2xl border border-accent-cyan/40 bg-white/5 p-4">
       <div className="flex items-center justify-between"><h3 className="font-semibold">Neues Auto (Admin)</h3><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 px-3 py-1 text-sm hover:bg-white/10">Schließen</button></div>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-300">
         <li>Beschreibe das Auto und kopiere die Anweisung für die KI.</li>
@@ -64,6 +89,6 @@ export default function AdminCarBuilder({ onSaved }: { onSaved: () => Promise<vo
         <button type="button" disabled={!spec || !id || !name.trim() || busy} onClick={() => void save()} className="ml-auto min-h-[44px] rounded-lg bg-accent-cyan px-6 font-bold text-slate-950 disabled:opacity-40">{busy ? '…' : 'Speichern'}</button>
       </div>
       {msg && <p className="text-sm text-slate-200" role="status">{msg}</p>}
-    </div>
+    </div></>
   )
 }

@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { MOEBEL } from './moebel'
 
 /** Baukasten-Dokument (vom Editor `editor.html` erzeugt, vom Spiel geladen). Koordinaten = Spielkoordinaten in Metern, y nach oben. */
 export type Mat = string // '#rrggbb' oder 'glas'
@@ -9,7 +10,9 @@ export interface Flaeche { t: 'flaeche'; pts: Array<[number, number]>; y: number
 /** Treppe/Rampe von A (Höhe y0) nach B (Höhe y1), begehbar */
 export interface Treppe { t: 'treppe'; a: [number, number]; b: [number, number]; breite: number; y0: number; y1: number; mat: Mat }
 export interface Lern { t: 'lern'; x: number; z: number; y: number; name: string }
-export type Element = Wand | Flaeche | Treppe | Lern
+/** Möbelstück (siehe moebel.ts): Mitte x/z, Höhe über Boden y, Größe w (Breite) × d (Tiefe) × h, Drehung rot in Grad */
+export interface Moebel { t: 'moebel'; art: string; x: number; z: number; y: number; w: number; d: number; h: number; rot: number; mat: Mat }
+export type Element = Wand | Flaeche | Treppe | Lern | Moebel
 export interface BauDoc { version: 1; name: string; elemente: Element[] }
 
 export const newDoc = (name = 'Neu'): BauDoc => ({ version: 1, name, elemente: [] })
@@ -36,6 +39,9 @@ export function parseDoc(raw: unknown): BauDoc {
     } else if (e?.t === 'treppe') {
       const a = pt(e.a), b = pt(e.b); if (!a || !b) continue
       doc.elemente.push({ t: 'treppe', a, b, breite: Math.max(0.5, num(e.breite, 2)), y0: num(e.y0, 0), y1: num(e.y1, 3), mat: mat(e.mat) })
+    } else if (e?.t === 'moebel') {
+      const art = typeof e.art === 'string' ? MOEBEL[e.art] : undefined; if (!art) continue
+      doc.elemente.push({ t: 'moebel', art: e.art as string, x: num(e.x, 0), z: num(e.z, 0), y: num(e.y, art.y ?? 0), w: Math.max(0.05, num(e.w, art.w)), d: Math.max(0.02, num(e.d, art.d)), h: Math.max(0.02, num(e.h, art.h)), rot: num(e.rot, 0), mat: mat(e.mat === undefined ? art.main : e.mat) })
     } else if (e?.t === 'lern') {
       doc.elemente.push({ t: 'lern', x: num(e.x, 0), z: num(e.z, 0), y: num(e.y, 0), name: typeof e.name === 'string' && e.name ? e.name : 'Klassenraum' })
     }
@@ -90,6 +96,8 @@ export function deriveBau(doc: BauDoc): { obbs: Piece[]; surfaces: Surface[]; le
       const ux = dx / L, uz = dz / L, hw = e.breite / 2
       const xs = [e.a[0] - uz * hw, e.a[0] + uz * hw, e.b[0] - uz * hw, e.b[0] + uz * hw], zs = [e.a[1] + ux * hw, e.a[1] - ux * hw, e.b[1] + ux * hw, e.b[1] - ux * hw]
       surfaces.push({ kind: 'ramp', cx: e.a[0], cz: e.a[1], ux, uz, len: L, hw, ya: e.y0, yb: e.y1, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) })
+    } else if (e.t === 'moebel') {
+      if (MOEBEL[e.art]?.solid) { const r = (e.rot * Math.PI) / 180; obbs.push({ cx: e.x, cz: e.z, hx: e.w / 2, hz: e.d / 2, ux: Math.cos(r), uz: Math.sin(r), y0: e.y, y1: e.y + e.h }) }
     } else lern.push({ x: e.x, z: e.z, y: e.y, name: e.name })
   }
   return { obbs, surfaces, lern }
@@ -149,6 +157,15 @@ export function buildBauGroup(THREE: typeof T, doc: BauDoc): T.Group {
         const m = new THREE.Mesh(new THREE.BoxGeometry(L / n, hgt, e.breite), material(e.mat))
         m.position.set(e.a[0] + (dx / L) * c, bot + hgt / 2, e.a[1] + (dz / L) * c); m.rotation.y = ang; grp.add(m)
       }
+      g.add(grp)
+    } else if (e.t === 'moebel') {
+      const art = MOEBEL[e.art]; if (!art) return
+      const grp = new THREE.Group(); grp.name = `moebel_${e.art}_${i}`
+      for (const [cx, cz, sx, sz, y0, y1, c] of art.parts) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sx * e.w, (y1 - y0) * e.h, sz * e.d), material(c ?? e.mat))
+        m.position.set(cx * e.w, ((y0 + y1) / 2) * e.h, cz * e.d); grp.add(m)
+      }
+      grp.position.set(e.x, e.y, e.z); grp.rotation.y = (-e.rot * Math.PI) / 180
       g.add(grp)
     }
   })
