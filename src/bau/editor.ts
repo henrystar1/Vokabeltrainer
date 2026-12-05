@@ -499,6 +499,12 @@ function panel() {
     <div class="row"><label>Raster (m, 0 = aus)</label><select id="d_snap">${[0, 0.1, 0.25, 0.5, 1, 2].map((v) => `<option ${v === def.snap ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="row"><label><input type="checkbox" id="d_kette" ${def.kette ? 'checked' : ''}> Kette (Ende = nächster Anfang)</label></div>
   </fieldset>
+  <fieldset><h2>Alle Türen / Fenster</h2>
+    <small>${countOpen('tuer')} Türen · ${countOpen('fenster')} Fenster im Projekt. Wirkt auf <b>alle</b> – auch nachträglich.</small>
+    <div class="row"><label>Türen in %</label>b <input type="number" id="a_tb" value="100" style="width:58px"> h <input type="number" id="a_th" value="100" style="width:58px"> <button id="a_tscale">skalieren</button></div>
+    <div class="row"><label>Türen auf (m)</label>b <input type="number" id="a_tbm" step="0.05" value="${fmt(def.oBreite)}" style="width:58px"> h <input type="number" id="a_thm" step="0.05" value="${fmt(def.oH)}" style="width:58px"> <button id="a_tset">setzen</button></div>
+    <div class="row"><label>Fenster in %</label>b <input type="number" id="a_fb" value="100" style="width:58px"> h <input type="number" id="a_fh" value="100" style="width:58px"> <button id="a_fscale">skalieren</button></div>
+  </fieldset>
   <fieldset><h2>Ansicht</h2>
     <div class="row"><button id="v_mode">${mode3d ? '2D-Plan' : '3D-Vorschau'}</button><label style="flex:0 0 auto"><input type="checkbox" id="v_grid" ${def.grid ? 'checked' : ''}> Gitter</label><label style="flex:0 0 auto"><input type="checkbox" id="v_alt" ${def.alt ? 'checked' : ''}> alte Gebäude</label></div>
     <div class="row"><label>Schnitt bei y (m)</label><input type="number" id="v_cut" step="0.5" value="${def.cut < 0 ? '' : fmt(def.cut)}" placeholder="aus"></div>
@@ -516,6 +522,13 @@ function panel() {
     <small>${doc.elemente.length} Elemente · Autospeichern im Browser · Datei nach <code>public/welt/</code> legen.</small>
   </fieldset>`
   wirePanel()
+}
+const countOpen = (art: 'tuer' | 'fenster') => doc.elemente.reduce((n, e) => n + (e.t === 'wand' ? (e.auf ?? []).filter((o) => o.art === art).length : 0), 0)
+/** Ändert alle Türen bzw. Fenster aller Wände: f bekommt die Öffnung und passt Breite/Höhe an */
+function allOpenings(art: 'tuer' | 'fenster', f: (o: Oeffnung) => void) {
+  if (!countOpen(art)) { alert('Keine ' + (art === 'tuer' ? 'Türen' : 'Fenster') + ' vorhanden.'); return }
+  snapshot(); for (const e of doc.elemente) if (e.t === 'wand') for (const o of e.auf ?? []) if (o.art === art) { f(o); o.breite = Math.round(Math.max(0.3, Math.min(20, o.breite)) * 100) / 100; o.h = Math.round(Math.max(0.3, Math.min(10, o.h)) * 100) / 100 }
+  commit()
 }
 const artOptions = (cur: string) => Object.entries(MOEBEL).map(([k, m]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${m.name}</option>`).join('')
 const val = (id: string) => parseFloat(($<HTMLInputElement>(id)).value)
@@ -568,6 +581,10 @@ function wirePanel() {
     side.querySelectorAll<HTMLButtonElement>('[data-rot]').forEach((b) => b.addEventListener('click', () => xfSel(() => ({ rot: (Number(b.dataset.rot) * Math.PI) / 180 }))))
     $<HTMLButtonElement>('s_del').addEventListener('click', deleteSel); $<HTMLButtonElement>('s_dup').addEventListener('click', duplicateSel)
   }
+  const bp = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn) }
+  bp('a_tscale', () => { const b = val('a_tb') / 100, h = val('a_th') / 100; if (![b, h].every((v) => isFinite(v) && v > 0)) return; allOpenings('tuer', (o) => { o.breite *= b; o.h *= h }) })
+  bp('a_tset', () => { const b = val('a_tbm'), h = val('a_thm'); if (![b, h].every((v) => isFinite(v) && v > 0)) return; def.oBreite = b; def.oH = h; allOpenings('tuer', (o) => { o.breite = b; o.h = h }) })
+  bp('a_fscale', () => { const b = val('a_fb') / 100, h = val('a_fh') / 100; if (![b, h].every((v) => isFinite(v) && v > 0)) return; allOpenings('fenster', (o) => { o.breite *= b; o.h *= h }) })
   // Datei
   on('f_name', (el) => { doc.name = el.value || 'Neu'; save() })
   $<HTMLButtonElement>('f_save').addEventListener('click', () => download(new Blob([JSON.stringify(doc, null, 1)], { type: 'application/json' }), `${fileName()}.bau.json`))

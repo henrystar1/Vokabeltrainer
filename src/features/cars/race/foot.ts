@@ -6,7 +6,7 @@ import { stationPush, stationTop } from './skiarea'
 import { customPush, customTop } from './customData'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
-import { inWater } from './lake'
+import { inWater, onIce } from './lake'
 
 /** Zu Fuß in der Stadt: Spielfigur, Kollision mit Häusern/Bäumen und Verletzungen durch Autos. */
 export interface Walker {
@@ -103,10 +103,14 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const air = !grounded && !swim
   const base = swim ? footConfig.walk * 0.45 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
-  const dec = Math.exp(-2.2 * dt)
+  // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
+  const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)
+  const dec = Math.exp(-(ice ? 0.25 : 2.2) * dt)
   let vx = w.vx * dec, vz = w.vz * dec
-  if (Math.hypot(vx, vz) < 0.05) { vx = 0; vz = 0 }
-  let x = w.x + (Math.sin(h) * sp + vx) * dt, z = w.z + (Math.cos(h) * sp + vz) * dt
+  if (ice) { vx += Math.sin(h) * sp * 0.5 * dt; vz += Math.cos(h) * sp * 0.5 * dt }
+  if (Math.hypot(vx, vz) < (ice ? 0.01 : 0.05)) { vx = 0; vz = 0 }
+  const spUsed = ice ? 0 : sp
+  let x = w.x + (Math.sin(h) * spUsed + vx) * dt, z = w.z + (Math.cos(h) * spUsed + vz) * dt
   let lvl = lvl0
   // Ebenenwechsel: Tunnelrampe hinunter, Brücke hinauf, wieder heraus
   if (lvl === 0) {

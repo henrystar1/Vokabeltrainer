@@ -5,7 +5,7 @@ import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type 
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
-import { inLake, inWater, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
+import { inLake, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
@@ -1648,6 +1648,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say('Das Auto ist explodiert!')
       }
       // ---- See: Boote, Schwimmen, Ertrinken und die Seewache ----
+      const iceSt = { vx: 0, vz: 0 }
       let swimT = 0, swimWarn = 0, sinkT = 0, lastBoatCheck = 0, lastEject = 0
       let boatPrev = { x: 0, z: 0 }
       interface Drown { t0: number; phase: 'wait' | 'come' | 'lift' | 'back'; boat: import('three').Group | null; x: number; z: number; h: number; v: number; tl: number }
@@ -1763,7 +1764,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const swimTick = (dt: number, nowT: number) => {
         const w = foot
         if (!w) return
-        if (isCity && w.sw && !ironOn && inLake(w.x, w.z)) {
+        if (isCity && w.sw && !ironOn && inLake(w.x, w.z) && !isLakeFrozen()) {
           swimT += dt
           const left = SWIM_SECONDS - swimT
           if (left < 12 && swimWarn < 1) { swimWarn = 1; say('Du wirst müde – schwimm zum Ufer oder zu einem Steg!') }
@@ -3268,7 +3269,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // Tag/Nacht: alle 5 Minuten Wechsel (für alle Spieler gleich, nach Uhrzeit), mit kurzem sanftem Übergang
           const n = nightness(Date.now() / 1000 + dayOff)
           if (Math.abs(n - dayN) > 0.004) { dayN = n; rs.setNight(n) }
-          { const w = weatherAt(Date.now() / 1000); if (w.snowing > 0.5 && snowW.snowing <= 0.5) say('❄ Es schneit! Der Schnee bleibt eine Weile liegen.'); else if (snowW.cover > 0.5 && w.cover <= 0.5) say('Der Schnee ist weggetaut.'); snowW = w; rs.snow?.set(w.cover, w.snowing, !ib) }
+          { const w = weatherAt(Date.now() / 1000); if (w.snowing > 0.5 && snowW.snowing <= 0.5) say('❄ Es schneit! Der Schnee bleibt eine Weile liegen.'); else if (snowW.cover > 0.5 && w.cover <= 0.5) say('Der Schnee ist weggetaut.'); snowW = w; rs.snow?.set(w.cover, w.snowing, !ib)
+            { const fz = lakeFrozenFor(w.cover, isLakeFrozen()); if (fz !== isLakeFrozen()) { setLakeFrozen(fz); say(fz ? '❄ Der See ist zugefroren – Schlittschuhlaufen und Schliddern!' : 'Das Eis schmilzt – runter vom See!') } } }
         }
         tickKMission(now)
         tickPlaneMesh(dt)
@@ -3977,7 +3979,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (eff.kind === 'heli') car = stepHeli(car, input, heliDown.current, dt / nSub, camGround)
           else {
             if (eff.kind === 'tank' && Math.abs(car.v) < 3) { const tr = (input.left ? 1 : 0) - (input.right ? 1 : 0); if (tr) car = { ...car, h: car.h + tr * 1.25 * dt / nSub } }
-            { const d0 = car.dmg; car = stepCar(car, chase && !chase.over ? { ...input, chase: true } : input, dt / nSub, track, myStats, go, true); if (car.dmg > d0 && !crashDmgOn(eff.kind)) car = { ...car, dmg: d0 } }
+            { const d0 = car.dmg, pxz = { x: car.x, z: car.z }; car = stepCar(car, chase && !chase.over ? { ...input, chase: true } : input, dt / nSub, track, myStats, go, true); if (car.fly <= 0 && (car.y ?? 0) < 1) { const q = iceSlide(pxz, car, iceSt, dt / nSub); car = { ...car, x: q.x, z: q.z } }; if (car.dmg > d0 && !crashDmgOn(eff.kind)) car = { ...car, dmg: d0 } }
           }
           if (car.fly > 0 || eff.kind === 'heli') continue
           for (const b of botList) {

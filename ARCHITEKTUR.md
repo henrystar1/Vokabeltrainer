@@ -1236,3 +1236,8 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Vergleichsspieler** `src/bau/vergleich.ts` (1,75 m) in 2D (orange, ziehbar) und 3D, auch im Auto-Editor.
 - **Auto-Editor** `src/bau/carEditor.ts` (Reiter in `editor.html`): Formen (Quader/Zylinder/Kugel/Kegel/Rad) im 3D-Bild anklicken, 3-Achsen-Pfeile (Bewegen, Welt-Achsen) bzw. Würfel (Skalieren, Teil-Achsen), Zahlenfelder, Spiegelkopie, JSON kopieren/laden (validiert mit `parseCarSpec`, Format = `CarSpec`), Datei `.car.json`.
 - **Admin Website**: `AdminCarBuilder` zeigt „Eigene Autos verwalten“: JSON kopieren (Export), Laden (zum Ändern), Löschen mit Rückfrage. SQL `0129_admin_car_delete.sql` (`admin_car_delete`, nur `c_`-Autos, erstattet `paid` an Besitzer), Dienst `adminCarDelete`.
+
+## Update 180
+- **See friert zu**: `lake.ts` `setLakeFrozen/isLakeFrozen`, `lakeFrozenFor(cover, was)` (gefriert ab Schneedecke 0,3, taut unter 0,15; Wetteruhr `weatherAt`, bei allen Spielern gleich; Umschalten im 500-ms-Takt von `tickExtras` in RaceView mit Meldung). Zugefroren: `inWater` ist für den See false (kein Schwimmen/Ertrinken/Versinken, `lakeEject` greift nicht), Pools bleiben Wasser. `onIce(x,z)`.
+- **Rutschen**: Fußgänger (`foot.ts` `stepOnce`): auf Eis beschleunigt die Eingabe nur (Faktor 0,5), Reibung 0,25 statt 2,2 → Schlittschuhlaufen. Eigenes Auto (`iceSlide` in `lake.ts`, nach `stepCar` in RaceView): tatsächliche Bewegung folgt der gewünschten nur mit Zeitkonstante ~1,1 s. `lakeMesh.ts`: Eisdecke (y 0,05), Wasser/Seegrund unsichtbar solange gefroren. Bots/Boote unverändert.
+- **Editor**: Abschnitt „Alle Türen / Fenster“: in % skalieren oder auf feste Maße setzen, wirkt auf alle Wände (`allOpenings`).

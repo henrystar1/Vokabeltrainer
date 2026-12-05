@@ -90,7 +90,25 @@ let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
 export const inPool = (x: number, z: number): boolean => pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
 /** Schwimmt man hier? (im See, nicht auf einem Steg, oder im Pool) */
-export const inWater = (x: number, z: number): boolean => (inLake(x, z) && !onPier(x, z)) || inPool(x, z)
+export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inPool(x, z)
+
+/** Zugefrorener See: bei Schnee (Schneedecke) trägt das Eis – kein Schwimmen, kein Versinken, dafür glatt. Alle Spieler rechnen das aus der gemeinsamen Wetteruhr. */
+let frozen = false
+export const isLakeFrozen = (): boolean => frozen
+export const setLakeFrozen = (f: boolean): void => { frozen = f }
+/** Mit Trägheit: gefriert ab Schneedecke 0,3, taut erst unter 0,15 wieder auf */
+export const lakeFrozenFor = (cover: number, was: boolean): boolean => (was ? cover > 0.15 : cover > 0.3)
+/** Steht man auf dem Eis (See zugefroren, nicht auf einem Steg)? */
+export const onIce = (x: number, z: number): boolean => frozen && inLake(x, z) && !onPier(x, z)
+/** Rutschen auf Eis: die tatsächliche Bewegung folgt der gewünschten nur langsam (wenig Haftung). `st` merkt sich die Rutschgeschwindigkeit. */
+export function iceSlide(prev: { x: number; z: number }, next: { x: number; z: number }, st: { vx: number; vz: number }, dt: number): { x: number; z: number } {
+  if (dt <= 0) return next
+  const dvx = (next.x - prev.x) / dt, dvz = (next.z - prev.z) / dt
+  if (!onIce(prev.x, prev.z)) { st.vx = dvx; st.vz = dvz; return next }
+  const k = 1 - Math.exp(-0.9 * dt)
+  st.vx += (dvx - st.vx) * k; st.vz += (dvz - st.vz) * k
+  return { x: prev.x + st.vx * dt, z: prev.z + st.vz * dt }
+}
 
 /** Wo die Seewache Gerettete an Land setzt (Steg der Seewache, Plattform) */
 export function rescueLanding(): { x: number; z: number } {

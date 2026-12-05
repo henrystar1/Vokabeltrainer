@@ -203,6 +203,8 @@ export const FR: Record<string, string> = {
   'Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.': 'La maison est à toi – avec un lit où tu te réveilles. Tu peux l’aménager et tu as un garage.',
   '❄ Es schneit! Der Schnee bleibt eine Weile liegen.': '❄ Il neige ! La neige reste un moment.',
   'Der Schnee ist weggetaut.': 'La neige a fondu.',
+  '❄ Der See ist zugefroren – Schlittschuhlaufen und Schliddern!': '❄ Le lac est gelé – patinage et dérapages !',
+  'Das Eis schmilzt – runter vom See!': 'La glace fond – quittez le lac !',
   'Rakete trifft deinen Anzug!': 'Un missile touche ta combinaison !', 'Rakete trifft dein Quad!': 'Un missile touche ton quad !',
   'Kampfjets starten vom Flughafen – sie jagen dich mit Raketen!': "Des avions de chasse décollent de l'aéroport – ils te poursuivent avec des missiles !",
   'Star-Wars-Schiffe fallen aus dem Hyperraum – Laserfeuer!': "Des vaisseaux Star Wars sortent de l'hyperespace – tirs laser !",

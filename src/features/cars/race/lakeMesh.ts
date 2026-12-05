@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { LAKE, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
+import { isLakeFrozen, LAKE, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
 
 type THREE = typeof T
 
@@ -91,7 +91,13 @@ export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     }
     const lb = label(d.name, '#' + d.color.toString(16).padStart(6, '0')); lb.position.set(0, 7.2, 2.5); dk.add(lb)
   }
+  // Eisdecke (nur sichtbar, wenn der See zugefroren ist): milchig-blau, glatt, knapp über dem Seegrund (Figuren stehen darauf)
+  const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeaf7, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.93 })
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(W, D), iceM); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE_CX, 0.05, LAKE_CZ); ice.renderOrder = 3; ice.visible = false; g.add(ice)
+  let wasIce = false
   const tick = (ms: number) => {
+    const f = isLakeFrozen()
+    if (f !== wasIce) { wasIce = f; ice.visible = f; water.visible = !f; bed.visible = !f }
     tex.offset.set((ms / 1000) * 0.006, (ms / 1000) * 0.004)
     for (const b of buoys) b.position.y = WATER_Y + 0.05 + Math.sin(ms / 600 + (b.userData.p as number)) * 0.12
   }
