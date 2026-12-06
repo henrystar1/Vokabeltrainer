@@ -53,12 +53,12 @@ export function parseDoc(raw: unknown): BauDoc {
 export interface Piece { cx: number; cz: number; hx: number; hz: number; ux: number; uz: number; y0: number; y1: number; glass?: boolean; pane?: boolean }
 
 /** Zerlegt eine Wand in Stücke um Türen/Fenster herum. Die Wand ragt an beiden Enden um die halbe Dicke hinaus (saubere Ecken). */
-export function wallPieces(w: Wand): Piece[] {
+export function wallPieces(w: Wand, tuerExtra = 0): Piece[] {
   const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L = Math.hypot(dx, dz)
   if (L < 1e-6) return []
   const ux = dx / L, uz = dz / L, e = w.dicke / 2, total = L + 2 * e
   const at = (s: number) => ({ x: w.a[0] + ux * (s - e), z: w.a[1] + uz * (s - e) }) // s ∈ [0, total], 0 = e vor A
-  const ops = (w.auf ?? []).map((o) => ({ ...o, s0: Math.max(0, o.s + e - o.breite / 2), s1: Math.min(total, o.s + e + o.breite / 2) })).filter((o) => o.s1 > o.s0).sort((p, q) => p.s0 - q.s0)
+  const ops = (w.auf ?? []).map((o) => { const x = o.art === 'tuer' ? tuerExtra : 0; return { ...o, s0: Math.max(0, o.s + e - o.breite / 2 - x), s1: Math.min(total, o.s + e + o.breite / 2 + x) } }).filter((o) => o.s1 > o.s0).sort((p, q) => p.s0 - q.s0)
   const out: Piece[] = []
   const glass = w.mat === 'glas'
   const add = (s0: number, s1: number, y0: number, y1: number, pane = false) => {
@@ -82,11 +82,14 @@ export function wallPieces(w: Wand): Piece[] {
 
 export interface Surface { kind: 'flat' | 'ramp'; poly?: number[]; h?: number; cx?: number; cz?: number; ux?: number; uz?: number; len?: number; hw?: number; ya?: number; yb?: number; x0: number; x1: number; z0: number; z1: number }
 
+/** Die Spielfigur/das Auto hat einen Kollisionsradius (~0.6 m) – eine 1,8-m-Tür ließ nur 0,6 m Spielraum. Für die Kollision wird die Türöffnung je Seite um so viel breiter (nur Kollision, nicht die Optik). */
+const TUER_SPIEL = 0.5
+
 /** Alles, was das Spiel für Kollision und Begehen braucht */
 export function deriveBau(doc: BauDoc): { obbs: Piece[]; surfaces: Surface[]; lern: Array<{ x: number; z: number; y: number; name: string }> } {
   const obbs: Piece[] = [], surfaces: Surface[] = [], lern: Array<{ x: number; z: number; y: number; name: string }> = []
   for (const e of doc.elemente) {
-    if (e.t === 'wand') for (const p of wallPieces(e)) { if (!p.pane) obbs.push(p) }
+    if (e.t === 'wand') for (const p of wallPieces(e, TUER_SPIEL)) { if (!p.pane) obbs.push(p) }
     else if (e.t === 'flaeche') {
       const poly: number[] = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
       for (const [x, z] of e.pts) { poly.push(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
