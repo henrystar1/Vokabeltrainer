@@ -15,6 +15,7 @@ import { isBike } from '../stats'
 import { isBicycle } from '../bicycles'
 import { buildBicycle } from './bicycleMesh'
 import { buildSkier, buildSkiArea } from './skiMesh'
+import { buildTransit } from './transitMesh'
 import { groundKind } from './skiarea'
 import { buildSpecCar, getSpec } from '../customCar'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -1201,6 +1202,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   const facRanges = new Map<Bld, [number, number]>()
   const lakeFx = buildLake(THREE, scene, night)
   const skiFx = buildSkiArea(THREE, scene)
+  const transitFx = buildTransit(THREE, scene)
   nightHooks.push((n) => lakeFx.setNight(n))
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []
@@ -1678,7 +1680,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   }
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
+  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
 }
 
 

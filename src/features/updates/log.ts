@@ -1,0 +1,36 @@
+/** Update-Protokoll: was in welchem Update neu dazugekommen ist (neueste zuerst). Bei jedem Update hier oben einen Eintrag ergänzen. */
+export interface UpdateEntry { nr: number; title: string; items: string[] }
+
+export const UPDATE_LOG: UpdateEntry[] = [
+  {
+    nr: 181,
+    title: 'Bahnen und Flugzeug-Steuerung',
+    items: [
+      'Update-Protokoll: Diese Seite zeigt, was in jedem Update neu ist.',
+      'Flugzeuge (Kampfjet, X-Flügler, TIE-Jäger, Passagierflugzeug) haben jetzt die Taste RUNTER (auf dem Handy als Knopf, am Computer R), um zu sinken.',
+      'Neu im Parkour/in der Stadt: Eisenbahn, Straßenbahn und U-Bahn. Man kann einsteigen und zum Beispiel zur Schule fahren.',
+      'Man kann auch auf einen fahrenden Zug springen.',
+    ],
+  },
+  {
+    nr: 180,
+    title: 'Zugefrorener See',
+    items: [
+      'Der See friert bei Schnee zu: Man kann darauf laufen und rutschen (Schlittschuhlaufen).',
+      'Editor: Türen und Fenster lassen sich gemeinsam skalieren oder auf feste Maße setzen.',
+    ],
+  },
+  {
+    nr: 179,
+    title: 'Map-Editor und Auto-Editor',
+    items: [
+      'Map-Editor mit Touch-/Stift-Bedienung, Mehrfachauswahl, Möbeln und Vergleichsspieler.',
+      'Auto-Editor und Verwaltung eigener Autos im Admin-Bereich.',
+    ],
+  },
+  {
+    nr: 178,
+    title: 'Schaden je Autotyp',
+    items: ['Admin kann je Autotyp Aufprall- und Schussschaden ausschalten.'],
+  },
+]

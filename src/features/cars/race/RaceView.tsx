@@ -103,6 +103,7 @@ import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, n
 import { stepIron } from './ironman'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
+import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
 import { axisOf, cabinFloorY, cabinState, dockedCabin, skiSpotNear, stationPos, type SkiSpot, type SkiStation } from './skiarea'
 import { POI_COLOR, POI_LETTER, hospitalBed, pois, spotNear, type SpotKind } from './poi'
 import VocabShop from './VocabShop'
@@ -221,7 +222,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const strikeRemoteRef = useRef<(x: number, z: number, sid: string) => void>(() => undefined)
   const [ironUi, setIronUi] = useState(false)
   const [holeUi, setHoleUi] = useState(false)
-  const [, setPlaneUi] = useState(false)
+  const [planeUi, setPlaneUi] = useState(false)
   const [bigMap, setBigMap] = useState(false)
   const navPt = useRef<{ x: number; z: number } | null>(null)
   const navSetRef = useRef<(t: { x: number; z: number } | null) => void>(() => undefined)
@@ -1775,6 +1776,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const exitCar = () => {
         if (!isCity || finishedMs !== null) return
         if (ride) { leaveRide(); return }
+        if (trn) { trainLeave(); return }
         if (foot) { enterCar(); return }
         if (Math.abs(car.vy ?? 0) > 1.5 || car.fly > 0) { say('In der Luft kannst du nicht aussteigen.'); return }
         mkParked({ ...car }, eff.kind, eff.color, myStats, topNow, eff.up, myRole === 'cop')
@@ -2244,6 +2246,42 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         foot = { ...foot, x: c.x, z: c.z, y: cabinFloorY(c), vx: 0, vy: 0, vz: 0, stun: 99 }
       }
+      // Eisenbahn, Straßenbahn, U-Bahn: einsteigen (mitfahren) oder auf einen fahrenden Zug springen (Dach)
+      let trn: { line: string; k: number; car: number; mode: 'in' | 'roof'; px: number; pz: number } | null = null
+      const lineById = (id: string) => LINES.find((q) => q.id === id) ?? LINES[0]
+      const trainAct = (sp: TransitSpot) => {
+        const f = foot as Walker | null
+        if (!f || trn || gond || chase || rescue || alarm || footKo > 0) return
+        const l = lineById(sp.line), st = trainAt(l, sp.train, Date.now()), c = carPose(l, st, sp.car)
+        if (sp.kind === 'board') {
+          trn = { line: l.id, k: sp.train, car: sp.car, mode: 'in', px: c.x, pz: c.z }
+          foot = { ...f, x: c.x, z: c.z, y: c.y + 0.05, vx: 0, vy: 0, vz: 0, stun: 99 }
+          say(`${l.name} fährt ab … Aussteigen mit X, sobald der Zug an einer Haltestelle steht.`)
+        } else {
+          trn = { line: l.id, k: sp.train, car: sp.car, mode: 'roof', px: c.x, pz: c.z }
+          foot = { ...f, x: c.x, z: c.z, y: roofY(l, c) + 0.05, vx: 0, vy: 0, vz: 0, stun: 0 }
+          say('Du bist auf den Zug gesprungen! Mit X springst du wieder ab.')
+        }
+      }
+      const trainLeave = () => {
+        if (!trn || !foot) { trn = null; return }
+        const l = lineById(trn.line), st = trainAt(l, trn.k, Date.now()), c = carPose(l, st, trn.car)
+        if (trn.mode === 'roof') { trn = null; foot = { ...foot, vx: Math.sin(c.h) * st.v, vz: Math.cos(c.h) * st.v, stun: 0 }; say('Abgesprungen.'); return }
+        if (st.stop === null) { say('Die Türen sind zu – warte, bis der Zug hält.'); return }
+        const sp = stationSpot(l, st.stop), gy = hillHeight(sp.x, sp.z)
+        trn = null; foot = { ...foot, x: sp.x, z: sp.z, y: gy, vx: 0, vy: 0, vz: 0, stun: 0 }
+        say(`Ausgestiegen: ${l.stations[st.stop].name}.`)
+      }
+      const tickTrain = () => {
+        if (!trn || !foot || footKo > 0) { trn = null; return }
+        const l = lineById(trn.line), st = trainAt(l, trn.k, Date.now()), c = carPose(l, st, trn.car)
+        if (trn.mode === 'in') { foot = { ...foot, x: c.x, z: c.z, y: c.y + 0.05, vx: 0, vy: 0, vz: 0, stun: 99 }; return }
+        const nx = foot.x + (c.x - trn.px), nz = foot.z + (c.z - trn.pz); trn.px = c.x; trn.pz = c.z
+        const sx = Math.sin(c.h), cz = Math.cos(c.h), along = (nx - c.x) * sx + (nz - c.z) * cz, lat = (nx - c.x) * cz - (nz - c.z) * sx, ry = roofY(l, c)
+        if (Math.abs(along) > CAR_LEN / 2 || Math.abs(lat) > 1.3) { trn = null; foot = { ...foot, x: nx, z: nz, vx: sx * st.v, vz: cz * st.v }; return }
+        const land = foot.y < ry + 0.3 && foot.vy <= 0
+        foot = { ...foot, x: nx, z: nz, y: land ? ry : foot.y, vy: land ? 0 : foot.vy }
+      }
       const tickAlarm = (nowT: number) => {
         if (!alarm || !foot) { if (alarm && !foot) alarm = null; return }
         const t = (nowT - alarm.t0) / 1000
@@ -2318,7 +2356,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickSeat(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickTrain(); tickSeat(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -3655,6 +3693,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       poiKey.current = () => {
         const f = foot as Walker | null
+        if (trn) { trainLeave(); return }
         if (seat) { standUp(); return }
         const as0 = f && footKo <= 0 && !rescue && !gond && isCity ? airSpotNear(f.x, f.z, f.y) : null
         if (as0 && !/^(jet|xwing|tie)/.test(as0.id)) { airTheft(as0); return }
@@ -3672,6 +3711,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (ln0) { setSchoolUi(ln0.name); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
+        const ts0 = f && footKo <= 0 && !rescue && !gond && isCity ? transitSpotNear(f.x, f.z, f.y, Date.now()) : null
+        if (ts0) { if (ts0.kind === 'wait') say('Der Zug kommt gleich – kurz warten.'); else trainAct(ts0); return }
         const fsn = f && footKo <= 0 && !rescue && !gond && isCity ? furnSpotNear(f) : null
         if (fsn) { useFurn(fsn); return }
         const bs = f && footKo <= 0 && !rescue && isCity ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null
@@ -4312,7 +4353,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const ksn = f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? (() => { const l = lernSpotNear(f.x, f.z, f.y); return l ? { label: `${l.name}: Vokabeln lernen (G)` } : null })() ?? skiSpotNear(f.x, f.z, f.y)) : null
+            const ksn = trn ? { label: trn.mode === 'in' ? 'Aussteigen (X) – wenn der Zug hält' : 'Abspringen (X)' } : f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? (() => { const l = lernSpotNear(f.x, f.z, f.y); return l ? { label: `${l.name}: Vokabeln lernen (G)` } : null })() ?? skiSpotNear(f.x, f.z, f.y) ?? transitSpotNear(f.x, f.z, f.y, Date.now())) : null
             const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
             const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
@@ -4639,7 +4680,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         {footUi.on ? (
           <>
             <button type="button" aria-label="Rennen" {...hold('fly')} className={`${btn} h-20 w-24 text-base !bg-cyan-600/60`}>RENNEN</button>
-            <button type="button" aria-label="Runter" onPointerDown={() => { heliDown.current = true }} onPointerUp={() => { heliDown.current = false }} onPointerCancel={() => { heliDown.current = false }} onContextMenu={(e) => e.preventDefault()} className={`${btn} h-20 w-20 text-base ${ironUi ? '' : 'hidden'} !bg-sky-700/70`}>RUNTER</button>
+            <button type="button" aria-label="Runter" onPointerDown={() => { heliDown.current = true }} onPointerUp={() => { heliDown.current = false }} onPointerCancel={() => { heliDown.current = false }} onContextMenu={(e) => e.preventDefault()} className={`${btn} h-20 w-20 text-base ${ironUi || planeUi ? '' : 'hidden'} !bg-sky-700/70`}>RUNTER</button>
             <button type="button" aria-label="Schlagen" onPointerDown={() => { punchReq.current = true }} className={`${btn} h-20 w-20 text-base !bg-rose-600/65`}>SCHLAG</button>
             <button type="button" aria-label="Springen" {...hold('jump')} className={`${btn} h-28 w-28 text-lg !bg-emerald-600/65`}>SPRINGEN</button>
           </>
