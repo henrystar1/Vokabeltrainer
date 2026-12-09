@@ -30,7 +30,7 @@ export default function AdventPage() {
     if (busy) return
     setError(null)
     if (opened.has(day)) return
-    if (data.state !== 'active' || day !== data.today) {
+    if (data.state !== 'active' || day > data.today) {
       setWrong(day)
       window.setTimeout(() => setWrong(null), 900)
       return
@@ -51,7 +51,7 @@ export default function AdventPage() {
     data.state === 'before' ? 'Der Adventskalender öffnet am 1. Dezember. Dann kannst du jeden Tag ein Türchen öffnen.'
     : data.state === 'over' ? 'Der Adventskalender ist für dieses Jahr vorbei. Frohe Weihnachten!'
     : opened.has(data.today) ? `Türchen ${data.today} hast du heute schon geöffnet. Bis morgen!`
-    : `Heute ist Türchen ${data.today} dran. Finde die ${data.today} und drück drauf!`
+    : `Heute ist Türchen ${data.today} dran. Finde die ${data.today} und drück drauf! Verpasste Türchen bis dahin kannst du auch noch öffnen.`
 
   const nOpen = data.opened.length
   const ORN = ['🎄', '⭐', '🔔', '🎁', '🕯️', '❄️']
@@ -90,14 +90,15 @@ export default function AdventPage() {
             {order.map((day) => {
               const got = opened.get(day)
               const today = data.state === 'active' && day === data.today && !got
+              const late = data.state === 'active' && day < data.today && !got
               return (
                 <button
                   key={day}
                   type="button"
                   onClick={() => void press(day)}
-                  aria-label={got ? `Türchen ${day}, geöffnet` : today ? `Türchen ${day}, heute dran` : `Türchen ${day}`}
+                  aria-label={got ? `Türchen ${day}, geöffnet` : today ? `Türchen ${day}, heute dran` : late ? `Türchen ${day}, verpasst, jetzt öffnen` : `Türchen ${day}`}
                   className="group relative aspect-square min-h-[64px] rounded-lg border-2 border-amber-900/70 bg-gradient-to-br from-amber-100 via-amber-200 to-amber-300 p-[3px] shadow-lg outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-amber-300"
-                  style={wrong === day ? { animation: 'advent-no .4s' } : today ? { animation: 'advent-glow 2s infinite' } : undefined}
+                  style={wrong === day ? { animation: 'advent-no .4s' } : today || late ? { animation: 'advent-glow 2s infinite' } : undefined}
                 >
                   {/* Dahinter: warmes Licht mit der Belohnung */}
                   <span className="absolute inset-[3px] flex items-center justify-center rounded-md bg-gradient-to-b from-amber-200 via-amber-300 to-orange-400 text-2xl" aria-hidden>{got ? rewardEmoji(got) : '✨'}</span>
@@ -114,7 +115,7 @@ export default function AdventPage() {
               )
             })}
           </div>
-          {wrong !== null && <p className="text-sm text-amber-300">Das ist nicht das richtige Türchen{data.state === 'active' ? `. Heute ist die ${data.today} dran.` : '.'}</p>}
+          {wrong !== null && <p className="text-sm text-amber-300">Dieses Türchen ist noch nicht dran{data.state === 'active' ? `. Offen sind die Türchen 1 bis ${data.today}.` : '.'}</p>}
         </div>
       </div>
       {reveal && <RewardReveal title={`Türchen ${reveal.day}`} rewards={reveal.rewards} onClose={() => setReveal(null)} />}
