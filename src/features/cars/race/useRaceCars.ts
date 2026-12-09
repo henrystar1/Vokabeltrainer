@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { setNightEnabled } from './daynight'
 import { carList, carUpgrades, raceSuperInfo, type SuperInfo } from '../../../services/cars'
 import { SUPERCAR, setDmgConfig, setFlyConfig, setSeats } from '../stats'
 import { NO_UP, type Up } from '../tuning'
@@ -17,6 +18,7 @@ export function useRaceCars(): State & { reload: () => Promise<void> } {
   const [state, setState] = useState<State>(EMPTY)
   const load = useCallback(async () => {
     const [list, ups, info] = await Promise.all([carList().catch(() => []), carUpgrades().catch(() => []), raceSuperInfo().catch((): SuperInfo => ({ ok: false, kmh: 700, assist: false }))])
+    setNightEnabled(info.night)
     setFlyConfig(info.fly)
     setSeats(info.seats)
     setDmgConfig(info.dmg)

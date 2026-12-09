@@ -2,7 +2,26 @@ import { useState } from 'react'
 import { useAsync } from '../../lib/useAsync'
 import { errorMessage } from '../../lib/errors'
 import CarArt from '../../features/cars/CarArt'
-import { adminCarSet, adminSuperList, adminSuperSet, adminSuperSpeed, adminSuperAssist, adminSuperUserSpeed, adminFlySet, carList, raceSuperInfo } from '../../services/cars'
+import { adminCarSet, adminSuperList, adminSuperSet, adminSuperSpeed, adminSuperAssist, adminSuperUserSpeed, adminFlySet, adminNightSet, carList, raceSuperInfo } from '../../services/cars'
+
+/** Admin: Nacht in der Offenen Stadt an/aus (gilt für alle, wirkt beim nächsten Betreten der Stadt). */
+function NightSwitch() {
+  const info = useAsync(raceSuperInfo, [])
+  const [msg, setMsg] = useState<string | null>(null)
+  const on = info.data?.night !== false
+  async function set(v: boolean) {
+    setMsg(null)
+    try { await adminNightSet(v); await info.reload(); setMsg(v ? 'Die Nacht ist an.' : 'Die Nacht ist aus: in der Stadt bleibt es Tag.') } catch (e) { setMsg(errorMessage(e)) }
+  }
+  return (
+    <section className="space-y-2 rounded-xl border border-white/10 p-3">
+      <h3 className="font-semibold">Nacht in der Offenen Stadt</h3>
+      <p className="text-sm text-slate-400">Aus = es ist immer Tag. Gilt für alle und wirkt, sobald jemand die Stadt neu betritt.</p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} disabled={info.loading} onChange={(e) => void set(e.target.checked)} className="h-5 w-5" />Nacht aktiv</label>
+      {msg && <p className="text-sm text-amber-200" role="status">{msg}</p>}
+    </section>
+  )
+}
 
 /** Admin: Flug von Sky-Roadster und Supercar – Flugdauer, Ladezeit und Rolle (gilt für alle). */
 function FlySettings() {
@@ -85,6 +104,7 @@ export default function CarsTab() {
   }
   return (
     <div className="max-w-2xl space-y-3">
+      <NightSwitch />
       <FlySettings />
       <SuperAccess />
       <p className="text-sm text-slate-400">Preise in Coins. Ein abgeschaltetes Auto kann nicht mehr gekauft werden; wer es schon hat, behält es.</p>
