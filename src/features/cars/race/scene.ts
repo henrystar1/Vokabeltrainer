@@ -3,6 +3,7 @@ import { makeArmyModel } from './armyMesh'
 import { makeBoatModel } from './boatMesh'
 import { isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
+import { buildPort } from './portMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
 import { buildHouseDecor } from './houseDecor'
@@ -1201,9 +1202,11 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const facRanges = new Map<Bld, [number, number]>()
   const lakeFx = buildLake(THREE, scene, night)
+  const portFx = buildPort(THREE, scene, night)
   const skiFx = buildSkiArea(THREE, scene)
   const transitFx = buildTransit(THREE, scene)
   nightHooks.push((n) => lakeFx.setNight(n))
+  nightHooks.push((n) => portFx.setNight(n))
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []
   const face = (p: number[][], nrm: number[], u: number, v: number, c: T.Color) => {
@@ -1680,7 +1683,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   }
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
+  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
 }
 
 

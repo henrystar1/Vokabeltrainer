@@ -170,14 +170,15 @@ export function roofH(x: number, z: number): number {
 }
 
 /** Außenbereich hinter der Nordmauer (Maße; Details und Berge in mountains.ts). */
-export const OUTLAND = { x1: 900, z1: 2150, gate: 14, zs: -WORLD_SOUTH }
+/** x1 = West-/Ostgrenze der Rennstrecken-Welt, xe = Ostgrenze auf Höhe der Stadt (z ≤ Stadtrand), dort liegen Kai und Meer */
+export const OUTLAND = { x1: 900, xe: 1500, z1: 2150, gate: 14, zs: -WORLD_SOUTH }
 
 /** Liegt der Punkt in einem Gebäude (oder jenseits der Stadtmauer)? Gibt die Richtung nach draußen (Normale) und die Eindringtiefe zurück. */
 export function cityPush(x: number, z: number): { nx: number; nz: number; depth: number; /** Dachhöhe bei Häusern: oberhalb davon ist nichts im Weg */ top?: number; /** Unterkante (Sturz): darunter kann man durchfahren */ lo?: number } | null {
   const H = CITY.half
   const o = OUTLAND
   // Außenwelt: Rechteck um die Stadt (Rennstrecke, Wiesen, Berge); Grenzen ringsum
-  if (x > o.x1) return { nx: -1, nz: 0, depth: x - o.x1 }
+  { const xl = Math.abs(z) <= H ? o.xe : o.x1; if (x > xl) return { nx: -1, nz: 0, depth: x - xl } } // östlich der Stadt reicht die Welt bis zum Meer
   if (x < -o.x1) return { nx: 1, nz: 0, depth: -o.x1 - x }
   if (z > o.z1) return { nx: 0, nz: -1, depth: z - o.z1 }
   if (z < -o.zs) return { nx: 0, nz: 1, depth: -o.zs - z }

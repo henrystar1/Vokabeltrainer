@@ -24,7 +24,7 @@ export function ringPath(step = 12): Pt[] {
 /** Eckpunkte der Rennstrecke (für die Bot-Navigation um die Stadtmauer). */
 export const RING_CORNERS: ReadonlyArray<Pt> = [[RING.h, RING.h], [-RING.h, RING.h], [-RING.h, -RING.h], [RING.h, -RING.h]]
 /** Gesamte Spielwelt (für die Karte): Stadt plus Außenbereich. */
-export const WORLD = { x0: -900, x1: 900, z0: WORLD_SOUTH, z1: OUT.z1 }
+export const WORLD = { x0: -900, x1: 1500, z0: WORLD_SOUTH, z1: OUT.z1 }
 
 export type Pt = [number, number]
 export interface Mountain { x: number; z: number; R: number; H: number; a0: number; dir: 1 | -1; turns: number }

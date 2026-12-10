@@ -5,7 +5,7 @@ import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type 
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
-import { inLake, inLakeArea, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
+import { inLake, inLakeArea, inSea, SEA, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
@@ -75,6 +75,8 @@ import BikeShop from './BikeShop'
 import Movable from './HudMove'
 import { loadLayout, saveLayout, type HudLayout } from './hudLayout'
 import PianoPanel from './PianoPanel'
+import CranePanel from './CranePanel'
+import { portSpotNear, type Ship } from './port'
 import { isBicycle } from '../bicycles'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
@@ -260,6 +262,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const ironTpRef = useRef<() => void>(() => undefined)
   const lockRef = useRef<() => void>(() => undefined)
   const [pianoUi, setPianoUi] = useState(false)
+  const [craneUi, setCraneUi] = useState<Ship['id'] | null>(null)
   const [hudEdit, setHudEdit] = useState(false)
   const [hudPos, setHudPos] = useState<HudLayout>(() => loadLayout((() => { try { return localStorage } catch { return null } })()))
   const moveHud = (id: string, x: number, y: number) => setHudPos((o) => { const n = { ...o, [id]: { x, y } }; saveLayout((() => { try { return localStorage } catch { return null } })(), n); return n })
@@ -1765,7 +1768,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const swimTick = (dt: number, nowT: number) => {
         const w = foot
         if (!w) return
-        if (isCity && w.sw && !ironOn && inLake(w.x, w.z) && !isLakeFrozen()) {
+        if (isCity && w.sw && !ironOn && (inLake(w.x, w.z) && !isLakeFrozen() || inSea(w.x, w.z))) {
           swimT += dt
           const left = SWIM_SECONDS - swimT
           if (left < 12 && swimWarn < 1) { swimWarn = 1; say('Du wirst müde – schwimm zum Ufer oder zu einem Steg!') }
@@ -3705,6 +3708,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (nowF - farmCd < 15000) { say('Das Tier braucht eine Pause.'); return }
           farmCd = nowF; foot = { ...f!, hp: Math.min(HP_MAX, f!.hp + 25) }; say(fm0.verb + ' (+25 Leben)'); return
         }
+        const pt0 = f && footKo <= 0 && !rescue && !gond && isCity ? portSpotNear(f.x, f.z, f.y) : null
+        if (pt0) { setCraneUi(pt0.ship.id); return }
         const sc0 = f && footKo <= 0 && !rescue && !gond && isCity ? schoolSpotNear(f.x, f.z, f.y) : null
         if (sc0) { setSchoolUi(sc0.name); return }
         const ln0 = f && footKo <= 0 && !rescue && !gond && isCity ? lernSpotNear(f.x, f.z, f.y) : null
@@ -3830,7 +3835,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(4, 2 / k); g.lineJoin = 'round'; g.stroke(mapGeo.roads)
         g.fillStyle = '#2f6b3a'; g.fill(mapGeo.park)
         g.fillStyle = '#8b93a1'; g.fill(mapGeo.bld)
-        g.fillStyle = '#38bdf8'; g.beginPath(); g.arc((LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2, (LAKE.x1 - LAKE.x0) / 2, 0, Math.PI * 2); g.fill()
+        g.fillStyle = '#38bdf8'; g.beginPath(); g.arc((LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2, (LAKE.x1 - LAKE.x0) / 2, 0, Math.PI * 2); g.fill(); g.fillRect(SEA.x0, SEA.z0, SEA.x1 - SEA.x0, SEA.z1 - SEA.z0)
         for (const dk of DOCKS) for (const q of dockRects(dk)) { g.fillStyle = '#' + dk.color.toString(16).padStart(6, '0'); g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0) }
         g.strokeStyle = '#a78bfa'; g.lineWidth = Math.max(3, 2 / k); g.setLineDash([14 / k, 10 / k]); g.stroke(mapGeo.tun); g.setLineDash([])
         g.strokeStyle = '#facc15'; g.lineWidth = Math.max(4, 2.5 / k); g.stroke(mapGeo.brg)
@@ -4353,7 +4358,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const msg = performance.now() < footMsgT ? footMsg : ''
             { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
-            const ksn = trn ? { label: trn.mode === 'in' ? 'Aussteigen (X) – wenn der Zug hält' : 'Abspringen (X)' } : f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? (() => { const l = lernSpotNear(f.x, f.z, f.y); return l ? { label: `${l.name}: Vokabeln lernen (G)` } : null })() ?? skiSpotNear(f.x, f.z, f.y) ?? transitSpotNear(f.x, f.z, f.y, Date.now())) : null
+            const ksn = trn ? { label: trn.mode === 'in' ? 'Aussteigen (X) – wenn der Zug hält' : 'Abspringen (X)' } : f && footKo <= 0 && !rescue && !gond && isCity ? (airSpotNear(f.x, f.z, f.y) ?? portSpotNear(f.x, f.z, f.y) ?? pilotHint(f.x, f.z, f.y) ?? planeHint(f.x, f.z, f.y) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? schoolSpotNear(f.x, f.z, f.y) ?? (() => { const l = lernSpotNear(f.x, f.z, f.y); return l ? { label: `${l.name}: Vokabeln lernen (G)` } : null })() ?? skiSpotNear(f.x, f.z, f.y) ?? transitSpotNear(f.x, f.z, f.y, Date.now())) : null
             const fsn2 = !ksn && f && footKo <= 0 && !rescue && !gond && isCity ? (seat ? { label: 'Aufstehen' } : furnSpotNear(f)) : null
             const bsn = ksn ?? fsn2 ?? (f && footKo <= 0 && !rescue && liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
             const pn = f && footKo <= 0 && !rescue && !bsn ? spotNear(f.x, f.z, f.y) : null
@@ -4593,6 +4598,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </div>
       {seatUi === 'sleep' && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black/50 pb-28 text-center text-lg font-bold text-white">💤 Du schläfst … (G oder Bewegen = aufstehen)</div>}
       {pianoUi && <PianoPanel onClose={() => setPianoUi(false)} />}
+      {craneUi && <CranePanel shipId={craneUi} onClose={() => setCraneUi(null)} />}
       {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
       {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}

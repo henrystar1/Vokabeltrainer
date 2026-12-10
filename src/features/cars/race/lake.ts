@@ -2,6 +2,11 @@
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
 export const LAKE_CX = (LAKE.x0 + LAKE.x1) / 2
 export const LAKE_CZ = (LAKE.z0 + LAKE.z1) / 2
+/** Das Meer östlich der Stadt (hinter dem Containerhafen): Rechteck, Küste bei x = SEA.x0 (Kaimauer). */
+export const SEA = { x0: 830, x1: 1500, z0: -700, z1: 700 }
+/** Liegt der Punkt im Meer? m > 0 verkleinert das Rechteck (Abstand zur Küste), m < 0 vergrößert es. */
+export const inSea = (x: number, z: number, m = 0): boolean => x > SEA.x0 + m && x < SEA.x1 - m && z > SEA.z0 + m && z < SEA.z1 - m
+
 /** Wasserhöhe über dem Boden (Spielfigur schwimmt knapp darunter) */
 export const WATER_Y = 0.08
 
@@ -97,8 +102,8 @@ export function onPier(x: number, z: number): boolean {
 let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
 export const inPool = (x: number, z: number): boolean => pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
-/** Schwimmt man hier? (im See, nicht auf einem Steg, oder im Pool) */
-export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inPool(x, z)
+/** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
+export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inSea(x, z) || inPool(x, z)
 
 /** Zugefrorener See: bei Schnee (Schneedecke) trägt das Eis – kein Schwimmen, kein Versinken, dafür glatt. Alle Spieler rechnen das aus der gemeinsamen Wetteruhr. */
 let frozen = false
@@ -127,6 +132,7 @@ export function rescueLanding(): { x: number; z: number } {
 /** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
 export function lakeEject(x: number, z: number): { x: number; z: number } | null {
   if (!inWater(x, z)) return null
+  if (inSea(x, z)) return { x: SEA.x0 - 10, z } // Meer: an die Kaimauer
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = LAKE_R + 8
   return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }
 }
