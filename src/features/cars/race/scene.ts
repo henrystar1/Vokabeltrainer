@@ -1,8 +1,9 @@
 import { windowFloors, windowSlots, windowsWanted, winY, WIN } from './windows'
 import { makeArmyModel } from './armyMesh'
 import { makeBoatModel } from './boatMesh'
-import { isBoat, inLake } from './lake'
+import { isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
+import { buildPort } from './portMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
 import { buildHouseDecor } from './houseDecor'
@@ -1151,15 +1152,15 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   let n = 0
   for (let k = -CITY.K; k <= CITY.K; k++) for (let i = 0; i < seg; i++) {
     const t = -CITY.half + 5 + i * 10
-    if (!inLake(k * P, t, -3)) { m4.compose(new THREE.Vector3(k * P, 0.04, t), q.identity(), new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(n++, m4) }
-    if (!inLake(t, k * P, -3)) { m4.compose(new THREE.Vector3(t, 0.04, k * P), qy, new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(n++, m4) }
+    if (!inLakeArea(k * P, t, -3)) { m4.compose(new THREE.Vector3(k * P, 0.04, t), q.identity(), new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(n++, m4) }
+    if (!inLakeArea(t, k * P, -3)) { m4.compose(new THREE.Vector3(t, 0.04, k * P), qy, new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(n++, m4) }
   }
   dash.count = n; scene.add(dash)
   // Fahrbahnmarkierungen: durchgezogene Randlinien, Zebrastreifen und Haltelinien an jeder Kreuzung (eine Instanz-Menge)
   {
     const HW = (P - 90) / 2 // halbe Straßenbreite
     const items: Array<[number, number, number, number, number]> = [] // x, z, breite x, tiefe z, (unused)
-    const addBox = (x: number, z: number, sx: number, sz: number) => { if (!inLake(x, z, -2)) items.push([x, z, sx, sz, 0]) }
+    const addBox = (x: number, z: number, sx: number, sz: number) => { if (!inLakeArea(x, z, -2)) items.push([x, z, sx, sz, 0]) }
     for (let a = -CITY.K; a <= CITY.K; a++) {
       for (let b = -CITY.K; b < CITY.K; b++) {
         const z0 = b * P + HW + 1, len = P - 2 * HW - 2
@@ -1201,9 +1202,11 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const facRanges = new Map<Bld, [number, number]>()
   const lakeFx = buildLake(THREE, scene, night)
+  const portFx = buildPort(THREE, scene, night)
   const skiFx = buildSkiArea(THREE, scene)
   const transitFx = buildTransit(THREE, scene)
   nightHooks.push((n) => lakeFx.setNight(n))
+  nightHooks.push((n) => portFx.setNight(n))
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []
   const face = (p: number[][], nrm: number[], u: number, v: number, c: T.Color) => {
@@ -1367,7 +1370,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   for (let kx = -CITY.K; kx < CITY.K; kx++) for (let kz = -CITY.K; kz < CITY.K; kz++) {
     const cx = P * kx + P / 2, cz = P * kz + P / 2
     const park = parks.some((p) => p.x === cx && p.z === cz)
-    if (inLake(cx, cz)) continue // See statt Gehweg
+    if (inLakeArea(cx, cz)) continue // See statt Gehweg
     if (cx === PARK.cx && cz === PARK.cz) {
       // Parkhaus-Block: Gehweg mit Loch über der Tiefgarage
       const sh = new THREE.Shape(), q = (x: number, z: number): [number, number] => [x - cx, -(z - cz)]
@@ -1680,7 +1683,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   }
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
+  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
 }
 
 

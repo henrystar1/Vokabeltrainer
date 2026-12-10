@@ -23,7 +23,7 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
 export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
-import { inLake } from './lake'
+import { inLakeArea } from './lake'
 import { AIRPORT_BUILDINGS, airportClear } from './airport'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
 
@@ -129,8 +129,8 @@ export function city(): CityData {
     )
   }
   // See: Häuser und Parks im Wasser fallen weg. Die Hausliste behält ihre Reihenfolge (Haus-Nummern gespeichert!): die Einträge werden nur winzig und unsichtbar.
-  for (const b of buildings) if (inLake(b.x, b.z, -1)) { b.w = 0.1; b.d = 0.1; b.h = 0.1; b.hid = true; b.c = 0 }
-  for (let i = parks.length - 1; i >= 0; i--) if (inLake(parks[i].x, parks[i].z, -1)) parks.splice(i, 1)
+  for (const b of buildings) if (inLakeArea(b.x, b.z, -1)) { b.w = 0.1; b.d = 0.1; b.h = 0.1; b.hid = true; b.c = 0 }
+  for (let i = parks.length - 1; i >= 0; i--) if (inLakeArea(parks[i].x, parks[i].z, -1)) parks.splice(i, 1)
   // Schule (hinten angehängt, damit die gespeicherten Haus-Nummern gleich bleiben): eigenes Modell, Innenräume wie bei Stadthäusern
   for (const sb of SCHOOL_BUILDINGS) buildings.push({ x: (sb.rect.x0 + sb.rect.x1) / 2, z: (sb.rect.z0 + sb.rect.z1) / 2, w: sb.rect.x1 - sb.rect.x0, d: sb.rect.z1 - sb.rect.z0, h: sb.h, c: 0, col: 0xe8e4da, door: sb.door, kind: 'school', hid: true })
   // Flughafen: Terminal und Passagierflugzeug (begehbar)
@@ -170,14 +170,15 @@ export function roofH(x: number, z: number): number {
 }
 
 /** Außenbereich hinter der Nordmauer (Maße; Details und Berge in mountains.ts). */
-export const OUTLAND = { x1: 900, z1: 2150, gate: 14, zs: -WORLD_SOUTH }
+/** x1 = West-/Ostgrenze der Rennstrecken-Welt, xe = Ostgrenze auf Höhe der Stadt (z ≤ Stadtrand), dort liegen Kai und Meer */
+export const OUTLAND = { x1: 900, xe: 1500, z1: 2150, gate: 14, zs: -WORLD_SOUTH }
 
 /** Liegt der Punkt in einem Gebäude (oder jenseits der Stadtmauer)? Gibt die Richtung nach draußen (Normale) und die Eindringtiefe zurück. */
 export function cityPush(x: number, z: number): { nx: number; nz: number; depth: number; /** Dachhöhe bei Häusern: oberhalb davon ist nichts im Weg */ top?: number; /** Unterkante (Sturz): darunter kann man durchfahren */ lo?: number } | null {
   const H = CITY.half
   const o = OUTLAND
   // Außenwelt: Rechteck um die Stadt (Rennstrecke, Wiesen, Berge); Grenzen ringsum
-  if (x > o.x1) return { nx: -1, nz: 0, depth: x - o.x1 }
+  { const xl = Math.abs(z) <= H ? o.xe : o.x1; if (x > xl) return { nx: -1, nz: 0, depth: x - xl } } // östlich der Stadt reicht die Welt bis zum Meer
   if (x < -o.x1) return { nx: 1, nz: 0, depth: -o.x1 - x }
   if (z > o.z1) return { nx: 0, nz: -1, depth: z - o.z1 }
   if (z < -o.zs) return { nx: 0, nz: 1, depth: -o.zs - z }

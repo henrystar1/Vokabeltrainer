@@ -1,4 +1,4 @@
-import { inLake } from './lake'
+import { inLakeArea } from './lake'
 import type { Pt } from './route'
 import { layoutOf, interiorPush } from './interior'
 import { furnDef, sanitizeFurn, WALL_COLORS, type Furn } from './house'
@@ -70,7 +70,7 @@ export function follow(b: Pick<Bot, 'x' | 'z' | 'h' | 'v' | 'route' | 'ri'>, dt:
 export function randomNode(rnd: () => number): Pt {
   for (let n = 0; n < 30; n++) {
     const i = Math.floor(rnd() * (2 * K - 1)) - (K - 1), j = Math.floor(rnd() * (2 * K - 1)) - (K - 1)
-    if (!inLake(i * P, j * P, -2)) return [i * P, j * P]
+    if (!inLakeArea(i * P, j * P, -2)) return [i * P, j * P]
   }
   return [0, 0]
 }

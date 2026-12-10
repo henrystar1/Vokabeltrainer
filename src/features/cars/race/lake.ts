@@ -2,18 +2,29 @@
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
 export const LAKE_CX = (LAKE.x0 + LAKE.x1) / 2
 export const LAKE_CZ = (LAKE.z0 + LAKE.z1) / 2
+/** Das Meer östlich der Stadt (hinter dem Containerhafen): Rechteck, Küste bei x = SEA.x0 (Kaimauer). */
+export const SEA = { x0: 830, x1: 1500, z0: -700, z1: 700 }
+/** Liegt der Punkt im Meer? m > 0 verkleinert das Rechteck (Abstand zur Küste), m < 0 vergrößert es. */
+export const inSea = (x: number, z: number, m = 0): boolean => x > SEA.x0 + m && x < SEA.x1 - m && z > SEA.z0 + m && z < SEA.z1 - m
+
 /** Wasserhöhe über dem Boden (Spielfigur schwimmt knapp darunter) */
 export const WATER_Y = 0.08
 
-/** Liegt der Punkt im Wasser? m > 0 verkleinert das Rechteck (Abstand zum Ufer), m < 0 vergrößert es. */
-export const inLake = (x: number, z: number, m = 0): boolean => x > LAKE.x0 + m && x < LAKE.x1 - m && z > LAKE.z0 + m && z < LAKE.z1 - m
+/** Der See ist rund: Kreis im Rechteck (Radius = halbe Breite). Die Ecken des Rechtecks sind Gras. */
+export const LAKE_R = (LAKE.x1 - LAKE.x0) / 2
+
+/** Liegt der Punkt im Seegelände (altes Rechteck: dort gibt es weder Häuser noch Straßen)? m > 0 verkleinert, m < 0 vergrößert. */
+export const inLakeArea = (x: number, z: number, m = 0): boolean => x > LAKE.x0 + m && x < LAKE.x1 - m && z > LAKE.z0 + m && z < LAKE.z1 - m
+
+/** Liegt der Punkt im Wasser (Kreis)? m > 0 verkleinert den Kreis (Abstand zum Ufer), m < 0 vergrößert ihn. */
+export const inLake = (x: number, z: number, m = 0): boolean => Math.hypot(x - LAKE_CX, z - LAKE_CZ) < LAKE_R - m
 
 /** Zieht einen Punkt auf Wasser zurück ans Ufer (Boote bleiben im See). Liefert die Normale der Wand, wenn korrigiert wurde. */
 export function lakeClamp(x: number, z: number, m = 2.2): { x: number; z: number; nx: number; nz: number } | null {
-  let nx = 0, nz = 0, cx = x, cz = z
-  if (x < LAKE.x0 + m) { cx = LAKE.x0 + m; nx = 1 } else if (x > LAKE.x1 - m) { cx = LAKE.x1 - m; nx = -1 }
-  if (z < LAKE.z0 + m) { cz = LAKE.z0 + m; nz = 1 } else if (z > LAKE.z1 - m) { cz = LAKE.z1 - m; nz = -1 }
-  return nx || nz ? { x: cx, z: cz, nx, nz } : null
+  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz), r = LAKE_R - m
+  if (d <= r) return null
+  const ux = d > 1e-6 ? dx / d : 1, uz = d > 1e-6 ? dz / d : 0
+  return { x: LAKE_CX + ux * r, z: LAKE_CZ + uz * r, nx: -ux, nz: -uz }
 }
 
 /** Einfahrt der Häfen: Stege ragen vom Ufer ins Wasser. `side` = Ufer, `t` = Lage entlang des Ufers (Weltkoordinate), `len` = Stegläge. */
@@ -28,11 +39,13 @@ export const DOCKS: ReadonlyArray<Dock> = [
 
 /** Wurzel des Stegs am Ufer und Richtung ins Wasser (Einheitsvektor). */
 export function dockRoot(d: Dock): { x: number; z: number; dx: number; dz: number } {
+  // Wurzel liegt auf dem Kreisufer (Schnitt der Linie t mit dem Kreis)
+  const half = (off: number) => Math.sqrt(Math.max(0, LAKE_R * LAKE_R - off * off))
   switch (d.side) {
-    case 'W': return { x: LAKE.x0, z: d.t, dx: 1, dz: 0 }
-    case 'E': return { x: LAKE.x1, z: d.t, dx: -1, dz: 0 }
-    case 'N': return { x: d.t, z: LAKE.z1, dx: 0, dz: -1 }
-    default: return { x: d.t, z: LAKE.z0, dx: 0, dz: 1 }
+    case 'W': return { x: LAKE_CX - half(d.t - LAKE_CZ), z: d.t, dx: 1, dz: 0 }
+    case 'E': return { x: LAKE_CX + half(d.t - LAKE_CZ), z: d.t, dx: -1, dz: 0 }
+    case 'N': return { x: d.t, z: LAKE_CZ + half(d.t - LAKE_CX), dx: 0, dz: -1 }
+    default: return { x: d.t, z: LAKE_CZ - half(d.t - LAKE_CX), dx: 0, dz: 1 }
   }
 }
 
@@ -89,8 +102,8 @@ export function onPier(x: number, z: number): boolean {
 let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
 export const inPool = (x: number, z: number): boolean => pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
-/** Schwimmt man hier? (im See, nicht auf einem Steg, oder im Pool) */
-export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inPool(x, z)
+/** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
+export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inSea(x, z) || inPool(x, z)
 
 /** Zugefrorener See: bei Schnee (Schneedecke) trägt das Eis – kein Schwimmen, kein Versinken, dafür glatt. Alle Spieler rechnen das aus der gemeinsamen Wetteruhr. */
 let frozen = false
@@ -119,10 +132,7 @@ export function rescueLanding(): { x: number; z: number } {
 /** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
 export function lakeEject(x: number, z: number): { x: number; z: number } | null {
   if (!inWater(x, z)) return null
-  const dl = x - LAKE.x0, dr = LAKE.x1 - x, dt = z - LAKE.z0, db = LAKE.z1 - z, m = Math.min(dl, dr, dt, db)
-  const o = 8
-  if (m === dl) return { x: LAKE.x0 - o, z }
-  if (m === dr) return { x: LAKE.x1 + o, z }
-  if (m === dt) return { x, z: LAKE.z0 - o }
-  return { x, z: LAKE.z1 + o }
+  if (inSea(x, z)) return { x: SEA.x0 - 10, z } // Meer: an die Kaimauer
+  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = LAKE_R + 8
+  return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }
 }

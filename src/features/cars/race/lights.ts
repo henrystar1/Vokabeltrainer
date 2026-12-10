@@ -1,6 +1,6 @@
 import type * as T from 'three'
 import { CITY, bridgeAt, cityPush, tunnelAt } from './city'
-import { inLake } from './lake'
+import { inLakeArea } from './lake'
 
 type THREE = typeof import('three')
 
@@ -8,7 +8,7 @@ type THREE = typeof import('three')
 export function lampSpots(): Array<{ x: number; z: number; dx: number; dz: number }> {
   const out: Array<{ x: number; z: number; dx: number; dz: number }> = []
   const K = CITY.K, P = CITY.pitch, off = CITY.street / 2 + 0.8
-  const ok = (x: number, z: number) => !bridgeAt(x, z) && !tunnelAt(x, z) && !inLake(x, z) && !cityPush(x, z)
+  const ok = (x: number, z: number) => !bridgeAt(x, z) && !tunnelAt(x, z) && !inLakeArea(x, z) && !cityPush(x, z)
   for (let i = -K; i <= K; i++) for (let j = -K; j < K; j++) for (const t of [20, 60, 100]) for (const side of [-1, 1]) {
     const along = j * P + t, line = i * P
     const a = { x: line + side * off, z: along, dx: -side, dz: 0 }, b = { x: along, z: line + side * off, dx: 0, dz: -side }

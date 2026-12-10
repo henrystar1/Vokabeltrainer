@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AIRPORT } from './airport'
 import { BRIDGES, CITY, TUNNELS, city } from './city'
 import { FARM, FARM_NAME } from './farm'
-import { LAKE } from './lake'
+import { LAKE, SEA } from './lake'
 import { MOUNTAINS, WORLD, outRoads } from './mountains'
 import { PARK } from './parkhaus'
 import { POI_COLOR, POI_LETTER, pois } from './poi'
@@ -23,7 +23,7 @@ export default function BigMap({ data, onPick, onClose }: { data: () => BigMapDa
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   useEffect(() => {
     const c = cv.current; if (!c) return
-    const fit = () => { const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); view.current.k = Math.min(c.width / (WORLD.x1 - WORLD.x0 + 80), c.height / (WORLD.z1 - WORLD.z0 + 80)); view.current.vx = 0; view.current.vz = (WORLD.z0 + WORLD.z1) / 2 }
+    const fit = () => { const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); view.current.k = Math.min(c.width / (WORLD.x1 - WORLD.x0 + 80), c.height / (WORLD.z1 - WORLD.z0 + 80)); view.current.vx = (WORLD.x0 + WORLD.x1) / 2; view.current.vz = (WORLD.z0 + WORLD.z1) / 2 }
     fit()
     if (!geo.current) {
       const cd = city(), bld = new Path2D(), park = new Path2D(), roads = new Path2D(), tun = new Path2D(), brg = new Path2D()
@@ -49,7 +49,7 @@ export default function BigMap({ data, onPick, onClose }: { data: () => BigMapDa
       for (const m of MOUNTAINS) { g.fillStyle = '#5b6b45'; g.beginPath(); g.arc(m.x, m.z, m.R, 0, 7); g.fill(); g.fillStyle = '#7b7468'; g.beginPath(); g.arc(m.x, m.z, m.R * 0.55, 0, 7); g.fill(); g.fillStyle = '#e5e7eb'; g.beginPath(); g.arc(m.x, m.z, m.R * 0.15, 0, 7); g.fill() }
       g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(6, 3 / k); g.lineJoin = 'round'; g.stroke(gm.roads)
       g.fillStyle = '#2f6b3a'; g.fill(gm.park); g.fillStyle = '#8b93a1'; g.fill(gm.bld)
-      g.fillStyle = '#38bdf8'; g.fillRect(LAKE.x0, LAKE.z0, LAKE.x1 - LAKE.x0, LAKE.z1 - LAKE.z0)
+      g.fillStyle = '#38bdf8'; g.beginPath(); g.arc((LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2, (LAKE.x1 - LAKE.x0) / 2, 0, Math.PI * 2); g.fill(); g.fillRect(SEA.x0, SEA.z0, SEA.x1 - SEA.x0, SEA.z1 - SEA.z0)
       g.strokeStyle = '#a78bfa'; g.lineWidth = lw * 2; g.setLineDash([14 / k, 10 / k]); g.stroke(gm.tun); g.setLineDash([])
       g.strokeStyle = '#facc15'; g.lineWidth = lw * 2; g.stroke(gm.brg)
       g.fillStyle = '#3b82f6'; g.fillRect(PARK.x0, PARK.z0, PARK.x1 - PARK.x0, PARK.z1 - PARK.z0)
