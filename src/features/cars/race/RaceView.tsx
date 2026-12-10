@@ -5,7 +5,7 @@ import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type 
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
-import { inLake, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
+import { inLake, inLakeArea, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, isBoat, SWIM_SECONDS, rescueLanding, LAKE, DOCKS, dockRects, dockRoot } from './lake'
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
@@ -791,7 +791,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Streifenwagen: fahren (nur bei mir, nicht synchronisiert) durch die Straßen; wer einen rammt, wird von der Polizei verfolgt */
       interface Patrol { id: number; car: Car; st: CarStats; mem: BotMem; mesh: import('three').Group; goal: { x: number; z: number }; sleep: number }
       const patrols: Patrol[] = []
-      const rndNode = (): { x: number; z: number } => { for (let i = 0; i < 30; i++) { const n = rndNode0(); if (!inLake(n.x, n.z, -2)) return n } return { x: 0, z: 0 } }
+      const rndNode = (): { x: number; z: number } => { for (let i = 0; i < 30; i++) { const n = rndNode0(); if (!inLakeArea(n.x, n.z, -2)) return n } return { x: 0, z: 0 } }
       const rndNode0 = (): { x: number; z: number } => { const K = CITY.K, P = CITY.pitch; return { x: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P, z: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P } }
       if (isCity && online) {
         for (let i = 0; i < 4; i++) {
@@ -856,7 +856,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const along = (ax === 0 ? pz : px) + (Math.random() - 0.5) * 230
         if (Math.abs(lane) > L || Math.abs(along) > L) return
         const x = ax === 0 ? lane : along, z = ax === 0 ? along : lane
-        if (Math.hypot(x - px, z - pz) < 25 || buildingAt(x, z) || inLake(x, z, -6)) return
+        if (Math.hypot(x - px, z - pz) < 25 || buildingAt(x, z) || inLakeArea(x, z, -6)) return
         const m = rs.makeWalker(PED_COL[Math.floor(Math.random() * PED_COL.length)], '#1f2937'); scene.add(m)
         const np: Ped = { w: newWalker(x, z, 0, 0), m, ax: ax as 0 | 1, lane, dir: Math.random() < 0.5 ? -1 : 1, st: 'walk', t: 0, hp: 30, cd: 0 }
         peds.push(np)
@@ -891,7 +891,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const pd of [...peds]) {
           if (pd.st === 'dead') { pd.t -= dt; if (pd.t <= 0) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1) } continue }
           const d = Math.hypot(pd.w.x - me.x, pd.w.z - me.z)
-          if ((d > 170 && !pd.keep) || inLake(pd.w.x, pd.w.z, -1)) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1); continue }
+          if ((d > 170 && !pd.keep) || inLakeArea(pd.w.x, pd.w.z, -1)) { scene.remove(pd.m); peds.splice(peds.indexOf(pd), 1); continue }
           // überfahren
           if (!foot && !ride && Math.abs(car.v) > 3 && d < 8 && Math.abs((car.y ?? 0) - pd.w.y) < 2.5) {
             const dx = pd.w.x - car.x, dz = pd.w.z - car.z
@@ -3830,7 +3830,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(4, 2 / k); g.lineJoin = 'round'; g.stroke(mapGeo.roads)
         g.fillStyle = '#2f6b3a'; g.fill(mapGeo.park)
         g.fillStyle = '#8b93a1'; g.fill(mapGeo.bld)
-        g.fillStyle = '#38bdf8'; g.fillRect(LAKE.x0, LAKE.z0, LAKE.x1 - LAKE.x0, LAKE.z1 - LAKE.z0)
+        g.fillStyle = '#38bdf8'; g.beginPath(); g.arc((LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2, (LAKE.x1 - LAKE.x0) / 2, 0, Math.PI * 2); g.fill()
         for (const dk of DOCKS) for (const q of dockRects(dk)) { g.fillStyle = '#' + dk.color.toString(16).padStart(6, '0'); g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0) }
         g.strokeStyle = '#a78bfa'; g.lineWidth = Math.max(3, 2 / k); g.setLineDash([14 / k, 10 / k]); g.stroke(mapGeo.tun); g.setLineDash([])
         g.strokeStyle = '#facc15'; g.lineWidth = Math.max(4, 2.5 / k); g.stroke(mapGeo.brg)

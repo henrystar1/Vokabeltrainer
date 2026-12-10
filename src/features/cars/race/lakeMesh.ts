@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { isLakeFrozen, LAKE, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
+import { isLakeFrozen, LAKE, LAKE_R, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
 
 type THREE = typeof T
 
@@ -24,17 +24,26 @@ function waterTex(THREE: THREE): T.CanvasTexture {
 /** See: Wasserfläche (halbtransparent, bewegte Textur), Ufermauer, Stege, Hafengebäude. Liefert Tag/Nacht- und Zeit-Hook. */
 export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick: (ms: number) => void; setNight: (n: number) => void } {
   const g = new THREE.Group(); scene.add(g)
-  const W = LAKE.x1 - LAKE.x0, D = LAKE.z1 - LAKE.z0
   const tex = waterTex(THREE)
   const wm = new THREE.MeshStandardMaterial({ color: night ? 0x1d4f7a : 0x2f9fd8, map: tex, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.88, emissive: 0x0a3a5e, emissiveIntensity: 0.25 })
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(W, D), wm)
+  const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), wm)
   water.rotation.x = -Math.PI / 2; water.position.set(LAKE_CX, WATER_Y, LAKE_CZ); water.renderOrder = 2; g.add(water)
   // Seegrund: dunkler, damit die Mitte tiefer wirkt
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0x0b3b5c })); bed.rotation.x = -Math.PI / 2; bed.position.set(LAKE_CX, 0.02, LAKE_CZ); g.add(bed)
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), new THREE.MeshBasicMaterial({ color: 0x0b3b5c })); bed.rotation.x = -Math.PI / 2; bed.position.set(LAKE_CX, 0.02, LAKE_CZ); g.add(bed)
   // Ufermauer (Beton) rundum, mit Poller-Streifen
   const concrete = new THREE.MeshStandardMaterial({ color: night ? 0x59606b : 0x9aa3af, roughness: 0.95 })
-  const wall = (cx: number, cz: number, sx: number, sz: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.5, sz), concrete); m.position.set(cx, 0.2, cz); g.add(m) }
-  wall(LAKE_CX, LAKE.z0 - 0.5, W + 2, 1); wall(LAKE_CX, LAKE.z1 + 0.5, W + 2, 1); wall(LAKE.x0 - 0.5, LAKE_CZ, 1, D); wall(LAKE.x1 + 0.5, LAKE_CZ, 1, D)
+  // Rundes Ufer: Mauerstücke im Kreis
+  const SEG = 96, segLen = (2 * Math.PI * (LAKE_R + 0.5)) / SEG + 0.3
+  const segG = new THREE.BoxGeometry(segLen, 0.5, 1)
+  for (let i = 0; i < SEG; i++) {
+    const a = (i / SEG) * Math.PI * 2, m = new THREE.Mesh(segG, concrete)
+    m.position.set(LAKE_CX + Math.cos(a) * (LAKE_R + 0.5), 0.2, LAKE_CZ + Math.sin(a) * (LAKE_R + 0.5)); m.rotation.y = -a - Math.PI / 2; g.add(m)
+  }
+  // Gras in den Ecken: Rechteck des Seegeländes mit rundem Loch
+  const grassShape = new THREE.Shape([new THREE.Vector2(LAKE.x0 - 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z1 - 12), new THREE.Vector2(LAKE.x0 - 12, -LAKE.z1 - 12)])
+  const hole = new THREE.Path(); hole.absarc(LAKE_CX, -LAKE_CZ, LAKE_R + 1, 0, Math.PI * 2, true); grassShape.holes.push(hole)
+  const grass = new THREE.Mesh(new THREE.ShapeGeometry(grassShape, 48), new THREE.MeshStandardMaterial({ color: night ? 0x1f4d2a : 0x4a9d3f, roughness: 1 }))
+  grass.rotation.x = -Math.PI / 2; grass.position.y = 0.03; g.add(grass) // Shape-y = -Welt-z
   // Geländer-Pfosten + Schwimmer-Bojen an der Seegrenze (Schwimmbereich) – kleine Bojen in der Nähe der Seewache
   const buoyG = new THREE.SphereGeometry(0.45, 8, 6), buoyM = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), buoyW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
   const rescue = dockRoot(DOCKS.find((d) => d.id === 'rescue')!)
@@ -93,7 +102,7 @@ export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   }
   // Eisdecke (nur sichtbar, wenn der See zugefroren ist): milchig-blau, glatt, knapp über dem Seegrund (Figuren stehen darauf)
   const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeaf7, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.93 })
-  const ice = new THREE.Mesh(new THREE.PlaneGeometry(W, D), iceM); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE_CX, 0.05, LAKE_CZ); ice.renderOrder = 3; ice.visible = false; g.add(ice)
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), iceM); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE_CX, 0.05, LAKE_CZ); ice.renderOrder = 3; ice.visible = false; g.add(ice)
   let wasIce = false
   const tick = (ms: number) => {
     const f = isLakeFrozen()

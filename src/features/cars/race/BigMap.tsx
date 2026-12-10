@@ -49,7 +49,7 @@ export default function BigMap({ data, onPick, onClose }: { data: () => BigMapDa
       for (const m of MOUNTAINS) { g.fillStyle = '#5b6b45'; g.beginPath(); g.arc(m.x, m.z, m.R, 0, 7); g.fill(); g.fillStyle = '#7b7468'; g.beginPath(); g.arc(m.x, m.z, m.R * 0.55, 0, 7); g.fill(); g.fillStyle = '#e5e7eb'; g.beginPath(); g.arc(m.x, m.z, m.R * 0.15, 0, 7); g.fill() }
       g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(6, 3 / k); g.lineJoin = 'round'; g.stroke(gm.roads)
       g.fillStyle = '#2f6b3a'; g.fill(gm.park); g.fillStyle = '#8b93a1'; g.fill(gm.bld)
-      g.fillStyle = '#38bdf8'; g.fillRect(LAKE.x0, LAKE.z0, LAKE.x1 - LAKE.x0, LAKE.z1 - LAKE.z0)
+      g.fillStyle = '#38bdf8'; g.beginPath(); g.arc((LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2, (LAKE.x1 - LAKE.x0) / 2, 0, Math.PI * 2); g.fill()
       g.strokeStyle = '#a78bfa'; g.lineWidth = lw * 2; g.setLineDash([14 / k, 10 / k]); g.stroke(gm.tun); g.setLineDash([])
       g.strokeStyle = '#facc15'; g.lineWidth = lw * 2; g.stroke(gm.brg)
       g.fillStyle = '#3b82f6'; g.fillRect(PARK.x0, PARK.z0, PARK.x1 - PARK.x0, PARK.z1 - PARK.z0)
