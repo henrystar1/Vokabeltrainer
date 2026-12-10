@@ -4730,7 +4730,7 @@ function lyingPose(m: import('three').Group): void {
 function swimPose(m: import('three').Group, ph: number): void {
   const u = m.userData as Record<string, import('three').Group>
   const inner = m.children[0] as import('three').Group
-  inner.rotation.x = -1.25; inner.position.y = 0.05
+  inner.rotation.x = 1.25; inner.position.y = 0.05
   if (u.armL) u.armL.rotation.x = -2.4 + Math.sin(ph * 1.6) * 0.9
   if (u.armR) u.armR.rotation.x = -2.4 - Math.sin(ph * 1.6) * 0.9
   if (u.legL) u.legL.rotation.x = Math.sin(ph * 3) * 0.35
