@@ -82,3 +82,82 @@ export function grab(q: Quest, code: string, rand: () => number = Math.random, n
   const done = q.done + 1
   return { quest: done >= ORDERS_TO_WIN ? { ...q, done, state: 'won' } : { ...q, done, order: newOrder(q.ship, rand, now) }, result: 'ok' }
 }
+
+/* ---------- Begehbare Schiffe ---------- */
+/** Begehbares Deck (Schiffskoordinaten: lx quer, lz längs, +lz = Bug); am Bug (ab lz 54) wird das Schiff spitz und ist gesperrt. */
+export const DECK = { hx: 17.4, z0: -SHIP.len / 2 + 0.6, z1: 54, top: SHIP.hull + 0.05 }
+/** Gangway: Rampe vom Kai (Höhe 0) zum Deck, je Schiff bei lz = GANGWAY.lz */
+export const GANGWAY = { lz: -40, hw: 1.6, x0: SEA.x0 - 15, x1: SHIP_X - DECK.hx + 0.6 }
+export const gangwayY = (x: number): number => 0.05 + Math.max(0, Math.min(1, (x - GANGWAY.x0) / (GANGWAY.x1 - GANGWAY.x0))) * (DECK.top - 0.05)
+/** Brücke (Aufbau am Heck, Schiffskoordinaten) */
+export const BRIDGE = { hx: 14, z0: -SHIP.len / 2 + 5, z1: -SHIP.len / 2 + 23 }
+/** Lagerhalle je Schiff am Kai (Weltrechteck) */
+export const warehouseOf = (ship: Ship): { x0: number; x1: number; z0: number; z1: number } => ({ x0: SEA.x0 - 36, x1: SEA.x0 - 8, z0: ship.z + 90, z1: ship.z + 124 })
+
+/** Oberkante des Schiffs-Decks bzw. der Gangway, auf der man steht (Füße höchstens ~1,2 m darunter); sonst −Infinity. */
+export function portTop(x: number, z: number, y: number): number {
+  if (x < GANGWAY.x0 - 1 || x > SHIP_X + DECK.hx + 1) return -Infinity
+  for (const s of SHIPS) {
+    const lx = x - SHIP_X, lz = z - s.z
+    if (Math.abs(lz) > SHIP.len / 2) continue
+    if (Math.abs(lx) <= DECK.hx && lz >= DECK.z0 && lz <= DECK.z1 && y >= DECK.top - 1.2) return DECK.top
+    if (x >= GANGWAY.x0 && x <= GANGWAY.x1 + 0.5 && Math.abs(lz - GANGWAY.lz) <= GANGWAY.hw) { const h = gangwayY(x); if (y >= h - 1.2) return h }
+  }
+  return -Infinity
+}
+
+type Push = { nx: number; nz: number; depth: number }
+function boxPush(x: number, z: number, x0: number, x1: number, z0: number, z1: number, r: number): Push | null {
+  const d = [x - (x0 - r), x1 + r - x, z - (z0 - r), z1 + r - z]
+  if (d.some((v) => v <= 0)) return null
+  let k = 0; for (let q = 1; q < 4; q++) if (d[q] < d[k]) k = q
+  return k === 0 ? { nx: -1, nz: 0, depth: d[0] } : k === 1 ? { nx: 1, nz: 0, depth: d[1] } : k === 2 ? { nx: 0, nz: -1, depth: d[2] } : { nx: 0, nz: 1, depth: d[3] }
+}
+/** Container, die der Spieler gerade nicht sieht (vom Kran gehalten), sind nicht fest – Funktion wird von crane.ts gesetzt. */
+let hiddenCt: (ship: Ship['id'], code: string) => boolean = () => false
+export const setHiddenContainers = (f: (ship: Ship['id'], code: string) => boolean): void => { hiddenCt = f }
+
+/** Rückschub: Schiffsrumpf (von unten/aus dem Wasser), Reling, Brücke, Container, Lagerhallen. y ≤ −90: Auto (nur die Lagerhalle). */
+export function portPush(x: number, z: number, y: number, r = 0.6): Push | null {
+  const car = y <= -90
+  for (const s of SHIPS) {
+    const w = warehouseOf(s)
+    if (x > w.x0 - 3 && x < w.x1 + 3 && z > w.z0 - 3 && z < w.z1 + 3 && (car || y < 9)) { const p = boxPush(x, z, w.x0, w.x1, w.z0, w.z1, r); if (p) return p }
+  }
+  if (car || x < SHIP_X - 25 || x > SHIP_X + 25) return null
+  for (const s of SHIPS) {
+    const lx = x - SHIP_X, lz = z - s.z
+    if (Math.abs(lz) > SHIP.len / 2 + 8) continue
+    if (y < SHIP.hull - 1.2) {
+      // Rumpf: von außen nicht hindurchschwimmen
+      const p = boxPush(lx, lz, -SHIP.wid / 2, SHIP.wid / 2, -SHIP.len / 2, SHIP.len / 2, r)
+      if (p) return p
+      continue
+    }
+    if (y > SHIP.hull + 8) continue
+    // Brücke
+    const b = boxPush(lx, lz, -BRIDGE.hx, BRIDGE.hx, BRIDGE.z0, BRIDGE.z1, r)
+    if (b) return b
+    // Container (nur die noch vorhandenen)
+    const pL = CT.len + CT.gapL, pW = CT.wid + CT.gapW
+    if (y < SHIP.hull + CT.hei - 0.4) {
+      const row = Math.round(lz / pL + (ROWS.length - 1) / 2), col = Math.round(lx / pW + (COLS.length - 1) / 2)
+      for (let rr = row - 1; rr <= row + 1; rr++) for (let cc = col - 1; cc <= col + 1; cc++) {
+        if (rr < 0 || rr >= ROWS.length || cc < 0 || cc >= COLS.length) continue
+        const code = codeOf(rr, cc)
+        if (isTaken(s.id, code) || hiddenCt(s.id, code)) continue
+        const cx = (cc - (COLS.length - 1) / 2) * pW, cz = (rr - (ROWS.length - 1) / 2) * pL
+        const p = boxPush(lx, lz, cx - CT.wid / 2, cx + CT.wid / 2, cz - CT.len / 2, cz + CT.len / 2, r)
+        if (p) return p
+      }
+    }
+    // Reling: nicht vom Deck fallen (an der Gangway offen)
+    const inLane = Math.abs(lz - GANGWAY.lz) < GANGWAY.hw + 0.6
+    if (Math.abs(lz) <= SHIP.len / 2 && Math.abs(lx) < SHIP.wid / 2 + 3) {
+      const cx = Math.max(-DECK.hx + 0.2, Math.min(DECK.hx - 0.2, lx)), cz = Math.max(DECK.z0 + 0.2, Math.min(DECK.z1 - 0.2, lz))
+      const dx = cx - lx, dz = cz - lz, d = Math.hypot(dx, dz)
+      if (d > 0.0001 && !(inLane && lx < 0 && dz === 0)) return { nx: dx / d, nz: dz / d, depth: d + 0.2 }
+    }
+  }
+  return null
+}

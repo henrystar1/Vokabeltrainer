@@ -76,6 +76,7 @@ import Movable from './HudMove'
 import { loadLayout, saveLayout, type HudLayout } from './hudLayout'
 import PianoPanel from './PianoPanel'
 import CranePanel from './CranePanel'
+import { CRANE, activeCrane } from './crane'
 import { portSpotNear, type Ship } from './port'
 import { isBicycle } from '../bicycles'
 import { stepHeli } from './heli'
@@ -4306,6 +4307,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           } else camera.lookAt(foot.x, foot.y + 1.3, foot.z)
           camera.fov += ((zoomOn && armyGun === 'sniper' ? 16 : 66) - camera.fov) * Math.min(1, dt * 6)
         }
+        const crn = activeCrane()
+        if (crn) {
+          // Kran-Minispiel: Kamera von oben über dem Schiff (oben auf dem Bildschirm = Richtung Meer)
+          camera.up.set(1, 0, 0); camera.position.set(crn.camX, CRANE.camY, crn.camZ); camera.lookAt(crn.camX, 0, crn.camZ)
+          camera.fov = 62
+        } else if (camera.up.x !== 0) camera.up.set(0, 1, 0)
         if (camS) {
           const e = camS.list[camS.i], c = e.cam, tg = e.find()
           camera.position.set(c.x, c.y, c.z); camera.up.set(0, 1, 0)

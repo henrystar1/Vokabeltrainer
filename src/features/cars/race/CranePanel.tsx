@@ -1,74 +1,75 @@
 import { useEffect, useRef, useState } from 'react'
-import { COLS, MAX_STRIKES, ORDERS_TO_WIN, ROWS, SHIPS, codeOf, grab, isTaken, startQuest, type Quest, type Ship } from './port'
+import { MAX_STRIKES, ORDERS_TO_WIN, SHIPS, type Ship } from './port'
+import { craneInput, liftPress, restartCrane, setActiveCrane, startCrane, stored, type CraneSim } from './crane'
 
-/** Kranpult: Der Kran fährt über das Containerraster des Schiffs (A–K längs, 1–9 quer). Mit Pfeiltasten/WASD oder Antippen den richtigen Container anwählen, Leertaste/Enter oder „Greifen“ holt ihn. Fünf richtige Aufträge erfüllen die Quest, drei Fehlgriffe beenden sie. */
+/**
+ * Kran-Minispiel: Die Kamera (RaceView) schaut von oben über das Schiff. W/S = Katze auf dem Ausleger vor/zurück, A/D = Kran nach rechts/links (Pfeiltasten gehen auch),
+ * Leertaste/E/Enter = Greifer senken: Container aufnehmen, über dem Transporter ablegen. Der Transporter bringt ihn ins Lager. 5 richtige Aufträge gewinnen, 3 Fehlgriffe beenden.
+ * Die Bewegung selbst rechnet crane.ts (jedes Bild über portMesh.tick); dieses Panel gibt nur Eingaben weiter und zeigt den Stand.
+ */
 export default function CranePanel({ shipId, onClose, onSay }: { shipId: Ship['id']; onClose: () => void; onSay?: (msg: string) => void }) {
   const ship = SHIPS.find((s) => s.id === shipId) ?? SHIPS[0]
-  const [quest, setQuest] = useState<Quest>(() => startQuest(shipId))
-  const [cur, setCur] = useState({ r: 5, c: 4 })
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null)
-  const [tick, setTick] = useState(0)
-  const state = useRef({ quest, cur })
-  state.current = { quest, cur }
-
-  const doGrab = () => {
-    const { quest: q, cur: p } = state.current
-    const code = codeOf(p.r, p.c)
-    const res = grab(q, code)
-    if (res.result === 'over') return
-    if (res.result === 'gone') { setMsg({ text: `${code} ist schon weg – nimm einen anderen Container.`, ok: false }); return }
-    setQuest(res.quest); setTick((t) => t + 1)
-    if (res.result === 'ok') {
-      const t = res.quest.state === 'won' ? `Quest abgeschlossen! Alle ${ORDERS_TO_WIN} Container sind richtig geliefert.` : `Richtig: ${code} verladen! Noch ${ORDERS_TO_WIN - res.quest.done} Auftrag/Aufträge.`
-      setMsg({ text: t, ok: true }); if (res.quest.state === 'won') onSay?.(`Kran-Quest bei ${ship.name} abgeschlossen!`)
-    } else {
-      setMsg({ text: res.quest.state === 'lost' ? `Falscher Container (${code})! Zu viele Fehlgriffe – der Auftrag ist gescheitert.` : `Falscher Container (${code}) – verlangt ist ${q.order.code}. Fehlgriff ${res.quest.strikes}/${MAX_STRIKES}.`, ok: false })
-    }
-  }
-  const grabRef = useRef(doGrab); grabRef.current = doGrab
+  const sim = useRef<CraneSim | null>(null)
+  if (!sim.current) sim.current = startCrane(shipId)
+  const cb = useRef({ onClose, onSay }); cb.current = { onClose, onSay }
+  const [, setRev] = useState(0)
+  const said = useRef(false)
 
   useEffect(() => {
+    const c = sim.current!
+    setActiveCrane(c)
+    let last = -1, raf = 0
+    const loop = () => {
+      if (c.rev !== last) { last = c.rev; setRev(c.rev); if (c.quest.state === 'won' && !said.current) { said.current = true; cb.current.onSay?.(`Kran-Quest bei ${ship.name} abgeschlossen!`) } }
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    const keys: Record<string, keyof typeof craneInput> = { w: 'fwd', arrowup: 'fwd', s: 'back', arrowdown: 'back', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }
     const kd = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      if (k === 'escape' || k === 'g') { e.stopPropagation(); e.preventDefault(); onClose(); return }
-      const mv: Record<string, [number, number]> = { arrowup: [-1, 0], w: [-1, 0], arrowdown: [1, 0], s: [1, 0], arrowleft: [0, -1], a: [0, -1], arrowright: [0, 1], d: [0, 1] }
-      if (mv[k]) { e.stopPropagation(); e.preventDefault(); const [dr, dc] = mv[k]; setCur((p) => ({ r: Math.max(0, Math.min(ROWS.length - 1, p.r + dr)), c: Math.max(0, Math.min(COLS.length - 1, p.c + dc)) })); return }
-      if (k === 'enter' || k === ' ') { e.stopPropagation(); e.preventDefault(); if (!e.repeat) grabRef.current(); return }
+      if (k === 'escape' || k === 'g') { e.stopPropagation(); e.preventDefault(); cb.current.onClose(); return }
+      if (keys[k]) { e.stopPropagation(); e.preventDefault(); craneInput[keys[k]] = true; return }
+      if (k === ' ' || k === 'e' || k === 'enter') { e.stopPropagation(); e.preventDefault(); if (!e.repeat) liftPress(c); return }
       e.stopPropagation()
     }
-    const ku = (e: KeyboardEvent) => { e.stopPropagation() }
+    const ku = (e: KeyboardEvent) => { const k = keys[e.key.toLowerCase()]; if (k) craneInput[k] = false }
     document.addEventListener('keydown', kd, true); document.addEventListener('keyup', ku, true)
-    return () => { document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true) }
-  }, [onClose])
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true)
+      craneInput.fwd = craneInput.back = craneInput.left = craneInput.right = false
+      setActiveCrane(null)
+    }
+  }, [ship.name])
 
-  const over = quest.state !== 'run'
-  void tick
+  const c = sim.current
+  const q = c.quest, over = q.state !== 'run'
+  const hold = (k: keyof typeof craneInput, label: string, aria: string) => (
+    <button type="button" aria-label={aria} className="min-h-[52px] min-w-[52px] touch-none select-none rounded-xl bg-white/20 text-xl font-bold active:bg-amber-400 active:text-slate-950"
+      onPointerDown={(e) => { e.preventDefault(); craneInput[k] = true }} onPointerUp={() => { craneInput[k] = false }} onPointerLeave={() => { craneInput[k] = false }} onPointerCancel={() => { craneInput[k] = false }}>{label}</button>
+  )
   return (
-    <div className="absolute inset-0 z-30 flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-label="Kranpult">
-      <div className="max-h-full w-full max-w-lg overflow-auto rounded-t-2xl border border-white/20 bg-slate-950/95 p-3 text-white sm:rounded-2xl">
-        <div className="mb-2 flex items-center justify-between gap-2"><b>🏗️ Kran – {ship.name}</b><button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-white/15 px-4 text-sm font-bold">Fertig (G)</button></div>
-        <div className="mb-2 rounded-lg bg-amber-400/20 p-2 text-sm">
-          {over ? <b>{quest.state === 'won' ? '✅ Quest geschafft!' : '❌ Quest gescheitert.'}</b> : <>Auftrag <b>{quest.done + 1}/{ORDERS_TO_WIN}</b>: Hol Container <b className="rounded bg-amber-400 px-2 py-0.5 text-slate-950">{quest.order.code}</b> · Fehlgriffe {quest.strikes}/{MAX_STRIKES}</>}
+    <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between p-2 text-white" role="dialog" aria-label="Kran">
+      <div className="pointer-events-auto mx-auto w-full max-w-lg rounded-xl border border-white/20 bg-slate-950/85 p-2">
+        <div className="mb-1 flex items-center justify-between gap-2"><b>🏗️ Kran – {ship.name}</b><button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-white/15 px-4 text-sm font-bold">Fertig (G)</button></div>
+        <div className="rounded-lg bg-amber-400/20 p-2 text-sm">
+          {over ? <b>{q.state === 'won' ? '✅ Quest geschafft!' : '❌ Quest gescheitert.'}</b> : <>Auftrag <b>{q.done + 1}/{ORDERS_TO_WIN}</b>: Lade Container <b className="rounded bg-amber-400 px-2 py-0.5 text-slate-950">{q.order.code}</b> auf den Transporter · Fehlgriffe {q.strikes}/{MAX_STRIKES} · Im Lager: {stored(shipId)}</>}
         </div>
-        <div className="mb-1 grid select-none gap-1 text-center text-xs" style={{ gridTemplateColumns: `1.5rem repeat(${COLS.length}, minmax(0, 1fr))` }} aria-label="Containerraster">
-          <span />{COLS.map((n) => <span key={n} className="font-bold text-slate-400">{n}</span>)}
-          {ROWS.map((l, r) => (
-            <div key={l} className="contents">
-              <span className="self-center font-bold text-slate-400">{l}</span>
-              {COLS.map((_n, c) => {
-                const code = codeOf(r, c), gone = isTaken(ship.id, code), here = cur.r === r && cur.c === c
-                return <button key={code} type="button" aria-label={`Container ${code}`} disabled={over} onClick={() => { setCur({ r, c }) }} onDoubleClick={() => { setCur({ r, c }); window.setTimeout(() => grabRef.current(), 0) }}
-                  className={`h-8 rounded border text-[11px] font-bold ${gone ? 'border-slate-700 bg-slate-800 text-slate-600' : 'border-white/30 bg-sky-700 text-white'} ${here ? 'ring-2 ring-amber-300' : ''}`}>{gone ? '·' : here ? '🏗' : code}</button>
-              })}
-            </div>
-          ))}
+        {c.carry && <p className="mt-1 text-xs text-sky-200">Am Haken: Container <b>{c.carry}</b></p>}
+        {c.msg && <p className={`mt-1 text-sm font-semibold ${c.msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{c.msg.text}</p>}
+      </div>
+      <div className="mx-auto w-full max-w-lg">
+        <div className="pointer-events-auto flex items-end justify-between gap-2 rounded-xl bg-slate-950/60 p-2">
+          <div className="grid grid-cols-3 gap-1">
+            <span />{hold('fwd', '▲', 'Ausleger vor')}<span />
+            {hold('left', '◀', 'Kran nach links')}{hold('back', '▼', 'Ausleger zurück')}{hold('right', '▶', 'Kran nach rechts')}
+          </div>
+          <div className="flex flex-col gap-1">
+            <button type="button" disabled={over} onClick={() => liftPress(c)} className="min-h-[56px] rounded-xl bg-amber-400 px-5 text-sm font-bold text-slate-950 disabled:opacity-50">{c.carry ? 'Ablegen' : 'Heben'} (Leertaste)</button>
+            {over && <button type="button" onClick={() => { restartCrane(c); said.current = false }} className="min-h-[44px] rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950">Neue Quest</button>}
+          </div>
         </div>
-        <div className="mt-2 flex items-center gap-2">
-          <button type="button" disabled={over} onClick={doGrab} className="min-h-[48px] flex-1 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950 disabled:opacity-50">Greifen: {codeOf(cur.r, cur.c)}</button>
-          {over && <button type="button" onClick={() => { setQuest(startQuest(shipId)); setMsg(null) }} className="min-h-[48px] rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950">Neue Quest</button>}
-        </div>
-        {msg && <p className={`mt-2 text-sm font-semibold ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
-        <p className="mt-2 text-xs text-slate-400">Pfeiltasten/WASD = Kran bewegen · Leertaste/Enter = Greifen · Doppeltipp greift direkt · G/Esc = schließen</p>
+        <p className="mt-1 rounded bg-slate-950/60 p-1 text-center text-xs text-slate-300">W/S = Ausleger vor/zurück · A/D = Kran links/rechts · Leertaste = Heben/Ablegen · G/Esc = schließen</p>
       </div>
     </div>
   )
