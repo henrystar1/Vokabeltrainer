@@ -53,7 +53,7 @@ export default function CranePanel({ shipId, onClose, onSay }: { shipId: Ship['i
       <div className="pointer-events-auto mx-auto w-full max-w-lg rounded-xl border border-white/20 bg-slate-950/85 p-2">
         <div className="mb-1 flex items-center justify-between gap-2"><b>🏗️ Kran – {ship.name}</b><button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-white/15 px-4 text-sm font-bold">Fertig (G)</button></div>
         <div className="rounded-lg bg-amber-400/20 p-2 text-sm">
-          {over ? <b>{q.state === 'won' ? '✅ Quest geschafft!' : '❌ Quest gescheitert.'}</b> : <>Auftrag <b>{q.done + 1}/{ORDERS_TO_WIN}</b>: Lade Container <b className="rounded bg-amber-400 px-2 py-0.5 text-slate-950">{q.order.code}</b> auf den Transporter · Fehlgriffe {q.strikes}/{MAX_STRIKES} · Im Lager: {stored(shipId)}</>}
+          {over ? <b>{q.state === 'won' ? '✅ Quest geschafft!' : '❌ Quest gescheitert.'}</b> : <>Auftrag <b>{q.done + 1}/{ORDERS_TO_WIN}</b>: Lade Container <b className="rounded bg-amber-400 px-2 py-0.5 text-slate-950">{q.order.code}</b> auf den Transporter · Ziel-Stellplatz <b className="rounded bg-sky-300 px-2 py-0.5 text-slate-950">{q.order.slot}</b> (der Gabelstapler bringt ihn hin) · Fehlgriffe {q.strikes}/{MAX_STRIKES} · Im Lager: {stored(shipId)}</>}
         </div>
         {c.carry && <p className="mt-1 text-xs text-sky-200">Am Haken: Container <b>{c.carry}</b></p>}
         {c.msg && <p className={`mt-1 text-sm font-semibold ${c.msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{c.msg.text}</p>}
