@@ -76,8 +76,10 @@ import Movable from './HudMove'
 import { loadLayout, saveLayout, type HudLayout } from './hudLayout'
 import PianoPanel from './PianoPanel'
 import CranePanel from './CranePanel'
+import ForkliftPanel from './ForkliftPanel'
 import { CRANE, activeCrane } from './crane'
-import { portSpotNear, type Ship } from './port'
+import { FORK, activeForklift } from './forklift'
+import { applyYard, portSpotNear, setYardSync, type Ship } from './port'
 import { isBicycle } from '../bicycles'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, type GearSet } from './gear'
@@ -264,6 +266,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const lockRef = useRef<() => void>(() => undefined)
   const [pianoUi, setPianoUi] = useState(false)
   const [craneUi, setCraneUi] = useState<Ship['id'] | null>(null)
+  const [forkUi, setForkUi] = useState<Ship['id'] | null>(null)
   const [hudEdit, setHudEdit] = useState(false)
   const [hudPos, setHudPos] = useState<HudLayout>(() => loadLayout((() => { try { return localStorage } catch { return null } })()))
   const moveHud = (id: string, x: number, y: number) => setHudPos((o) => { const n = { ...o, [id]: { x, y } }; saveLayout((() => { try { return localStorage } catch { return null } })(), n); return n })
@@ -550,6 +553,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const sendSkin = () => { const d = skinNow(); if (ready && d) void ch?.send({ type: 'broadcast', event: 'sk', payload: { u: online?.userId, d } }).catch(() => undefined) }
       skinSend.current = sendSkin
       if (online) { const st = window.setInterval(sendSkin, 15000), st0 = window.setTimeout(sendSkin, 3000); cleanups.push(() => { window.clearInterval(st); window.clearTimeout(st0) }) }
+      // Hof (Kran + Gabelstapler): Übergabeplatz und Stellplätze mit den Mitspielern teilen
+      if (online) { setYardSync((m) => { if (ready) void ch?.send({ type: 'broadcast', event: 'yd', payload: m }).catch(() => undefined) }); cleanups.push(() => setYardSync(null)) }
       const sendCl = (id: string) => { if (ready) void ch?.send({ type: 'broadcast', event: 'cl', payload: { id } }).catch(() => undefined) }
       let onRLocal: ((p: { [key: string]: any }) => void) | null = null // eslint-disable-line @typescript-eslint/no-explicit-any
       const send = (payload: Record<string, unknown>) => { if (ready) void ch?.send({ type: 'broadcast', event: 'r', payload }).catch(() => undefined) }
@@ -619,6 +624,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         ch.on('broadcast', { event: 'mc' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && !rescue.claimed && typeof p.by === 'string') rescueClaim(p.by) })
         ch.on('broadcast', { event: 'mp' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && rescue.claimed === p.by) { rescue.phase = 'carried'; say('Die Sanitäter haben dich aufgeladen – ab ins Krankenhaus!') } })
         ch.on('broadcast', { event: 'mh' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
+        ch.on('broadcast', { event: 'yd' }, ({ payload }) => applyYard(payload))
         ch.on('broadcast', { event: 'fo' }, ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
         ch.on('broadcast', { event: 'qa' }, ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
         ch.on('broadcast', { event: 'hs' }, ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
@@ -3710,7 +3716,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           farmCd = nowF; foot = { ...f!, hp: Math.min(HP_MAX, f!.hp + 25) }; say(fm0.verb + ' (+25 Leben)'); return
         }
         const pt0 = f && footKo <= 0 && !rescue && !gond && isCity ? portSpotNear(f.x, f.z, f.y) : null
-        if (pt0) { setCraneUi(pt0.ship.id); return }
+        if (pt0) { if (pt0.kind === 'forklift') setForkUi(pt0.ship.id); else setCraneUi(pt0.ship.id); return }
         const sc0 = f && footKo <= 0 && !rescue && !gond && isCity ? schoolSpotNear(f.x, f.z, f.y) : null
         if (sc0) { setSchoolUi(sc0.name); return }
         const ln0 = f && footKo <= 0 && !rescue && !gond && isCity ? lernSpotNear(f.x, f.z, f.y) : null
@@ -4312,6 +4318,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // Kran-Minispiel: Kamera von oben über dem Schiff (oben auf dem Bildschirm = Richtung Meer)
           camera.up.set(1, 0, 0); camera.position.set(crn.camX, CRANE.camY, crn.camZ); camera.lookAt(crn.camX, 0, crn.camZ)
           camera.fov = 62
+        } else if (activeForklift()) {
+          // Gabelstapler: Kamera von oben über dem Hof (oben auf dem Bildschirm = Richtung Meer)
+          const fk = activeForklift()!
+          camera.up.set(1, 0, 0); camera.position.set(fk.camX, FORK.camY, fk.camZ); camera.lookAt(fk.camX, 0, fk.camZ)
+          camera.fov = 62
         } else if (camera.up.x !== 0) camera.up.set(0, 1, 0)
         if (camS) {
           const e = camS.list[camS.i], c = e.cam, tg = e.find()
@@ -4606,6 +4617,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {seatUi === 'sleep' && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black/50 pb-28 text-center text-lg font-bold text-white">💤 Du schläfst … (G oder Bewegen = aufstehen)</div>}
       {pianoUi && <PianoPanel onClose={() => setPianoUi(false)} />}
       {craneUi && <CranePanel shipId={craneUi} onClose={() => setCraneUi(null)} />}
+      {forkUi && <ForkliftPanel shipId={forkUi} onClose={() => setForkUi(null)} />}
       {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
       {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}

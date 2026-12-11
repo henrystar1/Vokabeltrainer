@@ -1,5 +1,6 @@
 import { SEA } from './lake'
-import { CT, COLS, ROWS, SHIP, SHIPS, SHIP_X, ORDERS_TO_WIN, codeOf, grab, isTaken, setHiddenContainers, startQuest, warehouseOf, type Quest, type Ship } from './port'
+import { CT, COLS, ROWS, SHIP, SHIPS, SHIP_X, ORDERS_TO_WIN, codeOf, grab, isTaken, pushPad, setHiddenContainers, startQuest, warehouseOf, type Quest, type Ship } from './port'
+import { forkliftTick } from './forklift'
 
 /**
  * Kran-Minispiel (reine Logik, ohne three): Die Kamera schaut von oben über das Schiff.
@@ -20,7 +21,7 @@ export const CRANE = {
 }
 export const spreaderStop = { pick: SHIP.hull + 0.1 + CT.hei + 0.3, drop: CRANE.bed + CT.hei + 0.3 }
 
-export interface Truck { z: number; state: 'wait' | 'go' | 'unload' | 'back'; t: number; load: string | null; delivered: number }
+export interface Truck { z: number; state: 'wait' | 'go' | 'unload' | 'back'; t: number; load: string | null; /** Ziel-Stellplatz der geladenen Fracht */ slot: string | null; delivered: number }
 export interface CraneSim {
   ship: Ship['id']; quest: Quest
   /** Katze (Welt-x) und Kran (Welt-z) samt Geschwindigkeit */
@@ -41,7 +42,7 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
 const trucks = new Map<Ship['id'], Truck>()
 export const truckOf = (id: Ship['id']): Truck => {
   let t = trucks.get(id)
-  if (!t) { t = { z: shipOf(id).z, state: 'wait', t: 0, load: null, delivered: 0 }; trucks.set(id, t) }
+  if (!t) { t = { z: shipOf(id).z, state: 'wait', t: 0, load: null, slot: null, delivered: 0 }; trucks.set(id, t) }
   return t
 }
 export const resetTrucks = (): void => { trucks.clear() }
@@ -128,6 +129,7 @@ function arrive(c: CraneSim, now: number): void {
   const code = c.carry
   if (!code) return
   c.carry = null
+  const slot = c.quest.order.slot
   const res = grab(c.quest, code, Math.random, now)
   if (res.result === 'wrong') {
     c.quest = res.quest
@@ -136,8 +138,8 @@ function arrive(c: CraneSim, now: number): void {
   }
   if (res.result !== 'ok') { say(c, 'Der Container ist nicht mehr da.'); return }
   c.quest = res.quest
-  const t = truckOf(c.ship); t.load = code; t.state = 'go'; t.t = 0
-  say(c, c.quest.state === 'won' ? `Quest abgeschlossen! Alle ${ORDERS_TO_WIN} Container sind richtig im Lager.` : `Richtig: ${code} verladen! Noch ${ORDERS_TO_WIN - c.quest.done} Auftrag/Aufträge.`, true)
+  const t = truckOf(c.ship); t.load = code; t.slot = slot; t.state = 'go'; t.t = 0
+  say(c, c.quest.state === 'won' ? `Quest abgeschlossen! Alle ${ORDERS_TO_WIN} Container sind richtig verladen.` : `Richtig: ${code} verladen (Ziel ${slot})! Noch ${ORDERS_TO_WIN - c.quest.done} Auftrag/Aufträge.`, true)
 }
 
 /** Transporter fahren (läuft immer, auch wenn niemand am Kran steht) */
@@ -145,7 +147,7 @@ export function stepTrucks(dt: number): void {
   for (const [id, t] of trucks) {
     const home = truckHome(id), dest = truckDest(id)
     if (t.state === 'go') { t.z = Math.min(dest, t.z + CRANE.truckV * dt); if (t.z >= dest) { t.state = 'unload'; t.t = 0 } }
-    else if (t.state === 'unload') { t.t += dt; if (t.t >= CRANE.unloadS) { t.load = null; t.delivered++; t.state = 'back' } }
+    else if (t.state === 'unload') { t.t += dt; if (t.t >= CRANE.unloadS) { if (t.load && t.slot) pushPad(id, { id: `${Date.now().toString(36)}-${t.load}`, code: t.load, slot: t.slot }); t.load = null; t.slot = null; t.delivered++; t.state = 'back' } }
     else if (t.state === 'back') { t.z = Math.max(home, t.z - CRANE.truckV * dt); if (t.z <= home) { t.state = 'wait'; t.z = home } }
   }
 }
@@ -154,4 +156,5 @@ export function craneTick(dt: number, now = Date.now()): void {
   const d = Math.min(0.1, Math.max(0, dt))
   if (active) stepCrane(active, craneInput, d, now)
   stepTrucks(d)
+  forkliftTick(d)
 }

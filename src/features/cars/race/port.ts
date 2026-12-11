@@ -38,10 +38,75 @@ export function containerPos(ship: Ship, row: number, col: number): { x: number;
 
 /** Kranpult je Schiff auf dem Kai */
 export const deskOf = (ship: Ship): { x: number; z: number } => ({ x: SEA.x0 - 9, z: ship.z })
-export function portSpotNear(x: number, z: number, y = 0): { ship: Ship; label: string } | null {
+export function portSpotNear(x: number, z: number, y = 0): { ship: Ship; label: string; kind: 'crane' | 'forklift' } | null {
   if (y > 2) return null
-  for (const s of SHIPS) { const d = deskOf(s); if (Math.hypot(x - d.x, z - d.z) < 4) return { ship: s, label: `${s.name}: Kran bedienen (G)` } }
+  for (const s of SHIPS) {
+    const d = deskOf(s); if (Math.hypot(x - d.x, z - d.z) < 4) return { ship: s, label: `${s.name}: Kran bedienen (G)`, kind: 'crane' }
+    const f = forkliftHome(s); if (Math.hypot(x - f.x, z - f.z) < 5) return { ship: s, label: `${s.name}: Gabelstapler fahren (G)`, kind: 'forklift' }
+  }
   return null
+}
+
+/* ---------- Hof mit Codierung (Zone A–C, Platz 1–4 → „H-B3“) ---------- */
+export const SLOT_ROWS = ['A', 'B', 'C'], SLOT_NUMS = [1, 2, 3, 4]
+export const SLOT_CODES: ReadonlyArray<string> = SLOT_ROWS.flatMap((r) => SLOT_NUMS.map((n) => `H-${r}${n}`))
+export const parseSlot = (code: string): { row: number; col: number } | null => {
+  const m = /^H-([A-C])([1-4])$/i.exec(code.trim())
+  return m ? { row: m[1].toUpperCase().charCodeAt(0) - 65, col: Number(m[2]) - 1 } : null
+}
+/** Mitte der Lagerhalle (z) – um sie herum liegt der Hof */
+const yardMidZ = (ship: Ship): number => { const w = warehouseOf(ship); return (w.z0 + w.z1) / 2 }
+/** Mittelpunkt eines Stellplatzes (Container liegt längs in z) */
+export function slotPos(ship: Ship, code: string): { x: number; z: number } | null {
+  const p = parseSlot(code); if (!p) return null
+  return { x: warehouseOf(ship).x0 - 8 - p.col * 3.6, z: yardMidZ(ship) + (p.row - 1) * 14 }
+}
+/** Übergabeplatz an der Kaiseite der Lagerhalle: Der Transporter legt den Container hier ab, der Gabelstapler holt ihn. */
+export const padOf = (ship: Ship): { x: number; z: number } => ({ x: SEA.x0 - 6, z: yardMidZ(ship) - 14 })
+/** Der Gabelstapler (Spieler 2) steht in der Nähe des Übergabeplatzes */
+export const forkliftHome = (ship: Ship): { x: number; z: number; h: number } => ({ x: SEA.x0 - 8, z: yardMidZ(ship) - 30, h: Math.PI })
+
+/** Belegte Stellplätze (Schiff:Platz → Zeitpunkt). Lkws holen die Container nach PICKUP_MS ab. */
+export const PICKUP_MS = 90 * 1000
+const slotTaken = new Map<string, number>()
+export const isSlotBusy = (ship: Ship['id'], slot: string, now = Date.now()): boolean => { const t = slotTaken.get(`${ship}:${slot}`); return t !== undefined && now - t < PICKUP_MS }
+
+/** Container auf dem Übergabeplatz (Warteschlange je Schiff): Container-Code, Ziel-Stellplatz, eindeutige ID */
+export interface PadItem { id: string; code: string; slot: string }
+const pads = new Map<Ship['id'], PadItem[]>()
+export const padQueue = (ship: Ship['id']): ReadonlyArray<PadItem> => pads.get(ship) ?? []
+
+/** Nachricht an die Mitspieler (RaceView sendet sie über den Realtime-Kanal), damit Kran- und Gabelstapler-Fahrer denselben Hof sehen. */
+export type YardMsg = { op: 'pad'; ship: Ship['id']; id: string; code: string; slot: string } | { op: 'take'; ship: Ship['id']; id: string } | { op: 'put'; ship: Ship['id']; slot: string }
+let yardSync: ((m: YardMsg) => void) | null = null
+export const setYardSync = (f: ((m: YardMsg) => void) | null): void => { yardSync = f }
+
+export function pushPad(ship: Ship['id'], item: PadItem, sync = true): void {
+  const q = pads.get(ship) ?? []
+  if (q.some((p) => p.id === item.id)) return
+  pads.set(ship, [...q, item]); version++
+  if (sync) yardSync?.({ op: 'pad', ship, ...item })
+}
+export function takePad(ship: Ship['id'], id: string, sync = true): PadItem | null {
+  const q = pads.get(ship) ?? [], it = q.find((p) => p.id === id)
+  if (!it) return null
+  pads.set(ship, q.filter((p) => p.id !== id)); version++
+  if (sync) yardSync?.({ op: 'take', ship, id })
+  return it
+}
+export function fillSlot(ship: Ship['id'], slot: string, now = Date.now(), sync = true): void {
+  slotTaken.set(`${ship}:${slot}`, now); version++
+  if (sync) yardSync?.({ op: 'put', ship, slot })
+}
+/** Nachricht eines Mitspielers übernehmen (prüft die Form, ignoriert Unbekanntes) */
+export function applyYard(raw: unknown, now = Date.now()): void {
+  if (!raw || typeof raw !== 'object') return
+  const m = raw as Record<string, unknown>
+  const ship = SHIPS.find((s) => s.id === m.ship)?.id
+  if (!ship) return
+  if (m.op === 'pad' && typeof m.id === 'string' && typeof m.code === 'string' && typeof m.slot === 'string' && parseCode(m.code) && parseSlot(m.slot)) pushPad(ship, { id: m.id.slice(0, 40), code: m.code, slot: m.slot }, false)
+  else if (m.op === 'take' && typeof m.id === 'string') takePad(ship, m.id, false)
+  else if (m.op === 'put' && typeof m.slot === 'string' && parseSlot(m.slot)) fillSlot(ship, m.slot.toUpperCase(), now, false)
 }
 
 /** Entnommene Container (Schiff:Code → Zeitpunkt). Sie sind nach RESTOCK_MS wieder da, damit die Schiffe nie leer werden. */
@@ -54,14 +119,16 @@ export const isTaken = (ship: Ship['id'], code: string, now = Date.now()): boole
   return t !== undefined && now - t < RESTOCK_MS
 }
 export function takeContainer(ship: Ship['id'], code: string, now = Date.now()): void { taken.set(`${ship}:${code}`, now); version++ }
-export function resetPort(): void { taken.clear(); version++ }
+export function resetPort(): void { taken.clear(); slotTaken.clear(); pads.clear(); version++ }
 
 /** Auftrag: ein bestimmter Container von einem bestimmten Schiff */
-export interface Order { ship: Ship['id']; code: string }
+export interface Order { ship: Ship['id']; code: string; /** Ziel-Stellplatz im Hof, z. B. H-B3 */ slot: string }
 export function newOrder(ship: Ship['id'], rand: () => number = Math.random, now = Date.now()): Order {
   const free = ALL_CODES.filter((c) => !isTaken(ship, c, now))
   const pool = free.length ? free : ALL_CODES
-  return { ship, code: pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))] }
+  const slots = SLOT_CODES.filter((c) => !isSlotBusy(ship, c, now)), sp = slots.length ? slots : SLOT_CODES
+  const code = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]
+  return { ship, code, slot: sp[Math.min(sp.length - 1, Math.floor(rand() * sp.length))] }
 }
 
 /** Quest: ORDERS_TO_WIN richtige Container holen, bei MAX_STRIKES Fehlgriffen ist der Auftrag gescheitert. */
