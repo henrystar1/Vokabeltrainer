@@ -6,6 +6,31 @@ import { CRANE, activeCrane, craneTick, stored, truckOf } from './crane'
 type THREE = typeof T
 const PALETTE = [0xb91c1c, 0x1d4ed8, 0x15803d, 0xca8a04, 0xea580c, 0x6b7280, 0x0e7490, 0x7e22ce]
 
+
+const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0')
+const shade = (c: number, f: number): string => { const k = (sh: number) => Math.max(0, Math.min(255, Math.round(((c >> sh) & 255) * f))); return `rgb(${k(16)},${k(8)},${k(0)})` }
+/** Wellblech-Seitenwand eines Containers mit Rippen, Eckbeschlägen und Kennung */
+function ctSideTex(THREE: THREE, color: number, id: string): T.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128
+  const g = c.getContext('2d')!
+  g.fillStyle = hex(color); g.fillRect(0, 0, 512, 128)
+  for (let x = 14; x < 498; x += 8) { g.fillStyle = shade(color, 0.72); g.fillRect(x, 8, 3, 112); g.fillStyle = shade(color, 1.25); g.fillRect(x + 3, 8, 1, 112) }
+  g.fillStyle = shade(color, 0.55); g.fillRect(0, 0, 512, 8); g.fillRect(0, 120, 512, 8); g.fillRect(0, 0, 14, 128); g.fillRect(498, 0, 14, 128)
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(150, 44, 212, 40)
+  g.fillStyle = '#111827'; g.font = 'bold 30px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(id, 256, 65)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t
+}
+/** Stirnseite mit zwei Türflügeln, Verschlussstangen und Griffen (aufklappbar: Tür-Spalt als Linie) */
+function ctDoorTex(THREE: THREE, color: number): T.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 128
+  const g = c.getContext('2d')!
+  g.fillStyle = shade(color, 0.85); g.fillRect(0, 0, 128, 128)
+  g.fillStyle = shade(color, 0.5); g.fillRect(0, 0, 128, 8); g.fillRect(0, 120, 128, 8); g.fillRect(0, 0, 8, 128); g.fillRect(120, 0, 8, 128)
+  g.fillStyle = '#0b0f19'; g.fillRect(63, 8, 2, 112)
+  for (const x of [26, 44, 84, 102]) { g.fillStyle = '#cbd5e1'; g.fillRect(x, 12, 3, 104); g.fillStyle = '#475569'; g.fillRect(x - 3, 60, 9, 8) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+}
+
 function seaTex(THREE: THREE): T.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 256
   const g = c.getContext('2d')!
@@ -42,6 +67,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   box(g, 0.5, 0.02, pd, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), PORT.x1 - 3, 0.08, 0)
   for (let z = PORT.z0 + 20; z < PORT.z1; z += 40) box(g, 0.9, 0.9, 0.9, mat(0x111827), PORT.x1 - 1.4, 0.5, z) // Poller
 
+  const ribMap = ctSideTex(THREE, 0xffffff, '')
   // Containerstapel auf dem Kai (Instanzen, bunt), mit Gassen zu den Pulten
   const boxG = new THREE.BoxGeometry(1, 1, 1)
   const stacks: Array<[number, number, number, number]> = []
@@ -51,7 +77,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const n = 1 + ((zi * 7 + xi * 3) % 3)
     for (let k = 0; k < n; k++) stacks.push([x, z, k, (zi * 5 + xi * 11 + k) % PALETTE.length])
   }
-  const yard = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ roughness: 0.8 }), stacks.length)
+  const yard = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.2, map: ribMap }), stacks.length)
   const dummy = new THREE.Object3D(), col = new THREE.Color()
   stacks.forEach(([x, z, k, ci], i) => { dummy.position.set(x, 0.05 + CT.hei / 2 + k * CT.hei, z); dummy.scale.set(CT.wid, CT.hei, CT.len); dummy.updateMatrix(); yard.setMatrixAt(i, dummy.matrix); yard.setColorAt(i, col.setHex(PALETTE[ci])) })
   yard.instanceMatrix.needsUpdate = true; if (yard.instanceColor) yard.instanceColor.needsUpdate = true; g.add(yard)
@@ -65,12 +91,19 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   }
 
   // Schiffe
-  const ctMats = PALETTE.map((c) => mat(c, 0.7))
+  // Container: Wellblech-Seiten mit Kennung, Türen an den Stirnseiten, Dach (BoxGeometry-Reihenfolge: +x −x +y −y +z −z)
+  const ctMats: T.Material[][] = PALETTE.map((c, i) => {
+    const side = new THREE.MeshStandardMaterial({ map: ctSideTex(THREE, c, `HAFU ${String(4100000 + i * 137).padStart(7, '0')}`), roughness: 0.65, metalness: 0.25 })
+    const sideR = new THREE.MeshStandardMaterial({ map: side.map, roughness: 0.65, metalness: 0.25 })
+    const door = new THREE.MeshStandardMaterial({ map: ctDoorTex(THREE, c), roughness: 0.6, metalness: 0.3 })
+    const roof = mat(c, 0.8), floor = mat(0x1f2937)
+    return [side, sideR, roof, floor, door, door]
+  })
   const hullTop = mat(0x374151, 0.9), deckM = mat(0x78716c, 1), whiteM = mat(0xf1f5f9, 0.7)
   const tracked: Array<{ ship: Ship; mesh: T.Mesh; code: string }> = []
   interface Rig { ship: Ship; cr: T.Group; trolley: T.Group; rope: T.Mesh; spreader: T.Mesh; carried: T.Mesh; truck: T.Group; truckLoad: T.Mesh; yardCt: T.Mesh[] }
   const rigs: Rig[] = []
-  const ctColor = (code: string): T.Material => ctMats[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length]
+  const ctColor = (code: string): T.Material[] => ctMats[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length]
   const halfL = SHIP.len / 2, halfW = SHIP.wid / 2
   const outline = new THREE.Shape([new THREE.Vector2(-halfW, halfL), new THREE.Vector2(halfW, halfL), new THREE.Vector2(halfW, -halfL + 40), new THREE.Vector2(halfW * 0.45, -halfL + 8), new THREE.Vector2(0, -halfL - 6), new THREE.Vector2(-halfW * 0.45, -halfL + 8), new THREE.Vector2(-halfW, -halfL + 40)])
   const hullG = new THREE.ExtrudeGeometry(outline, { depth: SHIP.hull + 3, bevelEnabled: false })
@@ -148,6 +181,28 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const pl = label('KRAN', '#b45309', 5, 2.5, 256); pl.position.set(0, 5, 0); dk.add(pl)
   }
 
+  // Bot-Gabelstapler: pendeln zwischen Containerstapel und wartendem Lkw und beladen ihn
+  const forklift = (): T.Group => {
+    const f = new THREE.Group()
+    box(f, 1.8, 1.0, 3.0, mat(0xfacc15, 0.6), 0, 0.9, 0)
+    box(f, 1.7, 0.1, 0.1, mat(0x111827), 0, 2.4, 0.4).scale.x = 1
+    for (const sx of [-0.8, 0.8]) { box(f, 0.12, 2.6, 0.12, mat(0x111827), sx, 1.7, 1.6); box(f, 0.14, 0.1, 1.3, mat(0x9ca3af), sx * 0.7, 0.45, 2.2); box(f, 0.1, 2.2, 0.1, mat(0x111827), sx, 1.9, -0.4) }
+    box(f, 1.7, 0.1, 1.6, mat(0x111827), 0, 2.4, -0.4)
+    box(f, 0.4, 0.2, 0.4, mat(0xf97316), 0, 2.55, -0.4)
+    for (const wz of [-1, 1]) for (const wx of [-0.95, 0.95]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), mat(0x0f172a)); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.45, wz); f.add(w) }
+    return f
+  }
+  const bots: Array<{ f: T.Group; load: T.Mesh; truck: T.Group; z0: number; ph: number }> = []
+  for (const s of SHIPS) for (let k = 0; k < 2; k++) {
+    const f = forklift(); g.add(f)
+    const load = new THREE.Mesh(ctG, ctMats[(k * 2 + SHIPS.indexOf(s)) % PALETTE.length]); load.scale.setScalar(0.9); load.position.set(0, 1.9, 3.8); load.rotation.y = 0; f.add(load)
+    // Abholender Lkw mit Auflieger, wartet westlich der Lagerhalle
+    const truck = new THREE.Group(); truck.position.set(PORT.x0 + 8 + k * 6, 0, s.z + 60 + k * 30); truck.rotation.y = Math.PI / 2; g.add(truck)
+    box(truck, 2.6, 0.5, 12, mat(0x334155), 0, 1.0, -1); box(truck, 2.5, 2.2, 2.4, mat(k ? 0x2563eb : 0xdc2626), 0, 1.6, 6); box(truck, 2.3, 0.8, 0.1, mat(0x7dd3fc, 0.2), 0, 2.2, 7.25)
+    for (const wz of [-5, -3.5, 5]) for (const wx of [-1.2, 1.2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 12), mat(0x0f172a)); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.6, wz); truck.add(w) }
+    bots.push({ f, load, truck, z0: s.z, ph: k * 3.1 + SHIPS.indexOf(s) })
+  }
+
   let lastV = -1, lastCheck = 0, lastRev = -1, lastMs = -1
   const refresh = (now: number) => { const a = activeCrane(); for (const t of tracked) if (t.code) t.mesh.visible = !isTaken(t.ship.id, t.code, now) && !(a && a.ship === t.ship.id && a.carry === t.code) }
   refresh(Date.now())
@@ -157,6 +212,18 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     lastMs = ms
     const v = portVersion(), now = Date.now(), a = activeCrane(), rev = a ? a.rev : -2
     if (v !== lastV || rev !== lastRev || now - lastCheck > 2000) { lastV = v; lastRev = rev; lastCheck = now; refresh(now) }
+    for (const b of bots) {
+      // Zyklus 24 s: leer zum Stapel (0–8), Container greifen/zum Lkw fahren (8–16), absetzen und zurück (16–24)
+      const u = (((ms / 1000 + b.ph * 4) % 24) + 24) % 24, yx = PORT.x0 + 22, tx = b.truck.position.x + 5, tz = b.truck.position.z
+      const sz = b.z0 + 40 + (b.ph % 3) * 4
+      const mix = (a: number, c: number, t: number) => a + (c - a) * t
+      let x: number, z: number, carry = false
+      if (u < 8) { x = mix(tx, yx, u / 8); z = mix(tz, sz, u / 8) } else if (u < 16) { x = mix(yx, tx, (u - 8) / 8); z = mix(sz, tz, (u - 8) / 8); carry = true } else { x = tx; z = tz }
+      const dx = (u < 8 ? yx : tx) - (u < 8 ? tx : yx), dz = (u < 8 ? sz : tz) - (u < 8 ? tz : sz)
+      if (u < 16) b.f.rotation.y = Math.atan2(dx, dz)
+      b.f.position.set(x, 0.05, z); b.load.visible = carry
+      b.truck.children[0].visible = true
+    }
     for (const r of rigs) {
       const mine = a && a.ship === r.ship.id ? a : null
       const sy = mine ? mine.sy : CRANE.top, len = 36 - (sy + 0.3)
