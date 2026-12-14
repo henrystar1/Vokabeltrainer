@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 182,
+    title: 'Alle Planeten begehbar',
+    items: [
+      'Auf Mars, Venus und Jupiter gibt es jetzt wie auf dem Mond eine begehbare Platte mit Forschungsproben und Rover.',
+      'Die Platte wird erst sichtbar, wenn die Rakete gelandet ist.',
+      'Raumstation: Im Deck gibt es ein Glasfenster, durch das man nach unten auf die Erde sieht.',
+      'Die Minimap zeigt auf den Planeten und der Raumstation den jeweiligen Planeten.',
+      'Im Weltall ist der Hintergrund jetzt schwarz statt blau.',
+    ],
+  },
+  {
     nr: 181,
     title: 'Bahnen und Flugzeug-Steuerung',
     items: [
