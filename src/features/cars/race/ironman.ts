@@ -3,7 +3,7 @@ import type { Walker } from './foot'
 /** Iron-Man-Anzug (nur Admin): zu Fuß frei fliegen – W/S vor/zurück, A/D drehen, E hoch, R runter */
 export const IRON = { fly: 38, boost: 62, climb: 17, walk: 8, turn: 2.7, ceiling: 420 }
 
-export interface IronIn { fwd: boolean; back: boolean; left: boolean; right: boolean; up: boolean; down: boolean; boost?: boolean; turn?: number; /** Flugzeug: auch am Boden volle Fahrt */ plane?: boolean; /** Tempo-Faktor (Raumschiffe schneller) */ mult?: number }
+export interface IronIn { fwd: boolean; back: boolean; left: boolean; right: boolean; up: boolean; down: boolean; boost?: boolean; turn?: number; /** Flugzeug: auch am Boden volle Fahrt */ plane?: boolean; /** Tempo-Faktor (Raumschiffe schneller) */ mult?: number; /** Flughöhen-Grenze (Standard IRON.ceiling) */ ceil?: number }
 
 /** Ein Flugschritt. `ground` liefert die Höhe des Bodens/Dachs unter (x, z), `roof` die Dachhöhe von Häusern (0 = frei). */
 export function stepIron(w: Walker, inp: IronIn, dt: number, ground: (x: number, z: number, y: number) => number, roof: (x: number, z: number) => number): Walker {
@@ -13,8 +13,9 @@ export function stepIron(w: Walker, inp: IronIn, dt: number, ground: (x: number,
   const top = inp.plane ? IRON.boost * (inp.mult ?? 1) : air ? (inp.boost ? IRON.boost : IRON.fly) : IRON.walk
   const sp = ((inp.fwd ? 1 : 0) - (inp.back ? 0.55 : 0)) * top
   let x = w.x + Math.sin(h) * sp * dt, z = w.z + Math.cos(h) * sp * dt
-  let y = w.y + ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * IRON.climb * dt
-  y = Math.min(IRON.ceiling, y)
+  const cl = IRON.climb * (inp.boost && !inp.plane && w.y > 150 ? 5 : 1)
+  let y = w.y + ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * cl * dt
+  y = Math.min(inp.ceil ?? IRON.ceiling, y)
   // nicht seitlich in ein Haus hineinfliegen (unterhalb der Dachkante), außer man ist schon drin
   const inside = (px: number, pz: number) => { const r = roof(px, pz); return r > 0.5 && y < r - 0.3 }
   if (inside(x, z) && !inside(w.x, w.z)) {
