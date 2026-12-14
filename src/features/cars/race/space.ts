@@ -1,0 +1,154 @@
+/** Weltall: Raketenstartrampe mit Gitterturm und Treppe, Raketenflug zu Stationen auf Mond und Mars, Atmosphäre.
+ *  Reine Daten und Abfragen (testbar). Das Aussehen steht in spaceMesh.ts. */
+
+/** Ab dieser Höhe beginnt das Weltall (Iron Man darf bis SPACE_CEIL, Fahrzeuge verglühen schon in der Atmosphäre) */
+export const SPACE_Y = 700
+export const SPACE_CEIL = 5200
+/** Ab dieser Höhe verglühen Flugzeuge/Jets (Auto, Heli …) */
+export const BURN_Y = 520
+
+/** Startrampe am Westrand hinter der Stadtmauer */
+export const PAD = { x: -760, z: 820, r: 26 }
+/** Rakete steht in der Mitte der Rampe */
+export const ROCKET = { x: PAD.x, z: PAD.z, h: 62, r: 3.6, cabinY: 40 }
+/** Gitterturm neben der Rakete (Mitte), Wendeltreppe außen herum, oben ein Steg zur Kabine */
+export const TOWER = { x: PAD.x + 11, z: PAD.z, w: 5, h: ROCKET.cabinY - 1.2, stairR: 5.2, steps: 100, stepH: 0.4 }
+
+export interface Target { id: string; name: string; planet: string; x: number; y: number; z: number; /** Landeplatz-Höhe über dem Planeten */ padY: number }
+/** Planeten im All (Mittelpunkt, Radius) */
+export const PLANETS: ReadonlyArray<{ id: string; name: string; x: number; y: number; z: number; r: number; color: number }> = [
+  { id: 'mond', name: 'Mond', x: 900, y: 3400, z: 300, r: 260, color: 0xcbd5e1 },
+  { id: 'mars', name: 'Mars', x: -1300, y: 4200, z: 1900, r: 380, color: 0xc2410c },
+  { id: 'venus', name: 'Venus', x: -300, y: 3900, z: -1400, r: 300, color: 0xf5d08a },
+  { id: 'jupiter', name: 'Jupiter', x: 2300, y: 4300, z: 1700, r: 520, color: 0xd6a77a },
+]
+/** Stationen (obenauf auf dem Planeten); Rakete landet auf der Plattform */
+export const TARGETS: ReadonlyArray<Target> = [
+  { id: 'mond1', name: 'Station Mond 1', planet: 'mond' },
+  { id: 'mars1', name: 'Station Mars 1', planet: 'mars' },
+  { id: 'venus1', name: 'Station Venus 1', planet: 'venus' },
+  { id: 'jupiter1', name: 'Station Jupiter 1', planet: 'jupiter' },
+].map((t) => {
+  const p = PLANETS.find((q) => q.id === t.planet)!
+  return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0 }
+})
+/** Rückflug zur Erde: Landung auf der Startrampe */
+export const EARTH: Target = { id: 'erde', name: 'Erde – Startrampe', planet: 'erde', x: ROCKET.x, y: 0, z: ROCKET.z, padY: 0 }
+export const ALL_TARGETS: ReadonlyArray<Target> = [...TARGETS, EARTH]
+export const targetById = (id: string): Target | undefined => ALL_TARGETS.find((t) => t.id === id)
+
+/** Sitzplätze in der Kabine (Offset zur Raketenmitte, y über Rampe) – Mehrspieler: bis zu 4 Personen */
+export const SEATS: ReadonlyArray<{ dx: number; dz: number }> = [{ dx: -0.9, dz: -0.8 }, { dx: 0.9, dz: -0.8 }, { dx: -0.9, dz: 0.9 }, { dx: 0.9, dz: 0.9 }]
+export const seatPos = (i: number): { x: number; y: number; z: number } => {
+  const s = SEATS[Math.max(0, Math.min(SEATS.length - 1, i))]
+  return { x: ROCKET.x + s.dx, y: ROCKET.cabinY, z: ROCKET.z + s.dz }
+}
+
+/** Verglüht dieses Fahrzeug in dieser Höhe? Iron Man kommt durch. */
+export function burnsUp(kind: 'plane' | 'heli' | 'car' | 'iron' | 'rocket', y: number): boolean {
+  if (kind === 'iron' || kind === 'rocket') return false
+  return y > BURN_Y
+}
+/** Dichte der Atmosphäre 1 (Boden) … 0 (Weltall) – steuert Himmelsfarbe und Sterne */
+export function atmosphere(y: number): number { return Math.max(0, Math.min(1, 1 - (y - 150) / (SPACE_Y - 150))) }
+
+/** --- Treppe --- */
+const STEP_A = (Math.PI * 2 * 3) / 100
+/** Winkel der Stufe i (Wendeltreppe, im Uhrzeigersinn nach oben) */
+export const stairAngle = (i: number): number => i * STEP_A + Math.PI
+export const stairPos = (i: number): { x: number; z: number; y: number } => {
+  const a = stairAngle(i)
+  return { x: TOWER.x + Math.sin(a) * TOWER.stairR, z: TOWER.z + Math.cos(a) * TOWER.stairR, y: (i + 1) * TOWER.stepH }
+}
+/** Steg vom Turm zur Kabine auf Höhe der Kabine (Mitte des Stegs, von x Turm bis Rakete) */
+export const BRIDGE = { y: ROCKET.cabinY - 0.2, hw: 0.9 }
+
+/** Höhe der begehbaren Teile der Startanlage bei (x,z) für einen Fuß auf Höhe y (sonst −Infinity). Rampe, Stufen, Steg, Turmplattform. */
+export function spaceTop(x: number, z: number, y: number): number {
+  if (y > SPACE_Y - 100) { for (const t of TARGETS) if (Math.hypot(x - t.x, z - t.z) < 17 && y >= t.y - 1.2) return t.y; return -Infinity }
+  if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return -Infinity
+  let best = -Infinity
+  // Betonrampe
+  if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r) best = 0.5
+  // Wendeltreppe: nächste Stufe (nur wenn man ungefähr auf ihrer Höhe ist)
+  const dx = x - TOWER.x, dz = z - TOWER.z, r = Math.hypot(dx, dz)
+  if (Math.abs(r - TOWER.stairR) < 1.1) {
+    let a = Math.atan2(dx, dz) - Math.PI
+    a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
+    const turn = (Math.PI * 2 * 3)
+    for (let k = 0; k < 4; k++) {
+      const ang = a + k * Math.PI * 2
+      if (ang > turn + 0.15) break
+      const i = Math.round(ang / STEP_A)
+      if (i < 0 || i >= TOWER.steps) continue
+      const top = (i + 1) * TOWER.stepH + 0.5
+      if (top <= y + 0.7) best = Math.max(best, top)
+    }
+  }
+  // Plattform oben am Turm und Steg zur Kabine
+  const topY = TOWER.steps * TOWER.stepH + 0.5
+  if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && topY <= y + 0.7 && topY < ROCKET.cabinY) best = Math.max(best, topY)
+  if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && y > ROCKET.cabinY - 1.5) best = Math.max(best, BRIDGE.y + 0.2)
+  if (x > ROCKET.x - 1 && x < TOWER.x && Math.abs(z - PAD.z) < BRIDGE.hw && y > ROCKET.cabinY - 1.5) best = Math.max(best, BRIDGE.y + 0.2)
+  // Kabinenboden
+  if (Math.hypot(x - ROCKET.x, z - ROCKET.z) < 2 && y > ROCKET.cabinY - 1.5) best = Math.max(best, ROCKET.cabinY)
+  return best
+}
+
+export interface Push { nx: number; nz: number; depth: number }
+/** Kollision: Rakete (Zylinder), Turmgitter (Eckpfosten) – seitlich nur bis zur Höhe der Teile */
+export function spacePush(x: number, z: number, y: number, r = 0.6): Push | null {
+  if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return null
+  if (y < ROCKET.cabinY - 2) {
+    const dx = x - ROCKET.x, dz = z - ROCKET.z, d = Math.hypot(dx, dz), lim = ROCKET.r + r
+    if (d < lim) return d > 1e-6 ? { nx: dx / d, nz: dz / d, depth: lim - d } : { nx: 1, nz: 0, depth: lim }
+    // Gittersäule des Turms (Mittelschaft), die Treppe läuft außen herum
+    const tx = x - TOWER.x, tz = z - TOWER.z, td = Math.hypot(tx, tz), tl = 2.6 + r
+    if (y < TOWER.steps * TOWER.stepH && td < tl) return td > 1e-6 ? { nx: tx / td, nz: tz / td, depth: tl - td } : { nx: 1, nz: 0, depth: tl }
+  }
+  return null
+}
+/** Ist die Figur nah genug an der Rakete (zum Einsteigen, nur oben im Cockpit-Steg)? */
+export function nearCabin(x: number, y: number, z: number): boolean {
+  return y > ROCKET.cabinY - 1.5 && Math.hypot(x - ROCKET.x, z - ROCKET.z) < 3.4
+}
+/** Ist die Figur am Fuß der Treppe (Hinweis für den Spieler)? */
+export function nearPad(x: number, z: number): boolean { return Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 14 }
+
+/** --- Raketenflug --- */
+export const FLIGHT = { countdown: 5, liftoff: 7, cruise: 12, landing: 8 }
+export const flightTotal = (): number => FLIGHT.countdown + FLIGHT.liftoff + FLIGHT.cruise + FLIGHT.landing
+export interface RocketPose { x: number; y: number; z: number; /** Neigung (0 = senkrecht, π/2 = waagerecht) */ tilt: number; heading: number; phase: 'count' | 'lift' | 'cruise' | 'land' | 'done'; /** Triebwerksflamme 0–1 */ fire: number }
+const sm = (t: number) => t * t * (3 - 2 * t)
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+/** Pose der Rakete zur Flugzeit t (Sekunden seit Start des Countdowns): Senkrechtstart, Bogen zum Ziel, sanfte Landung auf der Plattform. */
+export function rocketPose(t: number, tg: Target, from: { x: number; y: number; z: number } = { x: ROCKET.x, y: 0.6, z: ROCKET.z }): RocketPose {
+  const F = FLIGHT
+  const sx = from.x, sy = from.y, sz = from.z
+  const climbY = sy < 100 ? 900 : 260
+  const ang = Math.atan2(tg.x - sx, tg.z - sz) || 0
+  if (t < F.countdown) return { x: sx, y: sy, z: sz, tilt: 0, heading: ang, phase: 'count', fire: t > F.countdown - 2 ? 0.4 : 0 }
+  const t1 = t - F.countdown
+  if (t1 < F.liftoff) {
+    const k = t1 / F.liftoff, e = k * k
+    // senkrecht hoch, am Ende leichte Neigung zum Ziel
+    const tilt = sm(Math.max(0, (k - 0.6) / 0.4)) * 0.5
+    return { x: sx + Math.sin(ang) * climbY * 0.08 * e, y: sy + e * climbY, z: sz + Math.cos(ang) * climbY * 0.08 * e, tilt, heading: ang, phase: 'lift', fire: 1 }
+  }
+  const lx = sx + Math.sin(ang) * climbY * 0.08, lz = sz + Math.cos(ang) * climbY * 0.08, ly = sy + climbY
+  const t2 = t1 - F.liftoff
+  // Anflugpunkt: hoch über der Station
+  const ax = tg.x, az = tg.z, ay = tg.y + 260
+  if (t2 < F.cruise) {
+    const k = sm(t2 / F.cruise)
+    const arch = Math.sin(k * Math.PI) * 400
+    const tilt = 0.5 + 0.8 * Math.sin(k * Math.PI)
+    return { x: lerp(lx, ax, k), y: lerp(ly, ay, k) + arch, z: lerp(lz, az, k), tilt, heading: ang, phase: 'cruise', fire: 1 }
+  }
+  const t3 = t2 - F.cruise
+  if (t3 < F.landing) {
+    const k = t3 / F.landing
+    return { x: ax, y: lerp(ay, tg.y + tg.padY + 0.6, sm(k)), z: az, tilt: 0.5 * (1 - Math.min(1, k * 2.2)), heading: ang, phase: 'land', fire: 1 - k * 0.8 }
+  }
+  return { x: ax, y: tg.y + tg.padY + 0.6, z: az, tilt: 0, heading: ang, phase: 'done', fire: 0 }
+}
