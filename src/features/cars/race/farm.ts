@@ -57,6 +57,9 @@ export function farmPush(x: number, z: number, r = 0.6): { nx: number; nz: numbe
   return null
 }
 
+/** Parkplatz des Traktors */
+export const TRACTOR_HOME = { x: 180, z: 820 }
+
 export type AnimalKind = 'cow' | 'pig' | 'sheep' | 'chicken' | 'horse'
 export interface Animal { kind: AnimalKind; cx: number; cz: number; ax: number; az: number; w: number; ph: number }
 /** Tiere auf der Weide: jedes läuft auf einer eigenen langsamen Bahn (aus der Uhrzeit berechnet, daher bei allen Spielern gleich). */
@@ -78,7 +81,7 @@ export function farmSpotNear(x: number, z: number, y: number, t: number): { labe
   let best: { a: Animal; d: number } | null = null
   for (const a of ANIMALS) { const p = animalAt(a, t), d = Math.hypot(p.x - x, p.z - z); if (d < 4.5 && (!best || d < best.d)) best = { a, d } }
   if (!best) return null
-  const V: Record<AnimalKind, [string, string]> = { cow: ['Kuh melken (G)', 'Du melkst die Kuh und trinkst frische Milch.'], pig: ['Schwein füttern (G)', 'Das Schwein frisst gierig – es grunzt zufrieden.'], sheep: ['Schaf streicheln (G)', 'Das Schaf blökt und lässt sich kraulen.'], chicken: ['Eier einsammeln (G)', 'Du sammelst frische Eier ein und isst eins roh.'], horse: ['Pferd striegeln (G)', 'Das Pferd schnaubt – du hast es gestriegelt.'] }
+  const V: Record<AnimalKind, [string, string]> = { cow: ['Kuh melken (G)', 'Du melkst die Kuh und trinkst frische Milch.'], pig: ['Schwein füttern (G)', 'Das Schwein frisst gierig – es grunzt zufrieden.'], sheep: ['Schaf streicheln (G)', 'Das Schaf blökt und lässt sich kraulen.'], chicken: ['Eier einsammeln (G)', 'Du sammelst frische Eier ein und isst eins roh.'], horse: ['Pferd reiten (G)', 'Du sitzt auf dem Pferd! W/S reiten, A/D lenken, G steigt ab.'] }
   return { label: V[best.a.kind][0], kind: best.a.kind, verb: V[best.a.kind][1] }
 }
 
