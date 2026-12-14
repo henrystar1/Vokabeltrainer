@@ -1608,6 +1608,47 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const occupants = (id: string) => 1 + [...remotes.values()].filter((r) => r.rd === id && fresh(r)).length + (ride === id ? 1 : 0)
       const pkId = (p: Parked) => `pk-${online?.userId.slice(0, 6) ?? 'x'}-${p.id}`
       let footMesh: import('three').Group | null = null
+      // Reiten (Pferd) und Traktorfahren (Acker pflügen) auf dem Martinshof
+      let mount: { kind: 'horse' | 'tractor'; prev: { walk: number; run: number }; horse?: import('three').Group; plowed: number } | null = null
+      const mountStop = (msg?: string) => {
+        if (!mount) return
+        footConfig.walk = mount.prev.walk; footConfig.run = mount.prev.run
+        if (mount.horse) scene.remove(mount.horse)
+        if (mount.kind === 'tractor' && foot && rs.farm) { const t = rs.farm.tractor; t.position.set(foot.x, foot.y, foot.z); t.rotation.y = foot.h }
+        mount = null
+        if (footMesh) { footMesh.visible = true; footMesh.position.y = foot?.y ?? footMesh.position.y }
+        if (msg) say(msg)
+      }
+      const mountStart = (kind: 'horse' | 'tractor') => {
+        if (!rs.farm || !foot) return
+        mount = { kind, prev: { walk: footConfig.walk, run: footConfig.run }, plowed: 0 }
+        if (kind === 'horse') { mount.horse = rs.farm.makeHorse(); scene.add(mount.horse); footConfig.walk = 9; footConfig.run = 15 }
+        else footConfig.walk = footConfig.run = 8
+      }
+      const mountTick = () => {
+        if (!mount) return
+        if (!foot || footKo > 0) { mountStop(); return }
+        if (mount.kind === 'tractor' && foot.sp > 1 && rs.farm) {
+          const p = rs.farm.plow(foot.x, foot.z)
+          if (p !== null) {
+            const q = Math.floor(p * 4)
+            if (q > mount.plowed) {
+              mount.plowed = q
+              if (q >= 4) {
+                rs.farm.resetField(); mount.plowed = 0
+                perkRef.current.speed = Math.max(perkRef.current.speed, Date.now() + 120000)
+                foot = { ...foot, hp: hpCfg.max }
+                say('Der Acker ist fertig gepflügt! Belohnung: volle Leben und 2 Minuten schneller laufen. Ein neuer Acker wartet.')
+              } else say(`Acker gepflügt: ${q * 25} %`)
+            }
+          }
+        }
+      }
+      const mountPose = () => {
+        if (!mount || !foot || !footMesh) return
+        if (mount.kind === 'horse' && mount.horse) { mount.horse.position.set(foot.x, foot.y, foot.z); mount.horse.rotation.y = foot.h; footMesh.position.y = foot.y + 1.75 }
+        else if (rs.farm) { const t = rs.farm.tractor; t.position.set(foot.x, foot.y, foot.z); t.rotation.y = foot.h; footMesh.visible = false }
+      }
       let footKo = 0
       let lastPunch = -1e9
       let punchN = 0
@@ -2540,7 +2581,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const fireBotDone = new Set<number>()
       const tickFire = (dt: number, nowT: number) => {
         const f = curFire(), nowMs = Date.now()
-        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickFireBot(dt, nowT); tickHeadlights()
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const near = f && wallDist(f, car.x, car.z) < 40 && Math.abs(car.v) < 3; const k = (myMesh.userData.ladK as number | undefined) ?? 0; const nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk) }
         if (!f) { fireGlow.visible = false; for (const fl of flames) fl.m.visible = false; return }
@@ -3881,16 +3922,29 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const f = foot as Walker | null
         if (trn) { trainLeave(); return }
         if (seat) { standUp(); return }
+        if (mount) { mountStop(mount.kind === 'horse' ? 'Du steigst vom Pferd ab.' : 'Du steigst vom Traktor ab.'); return }
         if (f && isCity && footKo <= 0 && !rescue && !gond && rkBoardRef.current()) return
         const as0 = f && footKo <= 0 && !rescue && !gond && isCity ? airSpotNear(f.x, f.z, f.y) : null
         if (as0 && !/^(jet|xwing|tie)/.test(as0.id)) { airTheft(as0); return }
         const pl0 = f && footKo <= 0 && !rescue && !gond && isCity ? pilotSpotNear(f.x, f.z, f.y) : null
         if (pl0 && !planeOn) { pilotAct(pl0.kind); return }
         const fm0 = f && footKo <= 0 && !rescue && !gond && isCity ? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) : null
+        const tr0 = f && footKo <= 0 && !rescue && !gond && isCity ? rs.farm?.tractor : null
+        if (tr0 && Math.hypot(f!.x - tr0.position.x, f!.z - tr0.position.z) < 4 && Math.abs(f!.y - tr0.position.y) < 3) {
+          mountStart('tractor'); say('Du sitzt auf dem Traktor! W/S fahren, A/D lenken, G steigt ab. Fahre über den Acker, um ihn zu pflügen.'); return
+        }
         if (fm0) {
+          if (fm0.kind === 'horse') { mountStart('horse'); say(fm0.verb); return }
           const nowF = performance.now()
           if (nowF - farmCd < 15000) { say('Das Tier braucht eine Pause.'); return }
-          farmCd = nowF; foot = { ...f!, hp: Math.min(HP_MAX, f!.hp + 25) }; say(fm0.verb + ' (+25 Leben)'); return
+          farmCd = nowF
+          // Jedes Tier gibt einen Vorteil – nie werden Leben abgezogen
+          const until = Date.now() + 60000
+          if (fm0.kind === 'cow') { foot = { ...f!, hp: Math.max(f!.hp, Math.min(hpCfg.max, f!.hp + 25)) }; say(fm0.verb + ' (+25 Leben)') }
+          else if (fm0.kind === 'pig') { perkRef.current.speed = Math.max(perkRef.current.speed, until); say(fm0.verb + ' (1 Minute schneller laufen)') }
+          else if (fm0.kind === 'sheep') { perkRef.current.jump = Math.max(perkRef.current.jump, until); say(fm0.verb + ' (1 Minute höher springen)') }
+          else { perkRef.current.armor = Math.max(perkRef.current.armor, until); say(fm0.verb + ' (1 Minute weniger Schaden)') }
+          return
         }
         const pt0 = f && footKo <= 0 && !rescue && !gond && isCity ? portSpotNear(f.x, f.z, f.y) : null
         if (pt0) { if (pt0.kind === 'forklift') setForkUi(pt0.ship.id); else setCraneUi(pt0.ship.id); return }
@@ -4378,7 +4432,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (drown?.boat) { place(drown.boat, drown.x, drown.z, drown.h, drown.v, 0); rs.tickSiren(drown.boat, now) }
         rs.tickLake(now)
         for (const p of parked) { place(p.mesh, p.car.x, p.car.z, p.car.h, p.car.v, 0, p.car.dmg, p.car.slip, 0, p.car.lvl ?? 0, p.car.y ?? 0, pitchOf(p.car)); if (p.siren) rs.tickSiren(p.mesh, now) }
-        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); armUp(footMesh); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph); if (seat && (seat as { kind: string }).kind === 'sleep') lyingPose(footMesh) }
+        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && armyGun === 'sniper')); footMesh.position.set(foot.x, foot.y, foot.z); footMesh.rotation.y = foot.h; poseWalker(footMesh, foot.ph, foot.sp, foot.stun, foot.vy > 1, (now - lastPunch) / 320); mountPose(); armUp(footMesh); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph); if (seat && (seat as { kind: string }).kind === 'sleep') lyingPose(footMesh) }
         botList.forEach((b, i) => place(botMeshes[i], b.car.x, b.car.z, b.car.h, b.car.v, b.car.steer, b.car.dmg, b.car.slip))
         for (const b of botList) carFx(b.kind, b.car.x, b.car.z, b.car.h, b.car.v, b.car.slip, 0, b.car.v > 5, dt)
         for (const r of remotes.values()) {

@@ -1,9 +1,19 @@
 import type * as T from 'three'
-import { ANIMALS, FARM, FARM_NAME, animalAt, type AnimalKind } from './farm'
+import { ANIMALS, FARM, FARM_NAME, TRACTOR_HOME, animalAt, type AnimalKind } from './farm'
 
 type THREE = typeof T
 
-export interface FarmView { tick: (sec: number) => void }
+export interface FarmView {
+  tick: (sec: number) => void
+  /** Traktor (Blickrichtung +z); wird beim Fahren vom Spiel bewegt */
+  tractor: T.Group
+  /** Neues Reitpferd-Modell (Füße bei y = 0) */
+  makeHorse: () => T.Group
+  /** Pflügt Furchen an (x,z); gibt den Fortschritt 0..1 zurück oder null, wenn außerhalb des Ackers */
+  plow: (x: number, z: number) => number | null
+  /** Acker zurücksetzen (neue Saat) */
+  resetField: () => void
+}
 
 function signTexture(THREE: THREE): T.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128
@@ -123,11 +133,38 @@ export function buildFarm(THREE: THREE, scene: T.Scene): FarmView {
   // Heuballen am Hof
   for (let i = 0; i < 5; i++) { const m = cyl(0xd9b94a, 1.2, 1.4, 160 + i * 3.2, 0.7, 812 + (i % 2) * 2); m.rotation.x = Math.PI / 2 }
 
-  // Traktor
-  const tx = 180, tz = 820
-  box(0x2f8f3a, 1.8, 1.3, 3.2, tx, 1.5, tz); box(0x2f8f3a, 1.7, 1.4, 1.4, tx, 2.6, tz - 0.8); box(0x8ccbe8, 1.5, 1.1, 0.1, tx, 2.7, tz - 0.05)
-  for (const sx2 of [-1, 1]) { const w = cyl(0x1a1a1a, 1.05, 0.7, tx + sx2 * 1.2, 1.05, tz - 0.9, 16); w.rotation.z = Math.PI / 2; const w2 = cyl(0x1a1a1a, 0.6, 0.5, tx + sx2 * 1.1, 0.6, tz + 1.3, 14); w2.rotation.z = Math.PI / 2 }
-  cyl(0x555555, 0.1, 1.2, tx + 0.5, 2.3, tz + 1.5, 8)
+  // Traktor (eigene Gruppe, damit man ihn fahren kann)
+  const tractor = new THREE.Group(); tractor.name = 'Traktor'
+  {
+    const n0 = root.children.length, tx = 0, tz = 0
+    box(0x2f8f3a, 1.8, 1.3, 3.2, tx, 1.5, tz); box(0x2f8f3a, 1.7, 1.4, 1.4, tx, 2.6, tz - 0.8); box(0x8ccbe8, 1.5, 1.1, 0.1, tx, 2.7, tz - 0.05)
+    for (const sx2 of [-1, 1]) { const w = cyl(0x1a1a1a, 1.05, 0.7, tx + sx2 * 1.2, 1.05, tz - 0.9, 16); w.rotation.z = Math.PI / 2; const w2 = cyl(0x1a1a1a, 0.6, 0.5, tx + sx2 * 1.1, 0.6, tz + 1.3, 14); w2.rotation.z = Math.PI / 2 }
+    cyl(0x555555, 0.1, 1.2, tx + 0.5, 2.3, tz + 1.5, 8)
+    for (const m of root.children.slice(n0)) tractor.add(m)
+    tractor.position.set(TRACTOR_HOME.x, 0, TRACTOR_HOME.z); root.add(tractor)
+  }
+
+  // Pflug-Spuren: eine durchsichtige Fläche über dem Acker, auf die gemalt wird
+  const PX = 8 // Pixel pro Meter
+  const fw = f.x1 - f.x0, fd = f.z1 - f.z0
+  const pc = document.createElement('canvas'); pc.width = Math.round(fw * PX); pc.height = Math.round(fd * PX)
+  const pg = pc.getContext('2d')!
+  const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace
+  const plowMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthWrite: false }))
+  plowMesh.rotation.x = -Math.PI / 2; plowMesh.position.set((f.x0 + f.x1) / 2, 0.16, (f.z0 + f.z1) / 2); root.add(plowMesh)
+  const CELL = 4, cols = Math.ceil(fw / CELL), rows = Math.ceil(fd / CELL)
+  const done = new Set<number>()
+  const resetField = (): void => { done.clear(); pg.clearRect(0, 0, pc.width, pc.height); ptex.needsUpdate = true }
+  const plow = (x: number, z: number): number | null => {
+    if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) return null
+    const px = (x - f.x0) * PX, py = (z - f.z0) * PX
+    pg.fillStyle = '#4a3016'; pg.beginPath(); pg.arc(px, py, 1.6 * PX, 0, Math.PI * 2); pg.fill()
+    pg.strokeStyle = '#2e1d0c'; pg.lineWidth = 2
+    for (const o of [-1, 0, 1]) { pg.beginPath(); pg.moveTo(px - 1.3 * PX, py + o * 0.9 * PX); pg.lineTo(px + 1.3 * PX, py + o * 0.9 * PX); pg.stroke() }
+    ptex.needsUpdate = true
+    done.add(Math.min(cols - 1, Math.floor((x - f.x0) / CELL)) + Math.min(rows - 1, Math.floor((z - f.z0) / CELL)) * cols)
+    return done.size / (cols * rows)
+  }
 
   // Bäume
   for (const [x, z] of [[100, 830], [112, 818], [236, 810], [250, 800 + 6], [300, 815], [100, 940], [200, 946], [330, 900]] as const) {
@@ -151,5 +188,5 @@ export function buildFarm(THREE: THREE, scene: T.Scene): FarmView {
     })
   }
   tick(0)
-  return { tick }
+  return { tick, tractor, makeHorse: () => animalModel(THREE, 'horse'), plow, resetField }
 }
