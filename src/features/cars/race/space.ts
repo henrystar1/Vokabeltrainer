@@ -14,7 +14,7 @@ export const ROCKET = { x: PAD.x, z: PAD.z, h: 62, r: 3.6, cabinY: 40 }
 /** Gitterturm neben der Rakete (Mitte), Wendeltreppe außen herum, oben ein Steg zur Kabine */
 export const TOWER = { x: PAD.x + 11, z: PAD.z, w: 5, h: ROCKET.cabinY - 1.2, stairR: 5.2, steps: 100, stepH: 0.4 }
 
-export interface Target { id: string; name: string; planet: string; x: number; y: number; z: number; /** Landeplatz-Höhe über dem Planeten */ padY: number }
+export interface Target { id: string; name: string; planet: string; x: number; y: number; z: number; /** Landeplatz-Höhe über dem Planeten */ padY: number; /** Begehbarer Radius um die Landeplatz-Mitte (Standard 17 m) */ walkR?: number }
 /** Planeten im All (Mittelpunkt, Radius) */
 export const PLANETS: ReadonlyArray<{ id: string; name: string; x: number; y: number; z: number; r: number; color: number }> = [
   { id: 'mond', name: 'Mond', x: 900, y: 3400, z: 300, r: 260, color: 0xcbd5e1 },
@@ -23,6 +23,11 @@ export const PLANETS: ReadonlyArray<{ id: string; name: string; x: number; y: nu
   { id: 'jupiter', name: 'Jupiter', x: 2300, y: 4300, z: 1700, r: 520, color: 0xd6a77a },
 ]
 /** Stationen (obenauf auf dem Planeten); Rakete landet auf der Plattform */
+/** Mondfläche: flache, begehbare Scheibe rund um die Mondstation */
+export const MOON_WALK_R = 225
+/** Raumstation über der Erde (Mitte der Landedeck-Scheibe) */
+export const ISS_POS = { x: -200, y: 2300, z: 900 }
+export const ISS_WALK_R = 30
 export const TARGETS: ReadonlyArray<Target> = [
   { id: 'mond1', name: 'Station Mond 1', planet: 'mond' },
   { id: 'mars1', name: 'Station Mars 1', planet: 'mars' },
@@ -30,8 +35,11 @@ export const TARGETS: ReadonlyArray<Target> = [
   { id: 'jupiter1', name: 'Station Jupiter 1', planet: 'jupiter' },
 ].map((t) => {
   const p = PLANETS.find((q) => q.id === t.planet)!
-  return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0 }
-})
+  return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0, walkR: t.id === 'mond1' ? MOON_WALK_R : undefined }
+}).concat([
+  // Raumstation im Orbit über der Erde: von hier sieht man die Erde unter sich
+  { id: 'iss', name: 'Raumstation Orbit 1', planet: 'orbit', x: ISS_POS.x, y: ISS_POS.y, z: ISS_POS.z, padY: 0, walkR: ISS_WALK_R },
+])
 /** Rückflug zur Erde: Landung auf der Startrampe */
 export const EARTH: Target = { id: 'erde', name: 'Erde – Startrampe', planet: 'erde', x: ROCKET.x, y: 0, z: ROCKET.z, padY: 0 }
 export const ALL_TARGETS: ReadonlyArray<Target> = [...TARGETS, EARTH]
@@ -65,7 +73,7 @@ export const BRIDGE = { y: ROCKET.cabinY - 0.2, hw: 0.9 }
 
 /** Höhe der begehbaren Teile der Startanlage bei (x,z) für einen Fuß auf Höhe y (sonst −Infinity). Rampe, Stufen, Steg, Turmplattform. */
 export function spaceTop(x: number, z: number, y: number): number {
-  if (y > SPACE_Y - 100) { for (const t of TARGETS) if (Math.hypot(x - t.x, z - t.z) < 17 && y >= t.y - 1.2) return t.y; return -Infinity }
+  if (y > SPACE_Y - 100) { for (const t of TARGETS) if (Math.hypot(x - t.x, z - t.z) < (t.walkR ?? 17) && y >= t.y - 1.2) return t.y; return -Infinity }
   if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return -Infinity
   let best = -Infinity
   // Betonrampe
@@ -98,6 +106,15 @@ export function spaceTop(x: number, z: number, y: number): number {
 export interface Push { nx: number; nz: number; depth: number }
 /** Kollision: Rakete (Zylinder), Turmgitter (Eckpfosten) – seitlich nur bis zur Höhe der Teile */
 export function spacePush(x: number, z: number, y: number, r = 0.6): Push | null {
+  if (y > SPACE_Y - 100) {
+    // Unsichtbarer Zaun am Rand der Mondfläche und der Raumstation (sonst fällt man ins All)
+    for (const t of TARGETS) {
+      if (!t.walkR || y < t.y - 2 || y > t.y + 40) continue
+      const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz), lim = t.walkR - 1.5 - r
+      if (d > lim && d < t.walkR + 12) return d > 1e-6 ? { nx: -dx / d, nz: -dz / d, depth: d - lim } : null
+    }
+    return null
+  }
   if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return null
   if (y < ROCKET.cabinY - 2) {
     const dx = x - ROCKET.x, dz = z - ROCKET.z, d = Math.hypot(dx, dz), lim = ROCKET.r + r
@@ -152,3 +169,26 @@ export function rocketPose(t: number, tg: Target, from: { x: number; y: number; 
   }
   return { x: ax, y: tg.y + tg.padY + 0.6, z: az, tilt: 0, heading: ang, phase: 'done', fire: 0 }
 }
+
+/** --- Mondbasis: Forschen und Mondauto --- */
+/** Forschungsproben auf der Mondfläche (Versatz zur Landeplatz-Mitte) */
+export const RESEARCH: ReadonlyArray<{ id: string; name: string; dx: number; dz: number; fact: string }> = [
+  { id: 'r1', name: 'Mondgestein', dx: 60, dz: 40, fact: 'Mondgestein ist rund 4,4 Milliarden Jahre alt – fast so alt wie die Erde.' },
+  { id: 'r2', name: 'Krater-Messpunkt', dx: -90, dz: 70, fact: 'Die Krater entstanden durch Meteoriteneinschläge. Es gibt kein Wetter, das sie abträgt.' },
+  { id: 'r3', name: 'Staubprobe', dx: 120, dz: -60, fact: 'Mondstaub ist scharfkantig wie winzige Glasscherben, weil nie Wind oder Wasser ihn abschleift.' },
+  { id: 'r4', name: 'Eis-Bohrung', dx: -40, dz: -130, fact: 'In dunklen Kratern am Mondpol vermutet man gefrorenes Wasser.' },
+  { id: 'r5', name: 'Schwerkraft-Test', dx: 150, dz: 110, fact: 'Auf dem Mond wiegst du nur etwa ein Sechstel – du kannst viel höher springen.' },
+  { id: 'r6', name: 'Erd-Teleskop', dx: -150, dz: -20, fact: 'Von hier sieht die Erde wie eine blaue Murmel aus. Sie hängt fast immer am selben Fleck am Himmel.' },
+]
+export const researchPos = (i: number): { x: number; z: number } => { const t = targetById('mond1')!; return { x: t.x + RESEARCH[i].dx, z: t.z + RESEARCH[i].dz } }
+/** Index der Probe in Reichweite (4 m) oder −1 */
+export function researchNear(x: number, y: number, z: number): number {
+  const t = targetById('mond1')!
+  if (Math.abs(y - t.y) > 6) return -1
+  for (let i = 0; i < RESEARCH.length; i++) { const p = researchPos(i); if (Math.hypot(x - p.x, z - p.z) < 4) return i }
+  return -1
+}
+/** Mondauto: steht neben der Landestelle */
+export const ROVER_HOME = { dx: 14, dz: 12 }
+export const ROVER_SPEED = 24
+export function roverHome(): { x: number; y: number; z: number } { const t = targetById('mond1')!; return { x: t.x + ROVER_HOME.dx, y: t.y, z: t.z + ROVER_HOME.dz } }

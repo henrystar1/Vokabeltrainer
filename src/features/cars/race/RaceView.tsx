@@ -107,7 +107,7 @@ import { armUp } from './gunMesh'
 import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, ROCKET, SEATS, SPACE_CEIL, nearCabin, nearPad, rocketPose, targetById, type Target } from './space'
+import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, MOON_WALK_R, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, nearCabin, nearPad, researchNear, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -151,6 +151,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const mapCfg = useRef<MapCfg>(loadMapCfg())
   const [mapUi, setMapUi] = useState<MapCfg>(mapCfg.current)
   const [mapPanel, setMapPanel] = useState(false)
+  /** Im Weltall (hoch oben oder auf Mond/Station) wird die Minimap kleiner */
+  const [spaceMini, setSpaceMini] = useState(false)
   const setMap = (p: Partial<MapCfg>) => { mapCfg.current = { ...mapCfg.current, ...p }; setMapUi(mapCfg.current); try { localStorage.setItem('vt-race-map', JSON.stringify(mapCfg.current)) } catch { /* ignorieren */ } }
   const toggleHide = useRef<() => void>(() => undefined)
   const inp = useRef<Record<Key, boolean>>({ gas: false, brake: false, left: false, right: false, fly: false, jump: false })
@@ -158,6 +160,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const camRef = useRef<0 | 1 | 2>((() => { try { const c = localStorage.getItem('vt-race-cam'); return c === '1' ? 1 : c === '2' ? 2 : 0 } catch { return 0 } })())
   const [camMode, setCamMode] = useState<0 | 1 | 2>(camRef.current)
   const cockpit = camMode === 1
+  /** Größe der Minimap in Pixel (im Weltall deutlich kleiner) */
+  const mapPx = Math.round(MAP_SIZES[mapUi.s] * (spaceMini ? 0.55 : 1))
   const wheelEl = useRef<HTMLDivElement>(null)
   const toggleCam = () => { camRef.current = ((camRef.current + 1) % 3) as 0 | 1 | 2; setCamMode(camRef.current); try { localStorage.setItem('vt-race-cam', String(camRef.current)) } catch { /* ignorieren */ } }
   const toggleRef = useRef(toggleCam)
@@ -1803,7 +1807,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let rkFly: { t: number; tg: Target; from: { x: number; y: number; z: number }; said: number } | null = null
       let rkSeat = -1
       const rkOthers = new Map<string, { seat: number; loc: string; t: number }>()
-      let rkSend = 0, rkUi = ''
+      let rkSend = 0, rkUi = '', rkMini = false
       const rkBase = (loc: string) => { const t = targetById(loc); return t && loc !== 'erde' ? { x: t.x, y: t.y + 0.6, z: t.z } : { x: ROCKET.x, y: 0.6, z: ROCKET.z } }
       const rkTaken = (nowT: number) => { const o = new Set<number>(); for (const v of rkOthers.values()) if (nowT - v.t < 4000 && v.loc === rkLoc) o.add(v.seat); return o }
       const rkNear = (f: { x: number; y: number; z: number }) => {
@@ -1811,14 +1815,42 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (rkLoc === 'erde') return nearCabin(f.x, f.y, f.z)
         const b = rkBase(rkLoc); return Math.hypot(f.x - b.x, f.z - b.z) < 9 && Math.abs(f.y - b.y) < 4
       }
-      spaceHintRef.current = (f) => (rkSeat >= 0 ? null : rkNear(f) ? { label: 'IN DIE RAKETE EINSTEIGEN (G)' } : rkLoc === 'erde' && !rkFly && nearPad(f.x, f.z) && f.y < 3 ? { label: 'Raketenrampe: Treppe hoch zur Kabine' } : null)
+      const mondT = targetById('mond1')!
+      const onMoon = (f: { x: number; y: number; z: number }) => Math.hypot(f.x - mondT.x, f.z - mondT.z) < MOON_WALK_R + 10 && Math.abs(f.y - mondT.y) < 40
+      const rkFound = new Set<number>()
+      let rvOn = false, rvPrev: { walk: number; run: number } | null = null
+      const rvNear = (f: { x: number; y: number; z: number }) => { const p = spaceFx!.rover.position; return Math.hypot(f.x - p.x, f.z - p.z) < 5 && Math.abs(f.y - p.y) < 4 }
+      const rvStop = (msg?: string) => {
+        if (!rvOn) return
+        rvOn = false
+        if (rvPrev) { footConfig.walk = rvPrev.walk; footConfig.run = rvPrev.run; rvPrev = null }
+        if (footMesh) footMesh.visible = true
+        if (msg) say(msg)
+      }
+      spaceHintRef.current = (f) => (rkSeat >= 0 ? null : rvOn ? { label: 'MONDAUTO: W/S fahren, A/D lenken – G = aussteigen' } : !rkFly && onMoon(f) && researchNear(f.x, f.y, f.z) >= 0 ? { label: rkFound.has(researchNear(f.x, f.y, f.z)) ? `${RESEARCH[researchNear(f.x, f.y, f.z)].name}: schon erforscht` : `${RESEARCH[researchNear(f.x, f.y, f.z)].name} erforschen (G)` } : !rkFly && spaceFx && onMoon(f) && !rkNear(f) && rvNear(f) ? { label: 'MONDAUTO FAHREN (G)' } : rkNear(f) ? { label: 'IN DIE RAKETE EINSTEIGEN (G)' } : rkLoc === 'erde' && !rkFly && nearPad(f.x, f.z) && f.y < 3 ? { label: 'Raketenrampe: Treppe hoch zur Kabine' } : null)
       const rkStart = (tg: Target, from: { x: number; y: number; z: number }) => {
         if (rkFly || !spaceFx) return
         rkFly = { t: 0, tg, from, said: 99 }
         rkOthers.forEach((v) => { v.t = 0 })
       }
       const rkBoard = () => {
-        if (!foot || !isCity || !rkNear(foot)) return false
+        if (!foot || !isCity) return false
+        if (rvOn) { rvStop('Du bist aus dem Mondauto ausgestiegen.'); return true }
+        if (!rkNear(foot) && !rkFly && spaceFx && onMoon(foot)) {
+          const ri = researchNear(foot.x, foot.y, foot.z)
+          if (ri >= 0) {
+            if (rkFound.has(ri)) { say(`${RESEARCH[ri].name}: schon erforscht.`); return true }
+            rkFound.add(ri); spaceFx.setFound(ri, true)
+            say(`🔬 ${RESEARCH[ri].name} erforscht (${rkFound.size}/${RESEARCH.length}): ${RESEARCH[ri].fact}${rkFound.size === RESEARCH.length ? ' – Alle Proben gesammelt, Forschung abgeschlossen! 🎉' : ''}`)
+            return true
+          }
+          if (rvNear(foot)) {
+            rvOn = true; rvPrev = { walk: footConfig.walk, run: footConfig.run }; footConfig.walk = ROVER_SPEED; footConfig.run = ROVER_SPEED
+            say('Du sitzt im Mondauto! W/S fahren, A/D lenken, G steigt aus. Fahre zu den leuchtenden Proben.')
+            return true
+          }
+        }
+        if (!rkNear(foot)) return false
         const taken = rkTaken(performance.now())
         let i = 0; while (i < SEATS.length && taken.has(i)) i++
         if (i >= SEATS.length) { say('Die Rakete ist voll (4 Sitze).'); return true }
@@ -1880,6 +1912,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if (key !== rkUi) { rkUi = key; setSpaceUi({ seat: rkSeat, msg, busy: !!rkFly, loc: rkLoc, n }) }
           }
         }
+        // Mondauto: Figur sitzt im Auto; Auto folgt der Figur, bleibt auf der Mondfläche
+        if (rvOn) {
+          if (!foot || !onMoon(foot) || rkSeat >= 0) rvStop()
+          else {
+            spaceFx.rover.position.set(foot.x, foot.y, foot.z); spaceFx.rover.rotation.y = foot.h
+            if (footMesh) footMesh.visible = false
+          }
+        }
+        const inSp = camera.position.y > 300 || rkLoc !== 'erde' || !!rkFly
+        if (inSp !== rkMini) { rkMini = inSp; setSpaceMini(inSp) }
         spaceFx.tick(camera.position, nowT / 1000)
       }
       spaceAllRef.current = spaceAll
@@ -4581,7 +4623,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           </>
         )}
       </div>
-      {def.mode === 'city' && mapUi.on && <canvas ref={cmini} width={220} height={220} aria-label="Karte" style={{ width: MAP_SIZES[mapUi.s], height: MAP_SIZES[mapUi.s] }} className={`absolute right-2 top-2 rounded-full bg-black/40 ${ironUi || holeUi ? 'pointer-events-auto cursor-crosshair ring-2 ring-red-500' : 'pointer-events-none'}`}
+      {def.mode === 'city' && mapUi.on && <canvas ref={cmini} width={220} height={220} aria-label="Karte" style={{ width: mapPx, height: mapPx }} className={`absolute right-2 top-2 rounded-full bg-black/40 ${ironUi || holeUi ? 'pointer-events-auto cursor-crosshair ring-2 ring-red-500' : 'pointer-events-none'}`}
         onPointerDown={ironUi || holeUi ? (e) => {
           e.stopPropagation()
           const r = e.currentTarget.getBoundingClientRect(), S = 220, cx = S / 2, k = (S / 2 - 3) / MAP_RANGES[mapUi.r]
@@ -4590,7 +4632,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (holeUi) holeStrikeRef.current(x + (-ch * a + sh * b), z + (sh * a + ch * b)); else bombRef.current(x + (-ch * a + sh * b), z + (sh * a + ch * b))
         } : undefined} />}
       {def.mode === 'city' && (
-        <div className="absolute right-2 z-20 text-right" style={{ top: (mapUi.on ? MAP_SIZES[mapUi.s] : 0) + 12 }}>
+        <div className="absolute right-2 z-20 text-right" style={{ top: (mapUi.on ? mapPx : 0) + 12 }}>
           <button type="button" onClick={() => setBigMap(true)} className="mr-1 rounded-lg bg-sky-600/80 px-2.5 py-1 text-xs text-white">🗺 Große Karte</button>
           <button type="button" onClick={() => setMapPanel((o) => !o)} aria-expanded={mapPanel} className="rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">⚙ Karte & Steuerung</button>
           {mapPanel && (

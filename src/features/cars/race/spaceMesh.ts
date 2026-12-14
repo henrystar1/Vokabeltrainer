@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { BRIDGE, PAD, PLANETS, ROCKET, SEATS, TARGETS, TOWER, atmosphere, stairPos, type RocketPose } from './space'
+import { BRIDGE, ISS_WALK_R, MOON_WALK_R, PAD, PLANETS, RESEARCH, ROCKET, ROVER_HOME, SEATS, TARGETS, TOWER, atmosphere, researchPos, stairPos, type RocketPose } from './space'
 type THREE = typeof T
 
 function tex(THREE: THREE, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): T.CanvasTexture {
@@ -46,6 +46,10 @@ export interface SpaceFx {
   seatWorld: (i: number, out: T.Vector3) => T.Vector3
   /** pro Bild: Himmel/Sterne/Erde je nach Kamerahöhe */
   tick: (cam: T.Vector3, t: number) => void
+  /** Mondauto (Mesh, Weltposition frei setzbar) */
+  rover: T.Group
+  /** Forschungsprobe i als erforscht markieren (grün) bzw. zurücksetzen */
+  setFound: (i: number, found: boolean) => void
   dispose: () => void
 }
 
@@ -143,9 +147,31 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
     m.position.set(p.x, p.y, p.z); world.add(m)
     if (p.id === 'jupiter') { const rg = new THREE.Mesh(new THREE.RingGeometry(p.r * 1.3, p.r * 1.9, 64), new THREE.MeshBasicMaterial({ color: 0xcdb08a, side: THREE.DoubleSide, transparent: true, opacity: 0.5, fog: false })); rg.rotation.x = Math.PI / 2.4; rg.position.copy(m.position); world.add(rg) }
   }
+  const m = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.3, fog: false })
+  const crystals: T.Mesh[] = []
+  const rover = new THREE.Group(); world.add(rover)
   for (const t of TARGETS) {
+    if (t.id === 'iss') {
+      const st = new THREE.Group(); st.position.set(t.x, t.y, t.z); world.add(st)
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(ISS_WALK_R, ISS_WALK_R + 2, 2, 48), m(0x94a3b8)); deck.position.y = -1; st.add(deck)
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(ISS_WALK_R - 1, 0.4, 6, 64), new THREE.MeshBasicMaterial({ color: 0xfacc15, fog: false })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.1; st.add(rim)
+      // Rumpf unter dem Deck, Module, Solarflügel
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 90, 20), m(0xe2e8f0)); hull.rotation.z = Math.PI / 2; hull.position.y = -10; st.add(hull)
+      const mod = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 30, 20), m(0xcbd5e1)); mod.rotation.x = Math.PI / 2; mod.position.y = -10; st.add(mod)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(34, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.3, fog: false })); sp.position.set(sx * 62, -10, sz * 12); st.add(sp)
+      }
+      // Aussichtskuppel: Glasdach über dem Deck, durch das man die Erde sieht
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(ISS_WALK_R - 4, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, fog: false })); st.add(dome)
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 4), new THREE.MeshBasicMaterial({ color: 0x22d3ee, fog: false })); l.position.set(Math.sin(a) * (ISS_WALK_R - 3), 0.3, Math.cos(a) * (ISS_WALK_R - 3)); st.add(l) }
+      const hl = new THREE.Mesh(new THREE.TorusGeometry(10, 0.3, 6, 36), new THREE.MeshBasicMaterial({ color: 0xfacc15, fog: false })); hl.rotation.x = Math.PI / 2; hl.position.y = 0.1; st.add(hl)
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.5), new THREE.MeshBasicMaterial({ map: labelTex(THREE, 'AUSSICHT: ERDE ⬇'), side: THREE.DoubleSide, fog: false })); lab.position.set(0, 8, -20); st.add(lab)
+      const lab2 = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: labelTex(THREE, t.name), side: THREE.DoubleSide, fog: false })); lab2.position.set(0, 13, -20); st.add(lab2)
+      // Geländer-Pfosten am Rand: man sieht, wo der Zaun ist, und blickt zwischen ihnen auf die Erde
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const po = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.4, 6), m(0xf1f5f9)); po.position.set(Math.sin(a) * (ISS_WALK_R - 1.5), 0.7, Math.cos(a) * (ISS_WALK_R - 1.5)); st.add(po) }
+      continue
+    }
     const st = new THREE.Group(); st.position.set(t.x, t.y, t.z); world.add(st)
-    const m = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.3, fog: false })
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 2, 32), m(0x94a3b8)); plat.position.y = -1; st.add(plat)
     const h = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.6, fog: false })); h.position.set(-24, 0, 0); st.add(h)
     const hall = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 9), m(0xe2e8f0)); hall.position.set(-24, 2, 0); st.add(hall)
@@ -154,7 +180,33 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.4, 6, 4), new THREE.MeshBasicMaterial({ color: 0x22d3ee, fog: false })); l.position.set(Math.sin(a) * 14.5, 0.3, Math.cos(a) * 14.5); st.add(l) }
     const hl = new THREE.Mesh(new THREE.TorusGeometry(10, 0.3, 6, 36), new THREE.MeshBasicMaterial({ color: 0xfacc15, fog: false })); hl.rotation.x = Math.PI / 2; hl.position.y = 0.1; st.add(hl)
     const lab = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: labelTex(THREE, t.name), side: THREE.DoubleSide, fog: false })); lab.position.set(0, 12, -16); st.add(lab)
+    if (t.id === 'mond1') {
+      // Mondfläche: große flache Scheibe (Mesa) mit Kratern, Proben zum Forschen und Mondauto
+      const mesaTex = tex(THREE, 512, 512, (g) => {
+        g.fillStyle = '#b8bec8'; g.fillRect(0, 0, 512, 512)
+        for (let i = 0; i < 70; i++) { const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 26; g.fillStyle = 'rgba(90,98,112,0.45)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(225,230,238,0.5)'; g.beginPath(); g.arc(x - r * 0.15, y - r * 0.15, r * 0.7, 0, 7); g.fill() }
+      })
+      const mesa = new THREE.Mesh(new THREE.CylinderGeometry(MOON_WALK_R, MOON_WALK_R * 0.6, 90, 64), [new THREE.MeshStandardMaterial({ color: 0x8b93a1, roughness: 1, fog: false }), new THREE.MeshStandardMaterial({ map: mesaTex, roughness: 1, fog: false }), new THREE.MeshStandardMaterial({ color: 0x6b7280, fog: false })])
+      mesa.position.y = -2 - 45 + 0.8; st.add(mesa)
+      const rimM = new THREE.Mesh(new THREE.TorusGeometry(MOON_WALK_R - 2, 1.2, 6, 96), new THREE.MeshBasicMaterial({ color: 0x38bdf8, fog: false })); rimM.rotation.x = Math.PI / 2; rimM.position.y = 0.5; st.add(rimM)
+      RESEARCH.forEach((rs, i) => {
+        const g = new THREE.Group(); g.position.set(rs.dx, 0, rs.dz); st.add(g)
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 0.6, 12), m(0x475569)); base.position.y = 0.3; g.add(base)
+        const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.1), new THREE.MeshBasicMaterial({ color: 0xf59e0b, fog: false })); cr.position.y = 2; cr.scale.set(0.8, 1.5, 0.8); g.add(cr); crystals[i] = cr
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 14, 6), new THREE.MeshBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.35, fog: false, depthWrite: false })); beam.position.y = 8; g.add(beam)
+        void researchPos
+      })
+      // Mondauto: Karosserie, sechs Räder, Antenne
+      rover.position.set(t.x + ROVER_HOME.dx, t.y, t.z + ROVER_HOME.dz); rover.rotation.y = 0.6
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 4.4), m(0xf1f5f9)); body.position.y = 1.1; rover.add(body)
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 0.9, 1.8), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, fog: false })); cab.position.set(0, 1.9, 0.5); rover.add(cab)
+      for (const sx of [-1.5, 1.5]) for (const sz of [-1.6, 0, 1.6]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.5, 14), m(0x1f2937)); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.6, sz); rover.add(w) }
+      const an = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 5), m(0xf1f5f9)); an.position.set(-0.9, 2.4, -1.6); rover.add(an)
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m(0xfacc15)); dish.position.set(-0.9, 3.5, -1.6); rover.add(dish)
+      const lab3 = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: labelTex(THREE, 'MONDBASIS'), side: THREE.DoubleSide, fog: false })); lab3.position.set(0, 9, 22); st.add(lab3)
+    }
   }
+  const setFound = (i: number, found: boolean) => { const c = crystals[i]; if (c) (c.material as T.MeshBasicMaterial).color.set(found ? 0x22c55e : 0xf59e0b) }
   const tick = (cam: T.Vector3, t: number) => {
     const a = atmosphere(cam.y)
     sky.position.copy(cam)
@@ -164,7 +216,7 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
     const dm = domeOf?.(); if (dm) dm.visible = a > 0.35
   }
   return {
-    rocket, setPose, park, seatWorld, tick,
+    rocket, setPose, park, seatWorld, tick, rover, setFound,
     dispose: () => { scene.remove(root); scene.remove(sky); scene.remove(earth); scene.remove(atmoShell); scene.remove(world) },
   }
 }

@@ -68,3 +68,27 @@ describe('Weltall', () => {
     expect(spaceTop(t.x + 300, t.z, t.y + 1)).toBe(-Infinity)
   })
 })
+
+import { ISS_WALK_R, MOON_WALK_R, RESEARCH, researchNear, researchPos, roverHome } from './space'
+describe('Mond und Raumstation', () => {
+  it('Mondfläche ist weit begehbar, am Rand hält ein Zaun', () => {
+    const t = targetById('mond1')!
+    expect(spaceTop(t.x + 150, t.z - 100, t.y)).toBe(t.y)
+    expect(spaceTop(t.x + MOON_WALK_R + 30, t.z, t.y)).toBe(-Infinity)
+    expect(spacePush(t.x + MOON_WALK_R - 1, t.z, t.y)).not.toBeNull()
+    expect(spacePush(t.x + 50, t.z, t.y)).toBeNull()
+  })
+  it('Forschungsproben und Mondauto liegen auf der Fläche', () => {
+    const t = targetById('mond1')!
+    RESEARCH.forEach((_, i) => { const p = researchPos(i); expect(Math.hypot(p.x - t.x, p.z - t.z)).toBeLessThan(MOON_WALK_R - 10); expect(researchNear(p.x, t.y, p.z)).toBe(i) })
+    expect(researchNear(t.x, t.y, t.z)).toBe(-1)
+    expect(roverHome().y).toBe(t.y)
+  })
+  it('Raumstation über der Erde ist begehbar und anfliegbar', () => {
+    const t = targetById('iss')!
+    expect(t.y).toBeGreaterThan(SPACE_Y)
+    expect(spaceTop(t.x + 20, t.z, t.y)).toBe(t.y)
+    expect(ISS_WALK_R).toBeGreaterThan(17)
+    expect(rocketPose(flightTotal() + 1, t).phase).toBe('done')
+  })
+})
