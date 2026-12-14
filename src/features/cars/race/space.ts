@@ -24,7 +24,9 @@ export const PLANETS: ReadonlyArray<{ id: string; name: string; x: number; y: nu
 ]
 /** Stationen (obenauf auf dem Planeten); Rakete landet auf der Plattform */
 /** Mondfläche: flache, begehbare Scheibe rund um die Mondstation */
-export const MOON_WALK_R = 225
+/** Begehbare Platte auf jedem Planeten (erscheint erst nach der Landung) */
+export const PLANET_WALK_R = 225
+export const MOON_WALK_R = PLANET_WALK_R
 /** Raumstation über der Erde (Mitte der Landedeck-Scheibe) */
 export const ISS_POS = { x: -200, y: 2300, z: 900 }
 export const ISS_WALK_R = 30
@@ -35,7 +37,7 @@ export const TARGETS: ReadonlyArray<Target> = [
   { id: 'jupiter1', name: 'Station Jupiter 1', planet: 'jupiter' },
 ].map((t) => {
   const p = PLANETS.find((q) => q.id === t.planet)!
-  return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0, walkR: t.id === 'mond1' ? MOON_WALK_R : undefined }
+  return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0, walkR: PLANET_WALK_R }
 }).concat([
   // Raumstation im Orbit über der Erde: von hier sieht man die Erde unter sich
   { id: 'iss', name: 'Raumstation Orbit 1', planet: 'orbit', x: ISS_POS.x, y: ISS_POS.y, z: ISS_POS.z, padY: 0, walkR: ISS_WALK_R },
@@ -180,15 +182,53 @@ export const RESEARCH: ReadonlyArray<{ id: string; name: string; dx: number; dz:
   { id: 'r5', name: 'Schwerkraft-Test', dx: 150, dz: 110, fact: 'Auf dem Mond wiegst du nur etwa ein Sechstel – du kannst viel höher springen.' },
   { id: 'r6', name: 'Erd-Teleskop', dx: -150, dz: -20, fact: 'Von hier sieht die Erde wie eine blaue Murmel aus. Sie hängt fast immer am selben Fleck am Himmel.' },
 ]
-export const researchPos = (i: number): { x: number; z: number } => { const t = targetById('mond1')!; return { x: t.x + RESEARCH[i].dx, z: t.z + RESEARCH[i].dz } }
+export const researchPos = (i: number, tid = 'mond1'): { x: number; z: number } => { const t = targetById(tid)!; return { x: t.x + RESEARCH[i].dx, z: t.z + RESEARCH[i].dz } }
 /** Index der Probe in Reichweite (4 m) oder −1 */
-export function researchNear(x: number, y: number, z: number): number {
-  const t = targetById('mond1')!
+export function researchNear(x: number, y: number, z: number, tid = 'mond1'): number {
+  const t = targetById(tid)!
   if (Math.abs(y - t.y) > 6) return -1
-  for (let i = 0; i < RESEARCH.length; i++) { const p = researchPos(i); if (Math.hypot(x - p.x, z - p.z) < 4) return i }
+  for (let i = 0; i < RESEARCH.length; i++) { const p = researchPos(i, tid); if (Math.hypot(x - p.x, z - p.z) < 4) return i }
   return -1
 }
 /** Mondauto: steht neben der Landestelle */
 export const ROVER_HOME = { dx: 14, dz: 12 }
 export const ROVER_SPEED = 24
-export function roverHome(): { x: number; y: number; z: number } { const t = targetById('mond1')!; return { x: t.x + ROVER_HOME.dx, y: t.y, z: t.z + ROVER_HOME.dz } }
+export function roverHome(tid = 'mond1'): { x: number; y: number; z: number } { const t = targetById(tid)!; return { x: t.x + ROVER_HOME.dx, y: t.y, z: t.z + ROVER_HOME.dz } }
+
+/** Proben-Texte je Planet (gleiche Standorte wie auf dem Mond) */
+const PLANET_FACTS: Record<string, ReadonlyArray<{ name: string; fact: string }>> = {
+  mars: [
+    { name: 'Rostroter Stein', fact: 'Mars ist rot, weil sein Boden viel Eisenoxid (Rost) enthält.' },
+    { name: 'Krater-Messpunkt', fact: 'Auf dem Mars steht Olympus Mons, der höchste Vulkan des Sonnensystems (rund 22 km hoch).' },
+    { name: 'Staubprobe', fact: 'Gewaltige Staubstürme können auf dem Mars den ganzen Planeten einhüllen.' },
+    { name: 'Eis-Bohrung', fact: 'An den Polen des Mars liegt gefrorenes Wasser und Trockeneis.' },
+    { name: 'Schwerkraft-Test', fact: 'Auf dem Mars wiegst du nur etwa 38 % von deinem Erdgewicht.' },
+    { name: 'Erd-Teleskop', fact: 'Ein Marstag dauert 24 Stunden und 37 Minuten – fast wie bei uns.' },
+  ],
+  venus: [
+    { name: 'Vulkangestein', fact: 'Auf der Venus gibt es mehr Vulkane als auf jedem anderen Planeten.' },
+    { name: 'Krater-Messpunkt', fact: 'Die dichte Atmosphäre lässt kleine Meteoriten verglühen – es gibt kaum kleine Krater.' },
+    { name: 'Staubprobe', fact: 'Auf der Venus ist es rund 460 °C heiß – heißer als auf Merkur.' },
+    { name: 'Wolken-Probe', fact: 'Die Wolken der Venus bestehen aus Schwefelsäure.' },
+    { name: 'Schwerkraft-Test', fact: 'Die Schwerkraft der Venus ist fast so groß wie die der Erde (ca. 90 %).' },
+    { name: 'Erd-Teleskop', fact: 'Die Venus dreht sich rückwärts, und ein Tag dauert länger als ihr Jahr.' },
+  ],
+  jupiter: [
+    { name: 'Wolken-Probe', fact: 'Jupiter ist der größte Planet: Über 1300 Erden würden hineinpassen.' },
+    { name: 'Sturm-Messpunkt', fact: 'Der Große Rote Fleck ist ein Sturm, der seit Jahrhunderten tobt.' },
+    { name: 'Gas-Probe', fact: 'Jupiter besteht fast nur aus Wasserstoff und Helium.' },
+    { name: 'Monde-Zähler', fact: 'Jupiter hat knapp 100 bekannte Monde, darunter Io, Europa, Ganymed und Kallisto.' },
+    { name: 'Schwerkraft-Test', fact: 'Auf Jupiter wärst du etwa 2,5-mal so schwer wie auf der Erde.' },
+    { name: 'Ring-Teleskop', fact: 'Auch Jupiter hat Ringe – sie sind aber dünn und dunkel.' },
+  ],
+}
+/** Name und Fakt der Probe i auf dem Ziel tid */
+export function researchInfo(tid: string, i: number): { name: string; fact: string } {
+  const t = targetById(tid)
+  const f = t ? PLANET_FACTS[t.planet]?.[i] : undefined
+  return f ?? { name: RESEARCH[i].name, fact: RESEARCH[i].fact }
+}
+/** Ziel mit begehbarer Planetenplatte (ohne Raumstation), auf dem die Figur steht – sonst undefined */
+export function planetAt(x: number, y: number, z: number): Target | undefined {
+  return TARGETS.find((t) => t.id !== 'iss' && t.walkR !== undefined && Math.hypot(x - t.x, z - t.z) < t.walkR + 10 && Math.abs(y - t.y) < 40)
+}

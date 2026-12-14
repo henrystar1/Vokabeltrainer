@@ -107,7 +107,7 @@ import { armUp } from './gunMesh'
 import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, MOON_WALK_R, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, nearCabin, nearPad, researchNear, rocketPose, targetById, type Target } from './space'
+import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -1807,7 +1807,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let rkFly: { t: number; tg: Target; from: { x: number; y: number; z: number }; said: number } | null = null
       let rkSeat = -1
       const rkOthers = new Map<string, { seat: number; loc: string; t: number }>()
-      let rkSend = 0, rkUi = '', rkMini = false
+      let rkSend = 0, rkUi = '', rkMini = false, spaceDark = false
       const rkBase = (loc: string) => { const t = targetById(loc); return t && loc !== 'erde' ? { x: t.x, y: t.y + 0.6, z: t.z } : { x: ROCKET.x, y: 0.6, z: ROCKET.z } }
       const rkTaken = (nowT: number) => { const o = new Set<number>(); for (const v of rkOthers.values()) if (nowT - v.t < 4000 && v.loc === rkLoc) o.add(v.seat); return o }
       const rkNear = (f: { x: number; y: number; z: number }) => {
@@ -1815,11 +1815,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (rkLoc === 'erde') return nearCabin(f.x, f.y, f.z)
         const b = rkBase(rkLoc); return Math.hypot(f.x - b.x, f.z - b.z) < 9 && Math.abs(f.y - b.y) < 4
       }
-      const mondT = targetById('mond1')!
-      const onMoon = (f: { x: number; y: number; z: number }) => Math.hypot(f.x - mondT.x, f.z - mondT.z) < MOON_WALK_R + 10 && Math.abs(f.y - mondT.y) < 40
-      const rkFound = new Set<number>()
+      /** Planetenplatte (Mond, Mars, Venus, Jupiter), auf der die Figur steht – nur wenn die Rakete dort gelandet ist */
+      const onPlanet = (f: { x: number; y: number; z: number }) => { const t = planetAt(f.x, f.y, f.z); return t && t.id === rkLoc ? t : undefined }
+      const rkFound = new Set<string>()
+      const rkCount = (tid: string) => { let n = 0; for (let i = 0; i < RESEARCH.length; i++) if (rkFound.has(`${tid}:${i}`)) n++; return n }
       let rvOn = false, rvPrev: { walk: number; run: number } | null = null
-      const rvNear = (f: { x: number; y: number; z: number }) => { const p = spaceFx!.rover.position; return Math.hypot(f.x - p.x, f.z - p.z) < 5 && Math.abs(f.y - p.y) < 4 }
+      const rvNear = (f: { x: number; y: number; z: number }) => { const t = onPlanet(f); const p = t && spaceFx!.rovers[t.id]?.position; return !!p && Math.hypot(f.x - p.x, f.z - p.z) < 5 && Math.abs(f.y - p.y) < 4 }
       const rvStop = (msg?: string) => {
         if (!rvOn) return
         rvOn = false
@@ -1827,7 +1828,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (footMesh) footMesh.visible = true
         if (msg) say(msg)
       }
-      spaceHintRef.current = (f) => (rkSeat >= 0 ? null : rvOn ? { label: 'MONDAUTO: W/S fahren, A/D lenken – G = aussteigen' } : !rkFly && onMoon(f) && researchNear(f.x, f.y, f.z) >= 0 ? { label: rkFound.has(researchNear(f.x, f.y, f.z)) ? `${RESEARCH[researchNear(f.x, f.y, f.z)].name}: schon erforscht` : `${RESEARCH[researchNear(f.x, f.y, f.z)].name} erforschen (G)` } : !rkFly && spaceFx && onMoon(f) && !rkNear(f) && rvNear(f) ? { label: 'MONDAUTO FAHREN (G)' } : rkNear(f) ? { label: 'IN DIE RAKETE EINSTEIGEN (G)' } : rkLoc === 'erde' && !rkFly && nearPad(f.x, f.z) && f.y < 3 ? { label: 'Raketenrampe: Treppe hoch zur Kabine' } : null)
+      spaceHintRef.current = (f) => {
+        if (rkSeat >= 0) return null
+        if (rvOn) return { label: 'ROVER: W/S fahren, A/D lenken – G = aussteigen' }
+        const pt = !rkFly ? onPlanet(f) : undefined
+        const ri = pt ? researchNear(f.x, f.y, f.z, pt.id) : -1
+        if (pt && ri >= 0) return { label: rkFound.has(`${pt.id}:${ri}`) ? `${researchInfo(pt.id, ri).name}: schon erforscht` : `${researchInfo(pt.id, ri).name} erforschen (G)` }
+        if (pt && spaceFx && !rkNear(f) && rvNear(f)) return { label: 'ROVER FAHREN (G)' }
+        if (rkNear(f)) return { label: 'IN DIE RAKETE EINSTEIGEN (G)' }
+        if (rkLoc === 'erde' && !rkFly && nearPad(f.x, f.z) && f.y < 3) return { label: 'Raketenrampe: Treppe hoch zur Kabine' }
+        return null
+      }
       const rkStart = (tg: Target, from: { x: number; y: number; z: number }) => {
         if (rkFly || !spaceFx) return
         rkFly = { t: 0, tg, from, said: 99 }
@@ -1835,18 +1846,21 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       const rkBoard = () => {
         if (!foot || !isCity) return false
-        if (rvOn) { rvStop('Du bist aus dem Mondauto ausgestiegen.'); return true }
-        if (!rkNear(foot) && !rkFly && spaceFx && onMoon(foot)) {
-          const ri = researchNear(foot.x, foot.y, foot.z)
+        if (rvOn) { rvStop('Du bist aus dem Rover ausgestiegen.'); return true }
+        const pl = !rkNear(foot) && !rkFly && spaceFx ? onPlanet(foot) : undefined
+        if (pl && spaceFx) {
+          const ri = researchNear(foot.x, foot.y, foot.z, pl.id)
           if (ri >= 0) {
-            if (rkFound.has(ri)) { say(`${RESEARCH[ri].name}: schon erforscht.`); return true }
-            rkFound.add(ri); spaceFx.setFound(ri, true)
-            say(`🔬 ${RESEARCH[ri].name} erforscht (${rkFound.size}/${RESEARCH.length}): ${RESEARCH[ri].fact}${rkFound.size === RESEARCH.length ? ' – Alle Proben gesammelt, Forschung abgeschlossen! 🎉' : ''}`)
+            const inf = researchInfo(pl.id, ri), key = `${pl.id}:${ri}`
+            if (rkFound.has(key)) { say(`${inf.name}: schon erforscht.`); return true }
+            rkFound.add(key); spaceFx.setFound(pl.id, ri, true)
+            const n = rkCount(pl.id)
+            say(`🔬 ${inf.name} erforscht (${n}/${RESEARCH.length}): ${inf.fact}${n === RESEARCH.length ? ' – Alle Proben gesammelt, Forschung abgeschlossen! 🎉' : ''}`)
             return true
           }
           if (rvNear(foot)) {
             rvOn = true; rvPrev = { walk: footConfig.walk, run: footConfig.run }; footConfig.walk = ROVER_SPEED; footConfig.run = ROVER_SPEED
-            say('Du sitzt im Mondauto! W/S fahren, A/D lenken, G steigt aus. Fahre zu den leuchtenden Proben.')
+            say('Du sitzt im Rover! W/S fahren, A/D lenken, G steigt aus. Fahre zu den leuchtenden Proben.')
             return true
           }
         }
@@ -1914,15 +1928,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         // Mondauto: Figur sitzt im Auto; Auto folgt der Figur, bleibt auf der Mondfläche
         if (rvOn) {
-          if (!foot || !onMoon(foot) || rkSeat >= 0) rvStop()
+          const rpl = foot ? onPlanet(foot) : undefined
+          if (!foot || !rpl || rkSeat >= 0) rvStop()
           else {
-            spaceFx.rover.position.set(foot.x, foot.y, foot.z); spaceFx.rover.rotation.y = foot.h
+            const rv = spaceFx.rovers[rpl!.id]; rv.position.set(foot.x, foot.y, foot.z); rv.rotation.y = foot.h
             if (footMesh) footMesh.visible = false
           }
         }
         const inSp = camera.position.y > 300 || rkLoc !== 'erde' || !!rkFly
         if (inSp !== rkMini) { rkMini = inSp; setSpaceMini(inSp) }
+        spaceFx.showPlate(rkFly && rkFly.t >= FLIGHT.countdown ? '' : rkLoc)
         spaceFx.tick(camera.position, nowT / 1000)
+        const dk = spaceFx.dark()
+        if (dk !== spaceDark) { spaceDark = dk; if (!dk && dayN >= 0) rs.setNight(dayN) }
       }
       spaceAllRef.current = spaceAll
       /** Kamera beim Flug: von hinten oben auf die Rakete */
@@ -3979,17 +3997,36 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           for (const br of BRIDGES) { brg.moveTo(br.bx0, br.bz); brg.lineTo(br.bx1, br.bz) }
           mapGeo = { bld, park, roads, tun, brg }
         }
-        const ch = Math.cos(car.h), sh = Math.sin(car.h)
-        mapPos.current = { x: car.x, z: car.z, h: car.h }
+        // Auf anderen Planeten (und der Raumstation) zeigt die Karte den Planeten um die Figur
+        const issT = targetById('iss')!
+        const pmT = foot ? (planetAt(foot.x, foot.y, foot.z) ?? (Math.hypot(foot.x - issT.x, foot.z - issT.z) < (issT.walkR ?? 30) + 10 && Math.abs(foot.y - issT.y) < 40 ? issT : undefined)) : undefined
+        const me = pmT && foot ? foot : car
+        const ch = Math.cos(me.h), sh = Math.sin(me.h)
+        mapPos.current = { x: me.x, z: me.z, h: me.h }
         // Welt (x, z) -> Karte: rechts = (−cos h, sin h), oben = Fahrtrichtung (sin h, cos h)
-        const sx = (x: number, z: number) => cx + k * (-ch * (x - car.x) + sh * (z - car.z))
-        const sy = (x: number, z: number) => cx - k * (sh * (x - car.x) + ch * (z - car.z))
+        const sx = (x: number, z: number) => cx + k * (-ch * (x - me.x) + sh * (z - me.z))
+        const sy = (x: number, z: number) => cx - k * (sh * (x - me.x) + ch * (z - me.z))
         g.setTransform(1, 0, 0, 1, 0, 0)
         g.clearRect(0, 0, S, S)
         g.save()
         g.beginPath(); g.arc(cx, cx, rad, 0, 7); g.clip()
         g.fillStyle = '#1f2937'; g.fillRect(0, 0, S, S)
         g.setTransform(-k * ch, -k * sh, k * sh, -k * ch, cx + k * (ch * car.x - sh * car.z), cx + k * (sh * car.x + ch * car.z))
+        if (pmT) {
+          // Planetenkarte: Planetenfarbe als Grund, Platte als Scheibe, Landeplatz, Proben und Rover
+          const pl = PLANETS.find((q) => q.id === pmT.planet)
+          const col = pmT.id === 'iss' ? 0x1e40af : pl?.color ?? 0x888888
+          g.fillStyle = '#' + col.toString(16).padStart(6, '0'); g.fillRect(pmT.x - 2000, pmT.z - 2000, 4000, 4000)
+          const wr = pmT.walkR ?? 30
+          g.fillStyle = pmT.id === 'iss' ? '#94a3b8' : '#00000040'; g.beginPath(); g.arc(pmT.x, pmT.z, wr, 0, 7); g.fill()
+          g.strokeStyle = pmT.id === 'iss' ? '#facc15' : '#38bdf8'; g.lineWidth = Math.max(3, 2 / k); g.stroke()
+          g.fillStyle = '#94a3b8'; g.beginPath(); g.arc(pmT.x, pmT.z, 16, 0, 7); g.fill()
+          g.strokeStyle = '#facc15'; g.lineWidth = Math.max(2, 1.5 / k); g.beginPath(); g.arc(pmT.x, pmT.z, 10, 0, 7); g.stroke()
+          if (pmT.id !== 'iss') {
+            RESEARCH.forEach((_, i) => { const rp = researchPos(i, pmT.id); g.fillStyle = rkFound.has(`${pmT.id}:${i}`) ? '#22c55e' : '#f59e0b'; g.beginPath(); g.arc(rp.x, rp.z, Math.max(5, 4 / k), 0, 7); g.fill() })
+            const rvp = spaceFx?.rovers[pmT.id]?.position; if (rvp) { g.fillStyle = '#f1f5f9'; g.fillRect(rvp.x - Math.max(4, 3 / k), rvp.z - Math.max(4, 3 / k), Math.max(8, 6 / k), Math.max(8, 6 / k)) }
+          }
+        } else {
         const H = CITY.half
         g.fillStyle = '#2f5a35'; g.fillRect(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0)
         g.fillStyle = '#2b2f36'; g.fillRect(-H, -H, H * 2, H * 2)
@@ -4016,6 +4053,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           g.strokeStyle = '#fff'; g.lineWidth = Math.max(3, 2 / k); g.beginPath()
           g.moveTo(ga.door.x - (dx / dl) * gr * 0.5, ga.door.z - (dz / dl) * gr * 0.5); g.lineTo(ga.door.x + (dx / dl) * gr * 0.5, ga.door.z + (dz / dl) * gr * 0.5); g.stroke()
         }
+        }
         g.setTransform(1, 0, 0, 1, 0, 0)
         // Punkte: innerhalb des Kreises an der Stelle, sonst klein am Rand
         const dot = (x: number, z: number, col: string, r: number) => {
@@ -4025,7 +4063,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (dl > rad - 4) { px = cx + (dx / dl) * (rad - 4); py = cx + (dy / dl) * (rad - 4); rr = Math.max(2, r * 0.6) }
           g.fillStyle = '#000'; g.beginPath(); g.arc(px, py, rr + 1.2, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(px, py, rr, 0, 7); g.fill()
         }
-        for (const p of pois()) {
+        for (const p of pmT ? [] : pois()) {
           let px = sx(p.x, p.z), py = sy(p.x, p.z)
           const dx = px - cx, dy = py - cx, dl = Math.hypot(dx, dy)
           if (dl > rad - 8) { px = cx + (dx / dl) * (rad - 8); py = cx + (dy / dl) * (rad - 8) }
