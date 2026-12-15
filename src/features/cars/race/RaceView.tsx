@@ -3209,6 +3209,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let lookPitch = 0
       const LOOK_MAX = 1.25
       lookRef.current = (d) => { lookPitch = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, lookPitch + d)) }
+      /** Kamera kreist zu Fuß um die Figur (Bogenmaß relativ zur Blickrichtung der Figur; 0 = hinter ihr, π = von vorn). Gelaufen wird immer dorthin, wohin die Figur schaut. */
+      let footOrbit = 0
+      /** Zoom zu Fuß (Faktor auf den Kameraabstand): Zwei-Finger-Pinch bzw. Mausrad; größer = Figur kleiner */
+      let footZoom = 1
+      const ptrs = new Map<number, { x: number; y: number }>()
+      const egoNow = () => egoOn || (zoomOn && armyGun === 'sniper')
       egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
       /** Waffenrad: gewählte Nahkampf-/Pistolen-Waffe (auto = Pistole, sonst Schlagstock, sonst Fäuste); Gewehre kommen über armyGun */
       let sel0: 'auto' | 'fist' | 'baton' | 'pistol' = 'auto'
@@ -3744,14 +3750,36 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const onPtrRot = (e: PointerEvent) => { if (lastPtr && (e.buttons & 1 || e.pointerType === 'touch') && !foot && !ride && (eff.kind === 'tank' || eff.kind === 'heli') && performance.now() - lastPtr.t < 120) car = { ...car, h: car.h - (e.clientX - lastPtr.x) * 0.006 } }
       /** Zu Fuß: rechte Bildschirmhälfte (Touch) bzw. rechte Maustaste zieht den Blick hoch/runter */
       const lookSide = (e: PointerEvent) => !!foot && !ride && (e.pointerType === 'touch' ? e.clientX > window.innerWidth / 2 : (e.buttons & 2) !== 0)
-      const onPtrLook = (e: PointerEvent) => { if (lastPtr && lookSide(e) && performance.now() - lastPtr.t < 150) lookRef.current((lastPtr.y - e.clientY) * 0.005) }
+      const onPtrLook = (e: PointerEvent) => {
+        if (e.pointerType === 'touch' && ptrs.has(e.pointerId)) {
+          const old = ptrs.get(e.pointerId)!
+          if (ptrs.size >= 2) {
+            const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)![1]
+            const d0 = Math.hypot(old.x - other.x, old.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y)
+            ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
+            if (foot && !ride && d0 > 8 && d1 > 8 && !egoNow()) footZoom = Math.max(0.45, Math.min(4, footZoom * (d0 / d1)))
+            return
+          }
+          ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        }
+        if (ptrs.size < 2 && lastPtr && lookSide(e) && performance.now() - lastPtr.t < 150) {
+          lookRef.current((lastPtr.y - e.clientY) * 0.005)
+          // Im Ego-Blick dreht seitliches Ziehen nicht; sonst kreist die Kamera um die Figur
+          if (!egoNow()) footOrbit = (footOrbit - (e.clientX - lastPtr.x) * 0.006) % (Math.PI * 2)
+        }
+      }
+      const onWheelZoom = (e: WheelEvent) => { if (foot && !ride && !egoNow()) { footZoom = Math.max(0.45, Math.min(4, footZoom * Math.exp(e.deltaY * 0.001))); e.preventDefault() } }
+      const onPtrTrack = (e: PointerEvent) => { if (e.pointerType === 'touch') ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }) }
+      const onPtrUntrack = (e: PointerEvent) => { ptrs.delete(e.pointerId) }
       let tapStart: { x: number; y: number; t: number } | null = null
       const onPtrMove = (e: PointerEvent) => { lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() } }
       const shootNow = () => { if (swatArmed()) fireGun('swat'); else if (pistolArmed() || hoseReady()) fireGun('pistol') }
-      const onPtrDown = (e: PointerEvent) => { onPtrMove(e); if (e.pointerType === 'touch' && lookSide(e)) { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; return } fireHold = true; shootNow() }
+      const onPtrDown = (e: PointerEvent) => { onPtrTrack(e); onPtrMove(e); if (ptrs.size >= 2) { fireHold = false; tapStart = null; return } if (e.pointerType === 'touch' && lookSide(e)) { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; return } fireHold = true; shootNow() }
       const onPtrTapUp = (e: PointerEvent) => { const t0 = tapStart; tapStart = null; if (t0 && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) < 12 && performance.now() - t0.t < 400) shootNow() }
       const onCtx = (e: Event) => { if (foot && !ride) e.preventDefault() }
       renderer.domElement.addEventListener('pointermove', onPtrLook); renderer.domElement.addEventListener('contextmenu', onCtx); window.addEventListener('pointerup', onPtrTapUp)
+      renderer.domElement.addEventListener('wheel', onWheelZoom, { passive: false }); window.addEventListener('pointerup', onPtrUntrack); window.addEventListener('pointercancel', onPtrUntrack)
+      cleanups.push(() => { renderer.domElement.removeEventListener('wheel', onWheelZoom); window.removeEventListener('pointerup', onPtrUntrack); window.removeEventListener('pointercancel', onPtrUntrack) })
       cleanups.push(() => { renderer.domElement.removeEventListener('pointermove', onPtrLook); renderer.domElement.removeEventListener('contextmenu', onCtx); window.removeEventListener('pointerup', onPtrTapUp) })
       renderer.domElement.addEventListener('pointermove', onPtrRot); renderer.domElement.addEventListener('pointermove', onPtrMove); renderer.domElement.addEventListener('pointerdown', onPtrDown)
       const onPtrUp = () => { fireHold = false }
@@ -4599,7 +4627,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (foot) {
           // zu Fuß: Kamera dicht hinter der Figur
           myMesh.visible = false
-          const cd0 = planeOn ? 16 : holeOn ? 9 : 4.4, fx0 = foot.x - Math.sin(camH) * cd0, fz0 = foot.z - Math.cos(camH) * cd0
+          // Kamera kreist um die Figur: Blickrichtung der Kamera = Richtung der Figur + Kreiswinkel (nur lokal, gelaufen wird nach foot.h)
+          const camH = foot.h + (egoNow() ? 0 : footOrbit)
+          const cd0 = (planeOn ? 16 : holeOn ? 9 : 4.4) * footZoom, fx0 = foot.x - Math.sin(camH) * cd0, fz0 = foot.z - Math.cos(camH) * cd0
           // nur „im Haus“, wenn die Figur nicht über dem Dach schwebt (Iron Man, KSK-Absprung): sonst läge die Kamera im Obergeschoss und alles wäre weiß
           const inB0 = buildingAt(foot.x, foot.z), inB = inB0 && foot.y <= inB0.h + 0.3 ? inB0 : null
           rs.showInterior(inB)
