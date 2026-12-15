@@ -9,7 +9,8 @@ import { inLake, inLakeArea, inSea, SEA, inWater, isLakeFrozen, setLakeFrozen, l
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
-import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD } from './city'
+import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt, bridgeH, city, inPark, roofH, tunnelAt, tunnelClamp, tunnelD } from './city'
+import { driveToward, entryPoint, exitPoint, nodePos, planNext, type TDir, type TNode } from './traffic'
 import { MOUNTAINS, WORLD, hillH, hillSlope, outRoads } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
 import { AIRPORT, PILOT_COCKPIT, PILOT_LANDING, PILOT_ROUTE, airSpotNear, airportClear } from './airport'
@@ -222,6 +223,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const mapPos = useRef<{ x: number; z: number; h: number }>({ x: 0, z: 0, h: 0 })
   const rocketRef = useRef<() => void>(() => undefined)
   const egoRef = useRef<() => void>(() => undefined)
+  const lookRef = useRef<(d: number) => void>(() => undefined)
   const [egoUi, setEgoUi] = useState(false)
   type WheelInfo = { list: { id: string; icon: string; name: string }[]; cur: string }
   const [wheelUi, setWheelUi] = useState<WheelInfo | null>(null)
@@ -553,7 +555,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Tastatur
       let dayOff = 0 // Sekunden, um die übersprungene Nächte die gemeinsame Tag-Nacht-Uhr vorgestellt haben
       const keyMap: Record<string, Key> = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ' ': 'brake', e: 'fly', E: 'fly' }
-      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 'o' || e.key === 'O') holeRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'b' || e.key === 'B') wheelieKey.current = true; else if (e.key === 'Shift') runRef.current = true; if (e.key === ' ') inp.current.jump = true }
+      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 'o' || e.key === 'O') holeRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'b' || e.key === 'B') wheelieKey.current = true; else if (e.key === 'Shift') runRef.current = true; else if (e.key === 'PageUp') { lookRef.current(0.1); e.preventDefault() } else if (e.key === 'PageDown') { lookRef.current(-0.1); e.preventDefault() }; if (e.key === ' ') inp.current.jump = true }
       const ku = (e: KeyboardEvent) => { if (e.key === 'b' || e.key === 'B') wheelieKey.current = false; if (e.key === 'r' || e.key === 'R') heliDown.current = false; const k = keyMap[e.key]; if (k) { inp.current[k] = false; e.preventDefault() } else if (e.key === 'Shift') runRef.current = false; if (e.key === ' ') inp.current.jump = false }
       window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
       cleanups.push(() => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) })
@@ -841,6 +843,57 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           pt.car = stepCar(pt.car, inp, dt, track, pt.st, true)
         }
       }
+      /** NPC-Verkehr: Autos fahren im Rechtsverkehr durch die Straßen (nur bei mir, nicht synchronisiert). Sie haben eine Hitbox (Zusammenstoß, Überfahren), halten Abstand und bremsen für Autos und Leute vor ihnen. */
+      interface Npc { car: Car; st: CarStats; mesh: import('three').Group; node: TNode; dir: TDir; wp: Array<{ x: number; z: number }>; vmax: number; wait: number }
+      const npcs: Npc[] = []
+      const NPC_MAX = 14
+      const NPC_KINDS = ['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'bus', 'oldtimer', 'kleinwagen', 'limousine']
+      const NPC_COLORS = ['#e2e8f0', '#1e293b', '#b91c1c', '#1d4ed8', '#15803d', '#ca8a04', '#7c3aed', '#64748b', '#f97316', '#0e7490']
+      const npcRoad = (x: number, z: number) => !inLakeArea(x, z, -2) && !bridgeAt(x, z) && !tunnelAt(x, z) && !buildingAt(x, z)
+      const npcOk = (a: TNode, b: TNode) => {
+        const K = CITY.K - 1, P = CITY.pitch
+        if (Math.abs(b.i) > K || Math.abs(b.j) > K) return false
+        const pa = nodePos(a, P), pb = nodePos(b, P)
+        for (const t of [0.25, 0.5, 0.75, 1]) if (!npcRoad(pa.x + (pb.x - pa.x) * t, pa.z + (pb.z - pa.z) * t)) return false
+        return true
+      }
+      const spawnNpc = (px: number, pz: number) => {
+        const P = CITY.pitch, K = CITY.K - 1
+        const n0: TNode = { i: Math.max(-K, Math.min(K, Math.round(px / P) + Math.floor(Math.random() * 5) - 2)), j: Math.max(-K, Math.min(K, Math.round(pz / P) + Math.floor(Math.random() * 5) - 2)) }
+        const dir = Math.floor(Math.random() * 4) as TDir
+        const n1: TNode = { i: n0.i + [0, 1, 0, -1][dir], j: n0.j + [1, 0, -1, 0][dir] }
+        if (!npcOk(n0, n1)) return
+        const a = exitPoint(n0, dir, P)
+        if (Math.hypot(a.x - px, a.z - pz) < 45) return
+        for (const o of npcs) if (Math.hypot(o.car.x - a.x, o.car.z - a.z) < 14) return
+        const kind = NPC_KINDS[Math.floor(Math.random() * NPC_KINDS.length)], color = NPC_COLORS[Math.floor(Math.random() * NPC_COLORS.length)]
+        const mesh = rs.makeCar(kind, color, '', false); scene.add(mesh)
+        const h = Math.atan2([0, 1, 0, -1][dir], [1, 0, -1, 0][dir])
+        npcs.push({ car: { ...startCar(track, 0), x: a.x, z: a.z, h, v: 6, y: 0, lvl: 0 }, st: statsFor(kind, 110), mesh, node: n1, dir, wp: [entryPoint(n1, dir, P)], vmax: 8.5 + Math.random() * 4, wait: 0 })
+      }
+      const removeNpc = (n: Npc) => { scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
+      const tickNpcs = (dt: number) => {
+        if (!isCity) return
+        const me = foot ?? car
+        if (npcs.length < NPC_MAX && Math.random() < 0.25) spawnNpc(me.x, me.z)
+        const others: Array<{ x: number; z: number; v: number }> = [{ x: me.x, z: me.z, v: foot ? 0 : car.v }, ...npcs.map((o) => o.car), ...patrols.filter((q) => q.sleep <= 0).map((q) => q.car), ...parked.map((q) => q.car)]
+        for (const n of [...npcs]) {
+          if (Math.hypot(n.car.x - me.x, n.car.z - me.z) > 230 || inLakeArea(n.car.x, n.car.z, 0)) { removeNpc(n); continue }
+          if (!n.wp.length) { const pl = planNext(n.node, n.dir, npcOk, CITY.pitch); n.dir = pl.dir; n.node = pl.node; n.wp = pl.points }
+          const tg = n.wp[0]
+          const lim = packLimit(n.car, others.filter((o) => o !== n.car))
+          // vor Kreuzungen und in Kurven langsamer
+          const turning = n.wp.length === 2 || Math.abs(Math.atan2(tg.x - n.car.x, tg.z - n.car.z) - n.car.h) > 0.35
+          const vt = Math.max(0, Math.min(n.vmax * (turning ? 0.55 : 1), lim))
+          const v = n.car.v + Math.max(-14 * dt, Math.min(4 * dt, vt - n.car.v))
+          const r = driveToward(n.car, tg.x, tg.z, Math.max(0, v), dt)
+          n.car = { ...n.car, x: r.x, z: r.z, h: r.h, v, hit: Math.max(0, n.car.hit - dt * 2) }
+          if (r.reached) n.wp.shift()
+          n.wait = v < 0.3 ? n.wait + dt : 0
+          if (n.wait > 14) removeNpc(n)
+        }
+      }
+      cleanups.push(() => { for (const n of npcs) scene.remove(n.mesh) })
       /** Fahndungsstufe (Sterne 0–5): Taten geben Sterne; ein Stern verschwindet nach 60 s ohne neue Tat, der Tod löscht alle */
       let stars = 0, starAt = 0, starCd = 0
       const setStars = (n: number) => { n = Math.max(0, Math.min(12, n)); if (n === stars) return; stars = n; starAt = performance.now(); setStarsUi(n) }
@@ -2774,6 +2827,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         for (const b of botList) hitBy(b.car.x, b.car.z, b.car.h, b.car.v, b.st.len, b.st.wid, b.car.y ?? 0)
         for (const pb of pbots) if (!pb.carGone) hitBy(pb.car.x, pb.car.z, pb.car.h, pb.car.v, pb.st.len, pb.st.wid, pb.car.y ?? 0)
+        for (const n of npcs) hitBy(n.car.x, n.car.z, n.car.h, n.car.v, n.st.len, n.st.wid, 0)
         for (const p of parked) hitBy(p.car.x, p.car.z, p.car.h, p.car.v, p.st.len, p.st.wid, p.car.y ?? 0)
         for (const r of remotes.values()) { if (r.wk || r.rd || nowT - r.seen > 2000) continue; const rd = kindDims(r.kind); hitBy(r.x, r.z, r.h, r.v, rd.len, rd.wid, r.yy ?? 0) }
         footConfig.speed = Date.now() < perkRef.current.speed ? 1.4 : 1
@@ -2823,6 +2877,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         tickBank()
         if (zoomKey.current) { zoomKey.current = false; if (armyGun === 'sniper' && foot) zoomOn = !zoomOn }
         tickPatrols(dt)
+        tickNpcs(dt)
         tickPeds(dt, performance.now())
         keepBoats(performance.now()); lakeEjectAll(performance.now())
         tickStars(performance.now())
@@ -3150,6 +3205,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let fireHold = false
       /** Ich-Perspektive zu Fuß (V); mit Scharfschützengewehr im Zoom immer */
       let egoOn = false
+      /** Blick hoch/runter zu Fuß (Bogenmaß; + = nach oben): Touch rechts wischen, Maus mit rechter Taste ziehen, Bild↑/Bild↓ */
+      let lookPitch = 0
+      const LOOK_MAX = 1.25
+      lookRef.current = (d) => { lookPitch = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, lookPitch + d)) }
       egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
       /** Waffenrad: gewählte Nahkampf-/Pistolen-Waffe (auto = Pistole, sonst Schlagstock, sonst Fäuste); Gewehre kommen über armyGun */
       let sel0: 'auto' | 'fist' | 'baton' | 'pistol' = 'auto'
@@ -3683,8 +3742,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const pistolArmed = () => !!foot && !rescue && footKo <= 0 && (melee() === 'pistol' || !!armyGun || ironOn || kskOn || holeOn || !!planeOn)
       const hitCount = new WeakMap<object, number>()
       const onPtrRot = (e: PointerEvent) => { if (lastPtr && (e.buttons & 1 || e.pointerType === 'touch') && !foot && !ride && (eff.kind === 'tank' || eff.kind === 'heli') && performance.now() - lastPtr.t < 120) car = { ...car, h: car.h - (e.clientX - lastPtr.x) * 0.006 } }
+      /** Zu Fuß: rechte Bildschirmhälfte (Touch) bzw. rechte Maustaste zieht den Blick hoch/runter */
+      const lookSide = (e: PointerEvent) => !!foot && !ride && (e.pointerType === 'touch' ? e.clientX > window.innerWidth / 2 : (e.buttons & 2) !== 0)
+      const onPtrLook = (e: PointerEvent) => { if (lastPtr && lookSide(e) && performance.now() - lastPtr.t < 150) lookRef.current((lastPtr.y - e.clientY) * 0.005) }
+      let tapStart: { x: number; y: number; t: number } | null = null
       const onPtrMove = (e: PointerEvent) => { lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() } }
-      const onPtrDown = (e: PointerEvent) => { onPtrMove(e); fireHold = true; if (swatArmed()) fireGun('swat'); else if (pistolArmed() || hoseReady()) fireGun('pistol') }
+      const shootNow = () => { if (swatArmed()) fireGun('swat'); else if (pistolArmed() || hoseReady()) fireGun('pistol') }
+      const onPtrDown = (e: PointerEvent) => { onPtrMove(e); if (e.pointerType === 'touch' && lookSide(e)) { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; return } fireHold = true; shootNow() }
+      const onPtrTapUp = (e: PointerEvent) => { const t0 = tapStart; tapStart = null; if (t0 && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) < 12 && performance.now() - t0.t < 400) shootNow() }
+      const onCtx = (e: Event) => { if (foot && !ride) e.preventDefault() }
+      renderer.domElement.addEventListener('pointermove', onPtrLook); renderer.domElement.addEventListener('contextmenu', onCtx); window.addEventListener('pointerup', onPtrTapUp)
+      cleanups.push(() => { renderer.domElement.removeEventListener('pointermove', onPtrLook); renderer.domElement.removeEventListener('contextmenu', onCtx); window.removeEventListener('pointerup', onPtrTapUp) })
       renderer.domElement.addEventListener('pointermove', onPtrRot); renderer.domElement.addEventListener('pointermove', onPtrMove); renderer.domElement.addEventListener('pointerdown', onPtrDown)
       const onPtrUp = () => { fireHold = false }
       window.addEventListener('pointerup', onPtrUp); window.addEventListener('pointercancel', onPtrUp)
@@ -4320,6 +4388,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if (c2) pt.car = c2
             if (eff.kind !== 'swat' || Math.abs(pre.v) > 8) ramPatrol(pt)
           }
+          for (const n of npcs) {
+            if ((car.lvl ?? 0) !== 0 || Math.abs((car.y ?? 0) - 0) > 2.5) continue
+            const pre = car
+            const c1 = crash(pre, myStats, { x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v }, n.st, 0.5, DMG_MAX, 1)
+            if (!c1) continue
+            car = c1; bumped = true
+            const c2 = crash(n.car, n.st, { x: pre.x, z: pre.z, h: pre.h, v: pre.v, slip: pre.slip }, myStats, 0.5, 85, 0.6)
+            if (c2) n.car = c2
+          }
           for (const p of parked) {
             const c1 = crash(car, myStats, { x: p.car.x, z: p.car.z, h: p.car.h, v: p.car.v }, p.st, 0.5, 60, 1)
             if (!c1) continue
@@ -4428,6 +4505,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         if (fireBot) { const fa = fireBot.truck; place(fa.mesh, fa.car.x, fa.car.z, fa.car.h, fa.car.v, fa.car.steer, fa.car.dmg, fa.car.slip, 0, fa.car.lvl ?? 0, fa.car.y ?? 0, 0); rs.tickSiren(fa.mesh, now) }
         if (rescue?.amb) { const ra = rescue.amb; place(ra.mesh, ra.car.x, ra.car.z, ra.car.h, ra.car.v, ra.car.steer, ra.car.dmg, ra.car.slip, 0, ra.car.lvl ?? 0, ra.car.y ?? 0, 0); rs.tickSiren(ra.mesh, now) }
+        for (const n of npcs) place(n.mesh, n.car.x, n.car.z, n.car.h, n.car.v, 0, n.car.dmg, n.car.slip, 0, 0, 0, 0)
         for (const pt of patrols) if (pt.sleep <= 0) { place(pt.mesh, pt.car.x, pt.car.z, pt.car.h, pt.car.v, pt.car.steer, pt.car.dmg, pt.car.slip, 0, pt.car.lvl ?? 0, pt.car.y ?? 0, 0); rs.tickSiren(pt.mesh, now) }
         if (drown?.boat) { place(drown.boat, drown.x, drown.z, drown.h, drown.v, 0); rs.tickSiren(drown.boat, now) }
         rs.tickLake(now)
@@ -4547,15 +4625,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const c = tunnelClamp(bx, bz)
             camera.position.set(c ? c.x : bx, foot.y + 1.9, c ? c.z : bz)
           } else {
-            const gh = camGround(fx0, fz0)
-            camera.position.set(fx0, foot.y < gh - 0.5 ? foot.y + 2.3 : Math.max(foot.y + (planeOn ? 6 : holeOn ? 5.5 : 2.3), gh + 1.4), fz0)
+            // Blick hoch/runter: Kamera kreist um die Figur (Blick nach oben = Kamera tiefer)
+            const lc = Math.cos(lookPitch), px0 = foot.x - Math.sin(camH) * cd0 * lc, pz0 = foot.z - Math.cos(camH) * cd0 * lc
+            const gh = camGround(px0, pz0)
+            const baseY = foot.y < gh - 0.5 ? foot.y + 2.3 : Math.max(foot.y + (planeOn ? 6 : holeOn ? 5.5 : 2.3), gh + 1.4)
+            camera.position.set(px0, lookPitch === 0 ? baseY : Math.max(gh + 0.4, baseY - Math.sin(lookPitch) * cd0), pz0)
           }
           camera.up.set(0, 1, 0)
           const ego = egoOn || (zoomOn && armyGun === 'sniper')
           if (ego) {
             const ey = foot.y + 1.62
             camera.position.set(foot.x + Math.sin(foot.h) * 0.15, ey, foot.z + Math.cos(foot.h) * 0.15)
-            camera.lookAt(foot.x + Math.sin(foot.h) * 10, ey, foot.z + Math.cos(foot.h) * 10)
+            const lc = Math.cos(lookPitch)
+            camera.lookAt(foot.x + Math.sin(foot.h) * 10 * lc, ey + Math.sin(lookPitch) * 10, foot.z + Math.cos(foot.h) * 10 * lc)
           } else if (ironOn && footMesh && !suitReady(footMesh) && !inB) {
             // Anzug-Animation: Kamera VOR der Figur, langsam seitlich schwenkend – man sieht alle Teile
             const t = performance.now() / 1000, ang = foot.h + Math.sin(t * 0.9) * 0.55
@@ -4811,14 +4893,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
       {isAdmin && online && def.mode === 'city' && <button type="button" onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} aria-pressed={botUi.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${botUi.n > 0 ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🤖</span><span className="mt-0.5 text-[10px] font-bold leading-none">Bots {botUi.n}</span></button>}
       {bigMap && <BigMap data={() => bigDataRef.current()} onPick={(t) => navSetRef.current(t)} onClose={() => setBigMap(false)} />}
-      {spaceUi && def.mode === 'city' && <div className="pointer-events-auto absolute bottom-24 left-1/2 z-30 w-[min(92vw,420px)] -translate-x-1/2 rounded-2xl border border-sky-300/50 bg-slate-900/90 p-3 text-white shadow-xl" role="dialog" aria-label="Rakete">
+      {spaceUi && def.mode === 'city' && <Movable id="rocket" label="Raketen-Ziel" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-24 left-1/2 z-30 w-[min(92vw,420px)] -translate-x-1/2"><div className="pointer-events-auto rounded-2xl border border-sky-300/50 bg-slate-900/90 p-3 text-white shadow-xl" role="dialog" aria-label="Rakete">
         <div className="flex items-center justify-between text-sm font-bold"><span>🚀 Rakete · Sitz {spaceUi.seat + 1}</span><span className="text-xs font-normal text-sky-200">{spaceUi.n} an Bord</span></div>
         <p className="mt-1 text-xs text-sky-100">{spaceUi.msg}</p>
         {!spaceUi.busy && <div className="mt-2 grid grid-cols-2 gap-2">
           {ALL_TARGETS.filter((t) => t.id !== spaceUi.loc).map((t) => <button key={t.id} type="button" onClick={() => spaceGoRef.current(t.id)} className="rounded-lg bg-sky-600 px-2 py-2 text-xs font-bold hover:bg-sky-500">Start: {t.name}</button>)}
         </div>}
         {!spaceUi.busy && <button type="button" onClick={() => spaceLeaveRef.current()} className="mt-2 w-full rounded-lg border border-white/30 bg-slate-700 px-2 py-1.5 text-xs font-bold">Aussteigen (X)</button>}
-      </div>}
+      </div></Movable>}
       {schoolUi && <SchoolLearn room={schoolUi} onClose={() => setSchoolUi(null)} />}
       {isAdmin && def.mode === 'city' && <button type="button" onClick={() => holeRef.current()} aria-pressed={!!holeUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holeUi ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🕳️</span><span className="mt-0.5 text-[10px] font-bold leading-none">Loch</span></button>}
       {isAdmin && holeUi && def.mode === 'city' && <button type="button" onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} aria-pressed={holePick.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${holePick.open ? 'border-fuchsia-300 bg-purple-800' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>💥</span><span className="mt-0.5 text-[10px] font-bold leading-none">Wen?</span></button>}

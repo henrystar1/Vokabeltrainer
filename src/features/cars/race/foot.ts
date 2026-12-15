@@ -8,7 +8,7 @@ import { portPush, portTop } from './port'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
 import { inWater, onIce } from './lake'
-import { spacePush, spaceTop } from './space'
+import { SPACE_Y, spacePush, spaceTop } from './space'
 
 /** Zu Fuß in der Stadt: Spielfigur, Kollision mit Häusern/Bäumen und Verletzungen durch Autos. */
 export interface Walker {
@@ -80,6 +80,8 @@ function groundAt0(x: number, z: number, y: number, lvl: number): number {
 
 /** Stößt die Figur (Kreis) gegen etwas? Gibt die Rückschubrichtung zurück. */
 function pushAt(x: number, z: number, px: number, pz: number, y: number) {
+  // Im Weltall (Mond, Mars, Venus, Jupiter, Raumstation) gilt die Weltgrenze der Erde nicht: sonst wird man beim Aussteigen zurückgeschoben
+  if (y > SPACE_Y - 100) return spacePush(x, z, y)
   const bi = buildingAt(x, z)
   if (bi) return interiorPush(bi, x, z, y)
   return cityPush(x, z) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? portPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz)
