@@ -224,6 +224,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const rocketRef = useRef<() => void>(() => undefined)
   const egoRef = useRef<() => void>(() => undefined)
   const lookRef = useRef<(d: number) => void>(() => undefined)
+  const vCamRef = useRef<(px: number, py: number, pz: number, minY: number) => void>(() => undefined)
   const [egoUi, setEgoUi] = useState(false)
   type WheelInfo = { list: { id: string; icon: string; name: string }[]; cur: string }
   const [wheelUi, setWheelUi] = useState<WheelInfo | null>(null)
@@ -2042,6 +2043,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!spaceFx || rkSeat < 0 || !rkFly) return
         const p = spaceFx.rocket.position, h = spaceFx.rocket.rotation.y
         camera.position.set(p.x - Math.sin(h) * 48, p.y + 22, p.z - Math.cos(h) * 48); camera.lookAt(p.x, p.y + 14, p.z)
+        vCamRef.current(p.x, p.y + 14, p.z, -1e9)
       }
       /** Atmosphäre: Flugzeuge verglühen (Iron Man kommt durch) */
       let burnWarn = 0
@@ -3213,7 +3215,27 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let footOrbit = 0
       /** Zoom zu Fuß (Faktor auf den Kameraabstand): Zwei-Finger-Pinch bzw. Mausrad; größer = Figur kleiner */
       let footZoom = 1
-      const ptrs = new Map<number, { x: number; y: number }>()
+      /** Fahrzeug-/Raketen-Kamera: Orbit (Bogenmaß, 0 = hinten), Hoch/Runter (+ = Kamera höher) und Zoom (Faktor auf den Abstand). Rechte Maustaste ziehen / zwei Finger ziehen, Mausrad / Pinch. */
+      let vOrbit = 0
+      let vPitch = 0
+      let vZoom = 1
+      const vehCam = () => !ride && (!foot || (rkSeat >= 0 && !!rkFly))
+      const vCustom = () => vOrbit !== 0 || vPitch !== 0 || vZoom !== 1
+      const vDrag = (dx: number, dy: number) => {
+        vOrbit = (vOrbit - dx * 0.006) % (Math.PI * 2)
+        vPitch = Math.max(-1.3, Math.min(1.45, vPitch - dy * 0.005))
+      }
+      /** Kamera um den Punkt (px,py,pz) drehen/neigen/zoomen, ausgehend von der aktuellen Kameraposition */
+      vCamRef.current = (px, py, pz, minY) => {
+        if (!vCustom()) return
+        const dx = camera.position.x - px, dy = camera.position.y - py, dz = camera.position.z - pz
+        const r = Math.hypot(dx, dy, dz) * vZoom
+        const az = Math.atan2(dx, dz) + vOrbit
+        const el = Math.max(-1.4, Math.min(1.45, Math.atan2(dy, Math.hypot(dx, dz)) + vPitch))
+        camera.position.set(px + r * Math.cos(el) * Math.sin(az), Math.max(minY, py + r * Math.sin(el)), pz + r * Math.cos(el) * Math.cos(az))
+        camera.up.set(0, 1, 0); camera.lookAt(px, py, pz)
+      }
+      const ptrs =new Map<number, { x: number; y: number }>()
       const egoNow = () => egoOn || (zoomOn && armyGun === 'sniper')
       egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
       /** Waffenrad: gewählte Nahkampf-/Pistolen-Waffe (auto = Pistole, sonst Schlagstock, sonst Fäuste); Gewehre kommen über armyGun */
@@ -3757,18 +3779,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)![1]
             const d0 = Math.hypot(old.x - other.x, old.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y)
             ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
-            if (foot && !ride && d0 > 8 && d1 > 8 && !egoNow()) footZoom = Math.max(0.45, Math.min(4, footZoom * (d0 / d1)))
+            if (foot && !vehCam() && !ride && d0 > 8 && d1 > 8 && !egoNow()) footZoom = Math.max(0.45, Math.min(4, footZoom * (d0 / d1)))
+            else if (vehCam() && d0 > 8 && d1 > 8) { vZoom = Math.max(0.35, Math.min(4, vZoom * (d0 / d1))); vDrag((e.clientX - old.x) / 2, (e.clientY - old.y) / 2) }
             return
           }
           ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
         }
+        if (vehCam() && e.pointerType !== 'touch' && (e.buttons & 2) && lastPtr && performance.now() - lastPtr.t < 150) vDrag(e.clientX - lastPtr.x, e.clientY - lastPtr.y)
         if (ptrs.size < 2 && lastPtr && lookSide(e) && performance.now() - lastPtr.t < 150) {
           lookRef.current((lastPtr.y - e.clientY) * 0.005)
           // Im Ego-Blick dreht seitliches Ziehen nicht; sonst kreist die Kamera um die Figur
           if (!egoNow()) footOrbit = (footOrbit - (e.clientX - lastPtr.x) * 0.006) % (Math.PI * 2)
         }
       }
-      const onWheelZoom = (e: WheelEvent) => { if (foot && !ride && !egoNow()) { footZoom = Math.max(0.45, Math.min(4, footZoom * Math.exp(e.deltaY * 0.001))); e.preventDefault() } }
+      const onWheelZoom = (e: WheelEvent) => { if (vehCam() && foot) { vZoom = Math.max(0.35, Math.min(4, vZoom * Math.exp(e.deltaY * 0.001))); e.preventDefault() } else if (foot && !ride && !egoNow()) { footZoom = Math.max(0.45, Math.min(4, footZoom * Math.exp(e.deltaY * 0.001))); e.preventDefault() } else if (vehCam()) { vZoom = Math.max(0.35, Math.min(4, vZoom * Math.exp(e.deltaY * 0.001))); e.preventDefault() } }
       const onPtrTrack = (e: PointerEvent) => { if (e.pointerType === 'touch') ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }) }
       const onPtrUntrack = (e: PointerEvent) => { ptrs.delete(e.pointerId) }
       let tapStart: { x: number; y: number; t: number } | null = null
@@ -3776,7 +3800,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const shootNow = () => { if (swatArmed()) fireGun('swat'); else if (pistolArmed() || hoseReady()) fireGun('pistol') }
       const onPtrDown = (e: PointerEvent) => { onPtrTrack(e); onPtrMove(e); if (ptrs.size >= 2) { fireHold = false; tapStart = null; return } if (e.pointerType === 'touch' && lookSide(e)) { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; return } fireHold = true; shootNow() }
       const onPtrTapUp = (e: PointerEvent) => { const t0 = tapStart; tapStart = null; if (t0 && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) < 12 && performance.now() - t0.t < 400) shootNow() }
-      const onCtx = (e: Event) => { if (foot && !ride) e.preventDefault() }
+      const onCtx = (e: Event) => { if (!ride) e.preventDefault() }
       renderer.domElement.addEventListener('pointermove', onPtrLook); renderer.domElement.addEventListener('contextmenu', onCtx); window.addEventListener('pointerup', onPtrTapUp)
       renderer.domElement.addEventListener('wheel', onWheelZoom, { passive: false }); window.addEventListener('pointerup', onPtrUntrack); window.addEventListener('pointercancel', onPtrUntrack)
       cleanups.push(() => { renderer.domElement.removeEventListener('wheel', onWheelZoom); window.removeEventListener('pointerup', onPtrUntrack); window.removeEventListener('pointercancel', onPtrUntrack) })
@@ -4605,6 +4629,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (bike) camera.rotateZ(Math.max(-0.7, Math.min(0.7, car.steer * Math.min(1, sp / 20) * 0.8)) * 0.5)
           if (camRoll) camera.rotateZ(-camRoll)
           camera.fov += ((62 + Math.min(18, sp * 0.22)) - camera.fov) * Math.min(1, dt * 3)
+        }
+        if (!foot && !ride) {
+          if (camEff === 1) {
+            // Cockpit: Kopf drehen (seitlich/hoch/runter, auch nach hinten) und per Zoom das Sichtfeld ändern
+            if (vOrbit !== 0 || vPitch !== 0) { camera.rotateY(vOrbit); camera.rotateX(-vPitch) }
+            camera.fov = Math.max(20, Math.min(110, camera.fov * vZoom))
+          } else vCamRef.current(car.x, carY(car) + 1.4, car.z, isCity ? camGround(camera.position.x, camera.position.z) + 0.5 : 0.3)
         }
         if (isCity && !foot && !ride && wreck <= 0) {
           // Leben im Auto: Schaden am Auto und Feuer kosten Leben
