@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 183,
+    title: 'Verkehr, Blick hoch/runter und Raketen-Menü',
+    items: [
+      'NPC-Autos fahren jetzt durch die Stadt – im Rechtsverkehr, mit Abstand zum Vordermann und mit Hitbox: Man kann mit ihnen zusammenstoßen, und sie bremsen für dich und andere Autos.',
+      'Zu Fuß kann man jetzt hoch und runter schauen: auf dem iPad/Handy rechts auf dem Bildschirm wischen (links ist laufen), am Computer mit gedrückter rechter Maustaste ziehen oder mit Bild↑/Bild↓.',
+      'Wer auf Mond, Mars, Venus, Jupiter oder der Raumstation aussteigt, wird nicht mehr zurückteleportiert (die Weltgrenze der Erde gilt im All nicht).',
+      'Das Raketen-Ziel-Menü (Ziel wählen, z. B. Mond) lässt sich jetzt wie die anderen Bedienelemente verschieben (✥-Knopf).',
+    ],
+  },
+  {
     nr: 182,
     title: 'Alle Planeten begehbar',
     items: [
