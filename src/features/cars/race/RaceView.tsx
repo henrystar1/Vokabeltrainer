@@ -105,10 +105,10 @@ import { weatherAt } from './weather'
 import { FurnitureEditor, GaragePanel, MissionPanel, PlaneMapPanel } from './HousePanels'
 import type { Bld } from './city'
 import { armUp } from './gunMesh'
-import { HP_MAX, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
+import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
+import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -245,6 +245,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const spaceBurnRef = useRef<(y: number) => void>(() => undefined)
   const spaceGoRef = useRef<(id: string) => void>(() => undefined)
   const spaceLeaveRef = useRef<() => void>(() => undefined)
+  /** Forschungsaufgabe an einer Probe: Messwert berechnen, sonst gilt die Probe nicht als erforscht */
+  const [resTask, setResTask] = useState<{ name: string; task: ResearchTask; wrong: boolean } | null>(null)
+  const resAnswerRef = useRef<(v: number | null) => void>(() => undefined)
   const [bigMap, setBigMap] = useState(false)
   const navPt = useRef<{ x: number; z: number } | null>(null)
   const navSetRef = useRef<(t: { x: number; z: number } | null) => void>(() => undefined)
@@ -1913,12 +1916,24 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Planetenplatte (Mond, Mars, Venus, Jupiter), auf der die Figur steht – nur wenn die Rakete dort gelandet ist */
       const onPlanet = (f: { x: number; y: number; z: number }) => { const t = planetAt(f.x, f.y, f.z); return t && t.id === rkLoc ? t : undefined }
       const rkFound = new Set<string>()
+      let rkTask: { tid: string; i: number; task: ResearchTask } | null = null
+      resAnswerRef.current = (v) => {
+        const t = rkTask; if (!t) return
+        if (v === null) { rkTask = null; setResTask(null); return }
+        if (v !== t.task.answer) { setResTask((c) => c && { ...c, wrong: true }); return }
+        rkTask = null; setResTask(null)
+        const key = `${t.tid}:${t.i}`, inf = researchInfo(t.tid, t.i)
+        rkFound.add(key); spaceFx?.setFound(t.tid, t.i, true)
+        const n = rkCount(t.tid)
+        say(`🔬 ${inf.name} erforscht (${n}/${RESEARCH.length}): ${inf.fact}${n === RESEARCH.length ? ' – Alle Proben gesammelt, Forschung abgeschlossen! 🎉' : ''}`)
+      }
       const rkCount = (tid: string) => { let n = 0; for (let i = 0; i < RESEARCH.length; i++) if (rkFound.has(`${tid}:${i}`)) n++; return n }
       let rvOn = false, rvPrev: { walk: number; run: number } | null = null
       const rvNear = (f: { x: number; y: number; z: number }) => { const t = onPlanet(f); const p = t && spaceFx!.rovers[t.id]?.position; return !!p && Math.hypot(f.x - p.x, f.z - p.z) < 5 && Math.abs(f.y - p.y) < 4 }
       const rvStop = (msg?: string) => {
         if (!rvOn) return
         rvOn = false
+        footConfig.rover = false; resetRover()
         if (rvPrev) { footConfig.walk = rvPrev.walk; footConfig.run = rvPrev.run; rvPrev = null }
         if (footMesh) footMesh.visible = true
         if (msg) say(msg)
@@ -1948,14 +1963,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (ri >= 0) {
             const inf = researchInfo(pl.id, ri), key = `${pl.id}:${ri}`
             if (rkFound.has(key)) { say(`${inf.name}: schon erforscht.`); return true }
-            rkFound.add(key); spaceFx.setFound(pl.id, ri, true)
-            const n = rkCount(pl.id)
-            say(`🔬 ${inf.name} erforscht (${n}/${RESEARCH.length}): ${inf.fact}${n === RESEARCH.length ? ' – Alle Proben gesammelt, Forschung abgeschlossen! 🎉' : ''}`)
+            rkTask = { tid: pl.id, i: ri, task: researchTask(ri * 977 + rkFound.size * 131 + Math.floor(performance.now() / 1000)) }
+            setResTask({ name: inf.name, task: rkTask.task, wrong: false })
+            say(`🔬 ${inf.name}: Rechne den Messwert aus, um die Probe zu erforschen.`)
             return true
           }
           if (rvNear(foot)) {
-            rvOn = true; rvPrev = { walk: footConfig.walk, run: footConfig.run }; footConfig.walk = ROVER_SPEED; footConfig.run = ROVER_SPEED
-            say('Du sitzt im Rover! W/S fahren, A/D lenken, G steigt aus. Fahre zu den leuchtenden Proben.')
+            rvOn = true; rvPrev = { walk: footConfig.walk, run: footConfig.run }; footConfig.walk = ROVER_SPEED; footConfig.run = ROVER_SPEED; footConfig.rover = true; resetRover()
+            say('Du sitzt im Rover! W = Gas, S = Bremse/Rückwärts, A/D lenken (nur in Fahrt), G steigt aus. Fahre zu den leuchtenden Proben.')
             return true
           }
         }
@@ -2021,12 +2036,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if (key !== rkUi) { rkUi = key; setSpaceUi({ seat: rkSeat, msg, busy: !!rkFly, loc: rkLoc, n }) }
           }
         }
+        if (rkTask && (!foot || rkFly || researchNear(foot.x, foot.y, foot.z, rkTask.tid) !== rkTask.i)) resAnswerRef.current(null)
         // Mondauto: Figur sitzt im Auto; Auto folgt der Figur, bleibt auf der Mondfläche
         if (rvOn) {
           const rpl = foot ? onPlanet(foot) : undefined
           if (!foot || !rpl || rkSeat >= 0) rvStop()
           else {
-            const rv = spaceFx.rovers[rpl!.id]; rv.position.set(foot.x, foot.y, foot.z); rv.rotation.y = foot.h
+            const rv = spaceFx.rovers[rpl!.id]; rv.position.set(foot.x, foot.y, foot.z); rv.rotation.y = foot.h; for (const wh of (rv.userData.wheels ?? []) as { rotation: { x: number } }[]) wh.rotation.x += roverSpeed() * dt / 0.62
             if (footMesh) footMesh.visible = false
           }
         }
@@ -2834,6 +2850,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const r of remotes.values()) { if (r.wk || r.rd || nowT - r.seen > 2000) continue; const rd = kindDims(r.kind); hitBy(r.x, r.z, r.h, r.v, rd.len, rd.wid, r.yy ?? 0) }
         footConfig.speed = Date.now() < perkRef.current.speed ? 1.4 : 1
         footConfig.jump = Date.now() < perkRef.current.jump ? 1.35 : 1
+        { const gv = isCity && rkLoc !== 'erde' ? gravityAt(w.x, w.y, w.z) : { g: 24, jumpH: 0 }; footConfig.grav = gv.g; footConfig.jumpH = gv.jumpH }
         hpCfg.armor = (Date.now() < perkRef.current.armor ? 0.5 : 1) * (gearRef.current.vest ? 0.55 : 1) * (gearRef.current.helmet ? 0.85 : 1) * (kskOn ? (loadoutRef.current.items.includes('armor') ? 0.28 : 0.4) : 1)
         if (healRef.current) { healRef.current = false; w = { ...w, hp: hpCfg.max } }
         if (punchReq.current && (pistolArmed() || hoseReady())) { punchReq.current = false; fireGun('pistol', false, true) }
@@ -4737,7 +4754,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         rs.sun.position.set(car.x + 120, 220, car.z + 80); rs.sun.target.position.set(car.x, 0, car.z); rs.sun.target.updateMatrixWorld()
         fx.update(dt)
-        { const rr = rrRef.current, far = rr ? rr + 60 : camera.position.y > 300 ? 16000 : 4000; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : (isCity ? 2300 : 1100); fg.near = rr ? rr * 0.45 : 200 } renderer.setPixelRatio(rr ? 1 : Math.min(window.devicePixelRatio, 2)); resize() } }
+        { const rr = rrRef.current, far = rr ? rr + 60 : camera.position.y > 300 ? 16000 : 4000; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 ? 1e6 : (isCity ? 2300 : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 ? 9e5 : 200 } renderer.setPixelRatio(rr ? 1 : Math.min(window.devicePixelRatio, 2)); resize() } }
         if (safe.garage) { myMesh.visible = false; if (footMesh) footMesh.visible = false }
         spaceCamRef.current()
         renderer.render(scene, camera)
@@ -4954,6 +4971,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {(isAdmin || ironOk) && def.mode === 'city' && <button type="button" onClick={() => ironRef.current()} aria-pressed={!!ironUi} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${ironUi? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🦸</span><span className="mt-0.5 text-[10px] font-bold leading-none">Iron Man</span></button>}
       {isAdmin && online && def.mode === 'city' && <button type="button" onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} aria-pressed={botUi.open} className={`flex h-[54px] w-[54px] flex-col items-center justify-center rounded-xl border text-white ${botUi.n > 0 ? 'border-amber-300 bg-sky-600' : 'border-white/30 bg-slate-800/80'}`}><span className="text-xl leading-none" aria-hidden>🤖</span><span className="mt-0.5 text-[10px] font-bold leading-none">Bots {botUi.n}</span></button>}
       {bigMap && <BigMap data={() => bigDataRef.current()} onPick={(t) => navSetRef.current(t)} onClose={() => setBigMap(false)} />}
+      {resTask && def.mode === 'city' && <div className="absolute bottom-28 left-1/2 z-40 w-[min(92vw,340px)] -translate-x-1/2 rounded-2xl border border-amber-300/60 bg-slate-900/95 p-3 text-white shadow-xl" role="dialog" aria-label="Forschungsaufgabe">
+        <form onSubmit={(e) => { e.preventDefault(); const v = Number(new FormData(e.currentTarget).get('ans')); resAnswerRef.current(Number.isFinite(v) ? v : NaN) }}>
+          <div className="text-sm font-bold">🔬 {resTask.name}</div>
+          <p className="mt-1 text-xs text-amber-100">Messwert berechnen:</p>
+          <div className="mt-1 text-center text-2xl font-bold">{resTask.task.a} {resTask.task.op} {resTask.task.b} = ?</div>
+          <input name="ans" type="number" inputMode="numeric" autoFocus className="mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-center text-lg" aria-label="Antwort" />
+          {resTask.wrong && <p className="mt-1 text-xs text-rose-300">Falsch – miss noch einmal nach!</p>}
+          <div className="mt-2 flex gap-2"><button type="submit" className="flex-1 rounded-lg bg-amber-600 px-2 py-2 text-sm font-bold">Prüfen</button><button type="button" onClick={() => resAnswerRef.current(null)} className="rounded-lg border border-white/30 bg-slate-700 px-3 py-2 text-sm">Abbrechen</button></div>
+        </form>
+      </div>}
       {spaceUi && def.mode === 'city' && <Movable id="rocket" label="Raketen-Ziel" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-24 left-1/2 z-30 w-[min(92vw,420px)] -translate-x-1/2"><div className="pointer-events-auto rounded-2xl border border-sky-300/50 bg-slate-900/90 p-3 text-white shadow-xl" role="dialog" aria-label="Rakete">
         <div className="flex items-center justify-between text-sm font-bold"><span>🚀 Rakete · Sitz {spaceUi.seat + 1}</span><span className="text-xs font-normal text-sky-200">{spaceUi.n} an Bord</span></div>
         <p className="mt-1 text-xs text-sky-100">{spaceUi.msg}</p>

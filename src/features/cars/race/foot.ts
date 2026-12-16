@@ -36,7 +36,16 @@ export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: 
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
-export const footConfig = { walk: WALK, run: RUN, /** Shop: Tempo- und Sprung-Faktor */ speed: 1, jump: 1 }
+export const footConfig = {
+  walk: WALK, run: RUN, /** Shop: Tempo- und Sprung-Faktor */ speed: 1, jump: 1,
+  /** Fallbeschleunigung (m/s²; Erde 24 im Spiel) */ grav: 24,
+  /** Sprunghöhe in m (0 = Standard der Erde); Startgeschwindigkeit ergibt sich aus Gravitation */ jumpH: 0,
+  /** Rover-Modus: Auto-artige Steuerung (Gas, Trägheit, Lenken nur bei Fahrt) */ rover: false,
+}
+/** Fahrgeschwindigkeit des Rovers (m/s, negativ = rückwärts) */
+let roverV = 0
+export const roverSpeed = (): number => roverV
+export const resetRover = (): void => { roverV = 0 }
 export const setFootSpeeds = (walk?: number | null, run?: number | null): void => {
   footConfig.walk = walk && walk >= 1 && walk <= 40 ? walk : WALK
   footConfig.run = run && run >= 1 && run <= 40 ? run : RUN
@@ -100,13 +109,24 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const stunned = w.stun > 0
   let h = w.h
   const lvl0 = w.lvl ?? 0
-  if (!stunned) h += ((inp.left ? 1 : 0) - (inp.right ? 1 : 0) - (inp.turn ?? 0)) * 2.7 * dt
+  const steerIn = (inp.left ? 1 : 0) - (inp.right ? 1 : 0) - (inp.turn ?? 0)
+  if (footConfig.rover) {
+    // Wie ein Auto: Gas/Bremse beschleunigen langsam, Lenken wirkt nur in Fahrt (kein Drehen auf der Stelle)
+    const target = stunned ? 0 : inp.fwd ? footConfig.run : inp.back ? -footConfig.walk * 0.4 : 0
+    const rate = target === 0 ? 0.9 : Math.abs(target) > Math.abs(roverV) || target * roverV < 0 ? 0.8 : 1.2
+    roverV += (target - roverV) * Math.min(1, dt * rate)
+    if (Math.abs(roverV) < 0.05 && target === 0) roverV = 0
+    h += steerIn * 1.5 * dt * Math.max(-1, Math.min(1, roverV / 7))
+  } else {
+    roverV = 0
+    if (!stunned) h += steerIn * 2.7 * dt
+  }
   const g0 = groundAt(w.x, w.z, w.y, lvl0)
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
   const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
   const air = !grounded && !swim
   const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
-  const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
+  const sp = footConfig.rover ? roverV : stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)
   const dec = Math.exp(-(ice ? 0.25 : 2.2) * dt)
@@ -140,8 +160,8 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const g = swimNow ? -0.3 : groundAt(x, z, w.y, lvl)
   let y = w.y, vy = w.vy
   if (swimNow) { vy = 0; y = y + (g - y) * Math.min(1, dt * 6) }
-  else if (inp.jump && grounded && !stunned) { vy = JUMP_V * footConfig.jump; y = w.y + 0.02 }
-  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= 24 * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
+  else if (inp.jump && grounded && !stunned && !footConfig.rover) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
+  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
   const speed = Math.hypot(Math.sin(h) * sp + vx, Math.cos(h) * sp + vz)
   return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow }
 }
