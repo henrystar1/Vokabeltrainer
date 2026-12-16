@@ -48,12 +48,12 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
     const hg = m.userData.holeG as T.Object3D | undefined; if (hg) { m.remove(hg); m.userData.holeG = undefined }
     for (const c of m.children) c.visible = true
   }
-  // geklautes Flugzeug (Jet 1024, X-Flügler 2048, TIE 4096): die Figur verschwindet, das Fluggerät trägt den Spieler
-  const PL = 1024 | 2048 | 4096
+  // geklautes Flugzeug (Jet 1024, X-Flügler 2048, TIE 4096, Raumschiff 8192): die Figur verschwindet, das Fluggerät trägt den Spieler
+  const PL = 1024 | 2048 | 4096 | 8192
   if (mask & PL && (mask & PL) !== (done & PL)) {
     const old0 = m.userData.planeG as T.Object3D | undefined; if (old0) m.remove(old0)
     for (const c of m.children) if (!(c as T.Sprite).isSprite) c.visible = false
-    const pg = makeAircraft(THREE, mask & 1024 ? 'jet' : mask & 2048 ? 'xwing' : 'tie'); pg.scale.setScalar(0.6); pg.position.y = 1.2; m.add(pg); m.userData.planeG = pg
+    const pg = makeAircraft(THREE, mask & 8192 ? 'ship' : mask & 1024 ? 'jet' : mask & 2048 ? 'xwing' : 'tie'); pg.scale.setScalar(0.6); pg.position.y = 1.2; m.add(pg); m.userData.planeG = pg
   } else if (!(mask & PL) && done & PL) {
     const pg = m.userData.planeG as T.Object3D | undefined; if (pg) { m.remove(pg); m.userData.planeG = undefined }
     for (const c of m.children) c.visible = true

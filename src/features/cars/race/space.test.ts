@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, ROCKET, SPACE_Y, TARGETS, TOWER, atmosphere, burnsUp, flightTotal, nearCabin, rocketPose, seatPos, spacePush, spaceTop, stairPos, targetById } from './space'
+import { rampLen, rampPoint, setShipHouses, shipPad, shipTop, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, ROCKET, SPACE_Y, TARGETS, TOWER, atmosphere, burnsUp, flightTotal, nearCabin, rocketPose, seatPos, spacePush, spaceTop, stairPos, targetById } from './space'
 
 describe('Weltall', () => {
   it('Flugzeuge und Autos verglühen, Iron Man und Rakete nicht', () => {
@@ -90,5 +90,28 @@ describe('Mond und Raumstation', () => {
     expect(spaceTop(t.x + 20, t.z, t.y)).toBe(t.y)
     expect(ISS_WALK_R).toBeGreaterThan(17)
     expect(rocketPose(flightTotal() + 1, t).phase).toBe('done')
+  })
+})
+
+describe('Privates Raumschiff', () => {
+  const b = { x: 100, z: 100, w: 20, d: 24, h: 30 }
+  it('Rampe führt vom Boden bis aufs Dach', () => {
+    setShipHouses([b])
+    const start = rampPoint(b, 0.5)
+    expect(shipTop(start.x, start.z, 0)).toBeGreaterThan(0)
+    // schrittweise hochlaufen: jede Stelle der Rampenmitte ist von der vorherigen aus erreichbar
+    let y = 0
+    for (let s = 0.5; s <= rampLen(b); s += 0.25) {
+      const p = rampPoint(b, s), t = shipTop(p.x, p.z, y)
+      expect(t).toBeGreaterThanOrEqual(y - 1e-6)
+      y = t
+    }
+    expect(y).toBeCloseTo(b.h, 1)
+    setShipHouses([])
+  })
+  it('ohne Raumschiff keine Rampe, Pad liegt auf dem Dach', () => {
+    setShipHouses([])
+    expect(shipTop(b.x + 12, b.z, 0)).toBe(-Infinity)
+    expect(shipPad(b).y).toBe(b.h)
   })
 })

@@ -1,13 +1,15 @@
 import type * as T from 'three'
 type THREE = typeof T
 
-export type AirKind = 'jet' | 'xwing' | 'tie' | 'destroyer'
+import { makeShip } from './shipMesh'
+export type AirKind = 'jet' | 'xwing' | 'tie' | 'destroyer' | 'ship'
 /** Größe (Länge in m), Treffer bis zum Abschuss und Reaktionszeit der Flugzeuge */
 export const AIR_SPEC: Record<AirKind, { len: number; hp: number; sp: number; name: string }> = {
   jet: { len: 14, hp: 10, sp: 95, name: 'Kampfjet' },
   xwing: { len: 12, hp: 14, sp: 70, name: 'X-Flügler' },
   tie: { len: 7, hp: 8, sp: 80, name: 'TIE-Jäger' },
   destroyer: { len: 90, hp: 70, sp: 12, name: 'Sternzerstörer' },
+  ship: { len: 11, hp: 30, sp: 120, name: 'Raumschiff' },
 }
 
 /** Flache Platte aus einem Dreieck/Vieleck in der x-z-Ebene (z = Länge); pts = [x, z]. */
@@ -20,6 +22,7 @@ function plate(THREE: THREE, pts: Array<[number, number]>, thick: number, mat: T
 
 /** Fluggerät mit Nase bei +z. Alles bunte/graue Standardmaterialien, ohne Texturen. */
 export function makeAircraft(THREE: THREE, kind: AirKind): T.Group {
+  if (kind === 'ship') return makeShip(THREE)
   const g = new THREE.Group()
   const mt = (c: number, o: Partial<T.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.3, ...o })
   const add = (m: T.Object3D, x = 0, y = 0, z = 0): T.Object3D => { m.position.set(x, y, z); g.add(m); return m }

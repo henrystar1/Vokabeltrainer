@@ -83,6 +83,9 @@ export const BRIDGE = { y: ROCKET.cabinY - 0.2, hw: 0.9 }
 
 /** Höhe der begehbaren Teile der Startanlage bei (x,z) für einen Fuß auf Höhe y (sonst −Infinity). Rampe, Stufen, Steg, Turmplattform. */
 export function spaceTop(x: number, z: number, y: number): number {
+  return Math.max(padTop(x, z, y), shipTop(x, z, y))
+}
+function padTop(x: number, z: number, y: number): number {
   if (y > SPACE_Y - 100) { for (const t of TARGETS) if (Math.hypot(x - t.x, z - t.z) < (t.walkR ?? 17) && y >= t.y - 1.2) return t.y; return -Infinity }
   if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return -Infinity
   let best = -Infinity
@@ -264,4 +267,61 @@ export function researchTask(seed: number): ResearchTask {
   if (op === '×') { const a = 3 + r(8), b = 3 + r(8); return { a, b, op, answer: a * b } }
   if (op === '−') { const a = 40 + r(60), b = 10 + r(30); return { a, b, op, answer: a - b } }
   const a = 20 + r(70), b = 15 + r(60); return { a, b, op, answer: a + b }
+}
+
+/** --- Privates Raumschiff auf dem Dach des eigenen Hauses --- */
+/** Preis (Server: supabase/migrations/0132 muss gleich sein) */
+export const SHIP_PRICE = 10_000_000
+/** Kennung des Raumschiffs bei den Flugzeugen (Jet 1024, X-Flügler 2048, TIE 4096) */
+export const SHIP_KIND = 8192
+/** Flughöhe und Tempo-Faktor des Raumschiffs: es verglüht nicht und fliegt bis ins All */
+export const SHIP_CEIL = SPACE_CEIL
+export const SHIP_SPEED = 3.4
+export interface ShipHouse { x: number; z: number; w: number; d: number; h: number }
+let shipHouses: ShipHouse[] = []
+/** Häuser, auf deren Dach ein eigenes Raumschiff steht (setzt die Ansicht, sobald der Besitz geladen ist) */
+export const setShipHouses = (l: ShipHouse[]): void => { shipHouses = l }
+export const getShipHouses = (): ReadonlyArray<ShipHouse> => shipHouses
+/** Rampe: schraubt sich rechteckig um das Haus nach oben (Neigung 0,28, Breite 3,2 m direkt an der Wand) */
+export const RAMP = { slope: 0.28, half: 1.6 }
+const rampDims = (b: ShipHouse) => { const hx = b.w / 2 + RAMP.half, hz = b.d / 2 + RAMP.half; return { hx, hz, per: 4 * (hx + hz) } }
+/** Länge der Rampe bis zur Dachkante */
+export const rampLen = (b: ShipHouse): number => b.h / RAMP.slope
+/** Punkt der Rampenmitte bei Weglänge s (Start an der Ecke −x/−z, dann +x, +z, −x, −z) */
+export function rampPoint(b: ShipHouse, s: number): { x: number; z: number; y: number } {
+  const { hx, hz, per } = rampDims(b)
+  const t = ((s % per) + per) % per
+  let x: number, z: number
+  if (t < 2 * hx) { x = -hx + t; z = -hz }
+  else if (t < 2 * hx + 2 * hz) { x = hx; z = -hz + (t - 2 * hx) }
+  else if (t < 4 * hx + 2 * hz) { x = hx - (t - 2 * hx - 2 * hz); z = hz }
+  else { x = -hx; z = hz - (t - 4 * hx - 2 * hz) }
+  return { x: b.x + x, z: b.z + z, y: Math.min(b.h, s * RAMP.slope) }
+}
+/** Dachmitte, wo das Raumschiff steht */
+export const shipPad = (b: ShipHouse): { x: number; y: number; z: number } => ({ x: b.x, y: b.h, z: b.z })
+/** Begehbare Höhe der Rampe bei (x,z) für Füße auf Höhe y (sonst −Infinity) */
+export function shipTop(x: number, z: number, y: number): number {
+  if (!shipHouses.length || y > SPACE_Y - 100) return -Infinity
+  let best = -Infinity
+  for (const b of shipHouses) {
+    const dx = x - b.x, dz = z - b.z
+    const { hx, hz, per } = rampDims(b)
+    if (Math.abs(dx) > hx + RAMP.half || Math.abs(dz) > hz + RAMP.half) continue
+    const cx = Math.max(-hx, Math.min(hx, dx)), cz = Math.max(-hz, Math.min(hz, dz))
+    // Auf welchen Seiten des Rampenrings liegt der Punkt (an Ecken auf zwei)? Weglänge s der Rampenmitte dort.
+    const ss: number[] = []
+    if (Math.abs(dz + hz) <= RAMP.half) ss.push(cx + hx)
+    if (Math.abs(dx - hx) <= RAMP.half) ss.push(2 * hx + cz + hz)
+    if (Math.abs(dz - hz) <= RAMP.half) ss.push(2 * hx + 2 * hz + hx - cx)
+    if (Math.abs(dx + hx) <= RAMP.half) ss.push(4 * hx + 2 * hz + hz - cz)
+    const L = rampLen(b)
+    for (const s0 of ss) for (let k = 0; k < 8; k++) {
+      const sk = s0 + k * per
+      if (sk > L) break
+      const top = sk * RAMP.slope
+      if (top <= y + 0.7) best = Math.max(best, top)
+    }
+  }
+  return best
 }
