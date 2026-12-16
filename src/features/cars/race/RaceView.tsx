@@ -13,6 +13,7 @@ import { ARMY, BRIDGES, CITY, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeAt
 import { driveToward, entryPoint, exitPoint, nodePos, planNext, type TDir, type TNode } from './traffic'
 import { MOUNTAINS, WORLD, hillH, hillSlope, outRoads } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
+import { makeRamp } from './shipMesh'
 import { AIRPORT, PILOT_COCKPIT, PILOT_LANDING, PILOT_ROUTE, airSpotNear, airportClear } from './airport'
 import { inSchoolArea } from './school'
 import { farmSpotNear } from './farm'
@@ -97,7 +98,7 @@ import { seatWalker, setQuadWeapon } from './quad'
 import { BUNKER, DEFAULT_LOADOUT, HATCH_MS, LIFT_MS, bunkerSpotNear, inBunkerHall, liftY, parseLoadout, type KskLoadout } from './bunker'
 import { buildBunker } from './bunkerMesh'
 import { DronePanel, QuadTunePanel, type DroneData } from './BunkerPanel'
-import { raceKskGet, raceMyRoles, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
+import { raceKskGet, raceMyRoles, raceShipBuy, raceShipGet, raceHouseBuy, raceHouseList, raceHousesPublic, raceHouseSave, raceKskMissionPay } from '../../../services/cars'
 import { bedWake, ensureBed, hasBed, sanitizeFurn, sanitizeWall, HOUSE_PRICE, MAX_GARAGE, wallColors, garageDoor, garageOut, furnRects, houseById, houseEligible, houseId, furnDef, parseHouses, villaAllowed, wallCams, type Furn, type HouseData, type HouseStyle, type StoredCar, type WallCam } from './house'
 import { makeHouseWorld, makeWallCamMeshes } from './houseMesh'
 import { dawnDelta, nightness } from './daynight'
@@ -108,7 +109,7 @@ import { armUp } from './gunMesh'
 import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
+import { SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -1266,6 +1267,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** geklautes Flugzeug: 0 = keins, 1024 Jet, 2048 X-Flügler, 4096 TIE */
       let planeOn = 0
       let farmCd = 0
+      /** Raumschiff wieder aufs Dach stellen (nach Tod im Schiff), setzt die Hausverwaltung unten */
+      let shipRespawn: () => void = () => undefined
       let planeParkNear: (x: number, z: number, y: number) => { label: string } | null = () => null
       let planeBoard: () => boolean = () => false
       const planeHint = (x: number, z: number, y: number) => planeParkNear(x, z, y)
@@ -1444,7 +1447,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Abgestellte (geklaute) Flugzeuge: bleiben stehen, man kann wieder einsteigen (wie bei Autos) */
       const parkedPlanes: Array<{ kind: number; x: number; y: number; z: number; h: number; mesh: import('three').Group }> = []
       cleanups.push(() => { for (const pp of parkedPlanes) scene.remove(pp.mesh) })
-      const planeName = (k: number) => (k === 1024 ? 'Kampfjet' : k === 2048 ? 'X-Flügler' : 'TIE-Jäger')
+      const planeName = (k: number) => (k === 1024 ? 'Kampfjet' : k === 2048 ? 'X-Flügler' : k === SHIP_KIND ? 'Raumschiff' : 'TIE-Jäger')
       const planeNear = (x: number, z: number, y: number) => parkedPlanes.find((pp) => Math.hypot(pp.x - x, pp.z - z) < 8 && Math.abs(pp.y - y) < 6) ?? null
       planeParkNear = (x, z, y) => { const pp = !planeOn && !ride && !seat ? planeNear(x, z, y) : null; return pp ? { label: `${planeName(pp.kind)} einsteigen (X)` } : null }
       planeBoard = () => {
@@ -1453,14 +1456,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         scene.remove(pp.mesh); parkedPlanes.splice(parkedPlanes.indexOf(pp), 1)
         if (holeOn) toggleHole(); if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) }
         planeOn = pp.kind; setPlaneUi(true)
-        foot = { ...foot, x: pp.x, z: pp.z, y: pp.y, h: pp.h, vx: 0, vz: 0 }; makeFootMesh(); say(planeName(pp.kind) + ' bestiegen.')
+        foot = { ...foot, x: pp.x, z: pp.z, y: pp.y, h: pp.h, vx: 0, vz: 0 }; makeFootMesh(); say(pp.kind === SHIP_KIND ? 'Raumschiff bestiegen – Blick aus dem Cockpit. W/S Schub, A/D drehen, E hoch, R runter. Blick nach oben: Maus ziehen oder Bild hoch/runter (auch gerade nach oben). Aussteigen nach der Landung mit X. Im All brauchst du zu Fuß einen Astronautenanzug!' : planeName(pp.kind) + ' bestiegen.')
         return true
       }
       planeOffRef.current = () => {
         if (!planeOn || !foot) return
         if (foot.y > groundAt(foot.x, foot.z, foot.y, 0) + 3) { say('Erst landen – dann aussteigen!'); return }
         const k = planeOn, f0 = foot
-        const mesh = makeAircraft(THREE, k === 1024 ? 'jet' : k === 2048 ? 'xwing' : 'tie'); mesh.scale.setScalar(0.6); mesh.position.set(f0.x, f0.y + 1.2, f0.z); mesh.rotation.y = f0.h; scene.add(mesh)
+        const mesh = makeAircraft(THREE, k === SHIP_KIND ? 'ship' : k === 1024 ? 'jet' : k === 2048 ? 'xwing' : 'tie'); mesh.scale.setScalar(k === SHIP_KIND ? 1 : 0.6); mesh.position.set(f0.x, f0.y + (k === SHIP_KIND ? 0 : 1.2), f0.z); mesh.rotation.y = f0.h; scene.add(mesh)
         parkedPlanes.push({ kind: k, x: f0.x, y: f0.y, z: f0.z, h: f0.h, mesh })
         planeOn = 0; setPlaneUi(false); makeFootMesh(); foot = { ...f0, x: f0.x + Math.cos(f0.h) * 5, z: f0.z - Math.sin(f0.h) * 5 }; say(planeName(k) + ' abgestellt. Zum Wiedereinsteigen: X in der Nähe.')
       }
@@ -2075,7 +2078,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Atmosphäre: Flugzeuge verglühen (Iron Man kommt durch) */
       let burnWarn = 0
       spaceBurnRef.current = (y) => {
-        if (!planeOn || !foot) return
+        if (!planeOn || !foot || planeOn === SHIP_KIND) return
         if (y > BURN_Y - 90 && performance.now() - burnWarn > 6000) { burnWarn = performance.now(); say('Achtung: Zu hoch! In der Atmosphäre verglüht dein Flugzeug – Iron Man kommt durch.') }
         if (y > BURN_Y) { const k = planeOn; void k; planeOn = 0; setPlaneUi(false); if (footMesh) makeFootMesh(); forceKillRef.current('Dein Flugzeug ist in der Atmosphäre verglüht!') }
       }
@@ -2838,11 +2841,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           foot = w
           return
         }
-        if (planeOn && (footKo > 0 || w.hp <= 0)) { planeOn = 0; setPlaneUi(false); if (footMesh) makeFootMesh() }
+        if (planeOn && (footKo > 0 || w.hp <= 0)) { planeOn = 0; setPlaneUi(false); if (footMesh) makeFootMesh(); shipRespawn() }
         const m = inp.current
         const suitBusy = ironOn && !suitReady(footMesh)
         if (suitBusy) w = stepWalker(w, { fwd: false, back: false, left: false, right: false, run: false }, dt)
-        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { plane: true, mult: planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true, ceil: 900 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
+        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { plane: true, mult: planeOn === SHIP_KIND ? SHIP_SPEED : planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true, ceil: planeOn === SHIP_KIND ? SHIP_CEIL : 900 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current, ceil: SPACE_CEIL }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: m.fly || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt)
         if (planeOn) spaceBurnRef.current(w.y)
@@ -3238,7 +3241,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Blick hoch/runter zu Fuß (Bogenmaß; + = nach oben): Touch rechts wischen, Maus mit rechter Taste ziehen, Bild↑/Bild↓ */
       let lookPitch = 0
       const LOOK_MAX = 1.25
-      lookRef.current = (d) => { lookPitch = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, lookPitch + d)) }
+      lookRef.current = (d) => { const lm = planeOn === SHIP_KIND ? 1.54 : LOOK_MAX; lookPitch = Math.max(-lm, Math.min(lm, lookPitch + d)) }
       /** Kamera kreist zu Fuß um die Figur (Bogenmaß relativ zur Blickrichtung der Figur; 0 = hinter ihr, π = von vorn). Gelaufen wird immer dorthin, wohin die Figur schaut. */
       let footOrbit = 0
       /** Zoom zu Fuß (Faktor auf den Kameraabstand): Zwei-Finger-Pinch bzw. Mausrad; größer = Figur kleiner */
@@ -3264,7 +3267,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         camera.up.set(0, 1, 0); camera.lookAt(px, py, pz)
       }
       const ptrs =new Map<number, { x: number; y: number }>()
-      const egoNow = () => egoOn || (zoomOn && armyGun === 'sniper')
+      const egoNow = () => egoOn || planeOn === SHIP_KIND || (zoomOn && armyGun === 'sniper')
       egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
       /** Waffenrad: gewählte Nahkampf-/Pistolen-Waffe (auto = Pistole, sonst Schlagstock, sonst Fäuste); Gewehre kommen über armyGun */
       let sel0: 'auto' | 'fist' | 'baton' | 'pistol' = 'auto'
@@ -3322,6 +3325,25 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const setHouse = (h: HouseData) => { houses = houses.some((o) => o.bld === h.bld) ? houses.map((o) => (o.bld === h.bld ? h : o)) : [...houses, h] }
       const saveHouse = (h: HouseData) => { void raceHouseSave(h.bld, h.furn, h.garage, h.wall, h.style).catch((e) => say(errorMessage(e))) }
       const syncWalls = () => { wallColors.clear(); for (const h of [...otherHs, ...botHs, ...houses]) if (h.wall) wallColors.set(h.bld, h.wall) }
+      /** Haus mit eigenem Raumschiff (Dach, Rampe) */
+      let shipBld: number | null = null
+      let shipRamp: import('three').Group | null = null
+      const applyShip = () => {
+        if (shipRamp) { scene.remove(shipRamp); shipRamp = null }
+        const b = shipBld === null ? null : houseById(shipBld)
+        if (!b) { setShipHouses([]); return }
+        const sh = { x: b.x, z: b.z, w: b.w, d: b.d, h: b.h }
+        setShipHouses([sh]); shipRamp = makeRamp(THREE, sh); scene.add(shipRamp)
+        shipRespawn()
+      }
+      shipRespawn = () => {
+        const b = shipBld === null ? null : houseById(shipBld)
+        if (!b || planeOn === SHIP_KIND || parkedPlanes.some((q) => q.kind === SHIP_KIND)) return
+        const pad = shipPad(b), mesh = makeAircraft(THREE, 'ship'); mesh.position.set(pad.x, pad.y + 0.2, pad.z); scene.add(mesh)
+        parkedPlanes.push({ kind: SHIP_KIND, x: pad.x, y: pad.y + 0.2, z: pad.z, h: 0, mesh })
+      }
+      cleanups.push(() => { if (shipRamp) scene.remove(shipRamp); setShipHouses([]) })
+      if (online && isCity) void raceShipGet().then((j) => { if (dead || !j) return; shipBld = j.bld; applyShip() }).catch(() => undefined)
       let furnOpen: { b: Bld; furn: Furn[]; wall: string | null; style: HouseStyle; villaOk: boolean } | null = null
       if (online && isCity) {
         const loadOthers = () => void raceHousesPublic().then((j) => { if (dead) return; otherHs = parseHouses(j).map((h) => ({ ...h, garage: [] })); syncWalls(); refreshHouseWorld(); rs.refreshInterior() }).catch(() => undefined)
@@ -3376,6 +3398,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const inside = buildingAt(f.x, f.z) === b, dd = Math.hypot(f.x - d.x, f.z - d.z)
             if (!mine && !botHs.some((bh) => bh.bld === id) && (inside || dd < 4.5)) out.push({ k: `buy:${id}`, label: isAdmin ? 'Haus nehmen (Admin: gratis)' : `Haus kaufen (${HOUSE_PRICE} Coins)` })
             if (mine && (inside || dd < 4.5)) out.push({ k: `furn:${id}`, label: 'Haus einrichten' })
+            if (mine && shipBld === null && (inside || dd < 4.5)) out.push({ k: `ship:${id}`, label: isAdmin ? 'Raumschiff aufs Dach (Admin: gratis)' : `Raumschiff aufs Dach bauen (${SHIP_PRICE.toLocaleString('de-DE')} Coins)` })
             if (mine) { const g = garageDoor(b); if (Math.hypot(f.x - g.x, f.z - g.z) < 5) out.push({ k: `gin:${id}`, label: 'Garage betreten (verstecken)' }) }
           } else if (mine) {
             const g = garageDoor(b), o = garageOut(g, 3)
@@ -3663,6 +3686,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (kind === 'qauto') { quadAutoOn = !quadAutoOn; say(quadAutoOn ? 'Quad: Auto-Schuss an.' : 'Quad: Auto-Schuss aus – schieße selbst mit der Schuss-Taste.'); return }
           if (!b) return
           if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); const hf = ensureBed(b, []), nh = { bld: id, furn: hf, garage: [], wall: null, style: 'standard' as HouseStyle }; setHouse(nh); saveHouse(nh); refreshHouseWorld(); say('Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
+          else if (kind === 'ship') { if (houseOf(id) && shipBld === null) void raceShipBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); shipBld = id; applyShip(); say('Dein Raumschiff steht auf dem Dach! Laufe die Rampe außen am Haus hoch und steige mit X ein.') }).catch((e) => say(errorMessage(e))) }
           else if (kind === 'furn') { const h = houseOf(id); if (h) { furnOpen = { b, furn: h.furn, wall: h.wall, style: h.style, villaOk: villaAllowed(walletRef.current?.total ?? 0n, adminRef.current) }; setFurnUi(furnOpen) } }
           else if (kind === 'gin') enterGarage(id)
         } else if (cmd === 'furnChange') {
@@ -4721,7 +4745,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             camera.position.set(px0, lookPitch === 0 ? baseY : Math.max(gh + 0.4, baseY - Math.sin(lookPitch) * cd0), pz0)
           }
           camera.up.set(0, 1, 0)
-          const ego = egoOn || (zoomOn && armyGun === 'sniper')
+          // Raumschiff: immer Blick aus dem Cockpit (Figur und Rumpf ausblenden), Blick bis gerade nach oben
+          if (planeOn === SHIP_KIND && footMesh) footMesh.visible = false
+          else if (lookPitch > LOOK_MAX) lookPitch = LOOK_MAX
+          const ego = egoOn || planeOn === SHIP_KIND || (zoomOn && armyGun === 'sniper')
           if (ego) {
             const ey = foot.y + 1.62
             camera.position.set(foot.x + Math.sin(foot.h) * 0.15, ey, foot.z + Math.cos(foot.h) * 0.15)
