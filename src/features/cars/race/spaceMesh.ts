@@ -210,14 +210,32 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
         const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 14, 6), new THREE.MeshBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.35, fog: false, depthWrite: false })); beam.position.y = 8; g.add(beam)
         void researchPos
       })
-      // Rover: Karosserie, sechs Räder, Antenne
+      // Rover (Mars-Rover-Stil): Chassis, sechs Räder mit Profil an Schwingen, Mast mit Kamera, Solarpaneel, Greifarm
       const rover = new THREE.Group(); rover.visible = false; world.add(rover); rovers[t.id] = rover
       rover.position.set(t.x + ROVER_HOME.dx, t.y, t.z + ROVER_HOME.dz); rover.rotation.y = 0.6
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 4.4), m(0xf1f5f9)); body.position.y = 1.1; rover.add(body)
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 0.9, 1.8), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, fog: false })); cab.position.set(0, 1.9, 0.5); rover.add(cab)
-      for (const sx of [-1.5, 1.5]) for (const sz of [-1.6, 0, 1.6]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.5, 14), m(0x1f2937)); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.6, sz); rover.add(w) }
-      const an = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 5), m(0xf1f5f9)); an.position.set(-0.9, 2.4, -1.6); rover.add(an)
-      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m(0xfacc15)); dish.position.set(-0.9, 3.5, -1.6); rover.add(dish)
+      const white2 = m(0xe5e7eb), gold = m(0xd4a017), darkM = m(0x1f2937), tyre = m(0x374151)
+      const rb = (w: number, h: number, d: number, mt: T.Material, x: number, y: number, z: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); rover.add(b); return b }
+      rb(2.2, 0.8, 3.6, white2, 0, 1.45, 0)            // Chassis
+      rb(2.3, 0.12, 3.7, gold, 0, 1.0, 0)             // Goldfolie unten
+      rb(1.7, 0.5, 1.4, darkM, 0, 2.05, -0.9)            // Elektronikkasten
+      const panel = rb(2.8, 0.08, 1.6, new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.6, roughness: 0.3, fog: false }), 0, 2.15, 0.8); panel.rotation.x = -0.12
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.8, 6), white2); mast.position.set(0.7, 2.9, -1.3); rover.add(mast)
+      rb(0.7, 0.3, 0.3, darkM, 0.7, 3.85, -1.3)          // Kamerakopf
+      for (const ex of [0.5, 0.9]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, fog: false })); eye.rotation.x = Math.PI / 2; eye.position.set(ex, 3.85, -1.47); rover.add(eye) }
+      const arm1 = rb(0.15, 0.15, 1.2, white2, -0.6, 1.4, 2.2); arm1.rotation.x = 0.35
+      rb(0.3, 0.3, 0.3, darkM, -0.6, 1.15, 2.85)         // Greifer
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), gold); dish.position.set(-0.8, 2.55, -1.2); dish.rotation.x = -0.6; rover.add(dish)
+      const wheels: T.Mesh[] = []
+      for (const sx of [-1.45, 1.45]) {
+        rb(0.1, 0.1, 3.0, white2, sx * 0.8, 1.2, 0)   // Schwinge
+        for (const sz of [-1.5, 0, 1.5]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.5, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.62, sz); rover.add(w); wheels.push(w)
+          for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const lug = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.18), darkM); lug.position.set(0, Math.cos(a) * 0.62, Math.sin(a) * 0.62); lug.rotation.x = -a; w.add(lug) }
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.52, 10), gold); w.add(hub)
+          rb(0.08, 0.6, 0.08, white2, sx * 0.9, 0.95, sz)
+        }
+      }
+      rover.userData.wheels = wheels
       const lab3 = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: labelTex(THREE, isMoon ? 'MONDBASIS' : 'FORSCHUNGSBASIS'), side: THREE.DoubleSide, fog: false })); lab3.position.set(0, 9, 22); plate.add(lab3)
     }
   }

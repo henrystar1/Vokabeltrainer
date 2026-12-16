@@ -232,3 +232,28 @@ export function researchInfo(tid: string, i: number): { name: string; fact: stri
 export function planetAt(x: number, y: number, z: number): Target | undefined {
   return TARGETS.find((t) => t.id !== 'iss' && t.walkR !== undefined && Math.hypot(x - t.x, z - t.z) < t.walkR + 10 && Math.abs(y - t.y) < 40)
 }
+
+/** Schwerkraft je Planet: g (m/s², Erde = 24 im Spiel) und Sprunghöhe in m. Mond: Sprung 5 m. */
+export const PLANET_GRAVITY: Record<string, { g: number; jumpH: number }> = {
+  mond1: { g: 4, jumpH: 5 },
+  mars1: { g: 9.5, jumpH: 2.4 },
+  venus1: { g: 21.5, jumpH: 1.1 },
+  jupiter1: { g: 56, jumpH: 0.5 },
+}
+/** Erd-Werte (jumpH 0 = Standard-Sprung) */
+export const EARTH_GRAVITY = { g: 24, jumpH: 0 }
+/** Gravitation für den Boden, auf dem die Figur steht (undefined = Erde) */
+export function gravityAt(x: number, y: number, z: number): { g: number; jumpH: number } {
+  const t = planetAt(x, y, z)
+  return (t && PLANET_GRAVITY[t.id]) || EARTH_GRAVITY
+}
+
+/** Forschungsaufgabe: Messwert berechnen (Zahlen aus Proben-Index und Zähler, damit jede Probe anders ist) */
+export interface ResearchTask { a: number; b: number; op: '+' | '−' | '×'; answer: number }
+export function researchTask(seed: number): ResearchTask {
+  const r = (n: number) => { seed = (seed * 16807 + 11) % 2147483647; return seed % n }
+  const op = (['+', '−', '×'] as const)[r(3)]
+  if (op === '×') { const a = 3 + r(8), b = 3 + r(8); return { a, b, op, answer: a * b } }
+  if (op === '−') { const a = 40 + r(60), b = 10 + r(30); return { a, b, op, answer: a - b } }
+  const a = 20 + r(70), b = 15 + r(60); return { a, b, op, answer: a + b }
+}
