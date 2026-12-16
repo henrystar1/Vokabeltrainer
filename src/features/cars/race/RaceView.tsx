@@ -108,7 +108,7 @@ import { armUp } from './gunMesh'
 import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
+import { ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -1905,6 +1905,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let rkFly: { t: number; tg: Target; from: { x: number; y: number; z: number }; said: number } | null = null
       let rkSeat = -1
       const rkOthers = new Map<string, { seat: number; loc: string; t: number }>()
+      let suitOn = false, suitBurnT = 0
       let rkSend = 0, rkUi = '', rkMini = false, spaceDark = false
       const rkBase = (loc: string) => { const t = targetById(loc); return t && loc !== 'erde' ? { x: t.x, y: t.y + 0.6, z: t.z } : { x: ROCKET.x, y: 0.6, z: ROCKET.z } }
       const rkTaken = (nowT: number) => { const o = new Set<number>(); for (const v of rkOthers.values()) if (nowT - v.t < 4000 && v.loc === rkLoc) o.add(v.seat); return o }
@@ -1946,6 +1947,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (pt && ri >= 0) return { label: rkFound.has(`${pt.id}:${ri}`) ? `${researchInfo(pt.id, ri).name}: schon erforscht` : `${researchInfo(pt.id, ri).name} erforschen (G)` }
         if (pt && spaceFx && !rkNear(f) && rvNear(f)) return { label: 'ROVER FAHREN (G)' }
         if (rkNear(f)) return { label: 'IN DIE RAKETE EINSTEIGEN (G)' }
+        if (!rkFly && nearSuitLocker(f.x, f.y, f.z)) return { label: suitOn ? 'ASTRONAUTENANZUG AUSZIEHEN (G)' : 'ASTRONAUTENANZUG ANZIEHEN (G)' }
         if (rkLoc === 'erde' && !rkFly && nearPad(f.x, f.z) && f.y < 3) return { label: 'Raketenrampe: Treppe hoch zur Kabine' }
         return null
       }
@@ -1973,6 +1975,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             say('Du sitzt im Rover! W = Gas, S = Bremse/Rückwärts, A/D lenken (nur in Fahrt), G steigt aus. Fahre zu den leuchtenden Proben.')
             return true
           }
+        }
+        if (!rkNear(foot) && !rkFly && nearSuitLocker(foot.x, foot.y, foot.z)) {
+          suitOn = !suitOn
+          say(suitOn ? '🧑‍🚀 Astronautenanzug an – im Weltall verglühst du jetzt nicht.' : 'Astronautenanzug aus – im Weltall würdest du verglühen!')
+          return true
         }
         if (!rkNear(foot)) return false
         const taken = rkTaken(performance.now())
@@ -2045,6 +2052,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const rv = spaceFx.rovers[rpl!.id]; rv.position.set(foot.x, foot.y, foot.z); rv.rotation.y = foot.h; for (const wh of (rv.userData.wheels ?? []) as { rotation: { x: number } }[]) wh.rotation.x += roverSpeed() * dt / 0.62
             if (footMesh) footMesh.visible = false
           }
+        }
+        // Zu Fuß im Weltall: ohne Astronautenanzug oder Iron Man verglüht man (in der Rakete ist man geschützt)
+        if (foot && rkSeat < 0 && !rkFly && !planeOn && burnsOnFoot(foot.y, suitOn, ironOn) && performance.now() - suitBurnT > 3000) {
+          suitBurnT = performance.now(); rvStop(); forceKillRef.current('Im Weltall verglüht! Du brauchst einen Astronautenanzug oder Iron Man.')
         }
         const inSp = camera.position.y > 300 || rkLoc !== 'erde' || !!rkFly
         if (inSp !== rkMini) { rkMini = inSp; setSpaceMini(inSp) }

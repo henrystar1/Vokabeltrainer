@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { BRIDGE, ISS_WALK_R, MOON_WALK_R, PAD, PLANETS, RESEARCH, ROCKET, ROVER_HOME, SEATS, TARGETS, TOWER, atmosphere, researchPos, stairPos, type RocketPose } from './space'
+import { BRIDGE, ISS_WALK_R, MOON_WALK_R, PAD, PLANETS, RESEARCH, ROCKET, ROVER_HOME, SEATS, SUIT_LOCKER, TARGETS, TOWER, atmosphere, researchPos, stairPos, type RocketPose } from './space'
 type THREE = typeof T
 
 function tex(THREE: THREE, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): T.CanvasTexture {
@@ -97,6 +97,10 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   for (const sx of [-1, 1]) box(root, grey, 0.3, 6, 0.3, PAD.x - 6 + sx * 6.5, 3, PAD.z + PAD.r - 3)
 
   // ── Rakete (Ursprung = Fuß, Nase bei +y; neigt sich bei Flug zur Richtung +z) ──
+  // Spind mit Astronautenanzug
+  box(root, 0x1e3a8a, 2.4, 3, 1.2, SUIT_LOCKER.x, 1.5, SUIT_LOCKER.z)
+  box(root, 0xf8fafc, 1.2, 1.8, 0.1, SUIT_LOCKER.x, 1.8, SUIT_LOCKER.z - 0.65)
+  const lockSign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: labelTex(THREE, 'ASTRONAUTENANZUG'), side: THREE.DoubleSide })); lockSign.position.set(SUIT_LOCKER.x, 4.2, SUIT_LOCKER.z); root.add(lockSign)
   const rocket = new THREE.Group(); rocket.rotation.order = 'YXZ'; root.add(rocket)
   const white = mat(0xf8fafc, { roughness: 0.35 }), red = mat(0xdc2626), glass = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide })
   const R = ROCKET.r, CY = ROCKET.cabinY
