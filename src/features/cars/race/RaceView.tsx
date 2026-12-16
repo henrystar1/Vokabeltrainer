@@ -109,7 +109,7 @@ import { armUp } from './gunMesh'
 import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
+import { SHIP_CLIMB, shipInVoid, SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -1902,8 +1902,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } else { swimT = Math.max(0, swimT - dt * 3); if (swimT < 8) swimWarn = 0 }
       }
       // ── Weltall: Rakete mit Gitterturm, Mehrspieler-Sitze, Flug zu Stationen; Atmosphäre verglüht Flugzeuge ──
+      const worldBefore = new Set<unknown>(scene.children)
       const spaceFx = isCity ? buildSpace(THREE, scene, () => (rs.follow.children.find((c) => ((c as import('three').Mesh).geometry as { parameters?: { radius?: number } } | undefined)?.parameters?.radius === 900) ?? null)) : null
       if (spaceFx) cleanups.push(spaceFx.dispose)
+      // Im All (Raumschiff hoch oben) wird die Stadt-Karte ausgeblendet: viel mehr FPS, Sicht unendlich
+      const spaceKeep = new Set<unknown>(scene.children.filter((c) => !worldBefore.has(c)))
+      const voidHidden: { visible: boolean }[] = []
+      let spaceVoid = false
+      const setVoid = (on: boolean) => {
+        if (on === spaceVoid) return
+        spaceVoid = on
+        if (on) { for (const c of scene.children) if (c.visible && !spaceKeep.has(c) && c !== rs.follow && !(c as { isLight?: boolean }).isLight) { c.visible = false; voidHidden.push(c) } }
+        else { for (const c of voidHidden) c.visible = true; voidHidden.length = 0 }
+      }
+      cleanups.push(() => setVoid(false))
       let rkLoc = 'erde'
       let rkFly: { t: number; tg: Target; from: { x: number; y: number; z: number }; said: number } | null = null
       let rkSeat = -1
@@ -2021,6 +2033,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       const spaceAll = (dt: number, nowT: number) => {
         if (!spaceFx) return
+        setVoid(!!foot && planeOn === SHIP_KIND && shipInVoid(foot.y, spaceVoid))
         if (rkFly) {
           rkFly.t += dt
           const pz = rocketPose(rkFly.t, rkFly.tg, rkFly.from)
@@ -2845,7 +2858,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const m = inp.current
         const suitBusy = ironOn && !suitReady(footMesh)
         if (suitBusy) w = stepWalker(w, { fwd: false, back: false, left: false, right: false, run: false }, dt)
-        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { plane: true, mult: planeOn === SHIP_KIND ? SHIP_SPEED : planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true, ceil: planeOn === SHIP_KIND ? SHIP_CEIL : 900 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
+        else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { plane: true, mult: planeOn === SHIP_KIND ? SHIP_SPEED : planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true, ceil: planeOn === SHIP_KIND ? SHIP_CEIL : 900, climbMult: planeOn === SHIP_KIND ? SHIP_CLIMB : 1 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current, ceil: SPACE_CEIL }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: m.fly || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt)
         if (planeOn) spaceBurnRef.current(w.y)
@@ -4792,7 +4805,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         rs.sun.position.set(car.x + 120, 220, car.z + 80); rs.sun.target.position.set(car.x, 0, car.z); rs.sun.target.updateMatrixWorld()
         fx.update(dt)
-        { const rr = rrRef.current, far = rr ? rr + 60 : camera.position.y > 300 ? 16000 : 4000; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 ? 1e6 : (isCity ? 2300 : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 ? 9e5 : 200 } renderer.setPixelRatio(rr ? 1 : Math.min(window.devicePixelRatio, 2)); resize() } }
+        { const rr = rrRef.current, far = rr ? rr + 60 : spaceVoid ? 200000 : camera.position.y > 300 ? 16000 : 4000, near = spaceVoid ? 3 : 0.3; if (camera.far !== far || camera.near !== near) { camera.far = far; camera.near = near; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 || spaceVoid ? 1e6 : (isCity ? 2300 : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 || spaceVoid ? 9e5 : 200 } renderer.setPixelRatio(rr ? 1 : Math.min(window.devicePixelRatio, 2)); resize() } }
         if (safe.garage) { myMesh.visible = false; if (footMesh) footMesh.visible = false }
         spaceCamRef.current()
         renderer.render(scene, camera)

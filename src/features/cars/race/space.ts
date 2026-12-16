@@ -277,6 +277,11 @@ export const SHIP_KIND = 8192
 /** Flughöhe und Tempo-Faktor des Raumschiffs: es verglüht nicht und fliegt bis ins All */
 export const SHIP_CEIL = SPACE_CEIL
 export const SHIP_SPEED = 3.4
+/** Das Raumschiff steigt und sinkt so viel schneller als ein Flugzeug */
+export const SHIP_CLIMB = 8
+/** Ab dieser Höhe wird die Stadt-Karte nicht mehr gezeichnet (mehr FPS im All), mit Rückschaltpuffer */
+export const SHIP_VOID_Y = SPACE_Y
+export const shipInVoid = (y: number, was: boolean): boolean => y > (was ? SHIP_VOID_Y - 60 : SHIP_VOID_Y)
 export interface ShipHouse { x: number; z: number; w: number; d: number; h: number }
 let shipHouses: ShipHouse[] = []
 /** Häuser, auf deren Dach ein eigenes Raumschiff steht (setzt die Ansicht, sobald der Besitz geladen ist) */
