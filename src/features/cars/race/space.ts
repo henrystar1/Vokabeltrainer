@@ -59,6 +59,14 @@ export function burnsUp(kind: 'plane' | 'heli' | 'car' | 'iron' | 'rocket', y: n
   if (kind === 'iron' || kind === 'rocket') return false
   return y > BURN_Y
 }
+/** Spind mit Astronautenanzug neben der Startrampe */
+export const SUIT_LOCKER = { x: PAD.x - 14, z: PAD.z + 8, r: 3.5 }
+export const nearSuitLocker = (x: number, y: number, z: number): boolean => y < 4 && Math.hypot(x - SUIT_LOCKER.x, z - SUIT_LOCKER.z) < SUIT_LOCKER.r
+/** Zu Fuß im Weltall (auf Planeten/Raumstation): ohne Astronautenanzug oder Iron Man verglüht man immer */
+export function burnsOnFoot(y: number, suit: boolean, iron: boolean): boolean {
+  if (suit || iron) return false
+  return y > SPACE_Y - 100
+}
 /** Dichte der Atmosphäre 1 (Boden) … 0 (Weltall) – steuert Himmelsfarbe und Sterne */
 export function atmosphere(y: number): number { return Math.max(0, Math.min(1, 1 - (y - 150) / (SPACE_Y - 150))) }
 
