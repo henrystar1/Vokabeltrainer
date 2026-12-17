@@ -150,7 +150,9 @@ export function interiorPush(b: Bld, x: number, z: number, y: number): { nx: num
     if (!best || res.depth > best.depth) best = res
   }
   // kaputte Bankscheibe: kein Widerstand
-  if (!(b.kind === 'bank' && inGlassHole(x, z, y))) for (const r of outer) test(r)
+  // Auf Dachhöhe (z. B. von der Rampe des Raumschiffs) gibt es keine Außenwand mehr: man läuft aufs Dach
+  const onRoofLevel = b.h > 3 && y >= b.h - 0.6
+  if (!onRoofLevel && !(b.kind === 'bank' && inGlassHole(x, z, y))) for (const r of outer) test(r)
   for (const r of lay.inner) test(r)
   for (const s of lay.solids) if (!s.deco && y < (s.y0 ?? 0) + s.h - 0.25 && y >= (s.y0 ?? 0) - 0.5) test(s)
   const ex = extraSolids.get(b)
