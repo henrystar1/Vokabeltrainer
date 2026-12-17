@@ -109,7 +109,8 @@ import { armUp } from './gunMesh'
 import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
-import { SHIP_CLIMB, shipInVoid, SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
+import { autoStep, type Auto } from './autopilot'
+import { getShipHouses, SHIP_CLIMB, shipInVoid, SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, transitSpotNear, type TransitSpot } from './transit'
@@ -238,6 +239,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [ironUi, setIronUi] = useState(false)
   const [holeUi, setHoleUi] = useState(false)
   const [planeUi, setPlaneUi] = useState(false)
+  /** Autopilot des Flugzeugs/Raumschiffs: aktive Aufgabe (Text) und ob die Zielauswahl offen ist */
+  const [autoUi, setAutoUi] = useState<{ on: string | null; menu: boolean; ship: boolean; home: boolean }>({ on: null, menu: false, ship: false, home: false })
+  const autoRef = useRef<(c: string) => void>(() => undefined)
   const [spaceUi, setSpaceUi] = useState<{ seat: number; msg: string; busy: boolean; loc: string; n: number } | null>(null)
   const rkBoardRef = useRef<() => boolean>(() => false)
   const spaceHintRef = useRef<(f: { x: number; y: number; z: number }) => { label: string } | null>(() => null)
@@ -560,7 +564,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Tastatur
       let dayOff = 0 // Sekunden, um die übersprungene Nächte die gemeinsame Tag-Nacht-Uhr vorgestellt haben
       const keyMap: Record<string, Key> = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ' ': 'brake', e: 'fly', E: 'fly' }
-      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 'o' || e.key === 'O') holeRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'b' || e.key === 'B') wheelieKey.current = true; else if (e.key === 'Shift') runRef.current = true; else if (e.key === 'PageUp') { lookRef.current(0.1); e.preventDefault() } else if (e.key === 'PageDown') { lookRef.current(-0.1); e.preventDefault() }; if (e.key === ' ') inp.current.jump = true }
+      const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; if (e.key === 'z' || e.key === 'Z') zoomKey.current = true; else if (e.key === 'g' || e.key === 'G') { poiKey.current(); return } else if (e.key === 'l' || e.key === 'L') { autoRef.current('land'); return } else if (e.key === 'p' || e.key === 'P') { autoRef.current('menu'); return } const k = keyMap[e.key]; if (k) { inp.current[k] = true; e.preventDefault() } else if (e.key === 'r' || e.key === 'R') { if ((eff.kind === 'heli' && !foot) || ironKeyRef.current()) heliDown.current = true; else resetReq.current = true } else if (e.key === 'c' || e.key === 'C') toggleRef.current(); else if (e.key === 'f' || e.key === 'F') assistToggleRef.current(); else if (e.key === 'h' || e.key === 'H') toggleHide.current(); else if (e.key === 'i' || e.key === 'I') ironRef.current(); else if (e.key === 'o' || e.key === 'O') holeRef.current(); else if (e.key === 't' || e.key === 'T') ironTpRef.current(); else if (e.key === 'x' || e.key === 'X') exitRef.current(); else if (e.key === 'm' || e.key === 'M') rocketRef.current(); else if (e.key === 'y' || e.key === 'Y') lockRef.current(); else if (e.key === 'v' || e.key === 'V') egoRef.current(); else if (e.key === 'q' || e.key === 'Q') punchReq.current = true; else if (e.key === 'n' || e.key === 'N') { spawnArm.current = performance.now() + 2500; spawnRef.current() } else if (e.key >= '1' && e.key <= '9' && performance.now() < spawnArm.current) { spawnArm.current = 0; spawnRef.current(undefined, Number(e.key)) } else if (e.key === 'b' || e.key === 'B') wheelieKey.current = true; else if (e.key === 'Shift') runRef.current = true; else if (e.key === 'PageUp') { lookRef.current(0.1); e.preventDefault() } else if (e.key === 'PageDown') { lookRef.current(-0.1); e.preventDefault() }; if (e.key === ' ') inp.current.jump = true }
       const ku = (e: KeyboardEvent) => { if (e.key === 'b' || e.key === 'B') wheelieKey.current = false; if (e.key === 'r' || e.key === 'R') heliDown.current = false; const k = keyMap[e.key]; if (k) { inp.current[k] = false; e.preventDefault() } else if (e.key === 'Shift') runRef.current = false; if (e.key === ' ') inp.current.jump = false }
       window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
       cleanups.push(() => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) })
@@ -1466,6 +1470,38 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const mesh = makeAircraft(THREE, k === SHIP_KIND ? 'ship' : k === 1024 ? 'jet' : k === 2048 ? 'xwing' : 'tie'); mesh.scale.setScalar(k === SHIP_KIND ? 1 : 0.6); mesh.position.set(f0.x, f0.y + (k === SHIP_KIND ? 0 : 1.2), f0.z); mesh.rotation.y = f0.h; scene.add(mesh)
         parkedPlanes.push({ kind: k, x: f0.x, y: f0.y, z: f0.z, h: f0.h, mesh })
         planeOn = 0; setPlaneUi(false); makeFootMesh(); foot = { ...f0, x: f0.x + Math.cos(f0.h) * 5, z: f0.z - Math.sin(f0.h) * 5 }; say(planeName(k) + ' abgestellt. Zum Wiedereinsteigen: X in der Nähe.')
+      }
+      /** Autopilot: 'land' = auf dem nächsten Boden landen, 'menu' = Zielauswahl, 'off' = aus, sonst Ziel-ID (Planet, 'erde', 'home') */
+      let auto: Auto | null = null
+      let autoPlane = 0
+      let autoMenu = false
+      const autoSync = () => {
+        const ship = planeOn === SHIP_KIND, home = ship && getShipHouses().length > 0
+        setAutoUi((o) => { const on = auto ? (auto.t === 'land' ? 'Landeanflug' : 'Flug nach ' + auto.to.name) : null; return o.on === on && o.menu === autoMenu && o.ship === ship && o.home === home ? o : { on, menu: autoMenu, ship, home } })
+      }
+      autoRef.current = (c) => {
+        if (!planeOn || !foot) { say('Der Autopilot geht nur im Flugzeug oder Raumschiff.'); return }
+        if (c === 'menu') { if (planeOn !== SHIP_KIND) { say('Zu Planeten fliegt nur das Raumschiff. Zum Landen: L.'); return } autoMenu = !autoMenu; autoSync(); return }
+        autoMenu = false
+        if (c === 'off') { auto = null; say('Autopilot aus – du fliegst wieder selbst.') }
+        else if (c === 'land') { auto = auto?.t === 'land' ? null : { t: 'land' }; say(auto ? 'Landeanflug: das Flugzeug sinkt zum nächsten Boden.' : 'Landeanflug abgebrochen.') }
+        else if (planeOn === SHIP_KIND) {
+          const sh = getShipHouses()[0]
+          const t = c === 'home' ? (sh ? { id: 'home', name: 'dein Haus', x: sh.x, y: sh.h, z: sh.z } : null) : ALL_TARGETS.find((q) => q.id === c)
+          if (!t) return
+          auto = { t: 'goto', to: { id: t.id, name: t.name, x: t.x, y: t.y, z: t.z } }
+          say('Autopilot: Flug nach ' + t.name + '. Lenken (A/D, E, R) schaltet ihn aus.')
+        }
+        autoSync()
+      }
+      /** Ein Autopilot-Schritt: gibt die „Tasten“ zurück oder null (Handsteuerung) */
+      const autoTick = (w: { x: number; y: number; z: number; h: number }, manual: boolean): ReturnType<typeof autoStep>['cmd'] | null => {
+        if (!auto) return null
+        if (!planeOn || (auto.t === 'goto' && planeOn !== SHIP_KIND)) { auto = null; autoMenu = false; autoSync(); return null }
+        if (manual) { auto = null; autoSync(); say('Autopilot aus – du fliegst wieder selbst.'); return null }
+        const r = autoStep(auto, w, groundAt(w.x, w.z, w.y, 0))
+        if (r.done) { const goto = auto.t === 'goto' ? auto.to.name : ''; auto = null; autoSync(); say(goto ? 'Angekommen: ' + goto + '. Aussteigen mit X.' : 'Gelandet. Aussteigen mit X.'); return null }
+        return r.cmd
       }
       /** Pilotenjob: Schalter im Terminal annehmen → ins Cockpit des Passagierflugzeugs → Checkpoints abfliegen → am Flughafen landen */
       let pilot: { phase: 'job' | 'fly' | 'land'; i: number } | null = null
@@ -2855,9 +2891,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           return
         }
         if (planeOn && (footKo > 0 || w.hp <= 0)) { planeOn = 0; setPlaneUi(false); if (footMesh) makeFootMesh(); shipRespawn() }
+        if (planeOn !== autoPlane) { autoPlane = planeOn; auto = null; autoMenu = false; autoSync() }
         const m = inp.current
+        let autoRun: ReturnType<typeof autoStep>['cmd'] | null = null
         const suitBusy = ironOn && !suitReady(footMesh)
         if (suitBusy) w = stepWalker(w, { fwd: false, back: false, left: false, right: false, run: false }, dt)
+        else if (planeOn && (w.lvl ?? 0) === 0 && (autoRun = autoTick(w, m.left || m.right || m.brake || m.fly || m.jump || heliDown.current || Math.abs(joyRef.current.x) > 0.3 || joyRef.current.y < -0.3))) w = stepIron(w, { plane: true, mult: planeOn === SHIP_KIND ? SHIP_SPEED : planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: autoRun.fwd, back: false, left: autoRun.left, right: autoRun.right, up: autoRun.up, down: autoRun.down, boost: true, ceil: planeOn === SHIP_KIND ? SHIP_CEIL : 900, climbMult: planeOn === SHIP_KIND ? SHIP_CLIMB : 1 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else if (planeOn && (w.lvl ?? 0) === 0) w = stepIron(w, { plane: true, mult: planeOn === SHIP_KIND ? SHIP_SPEED : planeOn === 1024 ? 1 : planeOn === 2048 ? 2.2 : 2.6, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: true, ceil: planeOn === SHIP_KIND ? SHIP_CEIL : 900, climbMult: planeOn === SHIP_KIND ? SHIP_CLIMB : 1 }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current)) w = stepIron(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, up: m.fly || m.jump, down: heliDown.current, boost: runRef.current, ceil: SPACE_CEIL }, dt, (x, z, y) => groundAt(x, z, y, 0), roofH)
         else w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left, right: m.right, turn: joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: m.fly || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt)
@@ -5031,6 +5070,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {resTask.wrong && <p className="mt-1 text-xs text-rose-300">Falsch – miss noch einmal nach!</p>}
           <div className="mt-2 flex gap-2"><button type="submit" className="flex-1 rounded-lg bg-amber-600 px-2 py-2 text-sm font-bold">Prüfen</button><button type="button" onClick={() => resAnswerRef.current(null)} className="rounded-lg border border-white/30 bg-slate-700 px-3 py-2 text-sm">Abbrechen</button></div>
         </form>
+      </div>}
+      {planeUi && def.mode === 'city' && <div className="pointer-events-none absolute left-1/2 top-16 z-30 flex w-[min(92vw,420px)] -translate-x-1/2 flex-col items-center gap-2">
+        <div className="pointer-events-auto flex gap-2">
+          <button type="button" onClick={() => autoRef.current('land')} className={`rounded-lg border border-white/30 px-3 py-2 text-xs font-bold text-white ${autoUi.on === 'Landeanflug' ? 'bg-amber-600' : 'bg-slate-800/80'}`}>🛬 LANDEN (L)</button>
+          {autoUi.ship && <button type="button" onClick={() => autoRef.current('menu')} className={`rounded-lg border border-white/30 px-3 py-2 text-xs font-bold text-white ${autoUi.on?.startsWith('Flug') ? 'bg-amber-600' : 'bg-slate-800/80'}`}>🧭 AUTOPILOT (P)</button>}
+          {autoUi.on && <button type="button" onClick={() => autoRef.current('off')} className="rounded-lg border border-white/30 bg-rose-700/85 px-3 py-2 text-xs font-bold text-white">AUS</button>}
+        </div>
+        {autoUi.on && <p className="rounded bg-slate-900/80 px-2 py-1 text-xs text-sky-100">{autoUi.on}</p>}
+        {autoUi.menu && autoUi.ship && <div className="pointer-events-auto grid w-full grid-cols-2 gap-2 rounded-xl border border-white/20 bg-slate-900/90 p-2">
+          {autoUi.home && <button type="button" onClick={() => autoRef.current('home')} className="col-span-2 rounded-lg bg-emerald-600 px-2 py-2 text-xs font-bold text-white">🏠 Zu meinem Haus</button>}
+          {ALL_TARGETS.map((t) => <button key={t.id} type="button" onClick={() => autoRef.current(t.id)} className="rounded-lg bg-sky-600 px-2 py-2 text-xs font-bold text-white">{t.name}</button>)}
+        </div>}
       </div>}
       {spaceUi && def.mode === 'city' && <Movable id="rocket" label="Raketen-Ziel" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-24 left-1/2 z-30 w-[min(92vw,420px)] -translate-x-1/2"><div className="pointer-events-auto rounded-2xl border border-sky-300/50 bg-slate-900/90 p-3 text-white shadow-xl" role="dialog" aria-label="Rakete">
         <div className="flex items-center justify-between text-sm font-bold"><span>🚀 Rakete · Sitz {spaceUi.seat + 1}</span><span className="text-xs font-normal text-sky-200">{spaceUi.n} an Bord</span></div>
