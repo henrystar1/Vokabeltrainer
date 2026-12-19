@@ -1252,3 +1252,6 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Gabelstapler** (`race/forklift.ts` Logik, `ForkliftPanel.tsx` HUD, Kamera in `RaceView` wie beim Kran): Spieler 2 geht zum Stapler (`portSpotNear` → `kind: 'forklift'`), G steigt ein. Leertaste nimmt den Container vom Übergabeplatz und setzt ihn vor einem Stellplatz ab. Falscher Platz → Fehler, Container kommt zurück.
 - **Synchronisation**: Broadcast-Event `yd` (`YardMsg`: `pad` / `take` / `put`, `setYardSync`, `applyYard` prüft die Form). Kran und Gabelstapler sehen so denselben Übergabeplatz und dieselben belegten Plätze. Nicht synchron: Lkw-Fahrt und die Position des Staplers (nur beim Fahrer sichtbar in Bewegung). Allein spielen geht (erst Kran, dann Stapler).
 - Tests: `race/forklift.test.ts`.
+
+## Autobauer-Recht
+- Der Admin kann im Nutzer-Fenster (`CarBuilderSection`) „Darf Autos bauen“ vergeben. SQL `0133_car_builders.sql`: Tabelle `car_builders`, Spalte `cars.created_by`, `car_builder_ok`, `admin_car_builder_get/set`. `admin_car_custom_save` und `admin_car_delete` erlauben Admins alles, Bauern nur ihre eigenen Autos. `car_list` liefert `mine`. Im Showroom zeigt `AdminCarBuilder` Bauern nur ihre eigenen Autos.

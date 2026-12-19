@@ -4,6 +4,7 @@ import { BookOpen, Crown, Gift, Plus, RotateCcw, Send, ShieldCheck, ShieldOff, T
 import ManageUser from './ManageUser'
 import PlusSection from './PlusSection'
 import RaceRolesSection from './RaceRolesSection'
+import CarBuilderSection from './CarBuilderSection'
 import LeagueSection from './LeagueSection'
 import CoinLockSection from './CoinLockSection'
 import { Avatar } from '../profile/PlayerTag'
@@ -301,6 +302,7 @@ export default function PersonSheet({ user: u, status, onClose, onChanged }: { u
         </section>
 
         <RaceRolesSection userId={u.user_id} name={u.display_name} isAdmin={u.role === 'admin'} />
+        <CarBuilderSection userId={u.user_id} name={u.display_name} isAdmin={u.role === 'admin'} />
 
         </>)}
 
