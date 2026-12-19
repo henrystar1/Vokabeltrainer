@@ -5,7 +5,7 @@ import { Turntable } from './Showroom'
 import { SAMPLE_SPEC, carPrompt, parseCarSpec, registerCustom } from './customCar'
 
 /** Nur für den Admin: eigenes Auto per KI-Bauplan (JSON) anlegen, ansehen, Werte und Preis setzen, speichern. */
-export default function AdminCarBuilder({ onSaved, shop = [] }: { onSaved: () => Promise<void>; shop?: CarRow[] }) {
+export default function AdminCarBuilder({ onSaved, shop = [], admin = true }: { onSaved: () => Promise<void>; shop?: CarRow[]; /** false = freigegebener Nutzer: sieht nur seine eigenen Autos */ admin?: boolean }) {
   const [open, setOpen] = useState(false)
   const [wish, setWish] = useState('')
   const [text, setText] = useState('')
@@ -35,7 +35,7 @@ export default function AdminCarBuilder({ onSaved, shop = [] }: { onSaved: () =>
     try { await adminCarCustomSave(id.trim(), name.trim(), price, kmh, color, spec); await onSaved(); setMsg(`„${name}“ ist im Autohaus.`) } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(false) }
   }
   const inp = 'min-h-[40px] w-full rounded-lg border border-white/15 bg-black/30 px-2 text-sm'
-  const mine = shop.filter((c) => c.kind.startsWith('c_') && c.spec)
+  const mine = shop.filter((c) => c.kind.startsWith('c_') && c.spec && (admin || c.mine))
   const [del, setDel] = useState<string | null>(null)
   const copyJson = async (c: CarRow) => { const txt = JSON.stringify(c.spec); try { await navigator.clipboard.writeText(txt); setMsg(`JSON von „${c.name}“ kopiert – im Auto-Editor (editor.html, Reiter Auto-Editor) unter „JSON“ einfügen und „Eingefügtes laden“.`) } catch { setText(txt); setOpen(true); setMsg('Kopieren nicht erlaubt – das JSON steht im Feld unten.') } }
   const edit = (c: CarRow) => { setText(JSON.stringify(c.spec)); setId(c.id); setName(c.name); setPrice(c.price); setColor(c.color); if (c.top_kmh) setKmh(c.top_kmh); const sp = c.spec as { fly?: boolean; bike?: boolean; acc?: number; turn?: number; brake?: number }; setFly(!!sp.fly); setBike(!!sp.bike); if (sp.acc) setAcc(sp.acc); if (sp.turn) setTurn(sp.turn); if (sp.brake) setBrake(sp.brake); setOpen(true); setMsg(`„${c.name}“ geladen – ändern und speichern (gleiche ID überschreibt).`) }
@@ -45,7 +45,7 @@ export default function AdminCarBuilder({ onSaved, shop = [] }: { onSaved: () =>
   }
   const manage = mine.length > 0 && (
     <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4">
-      <h3 className="font-semibold">Eigene Autos verwalten (Admin)</h3>
+      <h3 className="font-semibold">Eigene Autos verwalten</h3>
       <ul className="space-y-1">
         {mine.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -60,10 +60,10 @@ export default function AdminCarBuilder({ onSaved, shop = [] }: { onSaved: () =>
       {!open && msg && <p className="text-sm text-slate-200" role="status">{msg}</p>}
     </div>
   )
-  if (!open) return <><button type="button" onClick={() => setOpen(true)} className="min-h-[44px] rounded-lg border border-dashed border-accent-cyan/60 px-4 text-sm text-accent-cyan hover:bg-accent-cyan/10">＋ Neues Auto per KI-Bauplan (Admin)</button>{manage}</>
+  if (!open) return <><button type="button" onClick={() => setOpen(true)} className="min-h-[44px] rounded-lg border border-dashed border-accent-cyan/60 px-4 text-sm text-accent-cyan hover:bg-accent-cyan/10">＋ Neues Auto per KI-Bauplan</button>{manage}</>
   return (
     <>{manage}<div className="space-y-3 rounded-2xl border border-accent-cyan/40 bg-white/5 p-4">
-      <div className="flex items-center justify-between"><h3 className="font-semibold">Neues Auto (Admin)</h3><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 px-3 py-1 text-sm hover:bg-white/10">Schließen</button></div>
+      <div className="flex items-center justify-between"><h3 className="font-semibold">Neues Auto</h3><button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 px-3 py-1 text-sm hover:bg-white/10">Schließen</button></div>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-300">
         <li>Beschreibe das Auto und kopiere die Anweisung für die KI.</li>
         <li>Füge die Antwort der KI (JSON) unten ein – das Auto erscheint sofort.</li>

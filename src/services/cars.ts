@@ -1,12 +1,16 @@
 import { rpc } from './rpc'
 import { registerCustomRows } from '../features/cars/customCar'
 
-export interface CarRow { id: string; name: string; kind: string; color: string; price: number; active: boolean; owned: boolean; top_kmh: number | null; /** Bauplan (nur eigene Autos vom Admin) */ spec?: unknown }
+export interface CarRow { id: string; name: string; kind: string; color: string; price: number; active: boolean; owned: boolean; top_kmh: number | null; /** Bauplan (nur eigene Autos vom Admin) */ spec?: unknown; /** selbst gebaut (Autobauer) */ mine?: boolean }
 /** Autoliste; eigene Autos (Bauplan) werden dabei im Spiel bekannt gemacht. */
 export const carList = async (): Promise<CarRow[]> => { const l = await rpc<CarRow[]>('car_list'); registerCustomRows(l); return l }
 export const adminCarCustomSave = (id: string, name: string, price: number, top: number, color: string, spec: unknown) => rpc<void>('admin_car_custom_save', { p_id: id, p_name: name, p_price: price, p_top: top, p_color: color, p_spec: spec })
 /** Admin: eigenes Auto löschen (liefert die Zahl der Besitzer, die den Preis zurückbekamen) */
 export const adminCarDelete = (id: string) => rpc<number>('admin_car_delete', { p_id: id })
+/** Darf ich Autos bauen (Admin oder vom Admin freigegeben)? */
+export const carBuilderOk = () => rpc<boolean>('car_builder_ok')
+export const adminCarBuilderGet = (user: string) => rpc<boolean>('admin_car_builder_get', { p_user: user })
+export const adminCarBuilderSet = (user: string, on: boolean) => rpc<void>('admin_car_builder_set', { p_user: user, p_on: on })
 export const carBuy = (id: string) => rpc<number>('car_buy', { p_id: id })
 export const carSell = (id: string) => rpc<number>('car_sell', { p_id: id })
 export const adminCarSet = (id: string, price: number, active: boolean) => rpc<void>('admin_car_set', { p_id: id, p_price: price, p_active: active })

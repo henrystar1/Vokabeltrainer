@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
-import { adminCarDmgSet, adminFootSet, adminSeatsSet, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
+import { adminCarDmgSet, adminFootSet, adminSeatsSet, carBuilderOk, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
 import { setFootSpeeds } from './race/foot'
 import { setDmgConfig, setSeats } from './stats'
 import { useWallet } from '../koins/WalletProvider'
@@ -192,6 +192,8 @@ function DamageSettings({ shop }: { shop: CarRow[] }) {
 export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: { shop: CarRow[]; cars: RaceCarOption[]; superOk: boolean; assistOk: boolean; onChanged: () => Promise<void> }) {
   const wallet = useWallet()
   const isAdmin = useAuthOptional()?.isAdmin ?? false
+  const builder = useAsync(() => (isAdmin ? Promise.resolve(true) : carBuilderOk().catch(() => false)), [isAdmin])
+  const canBuild = isAdmin || builder.data === true
   const entries = useMemo<Entry[]>(() => {
     const own = new Map(cars.map((c) => [c.id, c]))
     const list: Entry[] = shop.filter((c) => c.owned || c.active !== false).map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: c.color, price: c.price, owned: c.owned, top: c.top_kmh, up: own.get(c.id)?.up ?? null }))
@@ -311,7 +313,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
       {!cur.owned && <p className="text-xs text-slate-400">Kaufe das Auto, um damit zu fahren.</p>}
       {isAdmin && <FootSettings />}
       {isAdmin && <DamageSettings shop={shop} />}
-      {isAdmin && <AdminCarBuilder onSaved={onChanged} shop={shop} />}
+      {canBuild && <AdminCarBuilder onSaved={onChanged} shop={shop} admin={isAdmin} />}
     </div>
   )
 }
