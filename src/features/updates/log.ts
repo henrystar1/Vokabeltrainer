@@ -3,6 +3,13 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 184,
+    title: 'Arbeitsregel: Protokoll und Version',
+    items: [
+      'Ab jetzt kommt jedes Update ins Update-Protokoll und die Versionsnummer wird erhöht.',
+    ],
+  },
+  {
     nr: 183,
     title: 'Verkehr, Blick hoch/runter und Raketen-Menü',
     items: [

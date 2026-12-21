@@ -9,6 +9,7 @@ Diese Datei fasst zusammen, wie wir arbeiten, was gebaut wurde und was offen ist
 - Arbeitsweise: Code darf Claude ohne Rückfrage ändern. **Zip-Dateien nur nach Rückfrage** erstellen („Soll ich das als update NN zippen?“). Henry antwortet meist „ja“ oder „weiter“. Update-Zips enthalten nur die seit dem letzten Zip geänderten Dateien (`find … -newer vorheriges.zip`, ohne node_modules/dist).
 - Vor jedem Zip: `npx tsc --noEmit`, Vitest (mit `VITE_SUPABASE_URL=https://x.supabase.co VITE_SUPABASE_ANON_KEY=x VITE_SUPABASE_PUBLISHABLE_KEY=x`, ca. 2 Minuten, im Hintergrund starten) und `npx vite build`. Es gibt keine ESLint-Konfiguration.
 - Datenbanktests liefen mit PGlite (alle Migrationen in Reihenfolge einspielen, Funktionen als verschiedene Nutzer aufrufen). Diese Testskripte liegen nicht im Projekt; man kann sie neu schreiben. Migrationen müssen wiederholbar sein (`create or replace`, `if not exists`, Grant-Schleife am Ende, `security definer`, `set search_path = public`).
+- **Jedes Update (auch jedes Issue-Update) kommt ins Protokoll und erhöht die Versionsnummer:** In `src/features/updates/log.ts` oben einen neuen Eintrag (`nr`, `title`, `items`) ergänzen und in `src/version.ts` `APP_UPDATE` auf dieselbe Nummer erhöhen (aktuell 183, also nächstes Update = 184).
 - Jede neue Migration muss auch an `supabase/ALLE_MIGRATIONEN_in_einem.sql` angehängt und in `TESTVERSION.md` (Liste der Dateien) ergänzt werden.
 
 ## Stand: ausgelieferte Updates
