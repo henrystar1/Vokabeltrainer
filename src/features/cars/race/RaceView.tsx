@@ -168,7 +168,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   /** Größe der Minimap in Pixel (im Weltall deutlich kleiner) */
   const mapPx = Math.round(MAP_SIZES[mapUi.s] * (spaceMini ? 0.55 : 1))
   const wheelEl = useRef<HTMLDivElement>(null)
-  const toggleCam = () => { camRef.current = ((camRef.current + 1) % 3) as 0 | 1 | 2; setCamMode(camRef.current); try { localStorage.setItem('vt-race-cam', String(camRef.current)) } catch { /* ignorieren */ } }
+  const camResetRef = useRef<() => void>(() => undefined)
+  const toggleCam = () => { camResetRef.current(); camRef.current = ((camRef.current + 1) % 3) as 0 | 1 | 2; setCamMode(camRef.current); try { localStorage.setItem('vt-race-cam', String(camRef.current)) } catch { /* ignorieren */ } }
   const toggleRef = useRef(toggleCam)
   toggleRef.current = toggleCam
   const finishCb = useRef(onFinish)
@@ -3376,6 +3377,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let vPitch = 0
       let vZoom = 1
       const vehCam = () => !ride && (!foot || (rkSeat >= 0 && !!rkFly))
+      camResetRef.current = () => { vOrbit = 0; vPitch = 0; vZoom = 1; footOrbit = 0; footZoom = 1; lookPitch = 0 }
       const vCustom = () => vOrbit !== 0 || vPitch !== 0 || vZoom !== 1
       const vDrag = (dx: number, dy: number) => {
         vOrbit = (vOrbit - dx * 0.006) % (Math.PI * 2)
@@ -5223,17 +5225,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {pianoUi && <PianoPanel onClose={() => setPianoUi(false)} />}
       {craneUi && <CranePanel shipId={craneUi} onClose={() => setCraneUi(null)} />}
       {forkUi && <ForkliftPanel shipId={forkUi} onClose={() => setForkUi(null)} />}
-      {lockShow && <button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="absolute left-1/2 top-24 z-20 min-h-[44px] -translate-x-1/2 rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button>}
+      {lockShow && <Movable id="lock" label="Ziel" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute left-1/2 top-24 z-20 -translate-x-1/2"><button type="button" aria-label="Raketen-Ziel wählen" onClick={() => lockRef.current()} className="min-h-[44px] rounded-xl border border-white/40 bg-orange-700/85 px-4 text-sm font-bold text-white">Ziel: {lockUi ?? 'automatisch'} (Y)</button></Movable>}
       {furnUi && <FurnitureEditor b={furnUi.b} furn={furnUi.furn} wall={furnUi.wall} style={furnUi.style} villaOk={furnUi.villaOk} onStyle={(s) => xRef.current('styleChange', s)} onChange={(f) => xRef.current('furnChange', f)} onWall={(c) => xRef.current('wallChange', c)} onClose={() => xRef.current('furnDone')} />}
       {garageUi && <GaragePanel cars={garageUi} onTake={(i) => xRef.current('take', i)} onFoot={() => xRef.current('gfoot')} />}
       {camUi && (
-        <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-red-400/70 bg-black/75 px-2 py-1 text-white">
+        <Movable id="camui" label="Kamera" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute left-1/2 top-3 z-30 -translate-x-1/2"><div className="flex items-center gap-2 rounded-xl border border-red-400/70 bg-black/75 px-2 py-1 text-white">
           <span className="animate-pulse text-red-400" aria-hidden>●</span>
           <button type="button" onClick={() => xRef.current('cam', 'prev')} className="min-h-[44px] min-w-[44px] rounded-lg bg-white/15 text-lg font-bold" aria-label="Vorherige Kamera">‹</button>
           <span className="text-xs font-bold">Kamera {camUi.i + 1}/{camUi.n}<br />{camUi.who}</span>
           <button type="button" onClick={() => xRef.current('cam', 'next')} className="min-h-[44px] min-w-[44px] rounded-lg bg-white/15 text-lg font-bold" aria-label="Nächste Kamera">›</button>
           <button type="button" onClick={() => xRef.current('cam', 'close')} className="min-h-[44px] rounded-lg bg-red-500/80 px-3 text-sm font-bold">Schließen</button>
-        </div>
+        </div></Movable>
       )}
       {missionTxt && !camUi && <div className="pointer-events-none absolute left-1/2 top-14 z-20 max-w-[80%] -translate-x-1/2 rounded-lg bg-red-700/80 px-3 py-1 text-center text-xs font-bold text-white">🎯 {missionTxt}</div>}
       {shopUi === 'bikes' && <BikeShop coins={wallet?.balance ?? null} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
@@ -5258,7 +5260,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {hud.offroad && <p className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded bg-black/50 px-2 py-0.5 text-xs text-amber-200">Neben der Strecke – langsamer</p>}
       {hud.count > 0 && <p className="pointer-events-none absolute inset-0 grid place-items-center text-8xl font-black text-white [text-shadow:0_3px_12px_#000]">{hud.count > 3 ? '' : hud.count}</p>}
       {hud.count === 0 && hud.ms < 1200 && <p className="pointer-events-none absolute inset-0 grid place-items-center text-7xl font-black text-emerald-300 [text-shadow:0_3px_12px_#000]">LOS!</p>}
-      <div className="absolute left-3 top-[118px] flex flex-col items-start gap-1.5">
+      <Movable id="leftbtns" label="Knöpfe links" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute left-3 top-[118px] z-20 flex flex-col items-start gap-1.5">
         <button type="button" onClick={toggleCam} className="rounded-lg bg-black/45 px-3 py-1.5 text-xs text-white">{camMode === 0 ? 'Cockpit' : camMode === 1 ? 'Von unten' : 'Außenansicht'} (C)</button>
         <button type="button" onClick={() => { resetReq.current = true }} className="rounded-lg bg-black/45 px-3 py-1.5 text-xs text-white">{isFreeUi ? (rep.hold > 0 ? `Werkstatt: noch ${rep.hold} s` : rep.cd > 0 && hud.dmg < 100 ? `Reparieren (R) in ${rep.cd} s` : 'Reparieren (R)') : 'Zurücksetzen / Reparieren (R)'}</button>
         {me.kind === 'supercar' && !chaseKind && (
@@ -5288,7 +5290,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <button type="button" onClick={() => toggleHide.current()} aria-pressed={hidden || inBush} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${hidden || inBush ? 'bg-violet-500 text-white' : 'bg-black/45 text-white'}`}>{inBush ? 'Im Gebüsch: Name versteckt' : hidden ? 'Name versteckt – zeigen (H)' : 'Namen verstecken (H)'}</button>
         )}
         {assistOk && <button type="button" onClick={toggleAssist} aria-pressed={assist} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${assist ? 'bg-emerald-500 text-slate-950' : 'bg-black/45 text-white'}`}>Fahrassistent {assist ? 'AN' : 'aus'} (F)</button>}
-      </div>
+      </Movable>
       {cityOpen && online && <ChasePanel ui={chaseUi} peers={peers} open={panel} onClose={() => setPanel(false)} api={{ invite: (a, b, c) => chaseApi.current.invite(a, b, c), start: () => chaseApi.current.start(), cancel: () => chaseApi.current.cancel(), answer: (ok) => chaseApi.current.answer(ok) }} meName={online.name ?? me.name} myId={online.userId} />}
       {/* Bedienung: links Lenken, rechts Gas und Bremse */}
       <Movable id="steer" label="Lenken" edit={hudEdit} layout={hudPos} onMove={moveHud} className="absolute bottom-3 left-3">

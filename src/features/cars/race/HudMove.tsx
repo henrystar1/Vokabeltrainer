@@ -11,7 +11,7 @@ export default function Movable({ id, label, edit, layout, onMove, className, ch
   const el = useRef<HTMLDivElement>(null)
   const grab = useRef<{ dx: number; dy: number } | null>(null)
   const p = layout[id]
-  const style = p ? { left: `${p.x}%`, top: `${p.y}%`, right: 'auto', bottom: 'auto', transform: 'none' } : undefined
+  const style = p ? { left: `${p.x}%`, top: `${p.y}%`, right: 'auto', bottom: 'auto', transform: 'none', maxHeight: `${Math.max(10, 100 - p.y)}%`, maxWidth: `${Math.max(10, 100 - p.x)}%`, overflowY: 'auto' as const } : undefined
   const place = (cx: number, cy: number) => {
     const me = el.current, par = me?.offsetParent as HTMLElement | null, g = grab.current
     if (!me || !par || !g) return
