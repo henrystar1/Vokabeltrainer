@@ -109,6 +109,8 @@ import { armUp } from './gunMesh'
 import { HP_MAX, resetRover, roverSpeed, footConfig, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { stepIron } from './ironman'
 import { buildSpace } from './spaceMesh'
+import { ALIEN, alienHitBy, alienStep, newAlien, nearOwnHouse, nextVisit, spawnAround, type Alien } from './alien'
+import { makeAlienMesh, makeUfoMesh } from './alienMesh'
 import { autoStep, type Auto } from './autopilot'
 import { getShipHouses, SHIP_CLIMB, shipInVoid, SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, ROVER_SPEED, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
@@ -253,6 +255,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   /** Forschungsaufgabe an einer Probe: Messwert berechnen, sonst gilt die Probe nicht als erforscht */
   const [resTask, setResTask] = useState<{ name: string; task: ResearchTask; wrong: boolean } | null>(null)
   const resAnswerRef = useRef<(v: number | null) => void>(() => undefined)
+  const alienPunchRef = useRef<(x: number, y: number, z: number, h: number, d: number) => boolean>(() => false)
   const [bigMap, setBigMap] = useState(false)
   const navPt = useRef<{ x: number; z: number } | null>(null)
   const navSetRef = useRef<(t: { x: number; z: number } | null) => void>(() => undefined)
@@ -2115,8 +2118,77 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         spaceFx.tick(camera.position, nowT / 1000)
         const dk = spaceFx.dark()
         if (dk !== spaceDark) { spaceDark = dk; if (!dk && dayN >= 0) rs.setNight(dayN) }
+        alienTick(dt)
+      }
+      // ── Aliens: greifen auf den Planeten an; per UFO besuchen sie zufällig dein Haus und verschwinden wieder ──
+      interface AlienE { a: Alien; m: import('three').Group; home: boolean }
+      const aliens: AlienE[] = []
+      let ufo: { m: import('three').Group; x: number; z: number; y: number; t: number } | null = null
+      let alienPlanetT = ALIEN.planetEvery, visitT = nextVisit(Math.random()), alienLoc = ''
+      const dropAlien = (e: AlienE) => { scene.remove(e.m); const i = aliens.indexOf(e); if (i >= 0) aliens.splice(i, 1) }
+      const addAlien = (x: number, y: number, z: number, home: boolean) => {
+        const m = makeAlienMesh(THREE); m.position.set(x, y, z); scene.add(m)
+        aliens.push({ a: newAlien(x, y, z, home ? ALIEN.visitStay : Infinity), m, home })
+      }
+      alienPunchRef.current = (x, y, z, h, d) => {
+        for (const e of aliens) {
+          if (!alienHitBy(e.a, x, y, z, h)) continue
+          e.a = { ...e.a, hp: e.a.hp - d, x: e.a.x + Math.sin(h) * 1.2, z: e.a.z + Math.cos(h) * 1.2 }
+          if (e.a.hp <= 0) { fx.emit('smoke', e.a.x, e.a.y + 1, e.a.z, 0, 2, 0, 0.8); dropAlien(e); say('👽 Alien besiegt!') }
+          return true
+        }
+        return false
+      }
+      const alienTick = (dt: number) => {
+        const f = foot
+        const pl = f && rkSeat < 0 && !rkFly ? onPlanet(f) : undefined
+        // Ort gewechselt (Planet verlassen, Rakete gestartet): Planeten-Aliens verschwinden
+        const loc = pl ? pl.id : ''
+        if (loc !== alienLoc) { alienLoc = loc; for (const e of [...aliens]) if (!e.home) dropAlien(e); alienPlanetT = ALIEN.planetEvery }
+        if (f && pl) {
+          // Planeten: Aliens tauchen am Rand der Platte auf und rennen auf dich zu
+          alienPlanetT -= dt
+          if (alienPlanetT <= 0) {
+            alienPlanetT = ALIEN.planetEvery * (0.7 + Math.random() * 0.6)
+            if (aliens.filter((e) => !e.home).length < ALIEN.planetMax) {
+              const p = spawnAround(f.x, f.z, Math.random(), ALIEN.spawnMin + Math.random() * (ALIEN.spawnMax - ALIEN.spawnMin))
+              if (Math.hypot(p.x - pl.x, p.z - pl.z) < (pl.walkR ?? 17) - 3) { addAlien(p.x, pl.y, p.z, false); say('👽 Ein Alien greift an! Schlage zu.') }
+            }
+          }
+        } else if (f && !pl) {
+          // Hausbesuch per UFO: nur in der Nähe des eigenen Hauses (nicht im Weltall)
+          const own = houses.map((h) => houseById(h.bld)).filter((b): b is NonNullable<typeof b> => !!b).find((b) => nearOwnHouse(f.x, f.z, b))
+          if (own && f.y < 300 && !ufo) visitT -= dt
+          if (visitT <= 0 && own && !ufo) {
+            visitT = nextVisit(Math.random())
+            const m = makeUfoMesh(THREE), y = Math.max(own.h, f.y) + 14
+            m.position.set(own.x, y + 60, own.z); scene.add(m); ufo = { m, x: own.x, z: own.z, y, t: 0 }
+            say('🛸 Ein UFO nähert sich deinem Haus!')
+          }
+        }
+        // UFO: sinkt ab, setzt Aliens ab, wartet, fliegt wieder davon
+        if (ufo) {
+          const u: NonNullable<typeof ufo> = ufo; u.t += dt
+          const arrive = Math.min(1, u.t / 4), leave = Math.max(0, (u.t - ALIEN.visitStay) / 4)
+          u.m.position.set(u.x + leave * leave * 200, u.y + (1 - arrive) * 60 + leave * leave * 120, u.z)
+          u.m.rotation.y += dt * 1.5
+          const beam = u.m.getObjectByName('beam'); if (beam) { const bh = Math.max(1, u.m.position.y - (f ? f.y : 0)); beam.scale.set(1, bh, 1); beam.position.y = -bh / 2 }
+          if (u.t >= 4 && u.t - dt < 4 && f) for (let i = 0; i < ALIEN.visitCount; i++) { const p = spawnAround(f.x, f.z, Math.random(), 3.5); addAlien(p.x, f.y, p.z, true) }
+          if (u.t >= ALIEN.visitStay + 4) { scene.remove(u.m); ufo = null; for (const e of [...aliens]) if (e.home) dropAlien(e) }
+        }
+        // Aliens bewegen und zuschlagen; Besucher verschwinden nach der Besuchszeit
+        for (const e of [...aliens]) {
+          if (!f) { dropAlien(e); continue }
+          if (e.home && e.a.life <= 0) { fx.emit('smoke', e.a.x, e.a.y + 1, e.a.z, 0, 3, 0, 0.7); dropAlien(e); continue }
+          if (footKo > 0 || inBunkerNow()) continue
+          const r = alienStep(e.a, f.x, f.y, f.z, dt)
+          e.a = r.a
+          e.m.position.set(e.a.x, e.a.y, e.a.z); e.m.rotation.y = Math.atan2(f.x - e.a.x, f.z - e.a.z)
+          if (r.hit) hurtByShot(r.hit, true)
+        }
       }
       spaceAllRef.current = spaceAll
+      cleanups.push(() => { for (const e of [...aliens]) dropAlien(e); if (ufo) scene.remove((ufo as { m: import('three').Group }).m) })
       /** Kamera beim Flug: von hinten oben auf die Rakete */
       spaceCamRef.current = () => {
         if (!spaceFx || rkSeat < 0 || !rkFly) return
@@ -2943,6 +3015,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             }
             if (!hitBot) { const sq = soldiers.find((q) => q.dead <= 0 && Math.hypot(q.w.x - w0.x, q.w.z - w0.z) < 2.4 && Math.abs(q.w.y - w0.y) < 2); if (sq) { killSoldier(sq); hitBot = true } }
             if (!hitBot && punchPed(w0, melee() === 'baton' && !armyGun ? 22 : 8)) hitBot = true
+            if (!hitBot && alienPunchRef.current(w0.x, w0.y, w0.z, w0.h, melee() === 'baton' && !armyGun ? 22 : 8)) hitBot = true
             if (hitBot) say('Treffer – er geht zu Boden!')
             else if (tgt && ready) { void (markHit(tgt.id), ch)?.send({ type: 'broadcast', event: 'pn', payload: { to: tgt.id, dx: Math.sin(w.h), dz: Math.cos(w.h), d: melee() === 'baton' && !armyGun ? 22 : 8 } }).catch(() => undefined); say(melee() === 'baton' && !armyGun ? `Schlagstock auf ${tgt.name}!` : `Schlag auf ${tgt.name}!`) }
             else say('Schlag ins Leere.')
