@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 186,
+    title: 'Pi: mehr Punkte und Coins',
+    items: [
+      'Ab 50 Stellen gibt es bei Pi für jede weiteren 5 Stellen zusätzlich 1 Punkt und 1 Coin.',
+      'Neue Datenbank-Migration: 0134_pi_bonus.sql (bitte ausführen).',
+    ],
+  },
+  {
     nr: 185,
     title: 'Kamera-Fixes und mehr verschiebbare Knöpfe',
     items: [
