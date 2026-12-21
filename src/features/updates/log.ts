@@ -3,6 +3,15 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 185,
+    title: 'Kamera-Fixes und mehr verschiebbare Knöpfe',
+    items: [
+      'Beim Wechsel der Ansicht (Cockpit / Von unten / Außenansicht) wird die verschobene Kamera jetzt zurückgesetzt – das Auto fährt nicht mehr „nach rechts“.',
+      'Auch die Knöpfe links (Ansicht, Reparieren, Auto spawnen …), das Ziel-Feld und die Kamera-Leiste lassen sich mit ✥ verschieben.',
+      'Verschobene Felder wie das Raketen-Menü (Raumschiff: wohin fliegen) rutschen nicht mehr aus dem Bild, sondern bleiben sichtbar und scrollbar.',
+    ],
+  },
+  {
     nr: 184,
     title: 'Arbeitsregel: Protokoll und Version',
     items: [
