@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 195
+  'Verbindung: Supabase': 'Connexion : Supabase', 'Verbindung: Peer · niemand sonst da': 'Connexion : Peer · personne d’autre',
   // Update 194
   'Laden ausrauben (G)': 'Braquer le magasin (G)', '💰 Geld einpacken': '💰 Tu ramasses l’argent', 'Tipp: Nimm eine Waffe in die Hand, dann kannst du den Laden mit G ausrauben.': 'Astuce : prends une arme en main, puis braque le magasin avec G.', '„Hände hoch!“ – Bleib im Laden, bis die Tasche voll ist.': '« Haut les mains ! » – Reste dans le magasin jusqu’à ce que le sac soit plein.', 'Überfall abgebrochen – du hast den Laden verlassen.': 'Braquage annulé : tu as quitté le magasin.', 'Du bist mit der Beute entkommen!': 'Tu t’es échappé avec le butin !',
   'Runter vom Motorrad!': 'Descends de la moto !', 'Das Motorrad gehört jetzt dir. Fahr los!': 'La moto est à toi. Démarre !', 'Eine Streife hat deinen Wheelie gesehen – sie ist hinter dir her!': 'Une patrouille a vu ton wheelie : elle te poursuit !', 'Auto suchen': 'Chercher une voiture', '🔍 Auto suchen, z. B. Bus oder Motorrad': '🔍 Chercher, p. ex. bus ou moto', 'Kein Auto gefunden.': 'Aucune voiture trouvée.', 'In deiner Garage': 'Dans ton garage',

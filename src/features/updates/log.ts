@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 195,
+    title: 'Offene Stadt: Peer oder Supabase, stabilere Verbindung',
+    items: [
+      'Der Admin stellt in der Verwaltung unter Spiel-Datenbanken ein, ob das Auto-Spiel über Peer (direkt von Gerät zu Gerät) oder über Supabase läuft.',
+      'Bei Peer bewegen sich Mitspieler flüssiger, und es werden fast keine Supabase-Nachrichten mehr verbraucht.',
+      'Sperrt eine Firewall die direkte Verbindung oder bricht sie ab, springt sofort Supabase ein. Das Spiel läuft ohne Neuverbinden weiter.',
+      'Der Wechsel kommt auch bei allen an, die gerade spielen.',
+      'In den Einstellungen im Spiel steht, wie du gerade verbunden bist.',
+      'Der Admin kann testen, ob ein Netz Peer zulässt.',
+    ],
+  },
+  {
     nr: 194,
     title: 'Offene Stadt: Läden ausrauben, echte Autotüren, mehr Streifen',
     items: [

@@ -75,7 +75,8 @@ export interface AirUi { kmh: number; alt: number; thr: number; climb: number; s
 interface Remote { /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; vx?: number; vz?: number; lean?: LeanRig; zz?: number; gr?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
 
 import { buildingAt, layoutOf, walkNav } from './interior'
-import { raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
+import { RaceNet, makePeer, peerRate, type NetMode } from './raceNet'
+import { raceNetGet, raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
 import WeaponShop from './WeaponShop'
 import BikeShop from './BikeShop'
 import Movable from './HudMove'
@@ -279,6 +280,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const wheelieKey = useRef(false)
   const wlEl = useRef<HTMLDivElement>(null)
   const [netBad, setNetBad] = useState(false)
+  const [netInfo, setNetInfo] = useState<{ mode: NetMode; all: number; direct: number } | null>(null)
   const [street, setStreet] = useState('')
   /** Sitze ich gerade selbst auf einem Motorrad oder Fahrrad? (auch geliehen oder geklaut) */
   const [bikeNow, setBikeNow] = useState(false)
@@ -495,7 +497,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
     const host = mount.current
     let dead = false
     let raf = 0
-    let ch: RealtimeChannel | null = null
+    /** Supabase-Kanal; gesendet wird immer über `ch` (verteilt auf Direktverbindungen und Supabase) */
+    let sb: RealtimeChannel | null = null
+    let ch: { send: (m: { type: string; event: string; payload: Record<string, unknown> }) => Promise<unknown> } | null = null
     let client: SupabaseClient | null = null
     const cleanups: Array<() => void> = []
 
@@ -708,24 +712,47 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       if (online) { setYardSync((m) => { if (ready) void ch?.send({ type: 'broadcast', event: 'yd', payload: m }).catch(() => undefined) }); cleanups.push(() => setYardSync(null)) }
       const sendCl = (id: string) => { if (ready) void ch?.send({ type: 'broadcast', event: 'cl', payload: { id } }).catch(() => undefined) }
       let onRLocal: ((p: { [key: string]: any }) => void) | null = null // eslint-disable-line @typescript-eslint/no-explicit-any
-      const send = (payload: Record<string, unknown>) => { if (ready && ch?.state === 'joined') void ch.send({ type: 'broadcast', event: 'r', payload }).catch(() => undefined) }
+      const send = (payload: Record<string, unknown>, sbDue: boolean) => { if (ready) net?.sendPos(payload, sbDue) }
       const outbox = new Outbox()
       let tries = 0, retryAt = 0, downAt = 0
+      /** Empfänger je Nachricht: gleich, ob sie direkt oder über Supabase ankommt */
+      const heard = new Map<string, (m: { payload: Record<string, unknown> }) => void>()
+      const upd = () => { ready = sb?.state === 'joined' || !!net?.live }
+      const net = online ? new RaceNet({
+        me: online.userId, makePeer, sbUp: () => sb?.state === 'joined',
+        sendSb: (event, payload) => { void sb?.send({ type: 'broadcast', event, payload }).catch(() => undefined) },
+        deliver: (event, payload) => { try { heard.get(event)?.({ payload }) } catch (e) { console.error(e) } },
+        change: (linked) => { upd(); if (linked) window.setTimeout(() => { if (!dead) sendSkin() }, 400) },
+      }) : null
+      if (net && online) {
+        ch = { send: (m) => {
+          // Funk an einen Bot (nur der Admin-Client simuliert ihn): lokal zustellen
+          const to = m.payload?.to; if (typeof to === 'string' && to.startsWith('bot-')) if (m.event === 'jk') botPulledRef.current(to, online.userId); else botHitLocal(m.event, to, Number(m.payload?.d) || 0)
+          net.send(m.event, m.payload); return Promise.resolve()
+        } }
+        // Betriebsart aus der Verwaltung: beim Start und danach jede Minute, damit der Wechsel ohne Neustart ankommt
+        const KEY = 'vt-race-net', askMode = () => { if (document.hidden) return; void raceNetGet().then((m) => { if (dead) return; const v: NetMode = m ?? 'supabase'; try { localStorage.setItem(KEY, v) } catch { /* egal */ } net.setMode(v) }).catch(() => undefined) }
+        try { if (localStorage.getItem(KEY) === 'peer') net.setMode('peer') } catch { /* egal */ }
+        askMode()
+        const it = window.setInterval(() => { net.tick(); upd(); const i = net.info(); setNetInfo((o) => (o && o.mode === i.mode && o.all === i.all && o.direct === i.direct ? o : i)) }, 1000), im = window.setInterval(askMode, 60000)
+        const bye = () => net.bye(); window.addEventListener('pagehide', bye)
+        cleanups.push(() => { window.clearInterval(it); window.clearInterval(im); window.removeEventListener('pagehide', bye); net.close() })
+      }
       /** Neu verbinden mit wachsender Pause; mehrere Auslöser (Fehler, Wächter, WLAN zurück) teilen sich eine Wartezeit und stören sich nicht */
       const retryNet = (soon = false) => {
-        ready = false; if (!downAt) downAt = performance.now()
+        upd(); if (!downAt) downAt = performance.now()
         if (soon) tries = 0
         if (dead || (retryAt && !soon)) return
-        window.clearTimeout(retryAt); retryAt = window.setTimeout(() => { retryAt = 0; if (!dead && ch?.state !== 'joined') connectNet() }, soon ? 150 : retryWait(tries++))
+        window.clearTimeout(retryAt); retryAt = window.setTimeout(() => { retryAt = 0; if (!dead && sb?.state !== 'joined') connectNet() }, soon ? 150 : retryWait(tries++))
       }
       const connectNet = () => {
         if (dead || !online) return
-        if (ch && client) { void client.removeChannel(ch); ch = null; ready = false }
+        if (sb && client) { const old = sb; sb = null; void client.removeChannel(old); upd() }
         client = gameClientFor(slotForKey(online.gameId))
-        ch = client.channel(`rc-${online.gameId}`, { config: { broadcast: { self: false } } })
-        { const rawSend = ch.send.bind(ch) as (m: unknown) => Promise<unknown>
-          // Funk an einen Bot (nur der Admin-Client simuliert ihn): lokal zustellen
-          ;(ch as unknown as { send: (m: { type?: string; event?: string; payload?: { to?: unknown; d?: unknown } }) => Promise<unknown> }).send = (m) => { const to = m.payload?.to; if (m.type === 'broadcast' && typeof to === 'string' && to.startsWith('bot-')) if (m.event === 'jk') botPulledRef.current(to, online.userId); else botHitLocal(m.event ?? '', to, Number(m.payload?.d) || 0); return rawSend(m) } }
+        const mine = (sb = client.channel(`rc-${online.gameId}`, { config: { broadcast: { self: false } } }))
+        /** Nachricht anmelden: kommt über Supabase oder direkt, beides landet hier */
+        const on = (event: string, f: (m: { payload: Record<string, unknown> }) => void) => { heard.set(event, f); mine.on('broadcast', { event }, ({ payload }) => net?.fromSb(event, payload)) }
+        mine.on('broadcast', { event: 'hi' }, ({ payload }) => net?.fromSb('hi', payload))
         onRLocal = (payload: { [key: string]: any }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           let r = remotes.get(payload.u as string)
           if (!r && online.open && typeof payload.u === 'string' && payload.u !== online.userId) {
@@ -760,15 +787,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           }
           if (!r.mesh) { if (r.wk && r.kind === 'swatman') { r.mesh = makeSwatMan(THREE); r.mesh.userData.wk = true } else if (r.wk) { r.mesh = rs.makeWalker(r.ro === 'c' ? '#1d4ed8' : r.ro === 'b' ? '#111827' : (r.wc || r.color), undefined, r.name, skins.get(r.id), r.ro === 'c' ? 'polizei' : 'zivil'); r.mesh.userData.wk = true; if (r.bt || r.ro === 'c') addBaton(THREE, r.mesh) } else { r.mesh = rs.makeCar(r.kind, r.color, r.name, false); if (r.ro === 'c') rs.addSiren(r.mesh); if (r.kind === 'ski' && !r.id.startsWith('pk-')) putOnSkis(THREE, r.mesh, rs.makeWalker(r.wc || '#2f6db3', '#1f2937', undefined, skins.get(r.id))) } r.mesh.userData.ro = r.ro; r.x = r.tx; r.z = r.tz; r.h = r.th; scene.add(r.mesh) }
         }
-        ch.on('broadcast', { event: 'r' }, ({ payload }) => { onRLocal?.(payload); const q = (payload as { q?: unknown }).q; if (Array.isArray(q)) for (const e of q.slice(0, 60)) if (e && typeof (e as { u?: unknown }).u === 'string') onRLocal?.(e as { [key: string]: unknown }) })
-        ch.on('broadcast', { event: 'ch' }, ({ payload }) => onCh(payload as Record<string, unknown>))
-        ch.on('broadcast', { event: 'zz' }, ({ payload }) => {
+        on('r', ({ payload }) => { onRLocal?.(payload); const q = (payload as { q?: unknown }).q; if (Array.isArray(q)) for (const e of q.slice(0, 60)) if (e && typeof (e as { u?: unknown }).u === 'string') onRLocal?.(e as { [key: string]: unknown }) })
+        on('ch', ({ payload }) => onCh(payload as Record<string, unknown>))
+        on('zz', ({ payload }) => {
           const p = payload as { u?: unknown; on?: unknown; off?: unknown }
           if (typeof p.u !== 'string' || p.u === online.userId) return
           const r = remotes.get(p.u); if (r) r.zz = p.on === true ? performance.now() : 0
           if (typeof p.off === 'number' && p.off > dayOff && p.off < 1e7) dayOff = p.off
         })
-        ch.on('broadcast', { event: 'sk' }, ({ payload }) => {
+        on('sk', ({ payload }) => {
           const p = payload as { u?: unknown; d?: unknown }
           if (typeof p.u !== 'string' || p.u === online.userId || typeof p.d !== 'string' || !p.d.startsWith('data:image/png;base64,') || p.d.length > 45000) return
           if (skins.get(p.u) === p.d) return
@@ -776,7 +803,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const r = remotes.get(p.u)
           if (r?.mesh && r.wk) { scene.remove(r.mesh); r.mesh = undefined }
         })
-        ch.on('broadcast', { event: 'pn' }, ({ payload }) => {
+        on('pn', ({ payload }) => {
           const p = payload as { to?: unknown; dx?: unknown; dz?: unknown; d?: unknown }
           if (!foot || p.to !== online.userId || ride) return
           const dx = Math.max(-1, Math.min(1, Number(p.dx) || 0)), dz = Math.max(-1, Math.min(1, Number(p.dz) || 0))
@@ -786,40 +813,39 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         })
         // Schüsse (SWAT-Männer, SWAT-Geschütz) auf mich: zu Fuß Lebenspunkte, im Auto Schaden am Auto (SWAT-Wagen halten mehr aus)
         // Rettung: Sanitäter melden sich (mc), laden mich ein (mp), liefern mich ab (mh); der Admin gibt gratis frei (rv)
-        ch.on('broadcast', { event: 'mc' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && !rescue.claimed && typeof p.by === 'string') rescueClaim(p.by) })
-        ch.on('broadcast', { event: 'mp' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && rescue.claimed === p.by) { rescue.phase = 'carried'; say('Die Sanitäter haben dich aufgeladen – ab ins Krankenhaus!') } })
-        ch.on('broadcast', { event: 'mh' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
-        ch.on('broadcast', { event: 'jk' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (typeof p.to !== 'string' || typeof p.by !== 'string') return; if (p.to.startsWith('bot-')) botPulledRef.current(p.to, p.by); else if (p.to === online.userId) pulledRef.current(p.by) })
-        ch.on('broadcast', { event: 'jo' }, ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && typeof p.by === 'string') pullAckRef.current(p.by) })
-        ch.on('broadcast', { event: 'yd' }, ({ payload }) => applyYard(payload))
-        ch.on('broadcast', { event: 'fo' }, ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
-        ch.on('broadcast', { event: 'qa' }, ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
-        ch.on('broadcast', { event: 'hs' }, ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
-        ch.on('broadcast', { event: 'hk' }, ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
-        ch.on('broadcast', { event: 'rv' }, ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
-        ch.on('broadcast', { event: 'sd' }, ({ payload }) => {
+        on('mc', ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && !rescue.claimed && typeof p.by === 'string') rescueClaim(p.by) })
+        on('mp', ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && rescue && rescue.claimed === p.by) { rescue.phase = 'carried'; say('Die Sanitäter haben dich aufgeladen – ab ins Krankenhaus!') } })
+        on('mh', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) finishRescue() })
+        on('jk', ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (typeof p.to !== 'string' || typeof p.by !== 'string') return; if (p.to.startsWith('bot-')) botPulledRef.current(p.to, p.by); else if (p.to === online.userId) pulledRef.current(p.by) })
+        on('jo', ({ payload }) => { const p = payload as { to?: unknown; by?: unknown }; if (p.to === online.userId && typeof p.by === 'string') pullAckRef.current(p.by) })
+        on('yd', ({ payload }) => applyYard(payload))
+        on('fo', ({ payload }) => { const n = Number((payload as { s?: unknown }).s); if (Number.isFinite(n)) fireDone.add(n) })
+        on('qa', ({ payload }) => { const p = payload as { to?: unknown; x?: unknown; y?: unknown; z?: unknown }; if (p.to !== online.userId) return; quadPass = { t: performance.now(), x: Number(p.x) || 0, y: Number(p.y) || 0, z: Number(p.z) || 0 } })
+        on('hs', ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
+        on('hk', ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
+        on('rv', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
+        on('sd', ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
           if (typeof p.to === 'string' && p.to.startsWith('bot-')) { botHitLocal('sd', p.to, Number(p.d) || 5); return }
           if (p.to !== online.userId) return
           hurtByShot(Math.max(1, Math.min(40, Number(p.d) || 5)), p.k === 'f', (p as { a?: unknown }).a === 1)
         })
-        ch.on('broadcast', { event: 'rk' }, ({ payload }) => { const to = (payload as { to?: unknown }).to; if (typeof to === 'string' && to.startsWith('bot-')) botHitLocal('rk', to, 0); else if (to === online.userId) rocketHitMe() })
-        ch.on('broadcast', { event: 'bn' }, ({ payload }) => { const p = payload as { to?: unknown; t?: unknown }; if (typeof p.t === 'string' && (!p.to || p.to === online.userId)) say(p.t.slice(0, 120)) })
-        ch.on('broadcast', { event: 'bh' }, ({ payload }) => { if (!adminRef.current) setBotHouses(parseBotHouses((payload as { l?: unknown }).l)) })
-        ch.on('broadcast', { event: 'spc' }, ({ payload }) => spaceNet(payload as Record<string, unknown>))
-        ch.on('broadcast', { event: 'cl' }, ({ payload }) => onClaim(String((payload as { id?: unknown }).id ?? '')))
-        const mine = ch
+        on('rk', ({ payload }) => { const to = (payload as { to?: unknown }).to; if (typeof to === 'string' && to.startsWith('bot-')) botHitLocal('rk', to, 0); else if (to === online.userId) rocketHitMe() })
+        on('bn', ({ payload }) => { const p = payload as { to?: unknown; t?: unknown }; if (typeof p.t === 'string' && (!p.to || p.to === online.userId)) say(p.t.slice(0, 120)) })
+        on('bh', ({ payload }) => { if (!adminRef.current) setBotHouses(parseBotHouses((payload as { l?: unknown }).l)) })
+        on('spc', ({ payload }) => spaceNet(payload as Record<string, unknown>))
+        on('cl', ({ payload }) => onClaim(String((payload as { id?: unknown }).id ?? '')))
         mine.subscribe((st) => {
-          if (ch !== mine) return
-          if (st === 'SUBSCRIBED') { ready = true; tries = 0; downAt = 0; return }
+          if (sb !== mine) return
+          if (st === 'SUBSCRIBED') { upd(); tries = 0; downAt = 0; net?.wake(); return }
           // Verbindung weg: nicht weiter „blind“ senden (sonst sieht nur einer den anderen), sondern neu verbinden
           if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') retryNet()
         })
       }
       // Wächter: ist der Kanal nicht mehr „joined“, neu verbinden (z. B. nach WLAN-Wechsel oder iPad-Standby)
       if (online) {
-        const lost = () => !dead && !!ch && ch.state !== 'joined' && ch.state !== 'joining'
-        const wd = window.setInterval(() => { if (lost()) retryNet(); setNetBad(!!downAt && performance.now() - downAt > 2500) }, 2000), back = () => { if (!document.hidden && lost()) retryNet(true) }
+        const lost = () => !dead && !!sb && sb.state !== 'joined' && sb.state !== 'joining'
+        const wd = window.setInterval(() => { if (lost()) retryNet(); setNetBad(!!downAt && performance.now() - downAt > 4000 && !net?.live) }, 2000), back = () => { if (document.hidden) return; net?.wake(); if (lost()) retryNet(true) }
         document.addEventListener('visibilitychange', back); window.addEventListener('online', back)
         cleanups.push(() => { window.clearInterval(wd); window.clearTimeout(retryAt); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back) })
       }
@@ -839,7 +865,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let raceBest = 0, usedAssist = false
       let camH = car.h
       let camY = 0
-      let lastSend = 0, lastHud = 0, netDue = false, sentKey = '', sentAt = { x: 0, z: 0, h: 0, y: 0 }
+      let lastSend = 0, lastSb = 0, lastHud = 0, netDue = false, sbDue = false, sentKey = '', sentAt = { x: 0, z: 0, h: 0, y: 0 }
       let lastRepair = -REPAIR_CD_MS
       let peersKey = ''
       const isCity = def.mode === 'city'
@@ -5999,17 +6025,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const moving = Math.abs(liveV) > 0.25 || Math.hypot(live.x - sentAt.x, live.z - sentAt.z) > 0.05 || Math.abs(live.h - sentAt.h) > 0.04 || Math.abs((live.y ?? 0) - sentAt.y) > 0.05
           // Wichtiges (Schlag, Explosion, Umsteigen, k. o., Losfahren/Anhalten) geht sofort raus
           const key = [exN, punchN, ride ?? '', foot ? 1 : 0, eff.kind, finishedMs, rescue ? 1 : 0, Math.abs(liveV) > 0.25, gunNow() ?? '', myRole].join()
-          netDue = now - lastSend > 1000 / netRate({ others, near: close, moving, busy: pbots.length > 0 || outbox.size > 0 }) || (key !== sentKey && now - lastSend > 60)
+          const busy = pbots.length > 0 || outbox.size > 0
+          sbDue = now - lastSb > 1000 / netRate({ others, near: close, moving, busy }) || (key !== sentKey && now - lastSb > 60)
+          netDue = sbDue || (!!net?.live && now - lastSend > 1000 / peerRate({ near: close, moving, busy }))
           if (netDue) sentKey = key
         } else netDue = false
         if (netDue && online) {
-          lastSend = now; sentAt = { x: live.x, z: live.z, h: live.h, y: live.y ?? 0 }
+          lastSend = now; if (sbDue) lastSb = now; sentAt = { x: live.x, z: live.z, h: live.h, y: live.y ?? 0 }
 
           if (now - lastPark > (parked.some((p) => Math.abs(p.car.v) > 0.3) ? 700 : 2200)) { lastPark = now; parked.forEach((p) => outbox.put({ u: pkId(p), x: p.car.x, z: p.car.z, h: p.car.h, v: p.car.v, t: 0, k: p.kind, c: p.color, ro: '', f: null, d: Math.round(p.car.dmg), sl: 0, fl: 0, lv: p.car.lvl ?? 0, y: Math.round((p.car.y ?? 0) * 10) / 10, pt: 0, n: 'Geparkt', hd: 0 })) }
           for (const pb of pbots) if (pb.w) outbox.put({ u: `${pb.id}w`, x: pb.w.x, z: pb.w.z, h: pb.w.h, v: pb.w.sp, wk: 1, t: 0, k: 'kleinwagen', c: '#1d4ed8', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(pb.w.y * 10) / 10, pt: 0, n: pb.name, hd: 0 })
           if (now - lastMen > 190) { lastMen = now; for (const pb of pbots) for (const mn of pb.men ?? []) outbox.put({ u: mn.id, x: mn.w.x, z: mn.w.z, h: mn.w.h, v: mn.w.sp, wk: 1, t: 0, k: 'swatman', c: '#0f172a', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(mn.w.y * 10) / 10, pt: 0, n: 'SWAT', hd: 0 }) }
           for (const pb of [...pbots, ...(rescue?.amb ? [rescue.amb] : []), ...(fireBot ? [fireBot.truck] : [])]) if (!pb.carGone) outbox.put({ u: pb.id, x: pb.car.x, z: pb.car.z, h: pb.car.h, v: pb.car.v, t: 0, k: pb.kind, c: pb.color, ro: 'c', f: null, d: 0, sl: Math.round(pb.car.slip * 100) / 100, fl: 0, lv: pb.car.lvl ?? 0, y: Math.round((pb.car.y ?? 0) * 10) / 10, pt: 0, n: pb.name, hd: 0 })
-          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, ex: exN, pc: punchN, rd: ride ?? '', t: car.total, k: eff.kind, c: eff.color, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: batonRef.current || myRole === 'cop' ? 1 : 0, gr: myMask(), lw: leanOut ?? undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' })
+          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, ex: exN, pc: punchN, rd: ride ?? '', t: car.total, k: eff.kind, c: eff.color, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: batonRef.current || myRole === 'cop' ? 1 : 0, gr: myMask(), lw: leanOut ?? undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' }, sbDue)
         }
         if (now - lastHud > 110) {
           lastHud = now
@@ -6067,6 +6095,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Nur in der Entwicklung: Zustand auslesen/setzen (für Browser-Tests); im fertigen Build entfällt der Block
       if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = {
         renderer, scene, camera, rs, THREE,
+        net, remotes, wire: () => ch, joined: () => sb?.state,
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, patrols, leaveDoor: leaveDoor?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, fireBot, aliens, spaceFx, suitOn, trn, msg: footMsg }),
@@ -6089,7 +6118,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       dead = true
       cancelAnimationFrame(raf)
       cleanups.forEach((f) => f())
-      if (ch && client) void client.removeChannel(ch)
+      if (sb && client) { const old = sb; sb = null; void client.removeChannel(old) }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -6242,6 +6271,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
               <button type="button" onClick={() => setFpsOn((v) => !v)} aria-pressed={fpsOn} className={`flex-1 rounded py-1.5 ${fpsOn ? 'bg-emerald-500 font-bold text-slate-950' : 'bg-white/15'}`}>FPS anzeigen</button>
               <button type="button" onClick={() => { setHudEdit(true); setMapPanel(false) }} className="flex-1 rounded bg-white/15 py-1.5">Knöpfe verschieben</button>
             </div>
+            {netInfo && <p className="mt-2 text-xs text-white/80" role="status">{netInfo.mode === 'supabase' ? 'Verbindung: Supabase' : netInfo.all === 0 ? 'Verbindung: Peer · niemand sonst da' : `Verbindung: Peer · ${netInfo.direct} von ${netInfo.all} direkt, Rest über Supabase`}</p>}
             <p className="mb-1 mt-2 flex justify-between"><span>Nur im Umkreis rendern</span><b className="tabular-nums">{rrUi ? `${rrUi} m` : 'aus'}</b></p>
             <div className="flex gap-1" role="group" aria-label="Render-Umkreis">
               {[0, 250, 500, 900].map((m) => <button key={m} type="button" onClick={() => applyRr(m)} aria-pressed={rrUi === m} className={`flex-1 rounded py-1 ${rrUi === m ? 'bg-cyan-500 font-bold text-slate-950' : 'bg-white/15'}`}>{m === 0 ? 'Aus' : m}</button>)}

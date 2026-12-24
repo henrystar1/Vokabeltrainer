@@ -32,7 +32,7 @@ function clientFor(d: GameDb): SupabaseClient {
   const id = `${d.url}|${d.key}`
   let c = made.get(id)
   if (!c) {
-    c = createClient(d.url, d.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 40 } } })
+    c = createClient(d.url, d.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, /* Lebenszeichen im Worker: läuft weiter, wenn der Browser den Tab im Hintergrund bremst – sonst trennt der Server */ realtime: { params: { eventsPerSecond: 40 }, worker: typeof Worker !== 'undefined' && typeof URL.createObjectURL === 'function' } })
     made.set(id, c)
   }
   return c

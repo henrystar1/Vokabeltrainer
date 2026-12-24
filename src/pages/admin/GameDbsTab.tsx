@@ -6,6 +6,7 @@ import { Field, TextInput } from '../../components/ui/Field'
 import { ErrorBox, Notice, Spinner } from '../../components/ui/States'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
+import NetModeCard from './NetModeCard'
 import { adminGameDbAdd, adminGameDbDelete, adminGameDbMove, adminGameDbUpdate, adminGameDbsList, parkourUsageGet, type GameDbRow } from '../../services/play'
 
 /** Verwaltung → Spiel-Datenbanken: Supabase-Projekte, über die Parkour in Echtzeit läuft. */
@@ -30,6 +31,7 @@ export default function GameDbsTab() {
 
   return (
     <div className="space-y-4">
+      <NetModeCard />
       <Card className="space-y-2">
         <p className="text-sm text-slate-300">
           Parkour läuft in Echtzeit über fremde Supabase-Projekte (nur Realtime, ohne Tabellen). Es wird zuerst das oberste genutzt. Ist dessen Monatsbudget voll

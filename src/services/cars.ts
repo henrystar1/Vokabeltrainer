@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabaseClient'
 import { rpc } from './rpc'
 import { registerCustomRows } from '../features/cars/customCar'
 
@@ -79,3 +80,10 @@ export const raceKskMissionPay = (kind: 'kill' | 'car') => rpc<{ coins: number; 
 export const raceGearBuy = (item: string) => rpc<{ item: string; koins: number }>('race_gear_buy', { p_item: item })
 export const raceAtmPay = () => rpc<{ coins: number; koins: number | null }>('race_atm_pay')
 export const raceDutyPay = (kind: 'police' | 'medic' | 'fire') => rpc<{ coins: number; koins: number | null }>('race_duty_pay', { p_kind: kind })
+/** Verbindung im Auto-Spiel (Einstellung race_net): null = Eintrag fehlt noch in der Datenbank */
+export async function raceNetGet(): Promise<'peer' | 'supabase' | null> {
+  const { data, error } = await supabase.from('app_settings').select('value').eq('key', 'race_net').maybeSingle()
+  if (error) throw error
+  return data ? (Number((data as { value: number }).value) === 1 ? 'peer' : 'supabase') : null
+}
+export const raceNetSet = (m: 'peer' | 'supabase') => rpc<void>('admin_set_setting', { p_key: 'race_net', p_value: m === 'peer' ? 1 : 0 })

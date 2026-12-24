@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 195 – Peer oder Supabase
+- **Einstellung** `race_net` in `app_settings` (0 = Supabase, 1 = Peer; Migration `0137_race_net.sql`), umgestellt in Verwaltung → Spiel-Datenbanken (`NetModeCard.tsx`). `RaceView` fragt sie beim Start und jede Minute ab, zuletzt bekannter Wert in `vt-race-net`.
+- **`raceNet.ts`**: `RaceNet` verteilt alle Nachrichten. Im Peer-Modus gehen sie über PeerJS-Leitungen (jeder mit jedem; es ruft immer der mit der kleineren Nutzer-ID an). Der Supabase-Kanal bleibt offen: `hi` (alle 20 s) gibt die PeerJS-Kennung bekannt, und solange jemand Anwesendes nicht direkt verbunden ist (`need`), wird zusätzlich über Supabase gesendet, Positionen im sparsamen Takt von `netRate`. `_f`/`_n` = Absender/Nummer gegen Doppelte.
+- **Ausfälle**: Leitung 7 s still → Supabase springt ein, 15 s → neu wählen; Vermittlung weg → bestehende Leitungen laufen weiter; Supabase weg → Spiel läuft über die Leitungen weiter (kein Hinweisbalken).
+- In `RaceView` ist `sb` der Supabase-Kanal und `ch` nur noch die Sendestelle; empfangen wird mit `on(event, …)`.
+- Lebenszeichen der Spiel-Datenbanken laufen im Web Worker (`gameRealtime.ts`), damit Hintergrund-Tabs nicht getrennt werden.
+
 ## Update 194 – Läden ausrauben, Autotüren, Streifen
 - **Autotür** (`carDoor.ts`): `openRig(mesh)` tauscht Karosserie, Scheiben, Dach und Chrom gegen Formen mit Türausschnitt (je Modell einmal gerechnet), dazu Innenraum und Türblatt aus derselben Außenhaut; `drop()` stellt alles zurück. Voraussetzung: `userData.door` aus `buildCarParts`. Selbst gebaute Autos (`userData.spec`) bekommen ein vorgesetztes Türblatt.
 - **Bewegung** (`jack.ts`): `enterAt`/`jackAt` = Zeitpläne, `routeTo` führt um das Auto herum, `poseEntry` setzt die Figur im Autosystem. In `RaceView` steckt beides in `jack` (`calm` = normal einsteigen), gezeichnet wird in `jackPose`.

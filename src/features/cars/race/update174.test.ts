@@ -18,6 +18,6 @@ describe('Update 174', () => {
     for (const f of [bigMap, schoolLearn]) expect(f).toContain('document.fullscreenElement')
     const rv = raceView
     expect(rv).toContain("event: 'hs'")
-    expect(rv).toContain("{ event: 'hs' }")
+    expect(rv).toContain("on('hs', ")
   })
 })
