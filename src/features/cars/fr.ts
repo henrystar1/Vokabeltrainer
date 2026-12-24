@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 197
+  'Panzer klauen (X)': 'Voler le char (X)', 'Panzer kapern (X)': 'Capturer le char (X)', 'Hubschrauber klauen (X)': 'Voler l’hélicoptère (X)', 'Waffenauto klauen (X)': 'Voler le véhicule armé (X)', 'Rauf auf den Panzer!': 'Monte sur le char !', 'Du kletterst in den Panzer …': 'Tu grimpes dans le char …', 'Panzer gekapert! Maus zielt mit dem Turm, Klick oder F feuert, WASD fährt.': 'Char capturé ! La souris oriente la tourelle, clic ou F pour tirer, WASD pour rouler.', 'Kanone abfeuern (F)': 'Tirer au canon (F)',
   // Update 196
   'Deine Beute liegt in der Asservatenkammer.': 'Ton butin est à la salle des pièces à conviction.',
   'Stift setzen (G)': 'Placer la goupille (G)', 'Luft ist rein: G drücken, wenn der Zeiger im grünen Feld ist': 'La voie est libre : appuie sur G quand l’aiguille est dans la zone verte', 'Deine Tasche holen (G)': 'Prendre ton sac (G)', 'Jetzt! (G)': 'Maintenant ! (G)', 'Fabrik: Teil auswählen (G)': 'Usine : choisir une pièce (G)', 'Anderes Teil wählen (G)': 'Choisir une autre pièce (G)', 'Material nehmen (G)': 'Prendre le matériau (G)', 'Abschicken (G)': 'Expédier (G)', 'Pressen (G)': 'Presser (G)', 'Schweißen (G)': 'Souder (G)', 'Sprühen (G)': 'Peindre (G)', 'Erst am Auftragspult ein Teil wählen': 'Choisis d’abord une pièce au pupitre',

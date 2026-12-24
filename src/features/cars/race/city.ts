@@ -62,6 +62,12 @@ export const ARMY = {
   /** Rundgang der Wachen (innerhalb des Zauns) */
   patrol: [{ x: AX - 36, z: AZ - 36 }, { x: AX + 36, z: AZ - 36 }, { x: AX + 36, z: AZ + 8 }, { x: AX - 36, z: AZ + 8 }, { x: AX, z: AZ - 10 }],
 }
+/** Feste Teile der Basis (Hindernisse für Leute, Autos und Kugeln): Kommandobunker, Panzerhalle, Tanks, Wachhaus, Kisten, Funkmast, Schutzkörbe */
+export const ARMY_PROPS: ReadonlyArray<{ x: number; z: number; w: number; d: number; h: number; look?: 'korb' }> = [
+  { x: AX - 34, z: AZ - 24, w: 14.6, d: 9.2, h: 3.8 }, { x: AX + 40, z: AZ + 16, w: 0.6, d: 44, h: 5.6 }, { x: AX + 29.7, z: AZ - 6, w: 20.6, d: 0.6, h: 5.6 }, { x: AX + 29.7, z: AZ + 38, w: 20.6, d: 0.6, h: 5.6 },
+  { x: AX + 14, z: AZ + 37.5, w: 4.6, d: 4.6, h: 5.6 }, { x: AX + 24, z: AZ - 30, w: 4.6, d: 4.6, h: 5.6 }, { x: AX + 11.5, z: AZ - 41, w: 4, d: 4, h: 3.3 }, { x: AX + 36.8, z: AZ - 12.3, w: 3.2, d: 2.8, h: 1.3 }, { x: AX + 37.5, z: AZ - 20, w: 5, d: 2.4, h: 2.4 },
+  { x: AX - 11.5, z: AZ - 35, w: 6, d: 1.1, h: 1.4, look: 'korb' }, { x: AX + 11.5, z: AZ - 34, w: 6, d: 1.1, h: 1.4, look: 'korb' }, { x: AX - 20, z: AZ - 35, w: 1.1, d: 6, h: 1.4, look: 'korb' }, { x: AX + 24, z: AZ - 20, w: 7.2, d: 1.1, h: 1.4, look: 'korb' },
+]
 let cache: CityData | null = null
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
@@ -147,6 +153,8 @@ export function city(): CityData {
   // Fabrik auf einem ehemaligen Park (ebenfalls ganz hinten angehängt)
   for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === FACTORY.cx && parks[i].z === FACTORY.cz) parks.splice(i, 1)
   buildings.push({ x: FACTORY.cx, z: FACTORY.cz + 18, w: 72, d: 44, h: 9.5, c: 0, col: 0x8a9096, door: 0, kind: 'factory', hid: true, shop: true })
+  // Feste Teile der Militärbasis (unsichtbare Hausblöcke, gezeichnet in armyBase.ts); ebenfalls hinten angehängt
+  for (const q of ARMY_PROPS) buildings.push({ x: q.x, z: q.z, w: q.w, d: q.d, h: q.h, c: 0, col: 0x3f4a2f, hid: true })
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue

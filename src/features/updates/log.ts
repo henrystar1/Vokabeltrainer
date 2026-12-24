@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 197,
+    title: 'Offene Stadt: Neue Militärbasis, Panzer mit drehbarem Turm',
+    items: [
+      'Die Militärbasis ist komplett neu: Panzerhalle, Kommandobunker, Wachtürme mit Leitern, Tarnnetz, Tanklager, Funkmast und ein richtiges Tor. Alles davon ist fest.',
+      'Panzer, Kampfhubschrauber und Waffenauto sind neu gebaut, mit Tarnlack und vielen Einzelteilen. Die Ketten des Panzers laufen mit.',
+      'Der Turm dreht sich unabhängig vom Panzer dorthin, wohin du schaust. Der Kreis zeigt, wohin das Rohr gerade zielt.',
+      'Klick, F oder FEUER schießt eine Granate mit Rückstoß. Nachladen dauert knapp 2 Sekunden.',
+      'Panzer klauen geht jetzt von überall neben dem Panzer mit X: Du kletterst hinauf und steigst durch die Luke ein.',
+      'Auch Panzer der Armee, die dich jagen, kannst du kapern, wenn sie langsam sind. Der Fahrer fliegt dabei raus.',
+      'Der Panzer überrollt Autos und hält viel mehr Panzerfäuste aus. Im Panzer und im Hubschrauber kann dich niemand mehr festnehmen.',
+    ],
+  },
+  {
     nr: 196,
     title: 'Offene Stadt: Fabrik und besserer Ausbruch',
     items: [

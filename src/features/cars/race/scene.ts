@@ -1,5 +1,6 @@
 import { windowSlots, windowsWanted, winY, WIN } from './windows'
 import { makeArmyModel } from './armyMesh'
+import { armyDecor } from './armyBase'
 import { makeBoatModel } from './boatMesh'
 import { LAKE, isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
@@ -24,7 +25,7 @@ import { roadProximity, type Track } from './track'
 import { addGlassHole, clearGlassHoles } from './glass'
 import { buildFront, frontOf, isHome, SIGNS, type Front, type Win } from './houseFronts'
 import { addBox, facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
-import { ARMY, BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
+import { BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
 import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
 import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
@@ -522,85 +523,6 @@ const BODIES: Record<string, Body> = {
 
 /** SWAT-Panzerwagen: Panzerplatten, Rammbügel, Lichtbalken, Dachgeschütz und große „SWAT“-Schriftzüge (Seiten, Dach, Motorhaube, Heck) */
 /** Polizeiblock: Parkplatz mit Parkbuchten, Garage mit Boden und Schild, Schild und Lichtbalken an der Wache, weißes Band um das Dach */
-/** Armee-Gelände: Zaun mit Maschendraht und Stacheldraht, Kaserne, Wachtürme, Bunker, Fahrzeughalle, Tanks, Fahne, Tor mit Schranke */
-export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, buildings: Bld[]): void {
-  const k = night ? 0.6 : 1
-  const A = ARMY, H = A.half
-  const col = (c: number, o: { rough?: number; metal?: number } = {}) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(k), roughness: o.rough ?? 0.85, metalness: o.metal ?? 0.05 })
-  const bx = (w: number, h: number, d: number, m: T.Material, x: number, y: number, z: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b }
-  const cy = (r: number, h: number, m: T.Material, x: number, y: number, z: number, seg = 14) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); c.position.set(x, y, z); scene.add(c); return c }
-  const asphalt = bx(2 * H - 2, 0.06, 2 * H - 2, col(0x3a3f36, { rough: 0.95 }), A.cx, 0.28, A.cz)
-  void asphalt
-  for (const v of A.vehicles) {
-    if (v.kind !== 'heli') continue
-    const ring = new THREE.Mesh(new THREE.RingGeometry(6.2, 7, 28), new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(v.x, 0.33, v.z); scene.add(ring)
-    const t = swatText(THREE, 5, 5, 'H', '#f8fafc'); t.rotation.x = -Math.PI / 2; t.rotation.z = Math.PI; t.position.set(v.x, 0.34, v.z); scene.add(t)
-  }
-  // Fahrspuren-Markierung zum Tor
-  for (let i = 0; i < 6; i++) bx(0.35, 0.02, 3, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), A.cx, 0.33, A.cz - H + 4 + i * 6)
-  // Zaun: Pfosten alle 4 m, Maschendraht (Rautenmuster), drei Stacheldrahtreihen auf Auslegern
-  const lat = document.createElement('canvas'); lat.width = 64; lat.height = 64
-  const lg = lat.getContext('2d')
-  if (lg) { lg.strokeStyle = 'rgba(210,218,226,0.85)'; lg.lineWidth = 3; for (let i = -64; i <= 128; i += 16) { lg.beginPath(); lg.moveTo(i, 0); lg.lineTo(i + 64, 64); lg.stroke(); lg.beginPath(); lg.moveTo(i + 64, 0); lg.lineTo(i, 64); lg.stroke() } }
-  const post = col(0x6b7280, { metal: 0.7, rough: 0.4 }), wire = col(0x9ca3af, { metal: 0.8, rough: 0.35 })
-  const segs: Array<[number, number, number, number]> = [[A.cx - H, A.cz + H, A.cx + H, A.cz + H], [A.cx - H, A.cz - H, A.cx - H, A.cz + H], [A.cx + H, A.cz - H, A.cx + H, A.cz + H], [A.cx - H, A.cz - H, A.cx - A.gate, A.cz - H], [A.cx + A.gate, A.cz - H, A.cx + H, A.cz - H]]
-  for (const [x0, z0, x1, z1] of segs) {
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 4)), ux = (x1 - x0) / len, uz = (z1 - z0) / len, ang = Math.atan2(ux, uz)
-    for (let i = 0; i <= n; i++) {
-      const x = x0 + ux * len * i / n, z = z0 + uz * len * i / n
-      bx(0.16, 3.2, 0.16, post, x, 1.6, z)
-    }
-    const tex = new THREE.CanvasTexture(lat); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(len / 2, 1.3)
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, color: new THREE.Color(k, k, k) }))
-    pane.position.set((x0 + x1) / 2, 1.5, (z0 + z1) / 2); pane.rotation.y = ang - Math.PI / 2; scene.add(pane)
-    for (const y of [2.95, 3.12, 3.3]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), wire); w.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); w.rotation.y = ang; scene.add(w) }
-    for (const y of [0.1, 1.5]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, len), post); w.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); w.rotation.y = ang; scene.add(w) }
-  }
-  // Wachtürme an den Ecken: vier Beine, Kabine mit Fensterband, Dach, Suchscheinwerfer
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = A.cx + sx * H, z = A.cz + sz * H
-    for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) bx(0.3, 8, 0.3, col(0x4b5563, { metal: 0.5 }), x + dx, 4, z + dz)
-    for (const y of [2.5, 5]) { bx(3.2, 0.14, 0.14, post, x, y, z - 1.4); bx(3.2, 0.14, 0.14, post, x, y, z + 1.4) }
-    bx(4.2, 0.3, 4.2, col(0x3f4a2f), x, 8.1, z)
-    bx(3.8, 1.6, 3.8, col(0x4d5d3a), x, 9, z)
-    bx(3.9, 0.7, 3.9, col(0x1e3a5f, { rough: 0.1, metal: 0.6 }), x, 9.2, z)
-    bx(4.6, 0.25, 4.6, col(0x2b3320), x, 10, z)
-    cy(0.28, 0.5, col(0xe5e7eb, { metal: 0.6 }), x + sx * -1.6, 10.4, z + sz * -1.6)
-  }
-  // Kaserne: Betonbau mit Fensterbändern, Dachkante, Klimaanlagen, Tür mit Vordach, Schild und Tarnstreifen
-  const bk = buildings.find((q) => q.kind === 'army')
-  if (bk) {
-    const B = A.barracks, hgt = bk.h
-    bx(B.w, hgt, B.d, col(0x6b7660), B.x, hgt / 2, B.z)
-    bx(B.w + 0.6, 0.6, B.d + 0.6, col(0x2b3320), B.x, hgt + 0.3, B.z)
-    for (let i = 0; i < 8; i++) { bx(3.4, 1.4, 0.06, col(0x1e3a5f, { rough: 0.1, metal: 0.6 }), B.x - B.w / 2 + 3.2 + i * 5.7, 6.6, B.z - B.d / 2 - 0.04); bx(3.4, 1.4, 0.06, col(0x1e3a5f, { rough: 0.1, metal: 0.6 }), B.x - B.w / 2 + 3.2 + i * 5.7, 2.9, B.z - B.d / 2 - 0.04) }
-    bx(B.w, 0.9, 0.08, col(0x3f4a2f), B.x, 4.7, B.z - B.d / 2 - 0.05)
-    for (let i = 0; i < 4; i++) bx(1.8, 0.9, 1.4, col(0x9ca3af, { metal: 0.5 }), B.x - 16 + i * 10, hgt + 1.0, B.z)
-    const dr = layoutOf(bk).door
-    bx(3.6, 3.2, 0.1, col(0x1f2937), dr.x, 1.6, dr.z - 0.06); bx(5, 0.25, 2.6, col(0x3f4a2f), dr.x, 3.7, dr.z - 1.2)
-    for (const dx of [-2.3, 2.3]) bx(0.25, 3.7, 0.25, col(0x3f4a2f), dr.x + dx, 1.85, dr.z - 2.3)
-    const sg = swatText(THREE, 10, 1.6, 'KASERNE', '#f8fafc'); sg.rotation.y = Math.PI; sg.position.set(B.x, 8.6, B.z - B.d / 2 - 0.12); scene.add(sg)
-  }
-  // Bunker (Kommando), Fahrzeughalle mit offenen Seiten, Tanks, Fahnenmast, Flutlicht, Sandsäcke, Kisten
-  bx(14, 3.2, 9, col(0x7c8470), A.cx - 34, 1.6, A.cz - 24); bx(14.8, 0.5, 9.8, col(0x4b5563), A.cx - 34, 3.4, A.cz - 24)
-  bx(2.4, 2.2, 0.15, col(0x111827), A.cx - 34, 1.1, A.cz - 28.5)
-  for (const [dx, dz] of [[-9, 3.8], [9, 3.8], [-9, -3.8], [9, -3.8]]) bx(0.4, 4.6, 0.4, col(0x4b5563, { metal: 0.5 }), A.cx - 26 + dx * 0.0 + (dx > 0 ? 8 : -8), 2.3, A.cz + 8 + dz)
-  bx(22, 0.5, 10, col(0x3f4a2f), A.cx - 26, 4.8, A.cz + 8)
-  for (let i = 0; i < 4; i++) bx(2, 0.12, 9.6, col(0x2b3320), A.cx - 34 + i * 5.5, 5.12, A.cz + 8)
-  for (const [x, z] of [[A.cx + 16, A.cz + 36], [A.cx + 20, A.cz - 30]]) { cy(2.4, 5, col(0x9ca3af, { metal: 0.6, rough: 0.4 }), x, 2.8, z, 18); cy(2.5, 0.3, col(0x4b5563), x, 5.4, z, 18); bx(1, 1, 1, col(0xdc2626), x + 2.8, 1, z) }
-  cy(0.14, 12, col(0xe5e7eb, { metal: 0.6 }), A.cx + 6, 6, A.cz - 20)
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x15803d).multiplyScalar(k), side: THREE.DoubleSide })); flag.position.set(A.cx + 7.7, 10.8, A.cz - 20); scene.add(flag)
-  const star = new THREE.Mesh(new THREE.CircleGeometry(0.5, 5), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); star.position.set(A.cx + 7.7, 10.8, A.cz - 20.02); scene.add(star)
-  for (const [x, z] of [[-30, -4], [30, -20], [-30, 36], [10, 4]]) { cy(0.16, 9, col(0x6b7280, { metal: 0.6 }), A.cx + x, 4.5, A.cz + z); bx(1.2, 0.5, 0.8, col(0xfef9c3), A.cx + x, 9.1, A.cz + z) }
-  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) bx(1.6, 0.5, 0.7, col(0xa89f7a), A.cx + sx * (A.gate + 3) + (i % 3) * 1.4 * sx, 0.55 + Math.floor(i / 3) * 0.5, A.cz - H + 7)
-  for (let i = 0; i < 6; i++) bx(1.4, 1.1, 1.1, col(i % 2 ? 0x57534e : 0x3f4a2f), A.cx + 36 + (i % 2) * 1.5, 0.9 + Math.floor(i / 2) * 1.1, A.cz - 8 + (i % 2) * 0.2)
-  // Tor: Pfosten, rot-weiße Schranke, Wachhäuschen
-  for (const sx of [-1, 1]) bx(0.7, 4.2, 0.7, col(0x4b5563, { metal: 0.5 }), A.cx + sx * A.gate, 2.1, A.cz - H)
-  for (let i = 0; i < 7; i++) bx(1, 0.3, 0.3, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xdc2626 : 0xf8fafc }), A.cx + A.gate + 0.2, 4.6, A.cz - H + 0.6 + i * 1.0)
-  bx(4, 3, 4, col(0x4d5d3a), A.cx + A.gate + 4.5, 1.5, A.cz - H + 3); bx(4.4, 0.3, 4.4, col(0x2b3320), A.cx + A.gate + 4.5, 3.1, A.cz - H + 3); bx(3, 1, 0.06, col(0x1e3a5f, { rough: 0.1, metal: 0.6 }), A.cx + A.gate + 4.5, 1.9, A.cz - H + 1)
-  const sign = swatText(THREE, 12, 2.4, 'ARMEE – BETRETEN VERBOTEN', '#facc15'); sign.rotation.y = Math.PI; sign.position.set(A.cx, 7, A.cz - H - 0.3); scene.add(sign)
-  const grd = swatText(THREE, 18, 3.6, 'ARMEE', '#f8fafc'); grd.rotation.x = -Math.PI / 2; grd.rotation.z = Math.PI; grd.position.set(A.cx, 0.35, A.cz - 24); scene.add(grd)
-}
 /** Bank: Parkplatz, goldenes Dach-Band und Schilder, Geldautomaten an der Fassade und große Glasscheiben, die man zerschlagen kann */
 export function bankDecor(THREE: THREE, scene: T.Scene, night: boolean): RaceScene['smashGlass'] {
   const k = night ? 0.6 : 1
@@ -1300,7 +1222,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const houseDecor = buildHouseDecor(THREE, scene, night, buildings)
   const shops = buildShops(THREE, scene, stages)
   baked(THREE, scene, () => {
-    armyDecor(THREE, scene, night, buildings)
+    armyDecor(THREE, scene, night, buildings, swatText)
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
   })
   const viewer = makeInteriorViewer(THREE, scene, { geo: bg, ranges }, night)

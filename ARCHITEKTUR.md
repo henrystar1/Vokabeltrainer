@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 197 – Militärbasis und Panzer
+- **Modelle** (`armyMesh.ts`): `camoMat` ist ein Tarnlack im Shader (Flecken im Modellraum). `userData.tank` (`TankRig`): `aim` (Turm, Rohr, Rückstoß), `hatch`, `roll` (Ketten als Instanzen auf einer Bahn), `muzzle`. Maße für Zielen und Luke stehen in `TANK`.
+- **Turm** (`tankCtl.ts`): `aimAt`/`stepAim` mit begrenztem Tempo. In `RaceView` steuert `tickTurret` den eigenen Turm nach der Kamera, `tankShot` feuert vom echten Rohr aus (`launchRocket`), `botTurret` den der Armee. Übertragen als Feld `tw` (Position und angehängte Polizei-Meldungen); alte Versionen ignorieren es.
+- **Aufsteigen**: `boardAt`/`poseBoard` in `tankCtl.ts`, Ablauf `board` in `RaceView` (`stealArmy`, `captureTank`). Stehende Fahrzeuge und Panzer sind über `obbPush` fest.
+- **Basis** (`armyBase.ts`): feste Teile stehen in `ARMY_PROPS` (`city.ts`) und hängen als unsichtbare Blöcke hinten an der Hausliste.
+
 ## Update 196 – Fabrik und Ausbruch
 - **Treffer-Leiste** (`timing.ts`): Zeiger und grünes Feld für Zellenschloss und Maschinen; gezeichnet über `barEl` in `RaceView` (Position je Bild direkt gesetzt).
 - **Gefängnis** (`jail.ts`): `pickLock` setzt Stifte (`need` 3, mit Dietrich 2). `goJail` beendet eine laufende Rettung und füllt die Leben. `seize` merkt sich die Beute (`evidence`), `flight` ist der laufende Ausbruch: Vorsprung `HEAD_START`, Tasche (`bag`-Stelle in der Wache), dann `breakAlarm` mit Polizei aus mindestens 140 m Entfernung. `flightPaid` zahlt über `race_bank_pay` bzw. `race_atm_pay`. Kein neues SQL.
