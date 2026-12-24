@@ -1267,6 +1267,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 192 – Prozent-Anzeige beim Start
+- `boot.ts`: `BootMeter` rechnet echte Schritte (Module, Szene, Shader, Bauaufträge, Sichtweite) in Prozent um und läuft nie rückwärts. Bis 60 % Ladebildschirm, danach schmaler Balken über dem Spiel. Tests: `update192.test.ts`.
+
 ## Update 191 – Gebogene Straßen, Hügel, Wheelies, Sendetakt
 - **Zwei Koordinatensysteme** (`gfx/lift.ts`): Gerechnet wird weiter in der ebenen Raster-Stadt (Kollision, Türen, Verkehr, Netz). Beim Zeichnen verschiebt `cityShift` jeden Punkt: Kreuzungen (`NODES`) liegen versetzt und auf eigener Höhe, dazwischen linear, in der Straßenbreite weich. `shown`/`unshown` und `shownHeading` rechnen um. Shader (GLSL-Kopie), `liftObject` (Autos starr, feste Teile verzerrt), `liftCamera`, Karte (`worldMap.ts`) und Zielen (`aimRay(true)`, `rayFloor`) benutzen dieselbe Formel. `refine` teilt große Flächen feiner; `Occlusion` prüft Sichtlinien im gezeichneten Raum.
 - **Straßennamen** (`streets.ts`): `NS`/`OW`, `streetAt`, Schilder als ein Mesh; auf Karten über `paintStreets`.

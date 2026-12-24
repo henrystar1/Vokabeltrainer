@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 192,
+    title: 'Autospiel: Prozent-Anzeige beim Start',
+    items: [
+      'Beim Start siehst du groß in Prozent, wie viel schon aufgebaut ist.',
+      'In der offenen Stadt kannst du ab 60 % losspielen. Oben läuft der Balken weiter, bis die ganze Welt steht (100 %).',
+    ],
+  },
+  {
     nr: 191,
     title: 'Offene Stadt: gebogene Straßen, Hügel, Straßennamen, Wheelies',
     items: [

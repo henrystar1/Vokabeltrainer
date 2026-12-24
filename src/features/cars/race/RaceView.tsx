@@ -99,6 +99,7 @@ import { Outbox, netRate, retryWait } from './netPace'
 import { BALANCE, LIFT, OVER, newWheelie, stepWheelie, wheelieMult } from './wheelie'
 import { poseRider } from './bikeMesh'
 import { FALCON_BIT } from './falconSuit'
+import { BootMeter, worldPart, type BootPhase } from './boot'
 import { animatePlane } from './planeMesh'
 import { treePush } from './forest'
 import { streetRoute } from './route'
@@ -469,6 +470,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false)
+  /** Aufbau in Prozent (Ladebildschirm und Balken am oberen Rand) */
+  const [bootPct, setBootPct] = useState(0)
   // Grafikstufe (auto = passt sich an die Bildrate an)
   const [gfxPick, setGfxPick] = useState<QualityPick>(loadQuality)
   const gfxRef = useRef<QualityPick>(gfxPick)
@@ -484,14 +487,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
     let client: SupabaseClient | null = null
     const cleanups: Array<() => void> = []
 
+    const meter = new BootMeter(), city3d = def.mode === 'city'
+    const tell = (p: BootPhase, part: number) => { if (!dead && meter.set(p, part)) setBootPct(meter.value) }
+    /** kurz abgeben, damit der Browser die neue Zahl auch zeichnet */
+    const paint = () => new Promise<void>((ok) => { window.setTimeout(ok, 20) })
     void (async () => {
+      tell('load', 0)
       let THREE: typeof import('three')
       let build: typeof import('./scene').buildScene
       try {
         // alles gleichzeitig laden; auf die eigenen Autos des Admins wird höchstens 1,5 s gewartet
         const cars = Promise.race([carList().catch(() => []), new Promise((ok) => window.setTimeout(ok, 1500))])
-        const [t, sc] = await Promise.all([import('three'), import('./scene')]); THREE = t; build = sc.buildScene
-        await cars
+        const [t, sc] = await Promise.all([import('three').then((m) => { tell('load', 0.4); return m }), import('./scene').then((m) => { tell('load', 0.8); return m })]); THREE = t; build = sc.buildScene
+        await cars; tell('build', 0)
         // einmal zeichnen lassen, damit der Ladebildschirm zu sehen ist
         await new Promise((ok) => window.setTimeout(ok, 30))
       } catch { setLoadErr('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.'); return }
@@ -499,6 +507,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const track = buildTrack(def)
       if (def.mode === 'city') cleanups.push(installLift(THREE))
       const rs = build(THREE, track)
+      tell('setup', 0); await paint()
+      if (dead) return
       const scene = rs.scene
       if (def.mode === 'city') rs.stages.onDone(() => { if (!dead) void loadCustomWorld(THREE, scene).then((undo) => { if (dead) undo(); else cleanups.push(undo) }).catch(() => undefined) })
       const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -5855,6 +5865,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (booting) {
             rs.grow(bootFrames++ < 3 ? 0 : 9)
             if (rs.vis) rs.vis.far = Math.min(9000, rs.vis.far * (1 + dt * 0.55) + dt * 25)
+            tell('world', worldPart(rs.stages.progress, rs.stages.done, rs.vis?.far ?? 9000))
             if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.8) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = bootSlow > 1 / 22 ? 'niedrig' : bootSlow > 1 / 38 ? 'mittel' : 'hoch'; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
           }
           const q = booting ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
@@ -5941,9 +5952,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         setFoot: (p: Partial<Walker>) => { if (foot) foot = { ...foot, ...p } },
       }
       // Shader vorab übersetzen lassen, damit das erste Bild nicht lange hängt
-      if (def.mode === 'city') { const p0 = foot ?? car; camera.position.set(p0.x, 3, p0.z - 8); rs.frame(renderer, p0.x, 0, p0.z, 0); await Promise.race([renderer.compileAsync(scene, camera).catch(() => undefined), new Promise((ok) => window.setTimeout(ok, 4000))]) }
+      tell('shader', 0); await paint()
       if (dead) return
-      setReady3d(true)
+      const watch = window.setInterval(() => { const l = (renderer.info.programs ?? []) as unknown as Array<{ isReady?: () => boolean }>; if (l.length) tell('shader', l.filter((q) => q.isReady?.() !== false).length / l.length) }, 60)
+      cleanups.push(() => window.clearInterval(watch))
+      if (def.mode === 'city') { const p0 = foot ?? car; camera.position.set(p0.x, 3, p0.z - 8); rs.frame(renderer, p0.x, 0, p0.z, 0); await Promise.race([renderer.compileAsync(scene, camera).catch(() => undefined), new Promise((ok) => window.setTimeout(ok, 4000))]) }
+      window.clearInterval(watch)
+      if (dead) return
+      tell('world', city3d ? 0 : 1); setReady3d(true)
       raf = requestAnimationFrame(loop)
     })()
 
@@ -5994,7 +6010,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
     <div ref={rootEl} className={`select-none overflow-hidden bg-slate-900 ${full ? 'fixed inset-0 z-[70]' : 'relative rounded-2xl'}`} style={{ height: full ? '100dvh' : 'min(72vh, 640px)', touchAction: 'none' }}>
       <div ref={mount} className="absolute inset-0" />
       <button type="button" onClick={toggleFull} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} aria-pressed={full} className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">{full ? '⤢ Vollbild aus' : '⤢ Vollbild'}</button>
-      {!ready3d && !loadErr && <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950 text-center text-white" role="status"><div><div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-sky-400" aria-hidden /><p className="mt-3 text-sm font-bold">{def.mode === 'city' ? 'Die Stadt wird aufgebaut …' : 'Strecke wird geladen …'}</p></div></div>}
+      {!ready3d && !loadErr && <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950 text-center text-white" role="status"><div className="w-64 max-w-[80vw]"><p className="text-5xl font-black tabular-nums">{bootPct} %</p><div className="mt-4 h-3 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Fortschritt"><div className="h-full rounded-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div><p className="mt-3 text-sm font-bold">{def.mode === 'city' ? 'Die Stadt wird aufgebaut …' : 'Strecke wird geladen …'}</p></div></div>}
+      {ready3d && def.mode === 'city' && bootPct < 100 && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Umgebung wird geladen">
+          <div className="h-1.5 bg-black/40"><div className="h-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div>
+          <p className="absolute left-1/2 top-2.5 ml-14 whitespace-nowrap rounded-lg bg-black/55 px-2 py-1 text-xs font-bold tabular-nums text-white">Welt {bootPct} %</p>
+        </div>
+      )}
       {netBad && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded-lg bg-amber-600/90 px-3 py-1 text-xs font-bold text-white">Verbindung unterbrochen – verbinde neu …</p>}
       {loadErr && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-rose-200">{loadErr}</p>}
       {bikeUi && (
