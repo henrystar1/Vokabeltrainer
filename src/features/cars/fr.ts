@@ -4,6 +4,9 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 194
+  'Laden ausrauben (G)': 'Braquer le magasin (G)', '💰 Geld einpacken': '💰 Tu ramasses l’argent', 'Tipp: Nimm eine Waffe in die Hand, dann kannst du den Laden mit G ausrauben.': 'Astuce : prends une arme en main, puis braque le magasin avec G.', '„Hände hoch!“ – Bleib im Laden, bis die Tasche voll ist.': '« Haut les mains ! » – Reste dans le magasin jusqu’à ce que le sac soit plein.', 'Überfall abgebrochen – du hast den Laden verlassen.': 'Braquage annulé : tu as quitté le magasin.', 'Du bist mit der Beute entkommen!': 'Tu t’es échappé avec le butin !',
+  'Runter vom Motorrad!': 'Descends de la moto !', 'Das Motorrad gehört jetzt dir. Fahr los!': 'La moto est à toi. Démarre !', 'Eine Streife hat deinen Wheelie gesehen – sie ist hinter dir her!': 'Une patrouille a vu ton wheelie : elle te poursuit !', 'Auto suchen': 'Chercher une voiture', '🔍 Auto suchen, z. B. Bus oder Motorrad': '🔍 Chercher, p. ex. bus ou moto', 'Kein Auto gefunden.': 'Aucune voiture trouvée.', 'In deiner Garage': 'Dans ton garage',
   // Update 193
   '🏍 Wheelie (Leertaste)': '🏍 Wheelie (Espace)', 'Halten = oben bleiben · kurz loslassen oder S = senken': 'Maintenir = rester en l’air · relâcher ou S = baisser', 'Zielfernrohr': 'Lunette de visée', 'Gesundheitspaket benutzen (B)': 'Utiliser un kit de soin (B)',
   'Gesundheitspaket': 'Kit de soin', 'Zum Mitnehmen: füllt jederzeit alle Leben auf (Taste B), höchstens 5': 'À emporter : remplit toute ta vie à tout moment (touche B), 5 au maximum', 'Du hast schon volle Leben.': 'Ta vie est déjà pleine.', 'Kein Gesundheitspaket dabei. Im Shop an der Theke gibt es welche.': 'Pas de kit de soin. Tu en trouves au comptoir du magasin.',

@@ -24,12 +24,12 @@ export interface CarShape {
   rim?: 'sport' | 'classic' | 'truck'
 }
 
-interface Kit { body: T.BufferGeometry; glass: T.BufferGeometry | null; roof: T.BufferGeometry | null; trim: T.BufferGeometry; light: T.BufferGeometry; tail: T.BufferGeometry; chrome: T.BufferGeometry; tyre: T.BufferGeometry; rimG: T.BufferGeometry; disc: T.BufferGeometry }
+interface Kit { body: T.BufferGeometry; glass: T.BufferGeometry | null; roof: T.BufferGeometry | null; trim: T.BufferGeometry; light: T.BufferGeometry; tail: T.BufferGeometry; chrome: T.BufferGeometry; tyre: T.BufferGeometry; rimG: T.BufferGeometry; disc: T.BufferGeometry; /** Dach ohne Säulen; Chromteile wahlweise ohne den linken Türgriff */ cap: T.BufferGeometry | null; chromeOf: (cut: boolean) => T.BufferGeometry }
 const kits = new Map<string, Kit>()
 const sm = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u) }
 
 /** Halbe Breite, Oberkante und Unterkante der Karosserie an der Stelle z */
-function section(s: CarShape, z: number): { w: number; top: number; bot: number } {
+export function section(s: CarShape, z: number): { w: number; top: number; bot: number } {
   const h = s.len / 2, u = z / h, ends = s.box ? 0.045 : 0.2, tip = Math.max(0, (Math.abs(u) - (1 - ends)) / ends)
   const w = (s.wid / 2) * (1 - (s.box ? 0.05 : 0.17) * tip * tip) * (s.box ? 1 : 1 - 0.03 * Math.max(0, u))
   const k = u > 0 ? sm((u - 0.18) / 0.82) * (1 - s.nose) : sm((-u - 0.35) / 0.65) * (1 - s.tail)
@@ -37,21 +37,23 @@ function section(s: CarShape, z: number): { w: number; top: number; bot: number 
   return { w, top, bot: s.floor + (s.box ? 0.02 : 0.1) * tip * tip }
 }
 /** Rumpf: Querschnitte entlang der Länge mit Schulterlinie und leicht gewölbter Haube */
-function hull(THREE: THREE, s: CarShape): T.BufferGeometry {
+export function hull(THREE: THREE, s: CarShape, cut?: { /** Tür links */ zf: number; zb: number; /** Fahrgastzelle: Deckfläche weg, damit man hineinsieht */ z0: number; z1: number }): T.BufferGeometry {
   const N = 30, pos: number[] = [], idx: number[] = [], h = s.len / 2
   const prof = (z: number): Array<[number, number]> => { const { w, top, bot } = section(s, z), H = top - bot; return [[0, bot], [w * 0.86, bot], [w * 0.97, bot + H * 0.1], [w, bot + H * 0.34], [w * 0.985, bot + H * 0.6], [w * 0.995, bot + H * 0.72], [w * 0.955, top - H * 0.12], [w * 0.86, top - H * 0.02], [w * 0.5, top + 0.025], [0, top + 0.035]] }
   const zs = Array.from({ length: N + 1 }, (_, i) => { const t = (i / N) * 2 - 1; return Math.sign(t) * (1 - Math.pow(1 - Math.abs(t), 1.5)) * h })
+  if (cut) { zs.push(cut.zf, cut.zb, ...(cut.z1 > cut.z0 ? [cut.z0, cut.z1] : [])); zs.sort((a, b) => a - b) }
+  const gone = (sg: number, za: number, zb: number, k: number) => { if (!cut) return false; const m = (za + zb) / 2; return (sg > 0 && k >= 2 && k <= 6 && m > cut.zb && m < cut.zf) || (k >= 7 && m > cut.z0 && m < cut.z1) }
   for (const sg of [1, -1]) {
     const base = pos.length / 3; let n = 0
     for (const z of zs) { const p = prof(z); n = p.length; for (const [x, y] of p) pos.push(x * sg, y, z) }
-    for (let i = 0; i < N; i++) for (let k = 0; k < n - 1; k++) { const a = base + i * n + k, b = a + n; if (sg > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1) }
+    for (let i = 0; i < zs.length - 1; i++) for (let k = 0; k < n - 1; k++) { if (gone(sg, zs[i], zs[i + 1], k)) continue; const a = base + i * n + k, b = a + n; if (sg > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1) }
     // Bug und Heck schließen
-    for (const [row, f] of [[0, -1], [N, 1]] as const) { const o = base + row * n; for (let k = 1; k < n - 1; k++) if (f * sg > 0) idx.push(o, o + k, o + k + 1); else idx.push(o, o + k + 1, o + k) }
+    for (const [row, f] of [[0, -1], [zs.length - 1, 1]] as const) { const o = base + row * n; for (let k = 1; k < n - 1; k++) if (f * sg > 0) idx.push(o, o + k, o + k + 1); else idx.push(o, o + k + 1, o + k) }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
 }
 /** Ring der Fahrgastzelle auf Höhe t (0 Gürtellinie … 1 Dach) */
-function cabRing(s: CarShape, t: number, grow = 0): Array<[number, number, number]> {
+export function cabRing(s: CarShape, t: number, grow = 0): Array<[number, number, number]> {
   const n = 40, e = s.box ? 9 : 5, hw = s.wid * 0.5 * (0.9 - (s.box ? 0.03 : 0.17) * t) + grow, zf = s.cabZ + s.cabLen / 2 - s.rakeF * Math.pow(t, 0.92) + grow, zr = s.cabZ - s.cabLen / 2 + s.rakeR * Math.pow(t, 1.15) - grow, y = s.belt - 0.03 + (s.cabH + 0.03) * t
   const zm = (zf + zr) / 2, hz = (zf - zr) / 2
   return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 2 / e) * hw, y, zm + Math.sign(q) * Math.pow(Math.abs(q), 2 / e) * hz] as [number, number, number] })
@@ -64,7 +66,7 @@ function loft(THREE: THREE, rings: Array<Array<[number, number, number]>>, cap: 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
 }
 /** Säulen: schmale lackierte Streifen über dem Glas bei den Winkeln `at` (Bruchteil des Umlaufs) */
-function pillars(THREE: THREE, s: CarShape, at: number[], w: number): T.BufferGeometry {
+export function pillars(THREE: THREE, s: CarShape, at: number[], w: number): T.BufferGeometry {
   const pos: number[] = [], idx: number[] = [], lv = [0, 0.25, 0.5, 0.75, 0.9]
   for (const f of at) {
     const b = pos.length / 3
@@ -116,26 +118,29 @@ function makeKit(THREE: THREE, s: CarShape): Kit {
   const lamp = (b: Batch, q: typeof front, z: number, wf: number) => { for (const sx of [1, -1]) { b.box(M, q.w * wf, (q.top - q.bot) * (s.box ? 0.16 : 0.15), 0.1, sx * q.w * (1 - wf * 0.56), q.bot + (q.top - q.bot) * 0.74, z, -sx * (s.box ? 0 : 0.22) * Math.sign(z)); b.box(M, q.w * wf * 0.9, 0.022, 0.1, sx * q.w * (1 - wf * 0.56), q.bot + (q.top - q.bot) * 0.62, z, -sx * (s.box ? 0 : 0.22) * Math.sign(z)) } }
   const light = one((b) => lamp(b, front, h - 0.035, 0.36))
   const tail = one((b) => { lamp(b, rear, -h + 0.035, 0.42); if (!s.box) b.box(M, rear.w * 1.3, 0.025, 0.06, 0, rear.bot + (rear.top - rear.bot) * 0.76, -h + 0.008) })
-  const chrome = one((b) => {
+  const chromeOf = (cut: boolean) => one((b) => {
     for (const sx of [1, -1]) { // Außenspiegel, Türgriffe, Auspuff
       b.box(M, 0.16, 0.12, 0.09, sx * (s.wid / 2 * 0.98 + 0.05), s.belt + 0.07, s.cabZ + s.cabLen / 2 - 0.42); b.box(M, 0.1, 0.03, 0.05, sx * (s.wid / 2 * 0.93), s.belt + 0.02, s.cabZ + s.cabLen / 2 - 0.42)
-      b.box(M, 0.03, 0.025, 0.17, sx * (mid.w * 0.995), s.floor + (s.belt - s.floor) * 0.76, s.cabZ - 0.22)
+      if (!cut || sx < 0) b.box(M, 0.03, 0.025, 0.17, sx * (mid.w * 0.995), s.floor + (s.belt - s.floor) * 0.76, s.cabZ - 0.22)
       b.cyl(M, 0.045, 0.05, 0.14, sx * s.wid * 0.3, rear.bot + 0.06, -h - 0.02, 12, Math.PI / 2)
     }
     b.box(M, 0.5, 0.1, 0.02, 0, front.bot + (front.top - front.bot) * 0.33, h + 0.035); b.box(M, 0.5, 0.1, 0.02, 0, rear.bot + (rear.top - rear.bot) * 0.46, -h - 0.025)
   })
   const closed = !s.open && s.cabH > 0.2
-  let roof: T.BufferGeometry | null = null
+  let roof: T.BufferGeometry | null = null, top: T.BufferGeometry | null = null
   if (closed) {
     const cap = loft(THREE, [0.86, 0.92, 0.965, 0.99, 1].map((t, i) => cabRing(s, t, [0.012, 0.006, -0.02, -0.09, -0.22][i])), true)
     // Winkel 0 = rechts, 0,25 = vorn, 0,5 = links, 0,75 = hinten
     const pil = pillars(THREE, s, [0.155, 0.345, 0.655, 0.845, ...(s.cabLen > 1.9 ? [0.005, 0.495] : [])], 0.013)
-    const m1 = new THREE.MeshBasicMaterial(); roof = one((b) => { b.geo(cap, m1); b.geo(pil, m1) })
+    top = cap.clone(); const m1 = new THREE.MeshBasicMaterial(); roof = one((b) => { b.geo(cap, m1); b.geo(pil, m1) })
   }
-  return { body: hull(THREE, s), glass: closed ? loft(THREE, [0, 0.2, 0.4, 0.6, 0.78, 0.9].map((t) => cabRing(s, t)), false) : null, roof, trim, light, tail, chrome, ...wheelGeo(THREE, s.wheelR, s.wheelW, s.rim) }
+  return { body: hull(THREE, s), glass: closed ? loft(THREE, [0, 0.2, 0.4, 0.6, 0.78, 0.9].map((t) => cabRing(s, t)), false) : null, roof, trim, light, tail, chrome: chromeOf(false), cap: top, chromeOf, ...wheelGeo(THREE, s.wheelR, s.wheelW, s.rim) }
 }
 
-export interface CarParts { group: T.Group; body: T.Mesh; paint: T.MeshPhysicalMaterial; wheels: T.Group[]; dark: T.MeshStandardMaterial; glass: T.MeshStandardMaterial }
+/** Teile, die beim Öffnen der Tür ausgetauscht werden */
+export interface DoorSrc { key: string; shape: CarShape; body: T.Mesh; glass: T.Mesh | null; roof: T.Mesh | null; chrome: T.Mesh | null }
+export const kitOf = (THREE: THREE, key: string, s: CarShape): Kit => { let k = kits.get(key); if (!k) kits.set(key, (k = makeKit(THREE, s))); return k }
+export interface CarParts { door: DoorSrc; group: T.Group; body: T.Mesh; paint: T.MeshPhysicalMaterial; wheels: T.Group[]; dark: T.MeshStandardMaterial; glass: T.MeshStandardMaterial }
 let shared: { glass: T.MeshStandardMaterial; dark: T.MeshStandardMaterial; light: T.MeshStandardMaterial; tail: T.MeshStandardMaterial; chrome: T.MeshStandardMaterial; tyre: T.MeshStandardMaterial; rim: T.MeshStandardMaterial; disc: T.MeshStandardMaterial } | null = null
 export function carMaterials(THREE: THREE): NonNullable<typeof shared> {
   return (shared ??= {
@@ -146,16 +151,16 @@ export function carMaterials(THREE: THREE): NonNullable<typeof shared> {
 }
 /** Baut ein Auto: Karosserie aus Querschnitten, verglaste Zelle mit Säulen, Leuchten, Spiegel, Fugen, Profilreifen auf Alufelgen. Die Formen werden je Modell nur einmal gerechnet. */
 export function buildCarParts(THREE: THREE, key: string, s: CarShape, color: string): CarParts {
-  let k = kits.get(key); if (!k) kits.set(key, (k = makeKit(THREE, s)))
+  const k = kitOf(THREE, key, s)
   const m = carMaterials(THREE), group = new THREE.Group()
   const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.34, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 })
   const add = (g: T.BufferGeometry | null, mt: T.Material) => { if (!g) return null; const o = new THREE.Mesh(g, mt); group.add(o); return o }
   const body = add(k.body, paint)!
-  add(k.glass, m.glass); add(k.roof, paint); add(k.trim, m.dark); add(k.light, m.light); add(k.tail, m.tail); add(k.chrome, m.chrome)
+  const glassM = add(k.glass, m.glass), roofM = add(k.roof, paint); add(k.trim, m.dark); add(k.light, m.light); add(k.tail, m.tail); const chromeM = add(k.chrome, m.chrome)
   const wheels: T.Group[] = []
   for (const [sx, z, n] of [[-1, s.axF, 'front'], [1, s.axF, 'front'], [-1, s.axR, 'rear'], [1, s.axR, 'rear']] as const) {
     const w = new THREE.Group(); w.add(new THREE.Mesh(k.tyre, m.tyre), new THREE.Mesh(k.rimG, m.rim), new THREE.Mesh(k.disc, m.disc))
     w.position.set(sx * (section(s, z).w - s.wheelW * 0.42), s.wheelR, z); w.name = n; group.add(w); wheels.push(w)
   }
-  return { group, body, paint, wheels, dark: m.dark, glass: m.glass }
+  return { group, body, paint, wheels, dark: m.dark, glass: m.glass, door: { key, shape: s, body, glass: glassM, roof: roofM, chrome: chromeM } }
 }

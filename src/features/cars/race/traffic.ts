@@ -25,13 +25,13 @@ export const nodePos = (n: TNode, pitch: number): { x: number; z: number } => ({
 export const step = (n: TNode, d: TDir): TNode => ({ i: n.i + F[d][0], j: n.j + F[d][1] })
 
 /** Spurpunkt kurz vor der Kreuzung `n` (Einfahrt in Richtung d) bzw. kurz hinter ihr (Ausfahrt) */
-export function entryPoint(n: TNode, d: TDir, pitch: number): { x: number; z: number } {
+export function entryPoint(n: TNode, d: TDir, pitch: number, lane: number = TRAFFIC.lane): { x: number; z: number } {
   const p = nodePos(n, pitch), r = right(d)
-  return { x: p.x - F[d][0] * TRAFFIC.corner + r[0] * TRAFFIC.lane, z: p.z - F[d][1] * TRAFFIC.corner + r[1] * TRAFFIC.lane }
+  return { x: p.x - F[d][0] * TRAFFIC.corner + r[0] * lane, z: p.z - F[d][1] * TRAFFIC.corner + r[1] * lane }
 }
-export function exitPoint(n: TNode, d: TDir, pitch: number): { x: number; z: number } {
+export function exitPoint(n: TNode, d: TDir, pitch: number, lane: number = TRAFFIC.lane): { x: number; z: number } {
   const p = nodePos(n, pitch), r = right(d)
-  return { x: p.x + F[d][0] * TRAFFIC.corner + r[0] * TRAFFIC.lane, z: p.z + F[d][1] * TRAFFIC.corner + r[1] * TRAFFIC.lane }
+  return { x: p.x + F[d][0] * TRAFFIC.corner + r[0] * lane, z: p.z + F[d][1] * TRAFFIC.corner + r[1] * lane }
 }
 
 /** Mögliche Richtungen an einer Kreuzung: nicht zurück (außer Sackgasse), nur zu freien Nachbarn. `pick` liefert eine Zufallszahl 0..1. */
@@ -53,9 +53,9 @@ export function chooseToward(n: TNode, d: TDir, goal: TNode, ok: (from: TNode, t
 }
 
 /** Weiterfahren zur Kreuzung `n` in Richtung d: die Wegpunkte (Ausfahrt aus n, Einfahrt in die nächste Kreuzung) und die neue Richtung. */
-export function planNext(n: TNode, d: TDir, ok: (from: TNode, to: TNode) => boolean, pitch: number, pick?: () => number, goal?: TNode): { dir: TDir; node: TNode; points: Array<{ x: number; z: number }> } {
+export function planNext(n: TNode, d: TDir, ok: (from: TNode, to: TNode) => boolean, pitch: number, pick?: () => number, goal?: TNode, lane: number = TRAFFIC.lane): { dir: TDir; node: TNode; points: Array<{ x: number; z: number }> } {
   const d2 = goal ? chooseToward(n, d, goal, ok, pick) : chooseDir(n, d, ok, pick), n2 = step(n, d2)
-  return { dir: d2, node: n2, points: [exitPoint(n, d2, pitch), entryPoint(n2, d2, pitch)] }
+  return { dir: d2, node: n2, points: [exitPoint(n, d2, pitch, lane), entryPoint(n2, d2, pitch, lane)] }
 }
 
 /** Ein Schritt Richtung Wegpunkt: Position, Blickrichtung (weich gedreht) und ob der Punkt erreicht ist. */

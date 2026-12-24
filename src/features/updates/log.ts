@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 194,
+    title: 'Offene Stadt: Läden ausrauben, echte Autotüren, mehr Streifen',
+    items: [
+      'Läden ausrauben: Nimm im Shop, Fahrradlädle, Fitnessstudio oder Waffenladen eine Waffe in die Hand und drücke G. Ist die Tasche voll, bekommst du Coins und hast 2 Sterne.',
+      'Einsteigen mit Animation: Die Figur geht zur Fahrertür, öffnet sie, setzt sich hinein und macht sie zu. Auch beim Aussteigen geht die Tür auf.',
+      'Autos haben eine richtige Tür mit Scheibe und Verkleidung, dahinter sieht man Sitze und Lenkrad.',
+      'Der Fahrer wird sichtbar vom Sitz gezogen, wehrt sich und fällt auf die Straße. Auch Motorräder kannst du klauen.',
+      'Auf der Straße fahren jetzt auch schnelle Autos und Motorräder, sie überholen auf der linken Spur.',
+      'Mehr Streifenwagen in deiner Nähe. Sehen sie einen Wheelie, verfolgen sie dich sofort.',
+      'Im Showroom kannst du Autos suchen.',
+      'Behoben: Autos waren nach dem Einsteigen oder Auftauchen manchmal kurz unsichtbar.',
+    ],
+  },
+  {
     nr: 193,
     title: 'Offene Stadt: Berge, Fahrräder, Zielfernrohr, Hafen',
     items: [

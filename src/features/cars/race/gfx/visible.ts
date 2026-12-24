@@ -119,8 +119,8 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       }
       for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()
       for (const o of groups) if (o.parent && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix) }
-      // neue Teile, die noch nicht in der Liste stehen
-      if (scene.children.length !== known) for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || atZero(o)) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
+      // neue Teile, die noch nicht in der Liste stehen (immer prüfen: wird gleichzeitig eins entfernt, bleibt die Anzahl gleich)
+      for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || atZero(o)) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
       stats.hidden = hidden.length
     },
     end() { for (const o of hidden) o.visible = true; hidden.length = 0 },

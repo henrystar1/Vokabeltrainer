@@ -157,6 +157,7 @@ export function buildSpecCar(THREE: typeof import('three'), spec: CarSpec, color
   if (body) g.userData.body = body
   g.userData.len = spec.len
   g.userData.wid = spec.wid
+  g.userData.spec = true
   if (spec.bike) { g.userData.lean = lean; g.userData.wb = Math.max(...zs) - Math.min(...zs) } else g.userData.win = specWindow(THREE, spec)
   return g
 }

@@ -936,7 +936,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     wheels = []
   } else {
     const p = buildCarParts(THREE, kind, shapeOf(kind, b), color)
-    paint = p.paint; body = p.body; wheels = p.wheels; g.add(...p.group.children)
+    paint = p.paint; body = p.body; wheels = p.wheels; g.add(...p.group.children); g.userData.door = p.door
   }
   if (b.open) {
     // Cockpit: Sitze, Armaturenbrett, Lenkrad, flache Scheibe
@@ -1086,7 +1086,7 @@ function buildSupercar(THREE: THREE, color: string, name: string, isMe: boolean)
   const split = new THREE.Mesh(new RoundedBoxGeometry(W * 0.94, 0.04, 0.34, 2, 0.015), p.dark); split.position.set(0, 0.16, L / 2 - 0.06); g.add(split)
   groundShade(THREE, g, W * 1.25, L * 1.12)
   if (!isMe) g.add(nameSprite(THREE, name, 2.6))
-  Object.assign(g.userData, { wheels: p.wheels, wheelR: 0.36, paint: p.paint, paint0: new THREE.Color(color), body: p.body, len: L, wid: W })
+  Object.assign(g.userData, { wheels: p.wheels, wheelR: 0.36, paint: p.paint, paint0: new THREE.Color(color), body: p.body, len: L, wid: W, door: p.door })
   addJets(THREE, g, L, W)
   return g
 }

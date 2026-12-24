@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 194 – Läden ausrauben, Autotüren, Streifen
+- **Autotür** (`carDoor.ts`): `openRig(mesh)` tauscht Karosserie, Scheiben, Dach und Chrom gegen Formen mit Türausschnitt (je Modell einmal gerechnet), dazu Innenraum und Türblatt aus derselben Außenhaut; `drop()` stellt alles zurück. Voraussetzung: `userData.door` aus `buildCarParts`. Selbst gebaute Autos (`userData.spec`) bekommen ein vorgesetztes Türblatt.
+- **Bewegung** (`jack.ts`): `enterAt`/`jackAt` = Zeitpläne, `routeTo` führt um das Auto herum, `poseEntry` setzt die Figur im Autosystem. In `RaceView` steckt beides in `jack` (`calm` = normal einsteigen), gezeichnet wird in `jackPose`.
+- **Ladenraub**: mit gezogener Waffe im ganzen Laden (`ROB_KINDS`), `robPay` nutzt das vorhandene `race_atm_pay` (30–70 Coins, höchstens alle 40 s, wird bis zu dreimal wiederholt). Kein neues SQL.
+- **Verkehr** (`patrol.ts`): Klassen `norm`/`fast`/`bike` mit eigener Spur; die nächste Kreuzung wird 48 m vorher geplant, damit schnelle Autos rechtzeitig bremsen.
+- **Streifen**: 9 Wagen, zwei Drittel in der Nähe des Spielers. `inSight` = Sichtfeld, `pursue` macht aus der Streife einen Verfolger der Jagd.
+
 ## Update 193 – Berge, Fahrräder, Zielfernrohr, Hafen
 - **Steigfähigkeit** (`climb.ts`): `climbOf(kind, acc)` = größte Steigung aus Kraft und Reifen (`CarStats.climb`); `climbStep` nimmt Schwung und Antrieb, `sideSlide` lässt quer am Hang rutschen. In der Polizeijagd (`inp.chase`) ausgeschaltet, damit Streifen nicht festhängen.
 - **Leichte Fahrzeuge** (`CarStats.light`: Fahrrad, Ski): wenig Rollwiderstand, Absprung an Schanzenkanten (`bumpH`), Sprung mit E (`Car.hop`). Fahrräder benutzen immer das Tempo der Bauart.

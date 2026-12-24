@@ -1,3 +1,4 @@
+import { findCars } from './carSearch'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
@@ -209,6 +210,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
     return all.flatMap((e) => (!isBicycle(e.kind) ? [e] : done ? [] : ((done = true), [one])))
   }, [all, bikeSel])
   const [idx, setIdx] = useState(0)
+  const [find, setFind] = useState('')
   const [colors, setColors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -226,6 +228,8 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
   const cur = entries[Math.min(idx, Math.max(0, entries.length - 1))]
   if (!cur) return <p className="text-sm text-slate-300">Keine Autos verfügbar.</p>
   const color = colors[cur.id] ?? getColor(cur.id) ?? cur.color
+  const hits = findCars(all, find, (e) => `${e.kind} ${isBicycle(e.kind) ? `fahrrad ${BICYCLE_INFO[e.kind as keyof typeof BICYCLE_INFO]?.label ?? ''}` : isBike(e.kind) ? 'motorrad' : 'auto'}${canFly(e.kind) ? ' fliegen' : ''}${e.owned ? ' garage' : ''}`)
+  const pickHit = (e: Entry) => { const i = entries.findIndex((q) => q.id === e.id || (isBicycle(e.kind) && isBicycle(q.kind))); if (i < 0) return; if (isBicycle(e.kind)) setBikeSel(e.id); setIdx(i); setPick(e.id); setFind(''); setMsg(null); setView(null) }
   const go = (d: number) => { const n = (idx + d + entries.length) % entries.length; setIdx(n); setPick(entries[n].id); setMsg(null); setView(null) }
   const up = cur.up ?? { motor: 0, reifen: 0, bremse: 0 }
   const f = upFactors(up), ks = kindStats(cur.kind), base = carKmh(cur.kind, cur.top)
@@ -264,6 +268,15 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
   }
   return (
     <div className="space-y-4">
+      <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); if (hits[0]) pickHit(hits[0]) }}>
+        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="🔍 Auto suchen, z. B. Bus oder Motorrad" aria-label="Auto suchen" autoComplete="off" className="min-h-[44px] w-full rounded-lg border border-white/15 bg-black/40 px-4 text-white placeholder:text-slate-400" />
+        {find.trim() && (
+          <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border border-white/15 bg-slate-900 shadow-2xl">
+            {hits.map((e) => <li key={e.id}><button type="button" onClick={() => pickHit(e)} className="flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-sm text-white hover:bg-white/10"><span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-white/30" style={{ background: colors[e.id] ?? getColor(e.id) ?? e.color }} /><span className="flex-1 font-semibold">{e.name}</span><span className={e.owned ? 'text-emerald-300' : 'text-slate-300'}>{e.owned ? 'In deiner Garage' : `${e.price.toLocaleString('de-DE')} Coins`}</span></button></li>)}
+            {!hits.length && <li className="px-4 py-3 text-sm text-slate-300">Kein Auto gefunden.</li>}
+          </ul>
+        )}
+      </form>
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_20%,#1e3a5f_0%,#0b1220_62%,#05080f_100%)] shadow-2xl">
         <Turntable kind={cur.kind} color={color} />
         <button type="button" onClick={() => go(-1)} aria-label="Vorheriges Auto" className="absolute left-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-2xl text-white backdrop-blur hover:bg-black/70">‹</button>
