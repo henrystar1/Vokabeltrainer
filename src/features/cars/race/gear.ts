@@ -11,14 +11,14 @@ import { setShadow } from './gfx/meshKit'
 
 type THREE = typeof T
 
-/** Ausrüstung aus dem Waffenladen. Preise müssen zu supabase/migrations/0116 und 0134 passen. */
+/** Ausrüstung aus dem Waffenladen. Preise müssen zu supabase/migrations/0116, 0134 und 0136 passen. */
 export type GearId = 'vest' | 'helmet' | 'baton' | GunKind
 export interface GearItem { id: GearId; name: string; icon: string; price: number; bit: number; desc: string }
 export const GEAR: GearItem[] = [
   { id: 'vest', name: 'Schussweste', icon: '🦺', price: 400, bit: 1, desc: 'Schläge, Schüsse und Rammen tun etwa halb so viel weh.' },
   { id: 'helmet', name: 'Helm', icon: '⛑️', price: 300, bit: 2, desc: 'Noch ein bisschen weniger Schaden – und du siehst richtig taff aus.' },
   { id: 'baton', name: 'Schlagstock', icon: '🏏', price: 250, bit: 4, desc: 'Schläge machen fast dreimal so viel Schaden und der Stock ist in deiner Hand zu sehen.' },
-  ...GUN_ORDER.map((k): GearItem => ({ id: k, name: GUNS[k].name, icon: GUNS[k].icon, price: { pistol: 600, revolver: 900, smg: 1400, shotgun: 1600, rifle: 2200, sniper: 2800 }[k], bit: GUNS[k].bit, desc: `${GUNS[k].plus}. ${GUNS[k].minus}.` })),
+  ...GUN_ORDER.map((k): GearItem => ({ id: k, name: GUNS[k].name, icon: GUNS[k].icon, price: { pistol: 600, revolver: 900, smg: 1400, shotgun: 1600, rifle: 2200, sniper: 2800, rocket: 5000 }[k], bit: GUNS[k].bit, desc: `${GUNS[k].plus}. ${GUNS[k].minus}.` })),
 ]
 export type GearSet = Record<GearId, boolean>
 export const NO_GEAR: GearSet = Object.fromEntries(GEAR.map((g) => [g.id, false])) as GearSet

@@ -921,7 +921,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
   if (kind === 'ski') return buildSkierNamed(THREE, color, name, isMe)
   if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
-  if (kind === 'supercar') return buildSupercar(THREE, color, name, isMe)
+  if (kind === 'supercar') { const sc = buildSupercar(THREE, color, name, isMe); sc.userData.win = { x: 0.88, y: 0.76, z: -0.05 }; return sc }
   const b = BODIES[kind] ?? BODIES.kleinwagen
   const g = new THREE.Group()
   const clearance = b.wheelR * 0.75
@@ -992,6 +992,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
   g.userData.paint = paint
   g.userData.paint0 = new THREE.Color(color)
   g.userData.body = body
+  g.userData.win = { x: b.wid * 0.45, y: clearance + b.hgt, z: b.cabZ + (b.cabLen > 2.3 ? 0.35 : 0.05) }
   g.userData.len = b.len
   g.userData.wid = b.wid
   g.userData.wheelR = b.wheelR

@@ -9,6 +9,7 @@ const INFO: Record<GunKind, Omit<GunInfo, 'kind'>> = {
   pistol: { muz: [0.2, 0.075], fore: [-0.005, -0.02], port: [0.06, 0.09] }, revolver: { muz: [0.27, 0.085], fore: [-0.005, -0.02], port: [0.05, 0.08] },
   smg: { muz: [0.36, 0.06], fore: [0.2, 0.01], port: [0.09, 0.08] }, shotgun: { muz: [0.74, 0.075], fore: [0.27, 0.03], port: [0.08, 0.07] },
   rifle: { muz: [0.66, 0.065], fore: [0.27, 0.03], port: [0.08, 0.08] }, sniper: { muz: [0.95, 0.07], fore: [0.27, 0.02], port: [0.06, 0.08] },
+  rocket: { muz: [0.72, 0.11], fore: [0.2, 0.0], port: [0.02, 0.1] },
 }
 const cache = new Map<GunKind, T.Mesh[]>()
 
@@ -41,6 +42,12 @@ export function makeGunModel(THREE: THREE, kind: GunKind): T.Group {
       b.box(dark, 0.042, 0.066, 0.24, 0, 0.062, 0.07); b.box(poly, 0.032, 0.105, 0.045, 0, -0.012, -0.004, 0, 0.3); for (let i = 0; i < 4; i++) b.box(dark, 0.025, 0.05, 0.055, 0, -0.005 - i * 0.042, 0.115 + i * i * 0.0045, 0, -0.1 * i)
       b.box(poly, 0.044, 0.052, 0.25, 0, 0.062, 0.31); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.box(steel, 0.002, 0.014, 0.036, s * 0.0225, 0.066, 0.225 + i * 0.056); tube(steel, 0.009, 0.2, 0.52, 0.066); tube(dark, 0.0135, 0.05, 0.635, 0.066); b.box(dark, 0.006, 0.045, 0.012, 0, 0.095, 0.46)
       tube(dark, 0.015, 0.13, -0.1, 0.066); b.box(poly, 0.036, 0.1, 0.13, 0, 0.042, -0.205); b.box(dark, 0.04, 0.115, 0.014, 0, 0.038, -0.275); b.box(dark, 0.022, 0.011, 0.36, 0, 0.1, 0.17); b.geo(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 16), dark, 0, 0.128, 0.08, 0, Math.PI / 2); b.geo(new THREE.CylinderGeometry(0.0165, 0.0165, 0.072, 16), glass, 0, 0.128, 0.08, 0, Math.PI / 2); guard(0.05, 0.018)
+    } else if (kind === 'rocket') {
+      // Schulterrohr mit Trichter, Holz-Hitzeschutz, zwei Griffen, Visier und Gefechtskopf
+      tube(olive, 0.046, 1.15, 0.12, 0.11, 0, 20); tube(dark, 0.05, 0.05, 0.68, 0.11, 0, 20); tube(dark, 0.05, 0.03, 0.42, 0.11, 0, 20); b.geo(new THREE.CylinderGeometry(0.052, 0.085, 0.2, 20, 1, true), olive, 0, 0.11, -0.53, 0, Math.PI / 2); tube(wood, 0.057, 0.3, 0.02, 0.11, 0, 18); tube(wood, 0.057, 0.12, 0.27, 0.11, 0, 18)
+      b.box(poly, 0.03, 0.12, 0.042, 0, -0.005, 0, 0, 0.18); b.box(poly, 0.028, 0.11, 0.036, 0, 0.0, 0.2, 0, 0.05); b.box(dark, 0.03, 0.03, 0.1, 0, 0.05, 0.03); guard(0.045, 0.022)
+      b.box(dark, 0.02, 0.07, 0.02, -0.055, 0.165, 0.1); b.box(dark, 0.034, 0.05, 0.12, -0.075, 0.2, 0.1); b.geo(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 12), glass, -0.075, 0.2, 0.162, 0, Math.PI / 2); b.box(dark, 0.004, 0.05, 0.01, 0, 0.18, 0.62)
+      b.geo(new THREE.ConeGeometry(0.044, 0.18, 20), M(0x5a6b3a, 0.5, 0.2), 0, 0.11, 0.86, 0, Math.PI / 2); tube(M(0xd1a32a, 0.4, 0.4), 0.045, 0.03, 0.76, 0.11, 0, 20); tube(steel, 0.012, 0.03, 0.96, 0.11)
     } else {
       tube(steel, 0.0105, 0.6, 0.6, 0.072); tube(dark, 0.019, 0.07, 0.915, 0.072); b.box(olive, 0.05, 0.06, 0.5, 0, 0.036, 0.16); b.box(dark, 0.034, 0.036, 0.22, 0, 0.076, 0.06); b.box(olive, 0.034, 0.105, 0.05, 0, -0.022, -0.01, 0, 0.3); b.box(olive, 0.044, 0.09, 0.24, 0, 0.018, -0.19); b.box(olive, 0.036, 0.03, 0.12, 0, 0.078, -0.18); b.box(dark, 0.046, 0.115, 0.018, 0, 0.012, -0.315)
       b.box(dark, 0.03, 0.06, 0.07, 0, -0.012, 0.12); tube(dark, 0.0165, 0.24, 0.08, 0.135); b.geo(new THREE.CylinderGeometry(0.027, 0.018, 0.07, 18), dark, 0, 0.135, 0.225, 0, Math.PI / 2); b.geo(new THREE.CylinderGeometry(0.022, 0.018, 0.05, 18), dark, 0, 0.135, -0.055, 0, -Math.PI / 2); tube(glass, 0.0245, 0.004, 0.2605, 0.135); b.cyl(dark, 0.01, 0.01, 0.026, 0, 0.158, 0.08, 10)
@@ -122,7 +129,8 @@ export function armUp(m: T.Group): void {
   const fl = gun.userData.flash as T.Group | undefined; if (fl && age > 0.045) fl.visible = false
   const mix = (a: number, b: number) => a + (b - a) * s, load = u.load as number | null | undefined, ld = load != null ? Math.sin(Math.min(1, load) * Math.PI) : 0
   // Griffpunkt und Richtung im Körper-System: im Anschlag vor dem Auge bzw. an der Schulter, sonst locker vor dem Bauch
-  const gx = mix(two ? -0.13 : -0.2, two ? -0.135 : -0.045), gy = mix(two ? 1.07 : 0.98, two ? 1.36 : 1.44) + pitch * (two ? 0.18 : 0.36) - ld * 0.1, gz = mix(two ? 0.22 : 0.27, two ? 0.19 : 0.47) - kick * 0.065 - ld * 0.05
+  const big = info.kind === 'rocket' ? s * 0.1 : 0 // Raketenwerfer liegt höher auf der Schulter
+  const gx = mix(two ? -0.13 : -0.2, two ? -0.135 : -0.045) - big * 0.45, gy = big * 0.85 + mix(two ? 1.07 : 0.98, two ? 1.36 : 1.44) + pitch * (two ? 0.18 : 0.36) - ld * 0.1, gz = mix(two ? 0.22 : 0.27, two ? 0.19 : 0.47) - kick * 0.065 - ld * 0.05
   gun.position.set(gx, gy, gz)
   gun.quaternion.setFromEuler(tmp.eu.set(-(mix(two ? -0.62 : -0.85, 0) + pitch + kick * (two ? 0.1 : 0.32)) - ld * 0.25, mix(two ? 0.65 : 0, two ? 0.05 : 0), ld * (two ? 0.35 : 0.5)))
   const el = u.elbowR as T.Group | undefined, ell = u.elbowL as T.Group | undefined

@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 190 – Schießen aus dem Auto, Raketenwerfer, Bunker
+- **Aus dem Fenster schießen** (`driveBy.ts`): `LeanRig` hängt eine eigene Figur an das Auto (Fenster = `userData.win` aus `scene.ts`). `driveArmed` in `RaceView` gilt für alle Fahrzeuge ohne eigenes Geschütz; `fireGun('pistol')` startet dann bei `windowPos`. Mitspieler sehen es über das Funkfeld `lw` (Winkel, Neigung, Maske).
+- **Raketenwerfer**: `GUNS.rocket` (Bit 524288), Flug über `launchRocket`, Zünder `rocketTouch`. Preis doppelt: `gear.ts` und SQL `0136_race_rocket.sql`.
+- **KSK-Bunker** (`bunkerDecor.ts`): Zonen, Besatzung und Klappscheiben; Hindernisse stehen in `bunker.ts`. Geschossen wird nur am Schießstand (`atRange`).
+- Tests: `update190.test.ts`.
+
 ## Update 189 – Bankraub, Tunnelweg, Autohaus, Polizei ab Wache
 - **Bankraub**: `bankHold` (RaceView) = Polizei wartet vor der Bank; `breach` wird wahr, sobald Beute genommen wurde oder man die Bank verlässt (Funk `brc`). SQL `0135_race_bank_rest.sql`: 2 Minuten Ruhe über `race_bank_end`, Auszahlung ab 40 s.
 - **Tunnelweg** (`vent.ts`, `Poi.vent`): Bohrer mit `drill.tun`, danach `ventOpen`; `crawl` führt Figur und Kamera durch den Schacht. Die Jagd startet erst mit dem ersten Beutestück (`heistGo`).

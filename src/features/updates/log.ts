@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 190,
+    title: 'Offene Stadt: Schießen aus dem Auto, Raketenwerfer, neuer KSK-Bunker',
+    items: [
+      'Aus dem Auto schießen: Wer eine Waffe hat, lehnt sich aus dem Fenster und schießt dorthin, wo er hinschaut (Klick, F oder der Knopf SCHIESSEN). Je nach Richtung geht es links oder rechts raus, auch als Mitfahrer.',
+      'Neuer Raketenwerfer im Waffenladen (5000 Coins): riesige Explosion, aber nur ein Schuss, dann lange nachladen.',
+      'Autos im Verkehr kann man jetzt beschießen: Der Fahrer gibt Gas, nach vielen Treffern explodiert der Wagen.',
+      'Der KSK-Bunker ist ausgebaut: Waffenkammer, Schießstand mit Klappscheiben, Serverschränke, Fahrzeughalle, Quartier und Besatzung.',
+      'Wiederbeleben geht wieder: Die Maus wird frei, sobald du bewusstlos bist, oder du drückst G.',
+      'Das Quad schießt nur noch von selbst, wenn der Auto-Schuss an ist.',
+    ],
+  },
+  {
     nr: 189,
     title: 'Offene Stadt: fairer Bankraub, Tunnel in den Tresor, Autohaus',
     items: [

@@ -4,6 +4,13 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 190: Raketenwerfer, Schießen aus dem Auto
+  'Raketenwerfer': 'Lance-roquettes',
+  'Aus dem Fenster schießen (F)': 'Tirer par la fenêtre (F)',
+  'Sofort wiederbeleben (G) – gratis': 'Réanimer tout de suite (G) – gratuit',
+  'Sofort wiederbeleben (G) – 10 Coins': 'Réanimer tout de suite (G) – 10 pièces',
+  'Waffenkammer: Ausrüstung nehmen (G)': 'Armurerie : prendre l’équipement (G)',
+  'Im Quartier ausruhen (G)': 'Se reposer au quartier (G)',
   // Update 189: Tunnelraub, Autohaus
   'Eigenes Auto abholen (G)': 'Prendre ta voiture (G)',
   'Fahrer rausziehen (G)': 'Sortir le conducteur (G)',

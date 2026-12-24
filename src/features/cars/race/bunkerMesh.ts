@@ -2,6 +2,7 @@ import type * as T from 'three'
 import { BUNKER, BK, hatchK, liftY, type QuadWeapon } from './bunker'
 import { makeQuadModel, setQuadWeapon } from './quad'
 import { makeWalkerModel } from './walkerMesh'
+import { decorateBunker, type BunkerDecor } from './bunkerDecor'
 import { addIronSuit } from './ironSuit'
 
 type THREE = typeof T
@@ -13,6 +14,8 @@ export interface BunkerView {
   surface: T.Group
   /** Pro Frame: Lukenfortschritt 0…1, Fahrstuhl 0…1 (oben…unten), ob die Halle gezeichnet wird, Zeit in s */
   update: (o: { hatch: number; lift: number; moving: boolean; showHall: boolean; t: number; dt: number }) => void
+  /** Klappscheiben des Schießstands */
+  range: Pick<BunkerDecor, 'hit' | 'up'>
   setQuad: (color: string, weapon: QuadWeapon) => void
   dispose: () => void
 }
@@ -233,13 +236,12 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
     for (let i = 0; i < 6; i++) B.box(i % 2 ? red : steel, 0.5, 0.35, 0.7, f.x, by + 0.9, f.z + 6 + i * 2)
   }
   // ── Waffenregal, Munitionskisten, Fässer, Löscher ──
-  for (let i = 0; i < 4; i++) { B.box(dark, 0.3, 3, 4, BUNKER.x0 + 1.6, by + 1.5, 1442 + i * 4.5); for (let k = 0; k < 4; k++) B.box(black, 0.2, 0.12, 3.6, BUNKER.x0 + 1.75, by + 0.5 + k * 0.7, 1442 + i * 4.5); for (let k = 0; k < 6; k++) B.box(olive, 0.14, 0.14, 0.9, BUNKER.x0 + 1.9, by + 1.3, 1440.5 + i * 4.5 + k * 0.55) }
   for (let i = 0; i < 8; i++) B.box(i % 2 ? olive : sand, 1.2, 0.7, 0.8, BUNKER.x0 + 3.2, by + 0.35 + (i % 2) * 0.7, 1396 + Math.floor(i / 2) * 1.5)
-  for (let i = 0; i < 5; i++) B.cyl(i % 2 ? red : olive, 0.45, 1.1, BUNKER.x1 - 3, by + 0.55, 1393 + i * 1.1, 'y', 12)
   B.cyl(red, 0.14, 0.6, BUNKER.x0 + 1, by + 1.3, BUNKER.z0 + 14, 'y', 8)
   // Leitlinien am Boden
   B.box(yellow, 0.35, 0.02, 24, BK.lift.x, by + 0.02, BK.lift.z + 12.5); B.box(yellow, 30, 0.02, 0.35, BK.lift.x - 15, by + 0.02, BK.lift.z + 6); B.box(cyan, 0.3, 0.02, 20, BK.lift.x + 14, by + 0.02, BK.lift.z + 22)
   B.build(hall)
+  const decor = decorateBunker(THREE, hall)
 
   // ── Oberfläche: Luke, Rahmen, Tastenfeld, Leuchten ──
   const SB = new Batch(THREE)
@@ -303,7 +305,8 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
     cage.position.y = liftY(o.lift)
     if (!o.showHall && !(o.hatch > 0.02)) return
     for (const f of dyn) f(o)
+    decor.tick(o.t, o.dt)
     if (o.t - lastDraw > 0.12) { lastDraw = o.t; for (const s of screens) drawScreen(s, o.t) }
   }
-  return { hall, surface, update, setQuad, dispose: () => { scene.remove(hall); scene.remove(surface); for (const grp of [hall, surface]) grp.traverse((x) => { const m = x as T.Mesh; if (m.geometry) m.geometry.dispose() }); for (const d of disposables) d.dispose() } }
+  return { hall, surface, update, setQuad, range: decor, dispose: () => { scene.remove(hall); scene.remove(surface); for (const grp of [hall, surface]) grp.traverse((x) => { const m = x as T.Mesh; if (m.geometry) m.geometry.dispose() }); for (const d of disposables) d.dispose() } }
 }

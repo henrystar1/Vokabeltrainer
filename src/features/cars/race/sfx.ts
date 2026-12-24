@@ -1,5 +1,5 @@
 /** Geräusche ohne Tondateien: kurz gerechnete Klänge (Schuss, Schlag, Bohrer, Glas, Alarm). Der Schalter liegt im Spielmenü. */
-type Snd = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'empty' | 'reload' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
+type Snd = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'rocket' | 'empty' | 'reload' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, on = (() => { try { return localStorage.getItem('vt-race-sfx') !== '0' } catch { return true } })()
 export const sfxOn = (): boolean => on
 export function setSfx(v: boolean): void { on = v; try { localStorage.setItem('vt-race-sfx', v ? '1' : '0') } catch { /* egal */ } }
@@ -31,6 +31,7 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'shotgun') { burst(c, v * 1.1, 0.36, 3000, 140); tone(c, v, 0.22, 110, 32); burst(c, v * 0.25, 0.06, 2600, 1500, 'bandpass', 0.42); burst(c, v * 0.25, 0.06, 1900, 1100, 'bandpass', 0.54) }
   else if (k === 'rifle') { burst(c, v * 0.65, 0.12, 5600, 420); tone(c, v * 0.45, 0.08, 170, 55) }
   else if (k === 'sniper') { burst(c, v * 1.1, 0.5, 4600, 120); tone(c, v * 0.9, 0.24, 140, 34) }
+  else if (k === 'rocket') { burst(c, v * 1.1, 0.9, 900, 160); tone(c, v * 0.9, 0.3, 90, 34); burst(c, v * 0.5, 0.7, 3200, 700, 'bandpass', 0.05) }
   else if (k === 'empty') burst(c, v * 0.2, 0.03, 3000, 2000, 'bandpass')
   else if (k === 'reload') { burst(c, v * 0.25, 0.05, 1800, 900, 'bandpass'); burst(c, v * 0.3, 0.06, 2600, 1200, 'bandpass', 0.35) }
   else if (k === 'swing') burst(c, v * 0.16, 0.14, 500, 1700, 'bandpass')

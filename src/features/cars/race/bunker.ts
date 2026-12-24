@@ -18,6 +18,8 @@ const rc = (cx: number, cz: number, w: number, d: number): Rect => ({ x0: cx - w
 
 /** Stellplätze (Weltkoordinaten) */
 export const BK = {
+  /** Ausgabe der Waffenkammer, Ruheplatz im Quartier */
+  armory: { x: 57, z: 1449 }, rest: { x: 118.5, z: 1393.4 },
   /** Quad-Podest (Drehteller) */
   pad: { x: 62, z: 1420, r: 6.5 },
   /** Anpassungs-Terminal fürs Quad */
@@ -34,6 +36,10 @@ export const BK = {
   plane: { x: 114, z: 1457 },
 }
 
+/** Schießstand: zwei Bahnen, Schützen stehen vor dem Ladentisch (z0), die Klappscheiben am Ende */
+export const RANGE = { x0: 120, z0: 1444, targets: [[121.6, 1455], [123.4, 1464], [125.2, 1459], [127, 1464.5], [128.6, 1453]] as ReadonlyArray<readonly [number, number]> }
+export const atRange = (x: number, z: number): boolean => x > RANGE.x0 - 0.4 && z > RANGE.z0 - 5 && z < RANGE.z0
+
 /** Feste Möbel und Geräte (Rechtecke), die man nicht durchläuft */
 export const BUNKER_OBSTACLES: ReadonlyArray<Rect> = [
   rc(BK.pad.x, BK.pad.z, 13, 13),
@@ -43,8 +49,18 @@ export const BUNKER_OBSTACLES: ReadonlyArray<Rect> = [
   rc(BK.drone.x, BK.drone.z + 1.6, 22, 3.4),
   rc(BK.plane.x, BK.plane.z + 1.4, 4.4, 1.6),
   // Werkbänke und Regale an den Seitenwänden
-  rc(BUNKER.x0 + 2, 1448, 2.4, 14), rc(BUNKER.x1 - 2, 1448, 2.4, 14),
+  rc(BUNKER.x0 + 1, 1449, 1.6, 18),
   rc(BUNKER.x0 + 2, 1400, 2.4, 10), rc(BUNKER.x1 - 2, 1400, 2.4, 10),
+  // Waffenkammer: Ausgabetheke; Förderband der Werkstatt
+  rc(BK.armory.x - 1.6, 1449, 1, 12), rc(BK.forge.x, BK.forge.z + 12, 1.6, 14),
+  // Schießstand: Trennwand und Ladentisch
+  rc(RANGE.x0 - 0.5, 1455.8, 0.4, 23.4), rc((RANGE.x0 + BUNKER.x1) / 2, RANGE.z0, BUNKER.x1 - RANGE.x0, 0.8),
+  // Serverschränke links und rechts der Kommandozentrale
+  rc(72, 1446, 1.2, 9.4), rc(108, 1446, 1.2, 9.4),
+  // Fahrzeughalle
+  rc(61.5, 1398.5, 3, 6.4), rc(68.5, 1398.5, 3, 6.4),
+  // Quartier: Trennwand mit Durchgang, Betten, Spinde, Esstisch
+  rc(108, 1392.4, 0.4, 8), rc(108, 1404.4, 0.4, 6), rc(114, 1390, 2.2, 3), rc(118.5, 1390, 2.2, 3), rc(123, 1390, 2.2, 3), rc(116.5, 1400.5, 5, 3.4),
   // Schachtwände (Fahrstuhlkäfig): nur die Rückseite, vorn ist offen
   rc(BUNKER.ex, BUNKER.z0 + 0.4, 9, 0.8),
 ]
@@ -71,7 +87,7 @@ export function bunkerClamp(x: number, z: number): { x: number; z: number } {
 export const inBunkerHall = (x: number, z: number): boolean => x >= BUNKER.x0 && x <= BUNKER.x1 && z >= BUNKER.z0 && z <= BUNKER.z1
 const near = (x: number, z: number, p: { x: number; z: number }, r: number): boolean => Math.hypot(x - p.x, z - p.z) < r
 
-export type BunkerSpotKind = 'keypad' | 'lift_down' | 'lift_up' | 'tune' | 'drone' | 'forge' | 'table' | 'plane'
+export type BunkerSpotKind = 'keypad' | 'lift_down' | 'lift_up' | 'tune' | 'drone' | 'forge' | 'table' | 'plane' | 'armory' | 'rest'
 export interface BunkerSpot { kind: BunkerSpotKind; label: string }
 /** Welche Bedienstelle ist in Reichweite? `lvl` = Ebene der Figur (−2 = in der Halle), `open` = Luke offen. */
 export function bunkerSpotNear(x: number, z: number, lvl: number, open: boolean): BunkerSpot | null {
@@ -81,6 +97,8 @@ export function bunkerSpotNear(x: number, z: number, lvl: number, open: boolean)
     if (near(x, z, BK.drone, 6)) return { kind: 'drone', label: 'Drohnen-Computer: Spieler live beobachten' }
     if (near(x, z, BK.forge, 7)) return { kind: 'forge', label: 'Iron-Man-Werkstatt' }
     if (near(x, z, BK.plane, 3.6)) return { kind: 'plane', label: 'Flugzeug: Fallschirm-Einsatz' }
+    if (near(x, z, BK.armory, 3.4)) return { kind: 'armory', label: 'Waffenkammer: Ausrüstung nehmen' }
+    if (near(x, z, BK.rest, 2.6)) return { kind: 'rest', label: 'Im Quartier ausruhen' }
     if (near(x, z, BK.table, 4.5)) return { kind: 'table', label: 'Strategietisch: KSK-Aufträge' }
     return null
   }

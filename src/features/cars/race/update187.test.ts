@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import sql from '../../../../supabase/migrations/0134_race_guns.sql?raw'
+import sql from '../../../../supabase/migrations/0136_race_rocket.sql?raw'
 import { buildingAt, interiorPush } from './interior'
 import { city } from './city'
 import { GEAR, gearFromList, gearMask } from './gear'

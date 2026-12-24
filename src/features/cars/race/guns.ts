@@ -1,5 +1,5 @@
 /** Schusswaffen zu Fuß: alle Werte an einer Stelle. Jede Waffe hat einen klaren Vorteil und einen Nachteil. */
-export type GunKind = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper'
+export type GunKind = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'rocket'
 export interface GunSpec {
   kind: GunKind; name: string; icon: string; /** Kennung in der Ausrüstungs-Maske */ bit: number
   /** Pause zwischen zwei Schüssen (ms); `auto`: schießt weiter, solange man gedrückt hält */ cd: number; auto: boolean
@@ -16,8 +16,9 @@ export const GUNS: Record<GunKind, GunSpec> = {
   shotgun: { kind: 'shotgun', name: 'Schrotflinte', icon: '💥', bit: 262144, cd: 850, auto: false, range: 38, spread: 0.065, pellets: 8, man: 4, car: 4, heli: 3, pf: 7, pc: 4, alien: 7, kick: 1.3, two: true, mag: 8, reload: 2.2, plus: 'Trifft mehrere auf einmal, riesiger Schaden', minus: 'Sehr kurze Reichweite' },
   rifle: { kind: 'rifle', name: 'Sturmgewehr', icon: '🪖', bit: 16, cd: 110, auto: true, range: 230, spread: 0.012, pellets: 1, man: 3, car: 3.5, heli: 7, pf: 6, pc: 3, alien: 6, kick: 0.35, two: true, mag: 30, reload: 1.8, plus: 'Dauerfeuer und weite Entfernung', minus: 'Teuer' },
   sniper: { kind: 'sniper', name: 'Scharfschütze', icon: '🎯', bit: 32, cd: 1150, auto: false, range: 600, spread: 0, pellets: 1, man: 99, car: 22, heli: 30, pf: 40, pc: 30, alien: 24, kick: 1.1, two: true, mag: 5, reload: 2.4, plus: '600 m weit, Zielfernrohr (Z)', minus: 'Langsam' },
+  rocket: { kind: 'rocket', name: 'Raketenwerfer', icon: '🚀', bit: 524288, cd: 1200, auto: false, range: 420, spread: 0, pellets: 1, man: 99, car: 99, heli: 140, pf: 100, pc: 100, alien: 99, kick: 1.5, two: true, mag: 1, reload: 2.8, plus: 'Riesige Explosion, zerstört Autos, Panzer und Hubschrauber', minus: 'Nur ein Schuss, lange nachladen' },
 }
-export const GUN_ORDER: GunKind[] = ['pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'sniper']
+export const GUN_ORDER: GunKind[] = ['pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'sniper', 'rocket']
 export const GUN_BITS = GUN_ORDER.reduce((m, k) => m | GUNS[k].bit, 0)
 /** Waffe in der Hand laut Maske (stärkste zuerst) */
 export const gunOfMask = (mask: number): GunKind | null => [...GUN_ORDER].reverse().find((k) => mask & GUNS[k].bit) ?? null
