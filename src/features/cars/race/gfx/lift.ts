@@ -10,63 +10,7 @@ const bump = (i: number, j: number, t: number, s: number): number => {
   const a = Math.sin(i * 2.7 + j * 4.1 + s * 1.9), n = Math.sin(i * 1.3 - j * 2.2 + s) > 0.35 ? 2 : 1, u = Math.max(0, Math.min(1, (t - T0) / (1 - 2 * T0)))
   return (0.5 - 0.5 * Math.cos(6.2831853 * n * u)) * (a > 0 ? 1.35 : 0.8) * a * (n > 1.5 ? 0.6 : 1)
 }
-/** Straßenform und Hügel: Jede Kreuzung ist in der Zeichnung verschoben (dx, dz) und liegt auf eigener Höhe (h). Dazwischen wird linear gemischt – Hauswände bleiben dadurch gerade –,
- *  und in der Straßenbreite (±BAND) weich überblendet, sodass Straßen an Kreuzungen sanft abbiegen. Am Stadtrand und um den See ist alles unverschoben.
- *  Alle Rechnungen im Spiel (Kollision, Türen, Verkehr, Netz) bleiben in ebenen Stadt-Koordinaten; `shown`/`unshown` rechnen um. */
-const KN = 6, NN = 2 * KN + 1, BAND = 12, LIM = P * KN + BAND, HI0 = 90, HI1 = 260
-const hsh = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) }
-export const NODES: Float64Array = (() => {
-  const o = new Float64Array(NN * NN * 3), r3 = (v: number) => Math.round(v * 1000) / 1000
-  // Stromfunktion: Wirbel drehen ganze Viertel, ohne sie zu quetschen
-  const psi = (x: number, z: number) => 5300 * Math.sin(x * 0.0062 + 0.7) * Math.cos(z * 0.0056 - 0.5) + 2700 * Math.sin(x * 0.0043 - z * 0.0088 + 1.9)
-  const hill = (x: number, z: number, cx: number, cz: number, R: number, H: number) => { const d = Math.min(1, Math.hypot(x - cx, z - cz) / R); return H * (0.5 + 0.5 * Math.cos(Math.PI * d)) }
-  for (let k = 0; k < NN; k++) for (let i = 0; i < NN; i++) {
-    const x = (i - KN) * P, z = (k - KN) * P, edge = Math.min(1, (KN - Math.max(Math.abs(i - KN), Math.abs(k - KN))) / 1.6) * sm(262, 430, Math.hypot(x - 540, z + 540)), q = (k * NN + i) * 3
-    if (edge <= 0) continue
-    o[q] = r3(edge * ((psi(x, z + 1) - psi(x, z - 1)) / 2 + (hsh(i, k) - 0.5) * 11))
-    o[q + 1] = r3(edge * (hill(x, z, -330, 330, 430, 13) + hill(x, z, 330, 90, 380, 9) + hill(x, z, -300, -330, 380, 8) - hill(x, z, 0, 60, 260, 3)))
-    o[q + 2] = r3(edge * (-(psi(x + 1, z) - psi(x - 1, z)) / 2 + (hsh(i + 40, k) - 0.5) * 12))
-  }
-  return o
-})()
-const wA = [0, 0, 0], wB = [0, 0, 0]
-/** Gewichte der drei Nachbar-Kreuzungen (Index i−1, i, i+1) für eine Koordinate; Rückgabe: i */
-const weights = (v: number, w: number[]): number => {
-  const i = Math.floor(v / P + 0.5), d = v - i * P
-  if (d >= BAND) { w[0] = 0; w[2] = d / P } else if (d <= -BAND) { w[2] = 0; w[0] = -d / P } else { w[2] = (d + BAND) ** 2 / (4 * BAND * P); w[0] = (BAND - d) ** 2 / (4 * BAND * P) }
-  w[1] = 1 - w[0] - w[2]; return i
-}
-const out: [number, number, number] = [0, 0, 0]
-/** Verschiebung der Zeichnung an einem Punkt der Stadt (das Ergebnis-Feld wird wiederverwendet) */
-export function cityShift(x: number, z: number, y = 0): [number, number, number] {
-  out[0] = out[1] = out[2] = 0
-  if (!(Math.abs(x) < LIM && Math.abs(z) < LIM) || y >= HI1) return out
-  const i = weights(x, wA), k = weights(z, wB)
-  for (let b = 0; b < 3; b++) { const wz = wB[b], kk = k + b - 1 + KN; if (wz === 0 || kk < 0 || kk >= NN) continue
-    for (let a = 0; a < 3; a++) { const w = wz * wA[a], ii = i + a - 1 + KN; if (w === 0 || ii < 0 || ii >= NN) continue; const q = (kk * NN + ii) * 3; out[0] += w * NODES[q]; out[1] += w * NODES[q + 1]; out[2] += w * NODES[q + 2] } }
-  if (y > HI0) { const f = 1 - sm(HI0, HI1, y); out[0] *= f; out[1] *= f; out[2] *= f }
-  out[1] += streetBump(x, z, y)
-  return out
-}
-export const cityLift = (x: number, z: number, y = 0): number => cityShift(x, z, y)[1]
-/** Stadt-Koordinaten → gezeichneter Ort */
-export function shown(x: number, z: number, y = 0): { x: number; y: number; z: number } { const s = cityShift(x, z, y); return { x: x + s[0], y: y + s[1], z: z + s[2] } }
-/** Gezeichneter Ort → Stadt-Koordinaten (Höhe wird mit umgerechnet) */
-export function unshown(X: number, Z: number, Y = 0, flat = false): { x: number; y: number; z: number } {
-  let x = X, y = Y, z = Z
-  for (let n = 0; n < 12; n++) { const s = cityShift(x, z, y); x = X - s[0]; z = Z - s[2]; if (!flat) y = Y - s[1] }
-  return { x, y, z }
-}
-/** Richtung h (rad) an einem Ort, wie sie gezeichnet wird */
-export function shownHeading(x: number, z: number, h: number, y = 0): number {
-  const sx = Math.sin(h), sz = Math.cos(h), a = cityShift(x + sx, z + sz, y), ax = a[0], az = a[2], b = cityShift(x - sx, z - sz, y)
-  if (ax === b[0] && az === b[2]) return h
-  const g = Math.atan2(2 * sx + ax - b[0], 2 * sz + az - b[2]); let d = g - h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return h + d
-}
-/** Gezeichnete Blickrichtung → Richtung in Stadt-Koordinaten */
-export function unshownHeading(x: number, z: number, H: number, y = 0): number { let h = H; for (let n = 0; n < 6; n++) h += H - shownHeading(x, z, h, y); return h }
-
-function streetBump(x: number, z: number, y: number): number {
+export function cityLift(x: number, z: number, y = 0): number {
   if (Math.abs(x) > 705 || Math.abs(z) > 705 || y > 5) return 0
   const i = Math.floor(x / P + 0.5), k = Math.floor(z / P + 0.5), dx = Math.abs(x - i * P), dz = Math.abs(z - k * P)
   let h = 0
@@ -83,8 +27,6 @@ export function feetY(x: number, z: number, y: number): number {
 /** Steigung der Straße in Richtung h */
 export const liftSlope = (x: number, z: number, h: number): number => (cityLift(x + Math.sin(h) * 3, z + Math.cos(h) * 3) - cityLift(x - Math.sin(h) * 3, z - Math.cos(h) * 3)) / 6
 
-/** innere Kreuzungen (am Rand ist alles 0) */
-const NI = NN - 2
 const GLSL = `
 #ifndef CITY_LIFT_FN
 #define CITY_LIFT_FN
@@ -92,23 +34,12 @@ float clBump(float i, float j, float t, float s){
   float a = sin(i*2.7+j*4.1+s*1.9), n = sin(i*1.3-j*2.2+s) > 0.35 ? 2.0 : 1.0, u = clamp((t-${T0.toFixed(6)})/(1.0-2.0*${T0.toFixed(6)}),0.0,1.0);
   return (0.5-0.5*cos(6.2831853*n*u))*(a > 0.0 ? 1.35 : 0.8)*a*(n > 1.5 ? 0.6 : 1.0);
 }
-float clStreet(vec3 w){
+float cityLift(vec3 w){
   if (abs(w.x)>705.0 || abs(w.z)>705.0 || w.y>5.0) return 0.0;
   vec2 q = w.xz/120.0, i = floor(q+0.5), d = abs(w.xz-i*120.0); float h = 0.0;
   if (d.x < ${EDGE}) h += clBump(i.x, floor(q.y), fract(q.y), 0.0)*(1.0-smoothstep(${ROAD},${EDGE},d.x));
   if (d.y < ${EDGE}) h += clBump(i.y, floor(q.x), fract(q.x), 1.0)*(1.0-smoothstep(${ROAD},${EDGE},d.y));
   return h*(1.0-smoothstep(2.5,5.0,w.y))*smoothstep(200.0,260.0,distance(w.xz,vec2(540.0,-540.0)))*(1.0-smoothstep(640.0,700.0,max(abs(w.x),abs(w.z))));
-}
-const vec3 CLN[${NI * NI}] = vec3[${NI * NI}](${Array.from({ length: NI * NI }, (_, q) => `vec3(${[0, 1, 2].map((c) => NODES[((Math.floor(q / NI) + 1) * NN + (q % NI) + 1) * 3 + c].toFixed(3)).join(',')})`).join(',')});
-vec3 clNode(int i, int k){ return (i < 1 || k < 1 || i > ${NI} || k > ${NI}) ? vec3(0.0) : CLN[(k-1)*${NI}+i-1]; }
-vec3 clW(float d){ vec3 r; r.x = d <= -${BAND}.0 ? -d/120.0 : d >= ${BAND}.0 ? 0.0 : (${BAND}.0-d)*(${BAND}.0-d)/${4 * BAND * P}.0; r.z = d >= ${BAND}.0 ? d/120.0 : d <= -${BAND}.0 ? 0.0 : (d+${BAND}.0)*(d+${BAND}.0)/${4 * BAND * P}.0; r.y = 1.0-r.x-r.z; return r; }
-vec3 cityShift(vec3 w){
-  if (abs(w.x)>=${LIM}.0 || abs(w.z)>=${LIM}.0 || w.y>=${HI1}.0) return vec3(0.0);
-  vec2 q = floor(w.xz/120.0+0.5); vec3 a = clW(w.x-q.x*120.0), b = clW(w.z-q.y*120.0); int i = int(q.x)+${KN}, k = int(q.y)+${KN};
-  vec3 s = b.y*(a.y*clNode(i,k)+a.x*clNode(i-1,k)+a.z*clNode(i+1,k));
-  if (b.x > 0.0) s += b.x*(a.y*clNode(i,k-1)+a.x*clNode(i-1,k-1)+a.z*clNode(i+1,k-1));
-  if (b.z > 0.0) s += b.z*(a.y*clNode(i,k+1)+a.x*clNode(i-1,k+1)+a.z*clNode(i+1,k+1));
-  s *= 1.0-smoothstep(${HI0}.0,${HI1}.0,w.y); s.y += clStreet(w); return s;
 }
 #endif
 `
@@ -118,109 +49,47 @@ let lifted = false
 export function installLift(THREE: typeof T): () => void {
   const C = THREE.ShaderChunk as unknown as Record<string, string>, S = THREE.ShaderLib.sprite, old = { common: C.common, pv: C.project_vertex, wp: C.worldpos_vertex, sp: S.vertexShader }
   C.common = old.common + GLSL
-  C.project_vertex = old.pv.replace('mvPosition = modelViewMatrix * mvPosition;', 'vec3 clL = modelMatrix[3][3] != 1.0 ? vec3(0.0) : cityShift((modelMatrix * mvPosition).xyz);\nmvPosition = modelViewMatrix * mvPosition;\nmvPosition.xyz += mat3(viewMatrix) * clL;')
-  C.worldpos_vertex = old.wp.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tif (modelMatrix[3][3] == 1.0) worldPosition.xyz += cityShift(worldPosition.xyz);')
-  S.vertexShader = old.sp.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', 'vec4 mvPosition = modelViewMatrix[ 3 ];\n\tmvPosition.xyz += mat3(viewMatrix) * (modelMatrix[3][3] != 1.0 ? vec3(0.0) : cityShift(modelMatrix[3].xyz));')
+  C.project_vertex = old.pv.replace('mvPosition = modelViewMatrix * mvPosition;', 'float clL = modelMatrix[3][3] != 1.0 ? 0.0 : cityLift((modelMatrix * mvPosition).xyz);\nmvPosition = modelViewMatrix * mvPosition;\nmvPosition.xyz += mat3(viewMatrix) * vec3(0.0, clL, 0.0);')
+  C.worldpos_vertex = old.wp.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tif (modelMatrix[3][3] == 1.0) worldPosition.y += cityLift(worldPosition.xyz);')
+  S.vertexShader = old.sp.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', 'vec4 mvPosition = modelViewMatrix[ 3 ];\n\tmvPosition.xyz += mat3(viewMatrix) * vec3(0.0, modelMatrix[3][3] != 1.0 ? 0.0 : cityLift(modelMatrix[3].xyz), 0.0);')
   // Sichtprüfung der Teile ebenfalls auf der angehobenen Höhe (große Teile mit etwas Luft, weil sie über mehrere Höhen reichen)
   const F = THREE.Frustum.prototype, io = F.intersectsObject, is = F.intersectsSprite, sp = new THREE.Sphere(), c = new THREE.Vector3()
   F.intersectsObject = function (o: T.Object3D) {
     if (!lifted) return io.call(this, o)
     const m = o as T.Mesh & { boundingSphere?: T.Sphere | null; computeBoundingSphere?: () => void }
     if (m.boundingSphere !== undefined) { if (m.boundingSphere === null) m.computeBoundingSphere?.(); sp.copy(m.boundingSphere!) } else { if (m.geometry.boundingSphere === null) m.geometry.computeBoundingSphere(); sp.copy(m.geometry.boundingSphere!) }
-    sp.applyMatrix4(m.matrixWorld); if (m.matrixWorld.elements[15] !== 1) return this.intersectsSphere(sp); const s = cityShift(sp.center.x, sp.center.z, sp.center.y); if (sp.radius > 120) sp.radius += 75; else { sp.center.x += s[0]; sp.center.y += s[1]; sp.center.z += s[2]; sp.radius = sp.radius * 1.35 + (sp.radius > 12 ? 2 : 0) }
+    sp.applyMatrix4(m.matrixWorld); if (m.matrixWorld.elements[15] !== 1) return this.intersectsSphere(sp); if (sp.radius > 12) sp.radius += 1.5; else sp.center.y += cityLift(sp.center.x, sp.center.z, sp.center.y)
     return this.intersectsSphere(sp)
   }
-  F.intersectsSprite = function (o: T.Sprite) { if (!lifted) return is.call(this, o); c.setFromMatrixPosition(o.matrixWorld); sp.center.copy(c); if (o.matrixWorld.elements[15] === 1) { const s = cityShift(c.x, c.z, c.y); sp.center.x += s[0]; sp.center.y += s[1]; sp.center.z += s[2] } sp.radius = 0.7071067811865476 * o.matrixWorld.getMaxScaleOnAxis(); return this.intersectsSphere(sp) }
+  F.intersectsSprite = function (o: T.Sprite) { if (!lifted) return is.call(this, o); c.setFromMatrixPosition(o.matrixWorld); sp.center.set(c.x, c.y + (o.matrixWorld.elements[15] !== 1 ? 0 : cityLift(c.x, c.z, c.y)), c.z); sp.radius = 0.7071067811865476 * o.matrixWorld.getMaxScaleOnAxis(); return this.intersectsSphere(sp) }
   return () => { F.intersectsObject = io; F.intersectsSprite = is; C.common = old.common; C.project_vertex = old.pv; C.worldpos_vertex = old.wp; S.vertexShader = old.sp }
 }
 
 /** Kennzeichen „schon als Ganzes angehoben“: steht in der letzten Zahl der Weltmatrix und gilt damit auch für alle Unterteile (Abweichung unter 1 mm) */
 const DONE = 1 + 2 ** -20
-/** Einzelnes Teil (Auto, Figur, Laterne …) an seinen gezeichneten Ort setzen: Weltmatrix von Wurzel und Unterteilen neu rechnen.
- *  `mode` 2 = Fahrzeug (dreht sich mit der Straße, folgt dem Gefälle), 1 = Figur (dreht sich nur), 0 = festes Teil (verzieht sich wie das Haus, an dem es sitzt) */
-export function liftObject(o: T.Object3D, mode: 0 | 1 | 2): void {
+/** Einzelnes Teil (Auto, Figur, Laterne …) starr auf die Straße setzen: Weltmatrix von Wurzel und Unterteilen neu rechnen. `tilt`: folgt dem Gefälle (Fahrzeuge) */
+export function liftObject(o: T.Object3D, tilt: boolean): void {
   if (o.matrixAutoUpdate) o.updateMatrix()
   const w = o.matrixWorld; if (o.parent) w.multiplyMatrices(o.parent.matrixWorld, o.matrix); else w.copy(o.matrix)
-  const e = w.elements, x = e[12], y = e[13], z = e[14]
-  if (Math.abs(x) < LIM && Math.abs(z) < LIM && y < HI1) {
-    const D = mode === 2 ? 1.4 : 0.5, a = cityShift(x + D, z, y), ax = a[0], ay = a[1], az = a[2], b = cityShift(x - D, z, y), xx = (ax - b[0]) / (2 * D), xy = (ay - b[1]) / (2 * D), xz = (az - b[2]) / (2 * D)
-    const c = cityShift(x, z + D, y), cx = c[0], cy = c[1], cz = c[2], d = cityShift(x, z - D, y), zx = (cx - d[0]) / (2 * D), zy = (cy - d[1]) / (2 * D), zz = (cz - d[2]) / (2 * D)
-    if (mode === 0) { for (let k = 0; k < 12; k += 4) { const vx = e[k], vz = e[k + 2]; e[k] = vx + vx * xx + vz * zx; e[k + 1] += vx * xy + vz * zy; e[k + 2] = vz + vx * xz + vz * zz } }
-    else {
-      // Drehung der Blickachse (dritte Spalte) übernehmen, Form unverändert lassen
-      const fl = Math.hypot(e[8], e[10]), h = fl > 1e-6 ? Math.atan2(e[8], e[10]) : 0, sx = Math.sin(h), sz = Math.cos(h), t = Math.atan2(sx + sx * xx + sz * zx, sz + sx * xz + sz * zz) - h, ct = Math.cos(t), st = Math.sin(t)
-      for (let k = 0; k < 12; k += 4) { const vx = e[k], vz = e[k + 2]; e[k] = vx * ct + vz * st; e[k + 2] = vz * ct - vx * st }
-      if (mode === 2 && y < 2.5) {
-        // Gefälle im gezeichneten Raum (Steigung längs der beiden Stadtachsen → gezeichnete Achsen)
-        const A = 1 + xx, B = xz, C = zx, E = 1 + zz, det = A * E - B * C, gx = (xy * E - B * zy) / det, gz = (A * zy - C * xy) / det
-        if (gx !== 0 || gz !== 0) for (let k = 0; k < 12; k += 4) { const vx = e[k], vy = e[k + 1], vz = e[k + 2]; e[k] = vx - gx * vy; e[k + 1] = vy + gx * vx + gz * vz; e[k + 2] = vz - gz * vy }
-      }
+  const e = w.elements, x = e[12], y = e[13], z = e[14], l = cityLift(x, z, y)
+  if (l !== 0 || (Math.abs(x) < 705 && Math.abs(z) < 705 && y < 5)) {
+    if (tilt && y < 2.5) {
+      // Gefälle über den Radstand; die Achsen des Fahrzeugs werden mitgedreht (kleine Winkel)
+      const gx = (cityLift(x + 1.4, z, y) - cityLift(x - 1.4, z, y)) / 2.8, gz = (cityLift(x, z + 1.4, y) - cityLift(x, z - 1.4, y)) / 2.8
+      if (gx !== 0 || gz !== 0) for (let k = 0; k < 12; k += 4) { const vx = e[k], vy = e[k + 1], vz = e[k + 2]; e[k] = vx - gx * vy; e[k + 1] = vy + gx * vx + gz * vz; e[k + 2] = vz - gz * vy }
     }
-    const s = cityShift(x, z, y); e[12] += s[0]; e[13] += s[1]; e[14] += s[2]; e[15] = DONE
+    e[13] += l; e[15] = DONE
   }
   for (const c of o.children) c.updateMatrixWorld(true)
 }
-/** Kamera in Stadt-Koordinaten während des Zeichnens (für Entfernungen in gfx/visible.ts) */
-export const flatCam = { on: false, x: 0, y: 0, z: 0 }
-/** Kamera fürs Zeichnen an ihren gezeichneten Ort setzen (Blickrichtung folgt Straße und Gefälle); Rückgabe stellt die Kamera wieder her. */
-export function liftCamera(THREE: typeof T, cam: T.PerspectiveCamera): () => void {
-  const p = cam.position, x0 = p.x, y0 = p.y, z0 = p.z, q0 = cam.quaternion.clone(), a = cityShift(x0, z0, y0), sx = a[0], sy = a[1], sz = a[2]
-  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), D = 9, fh = Math.hypot(f.x, f.z)
-  if (fh > 0.05 && Math.abs(x0) < LIM + D && Math.abs(z0) < LIM + D) {
-    // waagerechte Blickachse: erst drehen (um die Senkrechte), dann das Gefälle
-    const nx = f.x / fh, nz = f.z / fh, b = cityShift(x0 + nx * D, z0 + nz * D, y0), hx = nx * D + b[0] - sx, hz = nz * D + b[2] - sz, t = Math.atan2(hx, hz) - Math.atan2(nx, nz)
-    if (Math.abs(t) > 1e-6) { cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t)); f.applyAxisAngle(new THREE.Vector3(0, 1, 0), t) }
-    const up = (b[1] - sy) / D; if (Math.abs(up) > 1e-5 && y0 < HI0 && fh > 0.2) { const g = f.clone(); g.y += up * fh; cam.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(f, g.normalize())) }
-  }
-  flatCam.on = true; flatCam.x = x0; flatCam.y = y0; flatCam.z = z0
-  p.set(x0 + sx, y0 + sy, z0 + sz); cam.updateMatrixWorld(); lifted = true
-  return () => { lifted = false; flatCam.on = false; p.set(x0, y0, z0); cam.quaternion.copy(q0); cam.updateMatrixWorld() }
-}
 
-/** Große feste Flächen dort feiner teilen, wo eine Kante sonst sichtbar von der gebogenen Straße abweicht. Ob eine Kante geteilt wird, hängt nur von der Kante ab – so entstehen keine Risse. */
-export function refine(THREE: typeof T, m: T.Mesh): number {
-  const im = m as unknown as T.InstancedMesh, g0 = m.geometry
-  if (!g0?.getAttribute?.('position') || im.isInstancedMesh || (m as unknown as T.SkinnedMesh).isSkinnedMesh || Object.keys(g0.morphAttributes).length || m.userData.refined) return 0
-  m.userData.refined = true
-  if (!g0.boundingBox) g0.computeBoundingBox()
-  const bb = g0.boundingBox!.clone().applyMatrix4(m.matrixWorld)
-  if (bb.min.x > LIM || bb.max.x < -LIM || bb.min.z > LIM || bb.max.z < -LIM || bb.min.y > HI1 || Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) < 3.5) return 0
-  const names = Object.keys(g0.attributes), src = names.map((n) => g0.getAttribute(n)); if (src.some((a) => (a as T.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return 0
-  const P0 = g0.getAttribute('position'), n0 = P0.count, data = src.map((a) => Array.from((a as T.BufferAttribute).array as ArrayLike<number>)), W: number[] = [], S: number[] = [], v = new THREE.Vector3()
-  const push = (x: number, y: number, z: number) => { W.push(x, y, z); S.push(NaN, 0, 0) }, need = (i: number) => { if (S[i] !== S[i]) { const s = cityShift(W[i], W[i + 2], W[i + 1]); S[i] = s[0]; S[i + 1] = s[1]; S[i + 2] = s[2] } }
-  for (let i = 0; i < n0; i++) { v.fromBufferAttribute(P0, i).applyMatrix4(m.matrixWorld); push(v.x, v.y, v.z) }
-  const mids = new Map<number, number>(); let made = 0
-  const mid = (a: number, b: number): number => {
-    if (a > b) { const t = a; a = b; b = t }
-    const key = a * 4194304 + b, have = mids.get(key); if (have !== undefined) return have
-    const ax = W[a * 3], ay = W[a * 3 + 1], az = W[a * 3 + 2], dx = W[b * 3] - ax, dy = W[b * 3 + 1] - ay, dz = W[b * 3 + 2] - az; let split = false
-    // im Inneren eines Blocks (oder längs einer Achse darin) ist alles linear
-    const near = (v: number) => Math.abs(v - Math.floor(v / P + 0.5) * P) < 17, inside = !near(ax) && !near(az) && !near(ax + dx) && !near(az + dz) && Math.floor(ax / P) === Math.floor((ax + dx) / P) && Math.floor(az / P) === Math.floor((az + dz) / P) && Math.abs(dx * dz) < 120 && Math.max(ay, ay + dy) < HI0
-    if (!inside && dx * dx + dz * dz > 9 && (need(a * 3), need(b * 3), true)) for (const t of [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875]) {
-      const s = cityShift(ax + dx * t, az + dz * t, ay + dy * t)
-      if (Math.abs(s[1] - S[a * 3 + 1] * (1 - t) - S[b * 3 + 1] * t) > 0.02 || Math.hypot(s[0] - S[a * 3] * (1 - t) - S[b * 3] * t, s[2] - S[a * 3 + 2] * (1 - t) - S[b * 3 + 2] * t) > 0.12) { split = true; break }
-    }
-    if (!split) { mids.set(key, -1); return -1 }
-    const o = W.length / 3; made++
-    for (let q = 0; q < data.length; q++) { const l = data[q], c = src[q].itemSize; for (let j = 0; j < c; j++) l.push((l[a * c + j] + l[b * c + j]) / 2) }
-    push(ax + dx / 2, ay + dy / 2, az + dz / 2); mids.set(key, o); return o
-  }
-  const ind = g0.index ? Array.from(g0.index.array as ArrayLike<number>) : Array.from({ length: n0 }, (_, i) => i), idx: number[] = []
-  const tri = (a: number, b: number, c: number, deep: number): void => {
-    const p = deep > 9 ? -1 : mid(a, b), q = deep > 9 ? -1 : mid(b, c), r = deep > 9 ? -1 : mid(c, a), d = deep + 1
-    if (p < 0 && q < 0 && r < 0) { idx.push(a, b, c); return }
-    if (p >= 0 && q >= 0 && r >= 0) { tri(a, p, r, d); tri(p, b, q, d); tri(r, q, c, d); tri(p, q, r, d) }
-    else if (p >= 0 && q >= 0) { tri(p, b, q, d); tri(a, p, q, d); tri(a, q, c, d) } else if (q >= 0 && r >= 0) { tri(q, c, r, d); tri(a, b, q, d); tri(a, q, r, d) } else if (r >= 0 && p >= 0) { tri(a, p, r, d); tri(p, b, c, d); tri(p, c, r, d) }
-    else if (p >= 0) { tri(a, p, c, d); tri(p, b, c, d) } else if (q >= 0) { tri(a, b, q, d); tri(a, q, c, d) } else { tri(a, b, r, d); tri(b, c, r, d) }
-  }
-  const lim = g0.drawRange.count === Infinity ? ind.length : Math.min(ind.length, g0.drawRange.start + g0.drawRange.count); if (g0.drawRange.start > 0 || lim < ind.length) return 0
-  const groups = g0.groups.length ? g0.groups : [{ start: 0, count: ind.length, materialIndex: undefined }], ng: Array<[number, number, number | undefined]> = []
-  for (const gr of groups) { const st = idx.length; for (let i = gr.start; i + 2 < Math.min(ind.length, gr.start + gr.count); i += 3) tri(ind[i], ind[i + 1], ind[i + 2], 0); ng.push([st, idx.length - st, gr.materialIndex]) }
-  if (!made) return 0
-  const g = new THREE.BufferGeometry()
-  names.forEach((n, q) => { const a = src[q] as T.BufferAttribute, C = a.array.constructor as new (l: number[]) => T.TypedArray; g.setAttribute(n, new THREE.BufferAttribute(new C(data[q]), a.itemSize, a.normalized)) })
-  g.setIndex(idx); if (g0.groups.length) for (const [a, b, c] of ng) g.addGroup(a, b, c)
-  m.geometry = g; return made
+/** Kamera fürs Zeichnen auf die Höhenlinien setzen (Blickrichtung folgt dem Gefälle); Rückgabe stellt die Kamera wieder her. */
+export function liftCamera(THREE: typeof T, cam: T.PerspectiveCamera): () => void {
+  const p = cam.position, l = cityLift(p.x, p.z, p.y), y0 = p.y, q0 = cam.quaternion.clone()
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), D = 11, l2 = cityLift(p.x + f.x * D, p.z + f.z * D, p.y + f.y * D)
+  if (p.y < 4 && Math.abs(l2 - l) > 1e-4 && Math.hypot(f.x, f.z) > 0.2) { const g = f.clone(); g.y += (l2 - l) / D; cam.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(f, g.normalize())) }
+  p.y += l; cam.updateMatrixWorld(); lifted = true
+  return () => { lifted = false; p.y = y0; cam.quaternion.copy(q0); cam.updateMatrixWorld() }
 }
 
 /** Querlinien einer Straße und Stützstellen längs eines Abschnitts */
@@ -242,7 +111,7 @@ export function groundGrid(THREE: typeof T, half: number, holes: ReadonlyArray<r
   for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
     const x = i * P, z = j * P, ac = ACROSS.map((v) => x + v), ad = ACROSS.map((v) => z + v)
     patch(ac, along(j)); patch(along(i), ad) // Straße nach Norden bzw. Osten
-    patch(ac, [z - TP, ...ad, z + TP]); patch([x - TP, x - EDGE], ad); patch([x + EDGE, x + TP], ad) // Kreuzung: gleiche Stützstellen wie die Straßen, sonst klaffen Spalten
+    patch([x - EDGE, x + EDGE], [z - TP, z + TP]); patch([x - TP, x - EDGE], [z - EDGE, z + EDGE]); patch([x + EDGE, x + TP], [z - EDGE, z + EDGE]) // Kreuzung
     patch([x + EDGE, x + P - EDGE], [z + EDGE, z + P - EDGE]) // Block
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); return g

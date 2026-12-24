@@ -93,13 +93,13 @@ import { PLANES, autoLand, climbOf, newHover, parkAir, stepAir, stepHover, type 
 import { ROVER_SPEC, TRACTOR_SPEC, stepWheeled, wheeledAt, type Wheeled } from './wheeled'
 import { newGuard, thinkGuard, type Guard } from './guardAi'
 import { bindKeys } from './keys'
-import { cityLift, feetY, installLift, liftCamera, liftSlope, shown, shownHeading, unshown } from './gfx/lift'
+import { cityLift, feetY, installLift, liftCamera, liftSlope } from './gfx/lift'
 import { streetAt } from './streets'
 import { Outbox, netRate, retryWait } from './netPace'
 import { BALANCE, LIFT, OVER, newWheelie, stepWheelie, wheelieMult } from './wheelie'
 import { poseRider } from './bikeMesh'
 import { FALCON_BIT } from './falconSuit'
-import { BootMeter, worldPart, type BootPhase } from './boot'
+import { BootMeter, Settle, worldPart, type BootPhase } from './boot'
 import { animatePlane } from './planeMesh'
 import { treePush } from './forest'
 import { streetRoute } from './route'
@@ -470,8 +470,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false)
-  /** Aufbau in Prozent (Ladebildschirm und Balken am oberen Rand) */
+  /** Aufbau in Prozent (Ladebildschirm) */
   const [bootPct, setBootPct] = useState(0)
+  const covered = useRef(true)
   // Grafikstufe (auto = passt sich an die Bildrate an)
   const [gfxPick, setGfxPick] = useState<QualityPick>(loadQuality)
   const gfxRef = useRef<QualityPick>(gfxPick)
@@ -517,7 +518,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : QUALITY[gfx].pixel) * (gfxRef.current === 'auto' ? dynRes.scale : 1)
       const applyGfx = (q: Quality) => { gfx = q; renderer.setPixelRatio(pixelRatio()); rs.setQuality(renderer, q); resize() }
       // Start: kleiner Umkreis und grobe Grafik; hoch geht es erst, wenn die Welt steht und es flüssig läuft
-      let booting = def.mode === 'city'
+      /** Ladebildschirm wegnehmen, erst jetzt geht es los */
+      const reveal = () => { if (dead || !covered.current) return; covered.current = false; if (city3d) startAt = performance.now(); tell('settle', 1); setReady3d(true) }
+      let booting = city3d, warmed = false
+      const settle = new Settle()
       if (rs.vis && booting) rs.vis.far = 170
       gfxApply.current = () => { const p = gfxRef.current; if (booting) { applyGfx(p === 'niedrig' ? 'niedrig' : 'start'); return } if (p === 'auto') { autoQ.level = 'hoch'; applyGfx('hoch') } else applyGfx(p) }
       renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -660,6 +664,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       cleanups.push(bindKeys(window, {
         hold: (k) => {
+          if (covered.current) return null
           if (k === ' ') return foot && !planeOn && !ironOn ? 'jump' : foot ? 'fly' : 'brake'
           if (k === 'r') return (foot && (planeOn || ironOn || holeOn)) || (!foot && eff.kind === 'heli') ? 'down' : null
           if (air && k === 'ArrowUp') return 'fly'
@@ -669,6 +674,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         },
         set: (f, on) => { if (f === 'down') heliDown.current = on; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
         tap: (k) => {
+          if (covered.current) return false
           if ((foot || carGuns()) && k >= '1' && k <= '9' && performance.now() >= spawnArm.current) { const l = weaponInfoRef.current().list[Number(k) - 1]; if (l) { weaponPickRef.current(l.id); return true } }
           if (foot && k === 'r' && gunNow()) { if (mag.reload(gunNow()!, performance.now())) sfx('reload'); return true }
           const t = TAP[k]; if (t) t(); return !!t
@@ -815,7 +821,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 
       // Ablauf
       const isFree = isOpen(def)
-      const startAt = performance.now() + (isFree ? 0 : COUNT_MS)
+      let startAt = performance.now() + (city3d ? 1e7 : isFree ? 0 : COUNT_MS) // Stadt: geht erst los, wenn der Ladebildschirm weg ist
       let finishedMs: number | null = null
       let lastLap = 0, lapStart = 0, bestLap = Number(localStorage.getItem(lapKey(trackKey(def)))) || 0
       let raceBest = 0, usedAssist = false
@@ -3877,8 +3883,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const r = remotes.get(ride)
           if (r && r.kind === 'quad' && fireHold && ready && nowT - lastPassSend > 90) {
             lastPassSend = nowT
-            const ray = aimRay(true)
-            if (ray) { const p = rayFloor(ray.origin, ray.direction, 1.2, 160); void ch?.send({ type: 'broadcast', event: 'qa', payload: { to: ride, x: p.x, y: p.y, z: p.z } }).catch(() => undefined) }
+            const ray = aimRay()
+            if (ray) {
+              const t = ray.direction.y < -0.01 ? Math.min(220, Math.max(8, (1.2 - ray.origin.y) / ray.direction.y)) : 120
+              void ch?.send({ type: 'broadcast', event: 'qa', payload: { to: ride, x: ray.origin.x + ray.direction.x * t, y: ray.origin.y + ray.direction.y * t, z: ray.origin.z + ray.direction.z * t } }).catch(() => undefined)
+            }
           }
           return
         }
@@ -3906,24 +3915,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       // Zielpunkt: letzte Mausposition / Fingertipp auf dem Bild, als Richtung vom Geschütz aus auf der Bodenebene
       let lastPtr: { x: number; y: number; t: number } | null = null
-      /** Zielstrahl. `drawn`: im gezeichneten Raum (gebogene Straßen, Hügel), sonst in Stadt-Koordinaten wie Autos und Figuren */
-      const aimRay = (drawn = false) => {
+      const aimRay = () => {
         if (locked) { const r0 = renderer.domElement.getBoundingClientRect(); lastPtr = { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2, t: performance.now() } }
         if (!lastPtr || performance.now() - lastPtr.t > 10000) return null
         const rc = new THREE.Raycaster(), r = renderer.domElement.getBoundingClientRect()
         const back = isCity ? liftCamera(THREE, camera) : null
         rc.setFromCamera(new THREE.Vector2(((lastPtr.x - r.left) / r.width) * 2 - 1, -(((lastPtr.y - r.top) / r.height) * 2 - 1)), camera)
         back?.()
-        if (isCity && !drawn) { const a = rc.ray.origin, d = rc.ray.direction, b = unshown(a.x + d.x * 45, a.z + d.z * 45, a.y + d.y * 45); a.copy(camera.position); d.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize() }
-        return rc.ray
-      }
-      /** Wo trifft der gezeichnete Strahl die Ebene in Höhe `gy` über der (hügeligen) Straße? Ergebnis in Stadt-Koordinaten */
-      const rayFloor = (ro: import('three').Vector3, rd: import('three').Vector3, gy: number, max: number): { x: number; y: number; z: number } => {
-        if (!isCity) { const t = rd.y < -0.01 ? Math.min(max, (gy - ro.y) / rd.y) : max; return { x: ro.x + rd.x * t, y: ro.y + rd.y * t, z: ro.z + rd.z * t } }
-        const at = (t: number) => unshown(ro.x + rd.x * t, ro.z + rd.z * t, ro.y + rd.y * t)
-        let a = 0, t = 1.5
-        for (; t < max; t += Math.max(1.5, t * 0.06)) { if (at(t).y <= gy) { for (let n = 0; n < 12; n++) { const m = (a + t) / 2; if (at(m).y <= gy) t = m; else a = m } return at(t) } a = t }
-        return at(max)
+        return rc.ray // (in angehobenen Höhen, siehe gfx/lift.ts)
       }
       /** Maussteuerung am PC: Zeiger gefangen und unsichtbar, die Maus dreht Figur und Kamera, gezielt wird mit dem Fadenkreuz in der Bildmitte */
       let locked = false, aimHold = false, lookT = 0, aimBack = 3.7, aimSide = 0.6
@@ -4759,22 +4758,21 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (quadAuto && !pk) return
           if (pk) { const l = Math.hypot(pk.x - ox, pk.y - oy, pk.z - oz) || 1; dx = (pk.x - ox) / l; dy = (pk.y - oy) / l; dz = (pk.z - oz) / l }
         }
-        const ray = straight || auto || quadAimPt ? null : aimRay(true)
+        const ray = straight || auto || quadAimPt ? null : aimRay()
         if (ray) {
           const ro = ray.origin, rd = ray.direction
           let pick: Tg | null = null, pa = 1e9
           for (const t of tgs) {
-            const q = isCity ? shown(t.x, t.z, t.y) : t, vx = q.x - ro.x, vy = q.y - ro.y, vz = q.z - ro.z, al = vx * rd.x + vy * rd.y + vz * rd.z
+            const vx = t.x - ro.x, vy = t.y + (isCity ? cityLift(t.x, t.z, t.y) : 0) - ro.y, vz = t.z - ro.z, al = vx * rd.x + vy * rd.y + vz * rd.z
             if (al < 1 || al >= pa) continue
             const px = vx - rd.x * al, py = vy - rd.y * al, pz = vz - rd.z * al
             if (Math.hypot(px, py, pz) < t.r * 1.6 + al * (auto ? 0.12 : 0.025) && !shotBlocked(ox, oy, oz, t.x, t.y, t.z)) { pick = t; pa = al }
           }
           let tx: number, ty: number, tz: number
           if (pick) { tx = pick.x; ty = pick.y; tz = pick.z }
-          else {
-            const floor = locked || (onFoot && G.kind === 'rocket'), p = rayFloor(ro, rd, floor ? (foot ? foot.y : (car.y ?? 0)) : oy, floor ? RANGE_M : 200)
-            tx = p.x; ty = p.y; tz = p.z
-          }
+          else if ((locked || (onFoot && G.kind === 'rocket')) && rd.y < -0.01) { const gy = (foot ? foot.y : (car.y ?? 0)) + (isCity ? cityLift(ox, oz, oy) : 0), t = Math.min(RANGE_M, (gy - ro.y) / rd.y); tx = ro.x + rd.x * t; ty = ro.y + rd.y * t - (isCity ? cityLift(ox, oz, oy) : 0); tz = ro.z + rd.z * t }
+          else if (rd.y < -0.01) { const t = (oy + (isCity ? cityLift(ox, oz, oy) : 0) - ro.y) / rd.y; tx = ro.x + rd.x * t; ty = oy; tz = ro.z + rd.z * t }
+          else { tx = ro.x + rd.x * 200; ty = ro.y + rd.y * 200 - (isCity ? cityLift(ox, oz, oy) : 0); tz = ro.z + rd.z * 200 }
           const l = Math.hypot(tx - ox, ty - oy, tz - oz)
           if (l > 2) { dx = (tx - ox) / l; dy = (ty - oy) / l; dz = (tz - oz) / l }
         }
@@ -5214,13 +5212,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         // Auf anderen Planeten (und der Raumstation) zeigt die Karte den Planeten um die Figur
         const issT = targetById('iss')!
         const pmT = foot ? (planetAt(foot.x, foot.y, foot.z) ?? (Math.hypot(foot.x - issT.x, foot.z - issT.z) < (issT.walkR ?? 30) + 10 && Math.abs(foot.y - issT.y) < 40 ? issT : undefined)) : undefined
-        const me0 = foot ?? car, me = pmT ? me0 : { ...shown(me0.x, me0.z), h: shownHeading(me0.x, me0.z, me0.h) } // Ort und Richtung, wie sie gezeichnet werden
+        const me = foot ?? car
         const ch = Math.cos(me.h), sh = Math.sin(me.h)
         mapPos.current = { x: me.x, z: me.z, h: me.h }
         // Welt (x, z) -> Karte: rechts = (−cos h, sin h), oben = Fahrtrichtung (sin h, cos h)
-        const px0 = (x: number, z: number) => cx + k * (-ch * (x - me.x) + sh * (z - me.z)), py0 = (x: number, z: number) => cx - k * (sh * (x - me.x) + ch * (z - me.z))
-        const sx = (x: number, z: number) => { const q = shown(x, z); return px0(q.x, q.z) }
-        const sy = (x: number, z: number) => { const q = shown(x, z); return py0(q.x, q.z) }
+        const sx = (x: number, z: number) => cx + k * (-ch * (x - me.x) + sh * (z - me.z))
+        const sy = (x: number, z: number) => cx - k * (sh * (x - me.x) + ch * (z - me.z))
         g.setTransform(1, 0, 0, 1, 0, 0)
         g.clearRect(0, 0, S, S)
         g.save()
@@ -5245,7 +5242,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         paintWorld(g, k)
         // Tunnel-Einfahrten (Garagen): auffällige orange Punkte mit weißem Rand und Pfeil in Fahrtrichtung nach unten
         const gr = Math.max(14, 7 / k)
-        for (const g0 of GARAGES) { const ga = { door: shown(g0.door.x, g0.door.z), inn: shown(g0.inn.x, g0.inn.z), out: shown(g0.out.x, g0.out.z) }
+        for (const ga of GARAGES) {
           g.fillStyle = '#f97316'; g.strokeStyle = '#fff'; g.lineWidth = Math.max(3, 2 / k)
           g.beginPath(); g.arc(ga.door.x, ga.door.z, gr, 0, 7); g.fill(); g.stroke()
           const dx = ga.inn.x - ga.out.x, dz = ga.inn.z - ga.out.z, dl = Math.hypot(dx, dz)
@@ -5254,7 +5251,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         }
         g.setTransform(1, 0, 0, 1, 0, 0)
-        if (!pmT) paintStreets(g, k, (x, z) => [px0(x, z), py0(x, z)], S, S)
+        if (!pmT) paintStreets(g, k, (x, z) => [sx(x, z), sy(x, z)], S, S)
         // Punkte: innerhalb des Kreises an der Stelle, sonst klein am Rand
         const dot = (x: number, z: number, col: string, r: number) => {
           let px = sx(x, z), py = sy(x, z)
@@ -5863,10 +5860,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const me = foot ?? car, my = foot ? foot.y : (car.y ?? 0)
           rs.frame(renderer, me.x + Math.sin(me.h) * 25, my, me.z + Math.cos(me.h) * 25, now / 1000, camera.fov)
           if (booting) {
-            rs.grow(bootFrames++ < 3 ? 0 : 9)
-            if (rs.vis) rs.vis.far = Math.min(9000, rs.vis.far * (1 + dt * 0.55) + dt * 25)
+            rs.grow(bootFrames++ < 2 ? 0 : 45)
+            if (rs.vis) rs.vis.far = Math.min(9000, rs.vis.far * (1 + Math.min(rawDt, 0.3) * 1.6) + Math.min(rawDt, 0.3) * 220)
             tell('world', worldPart(rs.stages.progress, rs.stages.done, rs.vis?.far ?? 9000))
-            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.8) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = bootSlow > 1 / 22 ? 'niedrig' : bootSlow > 1 / 38 ? 'mittel' : 'hoch'; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
+            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.6) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = bootSlow > 1 / 22 ? 'niedrig' : bootSlow > 1 / 38 ? 'mittel' : 'hoch'; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
+          } else if (covered.current) {
+            // Welt steht, endgültige Grafikstufe ist gesetzt: alles einmal vorbereiten (Shader, Texturen), dann warten, bis die Bilder gleichmäßig kommen
+            if (!warmed) {
+              warmed = true; settle.hold = true
+              const seen = new Set<unknown>(); scene.traverse((o) => { const m = (o as import('three').Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (!seen.has(x)) { seen.add(x); for (const v of Object.values(x)) if ((v as import('three').Texture | null)?.isTexture && (v as import('three').Texture).image && !seen.has(v)) { seen.add(v); renderer.initTexture(v as import('three').Texture) } } })
+              void renderer.compileAsync(scene, camera).catch(() => undefined).then(() => { settle.hold = false })
+            }
+            tell('settle', settle.tick(rawDt)); if (settle.done) reveal()
           }
           const q = booting ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
           else if (!booting && gfxRef.current === 'auto' && dynRes.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
@@ -5945,7 +5950,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Nur in der Entwicklung: Zustand auslesen/setzen (für Browser-Tests); im fertigen Build entfällt der Block
       if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = {
         renderer, scene, camera, rs, THREE,
-        gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, shown, liftCam: () => liftCamera(THREE, camera),
+        gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, fireBot, aliens, spaceFx, suitOn, trn, msg: footMsg }),
         setCar: (p: Partial<Car>) => { car = { ...car, ...p } },
@@ -5959,7 +5964,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       if (def.mode === 'city') { const p0 = foot ?? car; camera.position.set(p0.x, 3, p0.z - 8); rs.frame(renderer, p0.x, 0, p0.z, 0); await Promise.race([renderer.compileAsync(scene, camera).catch(() => undefined), new Promise((ok) => window.setTimeout(ok, 4000))]) }
       window.clearInterval(watch)
       if (dead) return
-      tell('world', city3d ? 0 : 1); setReady3d(true)
+      if (city3d) { tell('world', 0); const cap = window.setTimeout(() => reveal(), 40000); cleanups.push(() => window.clearTimeout(cap)) } else reveal()
       raf = requestAnimationFrame(loop)
     })()
 
@@ -6011,12 +6016,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       <div ref={mount} className="absolute inset-0" />
       <button type="button" onClick={toggleFull} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} aria-pressed={full} className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">{full ? '⤢ Vollbild aus' : '⤢ Vollbild'}</button>
       {!ready3d && !loadErr && <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950 text-center text-white" role="status"><div className="w-64 max-w-[80vw]"><p className="text-5xl font-black tabular-nums">{bootPct} %</p><div className="mt-4 h-3 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Fortschritt"><div className="h-full rounded-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div><p className="mt-3 text-sm font-bold">{def.mode === 'city' ? 'Die Stadt wird aufgebaut …' : 'Strecke wird geladen …'}</p></div></div>}
-      {ready3d && def.mode === 'city' && bootPct < 100 && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Umgebung wird geladen">
-          <div className="h-1.5 bg-black/40"><div className="h-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div>
-          <p className="absolute left-1/2 top-2.5 ml-14 whitespace-nowrap rounded-lg bg-black/55 px-2 py-1 text-xs font-bold tabular-nums text-white">Welt {bootPct} %</p>
-        </div>
-      )}
       {netBad && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded-lg bg-amber-600/90 px-3 py-1 text-xs font-bold text-white">Verbindung unterbrochen – verbinde neu …</p>}
       {loadErr && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-rose-200">{loadErr}</p>}
       {bikeUi && (
@@ -6075,7 +6074,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const r = e.currentTarget.getBoundingClientRect(), S = 220, cx = S / 2, k = (S / 2 - 3) / MAP_RANGES[mapUi.r]
           const a = ((e.clientX - r.left) / r.width * S - cx) / k, b = (cx - (e.clientY - r.top) / r.height * S) / k
           const { x, z, h } = mapPos.current, ch = Math.cos(h), sh = Math.sin(h)
-          const t = unshown(x + (-ch * a + sh * b), z + (sh * a + ch * b), 0, true); if (holeUi) holeStrikeRef.current(t.x, t.z); else bombRef.current(t.x, t.z)
+          const t = { x: x + (-ch * a + sh * b), z: z + (sh * a + ch * b) }; if (holeUi) holeStrikeRef.current(t.x, t.z); else bombRef.current(t.x, t.z)
         } : undefined} />}
       {def.mode === 'city' && (
         <div className="absolute right-2 z-20 text-right" style={{ top: (mapUi.on ? mapPx : 0) + 12 }}>

@@ -5,7 +5,7 @@ export type RaceLang = 'de' | 'fr'
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
   // Update 192
-  'Fortschritt': 'Progression', 'Umgebung wird geladen': 'Chargement des environs',
+  'Fortschritt': 'Progression',
   // Update 191
   '🗺 Karte (M)': '🗺 Carte (M)', 'Gas hebt · Bremse senkt': 'Gaz : lève · Frein : baisse', 'Verbindung unterbrochen – verbinde neu …': 'Connexion interrompue – reconnexion …', 'Zu weit nach hinten – du bist gestürzt!': 'Trop en arrière – tu es tombé !',
   'Aussehen': 'Apparence', 'Aussehen des Anzugs wechseln': 'Changer l’apparence de l’armure', '🗺 Karte – tippe auf einen Punkt als Ziel (M schließt)': '🗺 Carte – touche un point pour le choisir (M ferme)',

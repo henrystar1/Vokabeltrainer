@@ -30,7 +30,7 @@ import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
 import { Stages } from './gfx/stages'
 import { baked, setShadow } from './gfx/meshKit'
-import { groundGrid, shown, walkSlab } from './gfx/lift'
+import { cityLift, groundGrid, walkSlab } from './gfx/lift'
 import { buildStreetSigns } from './streets'
 import { buildMotorbike } from './bikeMesh'
 import { makeVisibility, type Visibility } from './gfx/visible'
@@ -424,9 +424,9 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     if (isCity) { r.shadowMap.autoUpdate = false; if (++shadowN % (cfg.shadow >= 2048 ? 2 : cfg.shadow > 512 ? 3 : 5) === 0) r.shadowMap.needsUpdate = true }
     sky.update(nightN, sec, cloud)
     // auf Schattenpixel einrasten, sonst flimmern die Kanten beim Fahren
-    const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, W = isCity ? shown(x, z, y) : { x, y, z }, sx = Math.round(W.x / g) * g, sz = Math.round(W.z / g) * g, sy = Math.round(W.y / 4) * 4
-    tiler?.tick(x, z, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(x, y, z, fov)
-    const ly = sy; sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
+    const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, sx = Math.round(x / g) * g, sz = Math.round(z / g) * g, sy = Math.round(y / 4) * 4
+    tiler?.tick(sx, sz, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(sx, sy, sz, fov)
+    const ly = sy + (isCity ? cityLift(sx, sz, sy) : 0); sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
     if (envN < 0 || Math.abs(nightN - envN) > 0.14) {
       envN = nightN; pm ??= new THREE.PMREMGenerator(r)
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62

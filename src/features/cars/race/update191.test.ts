@@ -4,33 +4,11 @@ import { specWindow, type CarSpec } from '../customCar'
 import { buildMotorbike, poseRider } from './bikeMesh'
 import { GARAGES } from './city'
 import { newWalker, stepWalker } from './foot'
-import { NODES, cityLift, cityShift, liftObject, refine, shown, shownHeading, unshown, unshownHeading } from './gfx/lift'
 import { Outbox, lobbyLoad, netRate, retryWait } from './netPace'
 import { NS, OW, signSpots, streetAt } from './streets'
 import { BALANCE, newWheelie, stepWheelie } from './wheelie'
 
-describe('gebogene Straßen und Hügel', () => {
-  it('Umrechnung hin und zurück stimmt, nichts wird zu stark gestaucht, außerhalb und am See bleibt alles gerade', () => {
-    let err = 0, lo = 9, hi = 0, top = 0, turn = 0
-    for (let x = -725; x < 725; x += 23) for (let z = -725; z < 725; z += 23) {
-      const a = shown(x, z), b = unshown(a.x, a.z, a.y), c = shown(x + 0.1, z), d = shown(x, z + 0.1), u = Math.hypot(c.x - a.x, c.z - a.z) * 10, v = Math.hypot(d.x - a.x, d.z - a.z) * 10
-      err = Math.max(err, Math.hypot(b.x - x, b.y, b.z - z)); lo = Math.min(lo, u, v); hi = Math.max(hi, u, v); top = Math.max(top, a.y); turn = Math.max(turn, Math.abs(shownHeading(x, z, 0)))
-    }
-    expect(err).toBeLessThan(0.01); expect(lo).toBeGreaterThan(0.65); expect(hi).toBeLessThan(1.35); expect(top).toBeGreaterThan(8); expect(turn).toBeGreaterThan(0.3)
-    expect(cityLift(0, 900)).toBe(0); expect([...cityShift(540, -540)]).toEqual([0, 0, 0]); expect(NODES.length).toBe(13 * 13 * 3)
-    expect(unshownHeading(60, 100, shownHeading(60, 100, 1.1))).toBeCloseTo(1.1, 4)
-  })
-  it('Hauswände bleiben gerade: innerhalb eines Blocks ist alles linear', () => {
-    const a = shown(-200, 40), b = shown(-160, 40), m = shown(-180, 40); expect(Math.hypot((a.x + b.x) / 2 - m.x, (a.y + b.y) / 2 - m.y, (a.z + b.z) / 2 - m.z)).toBeLessThan(1e-6)
-  })
-  it('Autos werden gedreht und versetzt, aber nicht verzerrt', () => {
-    const o = new THREE.Group(); o.position.set(-130, 0, 95); o.rotation.y = 0.4; liftObject(o, 2); const e = o.matrixWorld.elements, s = shown(-130, 95)
-    expect(e[12]).toBeCloseTo(s.x, 4); expect(e[13]).toBeCloseTo(s.y, 4); expect(Math.hypot(e[0], e[1], e[2])).toBeCloseTo(1, 1); expect(Math.atan2(e[8], e[10])).toBeCloseTo(shownHeading(-130, 95, 0.4), 1)
-  })
-  it('große Flächen werden nur bei Bedarf feiner geteilt', () => {
-    const big = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2)); big.updateMatrixWorld(); expect(refine(THREE, big)).toBeGreaterThan(50)
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2)); far.position.x = 2000; far.updateMatrixWorld(); expect(refine(THREE, far)).toBe(0)
-  })
+describe('Straßennamen', () => {
   it('jede Straße hat einen eigenen Namen, Schilder stehen frei', () => {
     expect(new Set([...NS, ...OW]).size).toBe(26); expect(streetAt(0, 60)).toBe('Marktstraße'); expect(streetAt(60, 0)).toBe('Hauptstraße'); expect(streetAt(0, 0)).toContain('/'); expect(streetAt(60, 60)).toBeNull(); expect(signSpots().length).toBeGreaterThan(200)
   })

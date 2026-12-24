@@ -4,10 +4,11 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 export const UPDATE_LOG: UpdateEntry[] = [
   {
     nr: 192,
-    title: 'Autospiel: Prozent-Anzeige beim Start',
+    title: 'Offene Stadt: Straßen wieder gerade, ruhiger Start mit Prozent-Anzeige',
     items: [
+      'Die Straßen sind wieder gerade und die großen Hügel weg, genau wie vor Update 191. Straßennamen, Schilder und die Karte mit M bleiben.',
       'Beim Start siehst du groß in Prozent, wie viel schon aufgebaut ist.',
-      'In der offenen Stadt kannst du ab 60 % losspielen. Oben läuft der Balken weiter, bis die ganze Welt steht (100 %).',
+      'Der Ladebildschirm bleibt jetzt, bis die ganze Stadt steht und das Spiel ruhig läuft. Erst dann geht es los.',
     ],
   },
   {

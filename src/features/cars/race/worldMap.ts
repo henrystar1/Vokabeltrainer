@@ -9,17 +9,12 @@ import { PARK } from './parkhaus'
 import { SCHOOL_AREA, SCHOOL_BUILDINGS, SCHOOL_ROAD, SCHOOL_TRACK, SCHOOL_YARD } from './school'
 import { PAD } from './space'
 import { LINES } from './transit'
-import { shown } from './gfx/lift'
 import { NS, OW } from './streets'
 
 interface Rect { x0: number; x1: number; z0: number; z1: number }
 interface Paths { blk: Path2D; bld: Path2D; park: Path2D; roads: Path2D; tun: Path2D; brg: Path2D; lake: Path2D; sea: Path2D; rail: Path2D; school: Path2D }
-/** Viereck bzw. Linienzug an den Ort zeichnen, an dem er im Spiel zu sehen ist (gebogene Straßen, gfx/lift.ts) */
-const quad = (p: Path2D, x: number, z: number, w: number, d: number): void => { [[x, z], [x + w, z], [x + w, z + d], [x, z + d]].forEach(([a, b], i) => { const q = shown(a, b); if (i) p.lineTo(q.x, q.z); else p.moveTo(q.x, q.z) }); p.closePath() }
-const bent = (p: Path2D, pts: ReadonlyArray<readonly [number, number] | number[]>): void => pts.forEach(([x, z], i) => {
-  if (!i) { const q = shown(x, z); p.moveTo(q.x, q.z); return }
-  const [x0, z0] = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(x - x0, z - z0) / 12)); for (let k = 1; k <= n; k++) { const q = shown(x0 + ((x - x0) * k) / n, z0 + ((z - z0) * k) / n); p.lineTo(q.x, q.z) }
-})
+const quad = (p: Path2D, x: number, z: number, w: number, d: number): void => p.rect(x, z, w, d)
+const path = (p: Path2D, pts: ReadonlyArray<readonly [number, number] | number[]>): void => pts.forEach(([x, z], i) => { if (i) p.lineTo(x, z); else p.moveTo(x, z) })
 let cache: Paths | null = null, cacheOff = false
 function paths(): Paths {
   if (cache && cacheOff === codeOff.school) return cache
@@ -30,9 +25,9 @@ function paths(): Paths {
   for (let i = -CITY.K; i < CITY.K; i++) for (let k = -CITY.K; k < CITY.K; k++) quad(o.blk, i * P + P / 2 - B / 2, k * P + P / 2 - B / 2, B, B)
   for (const b of cd.buildings) if (!b.hid || b.shop) quad(o.bld, b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
   for (const q of cd.parks) quad(o.park, q.x - q.size / 2, q.z - q.size / 2, q.size, q.size)
-  for (const path of outRoads()) bent(o.roads, path)
-  for (const t of TUNNELS) bent(o.tun, t.dir === 'x' ? [[t.a0, t.c], [t.a1, t.c]] : [[t.c, t.a0], [t.c, t.a1]])
-  for (const br of BRIDGES) bent(o.brg, [[br.bx0, br.bz], [br.bx1, br.bz]])
+  for (const r of outRoads()) path(o.roads, r)
+  for (const t of TUNNELS) path(o.tun, t.dir === 'x' ? [[t.a0, t.c], [t.a1, t.c]] : [[t.c, t.a0], [t.c, t.a1]])
+  for (const br of BRIDGES) path(o.brg, [[br.bx0, br.bz], [br.bx1, br.bz]])
   for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2, r = lakeR(a), x = LAKE_CX + Math.cos(a) * r, z = LAKE_CZ + Math.sin(a) * r; if (i) o.lake.lineTo(x, z); else o.lake.moveTo(x, z) }
   const far = WORLD.x1 + 4000
   o.sea.moveTo(far, WORLD.z0 - 200); for (let z = WORLD.z0 - 200; z <= WORLD.z1 + 200; z += 20) o.sea.lineTo(coastX(z), z); o.sea.lineTo(far, WORLD.z1 + 200); o.sea.closePath()
@@ -98,7 +93,7 @@ export function paintStreets(g: CanvasRenderingContext2D, k: number, at: (x: num
   const P = CITY.pitch, step = k > 0.8 ? 2 : 4, fs = Math.max(9, Math.min(17, 13 * k + 4))
   g.font = `bold ${fs}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#1f2937'; g.fillStyle = '#e5e7eb'
   const put = (name: string, x: number, z: number, dx: number, dz: number) => {
-    const c = shown(x, z), e = shown(x + dx, z + dz), [px, py] = at(c.x, c.z), [qx, qy] = at(e.x, e.z); if (px < -80 || py < -40 || px > W + 80 || py > H + 40) return
+    const [px, py] = at(x, z), [qx, qy] = at(x + dx, z + dz); if (px < -80 || py < -40 || px > W + 80 || py > H + 40) return
     let a = Math.atan2(qy - py, qx - px); if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI
     g.save(); g.translate(px, py); g.rotate(a); g.strokeText(name, 0, 0); g.fillText(name, 0, 0); g.restore()
   }
