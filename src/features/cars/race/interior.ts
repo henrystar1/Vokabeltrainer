@@ -9,7 +9,7 @@ const T_OUT = 0.5, T_IN = 0.3, DOOR_W = 3.0, GAP_W = 2.4, STAIR_W = 2.4
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** Einrichtung (Tresen, Geräte, Betten …): feste Quader, die den Weg versperren (bis Höhe y0 + h) und im Innenraum gezeichnet werden */
-export interface Solid extends Rect { h: number; color: number; y0?: number; /** nur Anzeige, keine Kollision */ deco?: boolean }
+export interface Solid extends Rect { h: number; color: number; y0?: number; /** nur Anzeige, keine Kollision */ deco?: boolean; /** nur Hindernis: gezeichnet wird ein eigenes Modell (shopMesh.ts) */ ghost?: boolean }
 export interface Flight { k: number; /** Spur (Welt) */ lane: Rect; /** Steigung entlang z (+1) oder −z (−1) */ dir: 1 | -1; lo: number; hi: number }
 export interface Layout {
   b: Bld

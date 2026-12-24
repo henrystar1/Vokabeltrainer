@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { tickSuit } from './ironSuit'
 import { tickSpaceSuit } from './spaceSuit'
+import { strike, strikeEnd } from './gunMesh'
 import { makeHuman, type Outfit } from './humanMesh'
 type THREE = typeof import('three')
 
@@ -28,15 +29,8 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   const lie = stun > 0 ? Math.min(1, stun * 3) : 0
   inner.rotation.x = air ? -0.9 : -lie * 1.45 + (u.kneeL ? run * 0.13 : 0)
   inner.position.y = lie * 0.18 + (u.kneeL && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
-  if (punch > 0 && punch < 1) {
-    // Schlag: rechter Arm schnellt nach vorn, Oberkörper dreht mit, kleiner Ausfallschritt
-    const k = Math.sin(punch * Math.PI)
-    u.armR.rotation.x = -1.6 * k; u.armR.rotation.z = -0.15 * k
-    u.armL.rotation.x = 0.5 * k
-    inner.rotation.y = -0.35 * k
-    u.legL.rotation.x = -0.45 * k; u.legR.rotation.x = 0.35 * k
-      if (u.elbowR) u.elbowR.rotation.x = -1.4 * (1 - k)
-  } else { inner.rotation.y = 0; u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
+  inner.rotation.y = 0
+  if (punch > 0 && punch < 1) strike(m, punch, (m.userData.punchKind as number | undefined) ?? 1); else { strikeEnd(m); u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
   if (lie > 0 || air) { u.legL.rotation.x = 0.4; u.legR.rotation.x = -0.3; u.armL.rotation.x = -2.2; u.armR.rotation.x = -1.8 }
 }
 

@@ -7,7 +7,7 @@ import { buildPort } from './portMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
 import { buildHouseDecor } from './houseDecor'
-import { buildPoiFacades } from './poiFacade'
+import { buildShops, type ShopFx } from './shopMesh'
 import { pois } from './poi'
 import { houseId, houseStyles } from './house'
 import { makeQuadModel } from './quad'
@@ -28,6 +28,8 @@ import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
 import { buildSchool } from './schoolMesh'
 import { buildOutland } from './outlandMesh'
 import { baked, setShadow } from './gfx/meshKit'
+import { cityLift, cutForLift, groundGrid } from './gfx/lift'
+import { makeVisibility, type Visibility } from './gfx/visible'
 import { makeTiler, type Tiler } from './gfx/tiles'
 import { makeFarCull, type FarCull } from './gfx/farCull'
 import { buildSky } from './gfx/sky'
@@ -124,6 +126,8 @@ export interface RaceScene {
   shadow: (o: T.Object3D) => void
   /** Himmel, Boden und Berge: wandert jedes Bild mit der Kamera mit (große Strecken). */
   follow: T.Group
+  /** nur Sichtbares zeichnen (Stadt) */
+  vis?: Visibility
   /** Nur beim Übungsfeld: Boden-Markierungen an der Kamera ausrichten (damit der Asphalt „festsitzt“). */
   focus?: (x: number, z: number) => void
   /** Schaden (0–100), Driftwinkel und Zeit sichtbar machen: dunkler, verbeult, Rauch, Reifenqualm. */
@@ -153,6 +157,8 @@ export interface RaceScene {
   refreshInterior: () => void
   /** Tresortür der Bank öffnen/schließen */
   setVault: (open: boolean) => void
+  /** Läden, Bank und Juwelier: Beute, Tresor, Bohrer */
+  shops?: ShopFx
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
   tickLake: (ms: number) => void
   /** Garten und Balkone eines Hauses aus-/einblenden */
@@ -363,7 +369,8 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   let decorHide: (b: Bld, on: boolean) => void = () => undefined
   let hideBuilding: (b: Bld, on: boolean) => void = () => undefined
   let refreshInterior: () => void = () => undefined
-  if (mode === 'city') ({ showInterior, setVault, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding } = buildCity(THREE, scene, ground, !!th.night))
+  let shops: ShopFx | undefined
+  if (mode === 'city') ({ showInterior, setVault, shops, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding } = buildCity(THREE, scene, ground, !!th.night))
   if (mode === 'fill') {
     // ausgefüllte Fläche: Asphalt im Vieleck, weiße Randlinie, keine Barriere
     const P = t.def.pts
@@ -376,6 +383,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   const makeCar = (kind: string, color: string, name: string, isMe: boolean) => { const g = buildCar(THREE, kind, color, name, isMe); setShadow(g); return g }
   // Tag-Nacht-Übergang: Himmel, Nebel, Licht, Boden, Fenster
   let tiler: Tiler | null = null, farCull: FarCull | null = null
+  let shadowN = 0
   let nightN = 0, envN = -1, cloud = 0.45
   let env: T.WebGLRenderTarget | null = null, pm: T.PMREMGenerator | null = null
   const cDay = new THREE.Color(th.ground), cNight = new THREE.Color(THEMES.nacht.ground)
@@ -402,11 +410,13 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
   }
   const frame: RaceScene['frame'] = (r, x, y, z, sec, fov = 66) => {
+    // Schatten nur jedes zweite (mittel: dritte) Bild neu zeichnen
+    if (isCity) { r.shadowMap.autoUpdate = false; if (++shadowN % (cfg.shadow >= 2048 ? 2 : 3) === 0) r.shadowMap.needsUpdate = true }
     sky.update(nightN, sec, cloud)
     // auf Schattenpixel einrasten, sonst flimmern die Kanten beim Fahren
     const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, sx = Math.round(x / g) * g, sz = Math.round(z / g) * g, sy = Math.round(y / 4) * 4
-    tiler?.tick(sx, sz); farCull?.tick(sx, sy, sz, fov)
-    sun.position.set(sx + sky.sunDir.x * 300, sy + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, sy, sz); sun.target.updateMatrixWorld()
+    tiler?.tick(sx, sz, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(sx, sy, sz, fov)
+    const ly = sy + (isCity ? cityLift(sx, sz, sy) : 0); sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
     if (envN < 0 || Math.abs(nightN - envN) > 0.14) {
       envN = nightN; pm ??= new THREE.PMREMGenerator(r)
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62
@@ -416,10 +426,14 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   const extra = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow), farm: buildFarm(THREE, scene), airport: buildAirport(THREE, scene) } : {}
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
+  if (isCity) for (const o of scene.children) if (o !== follow) o.traverse((c) => { if ((c as T.Mesh).isMesh) cutForLift(THREE, c as T.Mesh) })
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))
-  if (isCity) { tiler = makeTiler(THREE, scene); for (const o of [...scene.children] as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile) { const box = o.geometry.type === 'BoxGeometry'; tiler.add(o, box && o.userData.fine ? 520 : 1700, o.castShadow && !o.userData.fine) } }
+  if (isCity) { tiler = makeTiler(THREE, scene, 120); for (const o of [...scene.children] as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile) { const box = o.geometry.type === 'BoxGeometry'; tiler.add(o, box && o.userData.fine ? 520 : 1700, o.castShadow && !o.userData.fine) } }
   const lit = <G extends T.Object3D>(o: G): G => { setShadow(o); return o }
-  return { scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
+  const vis = isCity ? makeVisibility(THREE, scene, city().buildings.filter((b) => !b.hid && b.kind !== 'bank' && b.lo === undefined && b.w > 6 && b.d > 6 && b.h > 4), new Set<T.Object3D>([follow, sun, sun.target])) : undefined
+  if (isCity) for (const o of scene.children) { const m = o as T.Mesh; if (m.isMesh && !(m as unknown as T.InstancedMesh).isInstancedMesh && m.castShadow) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; if (m.userData.noCast || m === ground || (b.max.y - b.min.y < 0.12 && m.position.y < 0.5)) m.castShadow = false } }
+  if (vis) { scene.matrixWorldAutoUpdate = false; vis.rebuild() }
+  return { vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
     const g = makeWalkerModel(THREE, shirt, pants, outfit, seed)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     setShadow(g)
@@ -438,7 +452,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       img.src = skin
     }
     return g
-  }, showInterior, setVault, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding }
+  }, showInterior, setVault, shops, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding }
 }
 
 /** Letzter Schliff für die gebaute Welt: einfarbige matte Flächen bekommen ein passendes Oberflächenmuster (Rasen, Putz, Beton), grelle Farben werden natürlicher, Schatten werden eingeschaltet. */
@@ -621,7 +635,7 @@ export function bankDecor(THREE: THREE, scene: T.Scene, night: boolean): RaceSce
   for (const z of zs.slice(1, -1)) { column(X0, z); column(X1, z) }
   // Riegel in drei Höhen rundum, Geschossdecken und Dach mit Überstand
   for (const y of [0.35, 8, H - 0.2]) { bx(st.w + 0.5, 0.45, 0.45, steel, st.x, y, Z0); bx(st.w + 0.5, 0.45, 0.45, steel, st.x, y, Z1); bx(0.45, 0.45, st.d, steel, X0, y, st.z); bx(0.45, 0.45, st.d, steel, X1, y, st.z) }
-  bx(st.w - 0.4, 0.4, st.d - 0.4, darkSteel, st.x, 0.35, st.z)
+  bx(st.w - 0.4, 0.4, st.d - 0.4, new THREE.MeshStandardMaterial({ color: new THREE.Color(0xb9b2a4).multiplyScalar(k), roughness: 0.25, emissive: 0xb9b2a4, emissiveIntensity: 0.1 }), st.x, 0.07, st.z)
   bx(st.w - 0.4, 0.5, st.d - 0.4, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6b7280).multiplyScalar(k), roughness: 0.8 }), st.x, 7.9, st.z)
   bx(st.w + 4, 0.6, st.d + 4, darkSteel, st.x, H + 0.3, st.z)
   bx(st.w + 4.2, 0.5, 0.35, new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.35 }), st.x, H + 0.35, Z0 - 2.1)
@@ -631,10 +645,7 @@ export function bankDecor(THREE: THREE, scene: T.Scene, night: boolean): RaceSce
     const ln = Math.hypot(st.w / nx, 7.5), ang = Math.atan2(7.5, st.w / nx)
     for (const sg of [-1, 1]) { const br = bx(ln, 0.22, 0.22, steel, (xs[i] + xs[i + 1]) / 2, 11.9, sz); br.rotation.z = sg * ang }
   }
-  // Schalterhalle (von außen durchs Glas zu sehen): Tresen, Tresorblock mit goldenem Rad, Deckenlampen, Schreibtische im Obergeschoss
-  bx(22, 1.1, 1.6, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x78350f).multiplyScalar(k), roughness: 0.6 }), st.x - 6, 0.9, st.z + 3)
-  bx(22, 0.08, 1.8, stone, st.x - 6, 1.5, st.z + 3)
-  bx(12, 6.4, 9, darkSteel, st.x + 20, 3.6, Z1 - 6); const wheel = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.18, 8, 24), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.25 })); wheel.position.set(st.x + 20, 3.6, Z1 - 10.6); scene.add(wheel)
+  // Deckenlampen und Schreibtische im Obergeschoss (Schalterhalle und Tresorraum: shopMesh.ts)
   for (let i = 0; i < 6; i++) bx(1.4, 0.12, 5, new THREE.MeshBasicMaterial({ color: 0xfff7d6 }), X0 + 6 + i * 11, 7.6, st.z)
   for (let i = 0; i < 6; i++) bx(1.4, 0.12, 5, new THREE.MeshBasicMaterial({ color: 0xfff7d6 }), X0 + 6 + i * 11, 15.6, st.z)
   for (let i = 0; i < 4; i++) { bx(3.2, 0.1, 1.6, stone, X0 + 10 + i * 14, 9.2, st.z + 5); bx(0.1, 1.2, 0.1, steel, X0 + 10 + i * 14, 8.6, st.z + 5) }
@@ -1136,7 +1147,7 @@ function buildSupercar(THREE: THREE, color: string, name: string, isMe: boolean)
 }
 
 function buildSkierNamed(THREE: THREE, color: string, name: string, isMe: boolean): T.Group { const g = buildSkier(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 2.2)); return g }
-function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean): { smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
+function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean): { shops: ShopFx; smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
   const asphaltMat = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x46484c, roughness: 0.92 }), 'asphalt', { bump: 0.012, macro: 0.7, tint: 0.7, snow: true })
   ground.material = asphaltMat
   const P = CITY.pitch
@@ -1159,7 +1170,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     for (let a = -CITY.K; a <= CITY.K; a++) {
       for (let b = -CITY.K; b < CITY.K; b++) {
         const z0 = b * P + HW + 1, len = P - 2 * HW - 2
-        for (const sd of [-1, 1]) { addBox(a * P + sd * (HW - 1.2), z0 + len / 2, 0.22, len); addBox(z0 + len / 2, a * P + sd * (HW - 1.2), len, 0.22) }
+        for (const sd of [-1, 1]) for (let q = 0; q < 11; q++) { const c = z0 + ((q + 0.5) * len) / 11, sl = len / 11; addBox(a * P + sd * (HW - 1.2), c, 0.22, sl); addBox(c, a * P + sd * (HW - 1.2), sl, 0.22) }
       }
     }
     for (let a = -CITY.K; a <= CITY.K; a++) for (let b = -CITY.K; b <= CITY.K; b++) {
@@ -1264,7 +1275,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
       else if (!on && saved.has(b)) { arr.set(saved.get(b)!, r[0] * 3); saved.delete(b); p.needsUpdate = true }
     }
   }
-  const smashGlass = bankDecor(THREE, scene, night)
+  const smashGlass = baked(THREE, scene, () => bankDecor(THREE, scene, night))
   // Echte Fenster (Rahmen, Glas, Fensterbank) auf allen Etagen und Eckpfeiler als InstancedMeshes; Tür und Garagentor bleiben frei.
   // Beim Betreten eines Hauses werden dessen Außenfenster ausgeblendet (von innen sieht man durch die Wandöffnungen hinaus).
   {
@@ -1346,7 +1357,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     }
   }
   const houseDecor = buildHouseDecor(THREE, scene, night, buildings)
-  const poiFx = buildPoiFacades(THREE, scene)
+  const shops = buildShops(THREE, scene)
   baked(THREE, scene, () => {
     armyDecor(THREE, scene, night, buildings)
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
@@ -1359,7 +1370,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   const villaWall = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false })
   const hideBuilding = (b: Bld, on: boolean) => { viewer.setHidden(b, on); setWinHidden(b, on); setFacHidden(b, on) }
   const wallFor = (b: Bld): T.Material => (houseStyles.get(houseId(b)) === 'villa' ? villaWall : b.kind === 'police' ? policeWall : b.kind === 'hospital' || b.kind === 'fire' ? hospWall : b.kind === 'bank' ? bankWall : wallMats[b.c])
-  const showInterior: RaceScene['showInterior'] = (b) => { hideOuterWindows(b as Bld | null); viewer.show(b as Bld | null, b ? wallFor(b as Bld) : wallMats[0]) }
+  const showInterior: RaceScene['showInterior'] = (b0) => { const b = (b0 as Bld | null)?.shop ? null : b0; hideOuterWindows(b as Bld | null); viewer.show(b as Bld | null, b ? wallFor(b as Bld) : wallMats[0]) }
 
   // Gehwege unter jedem Block (hellgrau, leicht erhöht) und Parks
   const walk = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x8d8c88, roughness: 0.95 }), 'concrete', { scale: 3, bump: 0.02, tint: 0.6, snow: true })
@@ -1451,7 +1462,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     }
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
-    scene.add(new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: night ? 0x1f2937 : 0x3b4250, roughness: 0.95, side: THREE.DoubleSide })))
+    const lining = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: night ? 0x1f2937 : 0x3b4250, roughness: 0.95, side: THREE.DoubleSide })); lining.name = 'Tunnel'; lining.userData.noCast = true; scene.add(lining)
     // Lampen an der Decke und Einfahrtsschilder
     const lampM = new THREE.MeshBasicMaterial({ color: night ? 0xfde68a : 0xfff7d6 })
     for (const tu of TUNNELS) {
@@ -1464,18 +1475,11 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
       }
     }
     // Boden mit Löchern über den Rampen (sonst sähe man die Einfahrt nicht)
-    const SZ = CITY.half, shape = new THREE.Shape()
-    shape.moveTo(-SZ, SZ); shape.lineTo(SZ, SZ); shape.lineTo(SZ, -SZ); shape.lineTo(-SZ, -SZ); shape.lineTo(-SZ, SZ)
-    shape.holes.push(new THREE.Path([[LAKE.x0 - 11, LAKE.z0 - 11], [LAKE.x1 + 11, LAKE.z0 - 11], [LAKE.x1 + 11, LAKE.z1 + 11], [LAKE.x0 - 11, LAKE.z1 + 11]].map(([x, z]) => new THREE.Vector2(x, -z))))
-    for (const tu of TUNNELS) for (const [a0, a1] of [...(tu.r0 !== false ? [[tu.a0, tu.a0 + CITY.ramp]] : []), ...(tu.r1 !== false ? [[tu.a1 - CITY.ramp, tu.a1]] : [])] as Array<[number, number]>) {
-      const [x0, x1, z0, z1] = tu.dir === 'x' ? [a0, a1, tu.c - hw, tu.c + hw] : [tu.c - hw, tu.c + hw, a0, a1]
-      const hole = new THREE.Path()
-      hole.moveTo(x0, -z0); hole.lineTo(x1, -z0); hole.lineTo(x1, -z1); hole.lineTo(x0, -z1); hole.lineTo(x0, -z0)
-      shape.holes.push(hole)
-    }
-    { const ph = new THREE.Path(); ph.moveTo(PARK.x0, -PARK.z0); ph.lineTo(PARK.x1, -PARK.z0); ph.lineTo(PARK.x1, -PARK.z1); ph.lineTo(PARK.x0, -PARK.z1); ph.lineTo(PARK.x0, -PARK.z0); shape.holes.push(ph) }
+    const SZ = CITY.half, holes: Array<[number, number, number, number]> = [[LAKE.x0 - 11, LAKE.x1 + 11, LAKE.z0 - 11, LAKE.z1 + 11]]
+    for (const tu of TUNNELS) for (const [a0, a1] of [...(tu.r0 !== false ? [[tu.a0, tu.a0 + CITY.ramp]] : []), ...(tu.r1 !== false ? [[tu.a1 - CITY.ramp, tu.a1]] : [])] as Array<[number, number]>) holes.push(tu.dir === 'x' ? [a0, a1, tu.c - hw, tu.c + hw] : [tu.c - hw, tu.c + hw, a0, a1])
+    holes.push([PARK.x0, PARK.x1, PARK.z0, PARK.z1])
     ground.geometry.dispose()
-    ground.geometry = new THREE.ShapeGeometry(shape)
+    ground.geometry = groundGrid(THREE, SZ, holes); ground.rotation.set(0, 0, 0)
     ;(ground.material as T.MeshStandardMaterial).side = THREE.DoubleSide
     ground.parent?.remove(ground); ground.position.set(0, -0.05, 0); scene.add(ground)
   }
@@ -1579,7 +1583,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { showInterior, setVault: viewer.setVault, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); poiFx.hide(b, on) }, hideBuilding }
+  return { showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 

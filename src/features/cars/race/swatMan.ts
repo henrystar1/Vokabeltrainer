@@ -1,4 +1,4 @@
-import { makeGunModel } from './gunMesh'
+import { holdGun } from './gunMesh'
 import type * as T from 'three'
 import { makeHuman } from './humanMesh'
 
@@ -7,7 +7,7 @@ type THREE = typeof T
 /** SWAT-Mann: schwarze Einsatzkleidung, Helm, Plattenträger und Pistole im Anschlag */
 export function makeSwatMan(THREE: THREE): T.Group {
   const m = makeHuman(THREE, { shirt: '#171b20', outfit: 'swat', seed: Math.floor(Math.random() * 60) })
-  const arm = m.userData.armR as T.Group; arm.add(makeGunModel(THREE, 'pistol')); m.userData.gunned = true
+  holdGun(THREE, m, 'smg')
   return m
 }
 

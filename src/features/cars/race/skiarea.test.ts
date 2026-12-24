@@ -73,8 +73,8 @@ describe('Pisten, Schanzen, Berge', () => {
   it('Berge sind deutlich höher als früher', () => {
     expect(Math.min(...MOUNTAINS.map((m) => m.H))).toBeGreaterThanOrEqual(190)
   })
-  it('Piste ist lang (mind. 1,2 km), mit Schanzen und Buckeln; Trail ebenfalls mit Schanzen', () => {
-    for (const A of AREAS) expect(lineLen(A.piste)).toBeGreaterThan(1050)
+  it('Piste ist lang (mind. 800 m), mit Schanzen und Buckeln; Trail ebenfalls mit Schanzen', () => {
+    for (const A of AREAS) expect(lineLen(A.piste)).toBeGreaterThan(790)
     expect(SKI_PISTE).toBe(AREAS[0].piste)
     expect(KICKERS.filter((k) => k.kind === 'piste').length).toBeGreaterThanOrEqual(3)
     expect(KICKERS.filter((k) => k.kind === 'trail').length).toBeGreaterThanOrEqual(3)

@@ -27,3 +27,20 @@ export class AutoQuality {
     return this.level
   }
 }
+
+/** Dynamische Auflösung: hält die Bildrate, indem die Bildpunkte in kleinen Stufen angepasst werden (nur bei „auto“). */
+export class DynRes {
+  scale = 1
+  private avg = 1 / 60
+  private wait = 3
+  constructor(private lo = 1 / 50, private hi = 1 / 58, private min = 0.6) {}
+  /** Sekunden seit dem letzten Bild; true, wenn sich die Auflösung geändert hat */
+  frame(dt: number): boolean {
+    if (dt > 0.3 || dt <= 0) return false
+    this.avg += (dt - this.avg) * 0.06
+    if ((this.wait -= dt) > 0) return false
+    if (this.avg > this.lo && this.scale > this.min) { this.scale = Math.max(this.min, Math.round((this.scale - (this.avg > 1 / 35 ? 0.2 : 0.1)) * 100) / 100); this.wait = 1.2; return true }
+    if (this.avg < this.hi && this.scale < 1) { this.scale = Math.min(1, Math.round((this.scale + 0.05) * 100) / 100); this.wait = 4; return true }
+    return false
+  }
+}

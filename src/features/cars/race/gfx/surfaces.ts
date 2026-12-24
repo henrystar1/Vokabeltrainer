@@ -49,7 +49,17 @@ function makeCanvas(kind: Surface): HTMLCanvasElement {
     blobs(40, 40, 140, 0.12); grain(70000, 0.4); grain(9000, 0.45, 2, 2)
     g.lineCap = 'round'
     for (let i = 0; i < 4; i++) { let x = R() * S, y = R() * S, a = R() * 6.28; g.strokeStyle = gray(10, 0.6); g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (R() - 0.5) * 0.9; x += Math.cos(a) * 12; y += Math.sin(a) * 12; g.lineTo(x, y) } g.stroke() }
-  } else if (kind === 'rock') { blobs(120, 10, 120, 0.2); for (let i = 0; i < 90; i++) { let x = R() * S, y = R() * S, a = R() * 6.28; g.strokeStyle = gray(R() < 0.6 ? 20 : 225, 0.4); g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (R() - 0.5) * 1.4; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y) } g.stroke() } grain(40000, 0.2) }
+  } else if (kind === 'rock') {
+    // Fels: kachelbares Grat-Rauschen in mehreren Größen, leicht geschichtet
+    const T0 = 64, tab = new Float32Array(T0 * T0).map(() => R()), n2 = (x: number, y: number, per: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), at = (a: number, b: number) => tab[(((b % per) + per) % per) * T0 + (((a % per) + per) % per)]; return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv }
+    const im = g.createImageData(S, S)
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const a = x / S, b = y / S, w = n2(a * 5, b * 5, 5) * 0.16; let v = 0, am = 0.42
+      for (const p of [6, 13, 27, 55]) { v += am * (1 - Math.abs(2 * n2((a + w) * p, (b + w * 0.6) * p, p) - 1)); am *= 0.56 }
+      const k = (y * S + x) * 4, q = Math.max(0, Math.min(255, (v - 0.12) * 285 + (R() - 0.5) * 16)); im.data[k] = im.data[k + 1] = im.data[k + 2] = q; im.data[k + 3] = 255
+    }
+    g.putImageData(im, 0, 0)
+  }
   else { for (let x = 0; x < S; x += 2) { g.fillStyle = gray(R() < 0.5 ? 0 : 255, 0.12 + R() * (kind === 'bark' ? 0.3 : 0.12)); g.fillRect(x, 0, 1 + R() * 3, S) } blobs(20, 20, 90, 0.12); if (kind === 'wood') for (let x = 0; x < S; x += S / 8) { g.fillStyle = gray(10, 0.6); g.fillRect(x, 0, 2, S) } }
   return c
 }
@@ -62,7 +72,7 @@ export function surfaceTex(THREE: THREE, kind: Surface): T.CanvasTexture {
 /** Gemeinsame Schnee-Stärke (0–1) aller Gelände- und Baumflächen */
 export const snowAmount = { value: 0 }
 
-export interface SurfaceOpts { /** zweites/drittes Muster, Auswahl je Ecke über das Attribut `kind` (0, 1, 2) */ more?: [Surface, Surface]; /** Stärke der Helligkeit (0–1) */ tint?: number; /** Reliefhöhe */ bump?: number; /** Schnee bleibt auf flachen Stellen liegen */ snow?: boolean; /** großflächige Farbschwankung */ macro?: number; scale?: number }
+export interface SurfaceOpts { /** drittes Muster nur zart (Schnee) */ soft?: boolean; /** zweites/drittes Muster, Auswahl je Ecke über das Attribut `kind` (0, 1, 2) */ more?: [Surface, Surface]; /** Stärke der Helligkeit (0–1) */ tint?: number; /** Reliefhöhe */ bump?: number; /** Schnee bleibt auf flachen Stellen liegen */ snow?: boolean; /** großflächige Farbschwankung */ macro?: number; scale?: number }
 /** Legt ein Oberflächenmuster in Weltkoordinaten (von der jeweils passenden Seite) auf ein Standardmaterial. */
 export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat: M, kind: Surface, o: SurfaceOpts = {}): M {
   const tex = surfaceTex(THREE, kind), t1 = o.more ? surfaceTex(THREE, o.more[0]) : null, t2 = o.more ? surfaceTex(THREE, o.more[1]) : null
@@ -83,7 +93,7 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vSfP; varying vec3 vSfN; uniform sampler2D sfA; uniform float sfSnow;${o.more ? ' uniform sampler2D sfB; uniform sampler2D sfC; varying float vSfK;' : ''}
       vec2 sfUv(){ vec3 a = abs(normalize(vSfN)); return a.y > 0.6 ? vSfP.xz : (a.x > a.z ? vSfP.zy : vSfP.xy); }
-      float sfH(vec2 p){ ${o.more ? `if (vSfK > 1.5) return texture2D(sfC, p / ${sC}).r; if (vSfK > 0.5) return texture2D(sfB, p / ${sB}).r;` : ''} return texture2D(sfA, p / ${s}).r; }`)
+      float sfH(vec2 p){ ${o.more ? `if (vSfK > 1.5) return ${o.soft ? `mix(0.55, texture2D(sfC, p / ${sC}).r, 0.22)` : `texture2D(sfC, p / ${sC}).r`}; if (vSfK > 0.5) return texture2D(sfB, p / ${sB}).r;` : ''} return texture2D(sfA, p / ${s}).r; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 sfp = sfUv(); float sfh = sfH(sfp); float sfd = clamp(1.0 - length(vViewPosition) / 260.0, 0.0, 1.0);
         float sfm = sfH(sfp * 0.137 + 3.1) ;

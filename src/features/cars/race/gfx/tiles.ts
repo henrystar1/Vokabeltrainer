@@ -4,7 +4,7 @@ import type * as T from 'three'
  *  Das ursprüngliche Mesh bleibt als unsichtbarer Datenspeicher; wer dort Matrizen ändert (`needsUpdate`), sieht die Änderung auch in den Kacheln. */
 interface Tile { m: T.InstancedMesh; idx: Int32Array; x: number; z: number }
 interface Set1 { src: T.InstancedMesh; tiles: Tile[]; far: number; cast: boolean; v: number; vc: number }
-export interface Tiler { add: (src: T.InstancedMesh, far?: number, cast?: boolean) => void; tick: (x: number, z: number) => void }
+export interface Tiler { add: (src: T.InstancedMesh, far?: number, cast?: boolean) => void; tick: (x: number, z: number, near?: number) => void }
 
 export function makeTiler(THREE: typeof T, scene: T.Object3D, cell = 240): Tiler {
   const root = new THREE.Group(); root.name = 'Kacheln'; scene.add(root)
@@ -32,10 +32,10 @@ export function makeTiler(THREE: typeof T, scene: T.Object3D, cell = 240): Tiler
       copy(s); for (const t of s.tiles) t.m.computeBoundingSphere()
       src.visible = false; src.castShadow = false; sets.push(s)
     },
-    tick(x, z) {
+    tick(x, z, near = 1) {
       for (const s of sets) {
         if (s.v !== s.src.instanceMatrix.version || s.vc !== (s.src.instanceColor?.version ?? 0)) copy(s)
-        for (const t of s.tiles) { const d = Math.hypot(t.x - x, t.z - z) - cell * 0.71; t.m.visible = d < s.far; t.m.castShadow = s.cast && d < 160 }
+        for (const t of s.tiles) { const d = Math.hypot(t.x - x, t.z - z) - cell * 0.71; t.m.visible = d < s.far * near; t.m.castShadow = s.cast && d < 110 }
       }
     },
   }

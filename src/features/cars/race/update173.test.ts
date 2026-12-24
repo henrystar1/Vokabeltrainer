@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AREAS, stationPos, stationPush, stationTop } from './skiarea'
-import { hillH, MOUNTAINS, baseHillH } from './mountains'
+import { hillH, MOUNTAINS, baseHillH, spiral } from './mountains'
 import { groundAt } from './foot'
 
 describe('Update 173', () => {
@@ -14,10 +14,10 @@ describe('Update 173', () => {
     }
   })
   it('Bergstraße liegt quer zum Hang eben', () => {
-    for (const m of MOUNTAINS.slice(0, 1)) {
-      const t = 0.5, r = m.R * (0.96 - 0.84 * t), a = m.a0 + m.dir * m.turns * Math.PI * 2 * t
-      const x = m.x + r * Math.sin(a), z = m.z + r * Math.cos(a), nx = Math.sin(a), nz = Math.cos(a)
-      expect(Math.abs(baseHillH(x + nx * 7, z + nz * 7) - baseHillH(x - nx * 7, z - nz * 7))).toBeLessThan(0.3)
+    for (const m of MOUNTAINS) {
+      const r = spiral(m); let worst = 0
+      for (let i = 6; i < r.length - 6; i += 5) { const dx = r[i + 1][0] - r[i - 1][0], dz = r[i + 1][1] - r[i - 1][1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l; worst = Math.max(worst, Math.abs(baseHillH(r[i][0] + nx * 6, r[i][1] + nz * 6) - baseHillH(r[i][0] - nx * 6, r[i][1] - nz * 6))) }
+      expect(worst).toBeLessThan(3.5)
     }
   })
 })

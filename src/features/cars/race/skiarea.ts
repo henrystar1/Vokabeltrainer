@@ -19,7 +19,7 @@ export const SKI = {
   /** Höhe des Seils über dem Boden (Streckenmitte), Seitenabstand der beiden Seilstränge (Radius der Umlenkscheibe) */
   cableH: 15, loopR: 4.5,
   /** Fahrzeit (s) einer Kabine von einer Station zur anderen, Umlaufzeit um die Station (Ein-/Ausstieg), Kabinen pro Bahn */
-  ride: 44, turn: 11, cabins: 6,
+  ride: 44, turn: 14, cabins: 7,
 }
 export type SkiStation = 'tal' | 'berg'
 export const stationPos = (s: SkiStation, a = 0) => (s === 'tal' ? AREAS[a].tal : AREAS[a].berg)
@@ -35,8 +35,8 @@ export function axisOf(a = 0): { L: number; ex: number; ez: number; nx: number; 
 export const LOOP_T = 2 * (SKI.ride + SKI.turn)
 
 export interface Cabin { s: number; docked: SkiStation | null; x: number; y: number; z: number; h: number }
-/** Seilhöhe über dem Boden: in der Station niedrig (Einsteigen), nach ~45 m auf Reisehöhe */
-const cableLift = (distStation: number) => lerp(3.6, SKI.cableH, sm(Math.min(1, distStation / 45)))
+/** Seilhöhe über dem Boden: in der Station liegt der Kabinenboden genau auf Bahnsteighöhe (man läuft hinein), nach ~45 m auf Reisehöhe */
+const cableLift = (distStation: number) => lerp(2.25, SKI.cableH, sm(Math.min(1, distStation / 45)))
 
 /** Punkt der Seilschleife zur Zeit τ (s im Umlauf): Position, Höhe, Fahrtrichtung, Station, in der die Kabine gerade um die Scheibe läuft */
 export function loopAt(tau: number, a = 0): Cabin {
@@ -102,8 +102,8 @@ export function skiSpots(): SkiSpot[] {
   for (const A of AREAS) for (const st of ['tal', 'berg'] as const) {
     const p = stationPos(st, A.i), { nx, nz } = axisOf(A.i)
     out.push({ kind: 'gondola', label: 'Seilbahn fahren', station: st, x: p.x, z: p.z, area: A.i })
-    out.push({ kind: 'ski', label: 'Ski anziehen', station: st, x: p.x + nx * 10, z: p.z + nz * 10, area: A.i })
-    out.push({ kind: 'mtb', label: 'Mountainbike leihen', station: st, x: p.x - nx * 10, z: p.z - nz * 10, area: A.i })
+    out.push({ kind: 'ski', label: 'Ski anziehen', station: st, x: p.x + nx * 17, z: p.z + nz * 17, area: A.i })
+    out.push({ kind: 'mtb', label: 'Mountainbike leihen', station: st, x: p.x - nx * 17, z: p.z - nz * 17, area: A.i })
   }
   return out
 }
@@ -128,9 +128,15 @@ export function skiClear(x: number, z: number): boolean {
 }
 
 // ───────── Hitbox der Gondelstationen ─────────
-// Lokal (siehe stationModel): Bahnsteig x ±13, z −30…6, Oberkante +0,5; Halle x ±12, z −30…−8, ca. 9 m hoch. Lokal +z zeigt zur Bahn.
-const ST_PLAT = { x0: -13, x1: 13, z0: -30, z1: 6 }, ST_HALL = { x0: -12, x1: 12, z0: -30, z1: -8 }
-const ST_TOP = 0.5, ST_HALL_H = 9.5
+/** Offene Station (lokal, +z zeigt zur Bahn; siehe stationModel): Bahnsteig x ±13, z −30…6, Oberkante +0,5. Die Kabinen laufen vorn durch das offene Tor ein und um die Seilscheibe herum.
+ *  Fest sind Betriebsgebäude (hinten), Seitenwände (mit breiten Eingängen links und rechts) und der Antrieb in der Mitte. */
+const ST_PLAT = { x0: -13, x1: 13, z0: -30, z1: 6 }
+export const ST_WALLS: ReadonlyArray<{ x0: number; x1: number; z0: number; z1: number; h: number }> = [
+  { x0: -12, x1: 12, z0: -30, z1: -15, h: 6 },
+  ...[-1, 1].flatMap((s) => [{ x0: s * 12.3 - 0.25, x1: s * 12.3 + 0.25, z0: -15, z1: -12.5, h: 5 }, { x0: s * 12.3 - 0.25, x1: s * 12.3 + 0.25, z0: -7, z1: 5.5, h: 5 }]),
+  { x0: -1.3, x1: 1.3, z0: -1.3, z1: 1.3, h: 5 },
+]
+const ST_TOP = 0.5
 interface StInfo { px: number; pz: number; gy: number; ox: number; oz: number }
 let stInfos: StInfo[] | null = null
 function stationInfos(): StInfo[] {
@@ -156,17 +162,25 @@ export function stationTop(x: number, z: number, y: number): number {
 export function stationPush(x: number, z: number, y: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
   for (const s of stationInfos()) {
     if (Math.abs(x - s.px) > 40 || Math.abs(z - s.pz) > 40) continue
-    const top = s.gy + ST_TOP, car = y <= -90
-    let R: typeof ST_PLAT | null = null
-    if (car || y < top - 1.2) R = ST_PLAT
-    else if (y < top + ST_HALL_H) R = ST_HALL
-    if (!R) continue
-    const { lx, lz } = stLocal(s, x, z)
-    const d = [lx - (R.x0 - r), R.x1 + r - lx, lz - (R.z0 - r), R.z1 + r - lz]
-    if (d.some((v) => v <= 0)) continue
-    let k = 0; for (let i = 1; i < 4; i++) if (d[i] < d[k]) k = i
-    const nlx = k === 0 ? -1 : k === 1 ? 1 : 0, nlz = k === 2 ? -1 : k === 3 ? 1 : 0
-    return { nx: nlx * s.oz + nlz * s.ox, nz: -nlx * s.ox + nlz * s.oz, depth: d[k] }
+    const top = s.gy + ST_TOP, car = y <= -90, { lx, lz } = stLocal(s, x, z)
+    let best: { nx: number; nz: number; depth: number } | null = null
+    const list = car || y < top - 1.2 ? [ST_PLAT] : ST_WALLS.filter((w) => y < top + w.h)
+    for (const R of list) {
+      const d = [lx - (R.x0 - r), R.x1 + r - lx, lz - (R.z0 - r), R.z1 + r - lz]
+      if (d.some((v) => v <= 0)) continue
+      let k = 0; for (let i = 1; i < 4; i++) if (d[i] < d[k]) k = i
+      const nlx = k === 0 ? -1 : k === 1 ? 1 : 0, nlz = k === 2 ? -1 : k === 3 ? 1 : 0
+      if (!best || d[k] > best.depth) best = { nx: nlx * s.oz + nlz * s.ox, nz: -nlx * s.ox + nlz * s.oz, depth: d[k] }
+    }
+    if (best) return best
+  }
+  return null
+}
+/** Kabine mit offener Tür, in die man gerade hineingelaufen ist (Füße auf dem Bahnsteig) */
+export function cabinWalkIn(x: number, z: number, y: number, tMs: number): { k: number; area: number; st: SkiStation } | null {
+  for (const A of AREAS) for (const st of ['tal', 'berg'] as const) {
+    const p = stationPos(st, A.i); if (Math.hypot(x - p.x, z - p.z) > 9) continue
+    for (let k = 0; k < SKI.cabins; k++) { const c = cabinState(tMs, k, A.i); if (c.docked !== st || Math.abs(cabinFloorY(c) - y) > 1) continue; const dx = x - c.x, dz = z - c.z, al = dx * Math.sin(c.h) + dz * Math.cos(c.h), la = dx * Math.cos(c.h) - dz * Math.sin(c.h); if (Math.abs(al) < 1.45 && Math.abs(la) < 1.05) return { k, area: A.i, st } }
   }
   return null
 }

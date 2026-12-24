@@ -20,7 +20,7 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
   { bz: 0, bx0: -240, bx1: 240 },
 ]
 
-export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport'; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
@@ -135,6 +135,8 @@ export function city(): CityData {
   for (const sb of SCHOOL_BUILDINGS) buildings.push({ x: (sb.rect.x0 + sb.rect.x1) / 2, z: (sb.rect.z0 + sb.rect.z1) / 2, w: sb.rect.x1 - sb.rect.x0, d: sb.rect.z1 - sb.rect.z0, h: sb.h, c: 0, col: 0xe8e4da, door: sb.door, kind: 'school', hid: true })
   // Flughafen: Terminal und Passagierflugzeug (begehbar)
   for (const ab of AIRPORT_BUILDINGS) buildings.push({ x: (ab.rect.x0 + ab.rect.x1) / 2, z: (ab.rect.z0 + ab.rect.z1) / 2, w: ab.rect.x1 - ab.rect.x0, d: ab.rect.z1 - ab.rect.z0, h: ab.h, c: 0, col: 0xe2e8f0, door: ab.door, kind: 'airport', hid: true })
+  // Juwelier neben der Bank (ganz hinten angehängt, damit die gespeicherten Haus-Nummern gleich bleiben)
+  buildings.push({ x: BANK.cx + 27, z: BANK.cz - 33, w: 31, d: 21, h: 5.8, c: 0, col: 0x2a2140, door: 0, kind: 'jewel', hid: true, shop: true })
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue

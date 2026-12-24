@@ -7,8 +7,8 @@ export interface ChaseUi {
   incoming?: { id: string; fn: string; role: 'bandit' | 'cop'; bots: number }
   /** Ich habe zugesagt und warte auf den Start */
   waiting?: boolean
-  active?: { role: 'bandit' | 'cop'; t0: number; banditName: string; bots: number; /** Banditen insgesamt / schon gefangen */ total?: number; got?: number; caught?: boolean }
-  over?: { win: 'police' | 'bandit'; mine: boolean; /** Coins für diese Jagd (undefined = wird noch berechnet) */ coins?: number; capped?: boolean }
+  active?: { role: 'bandit' | 'cop'; t0: number; banditName: string; bots: number; /** Banditen insgesamt / schon gefangen */ total?: number; got?: number; caught?: boolean; /** Fahndung nach einer Straftat: Fortschritt beim Verstecken, gesehen, Festnahme 0–1, Beute */ hunt?: { p: number; seen: boolean; cuff: number; loot: number; need: number; /** noch am Tatort */ alarm?: boolean } }
+  over?: { win: 'police' | 'bandit'; mine: boolean; /** Fahndung statt verabredeter Jagd */ solo?: boolean; /** Coins für diese Jagd (undefined = wird noch berechnet) */ coins?: number; capped?: boolean }
 }
 export interface ChaseApi {
   invite: (ids: string[], bandits: string[], bots: number) => void
@@ -50,7 +50,14 @@ export default function ChasePanel({ ui, peers, open, onClose, api, meName, myId
         </div>
       )}
       {ui.waiting && !ui.active && <p className="absolute inset-x-2 top-2 z-40 mx-auto max-w-xs rounded-xl bg-slate-900/90 px-3 py-2 text-center text-sm text-white">Zugesagt – warte auf den Start …</p>}
-      {ui.active && (
+      {ui.active?.hunt && (
+        <div className={`pointer-events-none absolute inset-x-2 top-2 z-30 mx-auto max-w-xs rounded-xl px-3 py-2 text-center text-sm font-semibold text-white ${ui.active.hunt.seen ? 'bg-rose-700/85' : 'bg-sky-800/85'}`} role="status">
+          {ui.active.hunt.cuff > 0.1 ? '🚨 Du wirst festgenommen – beweg dich!' : ui.active.hunt.seen ? (ui.active.hunt.alarm ? '🚨 Alarm! Die Polizei ist unterwegs' : '👁 Die Polizei sieht dich – häng sie ab!') : '🫥 Außer Sicht – bleib versteckt'}
+          {ui.active.hunt.need > 0 && <span className="ml-2 text-xs font-normal">Beute {ui.active.hunt.loot}/{ui.active.hunt.need}</span>}
+          <span className="mt-1 block h-2 overflow-hidden rounded-full bg-black/40" aria-hidden><span className={`block h-full ${ui.active.hunt.cuff > 0.1 ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.round((ui.active.hunt.cuff > 0.1 ? ui.active.hunt.cuff : ui.active.hunt.p) * 100)}%` }} /></span>
+        </div>
+      )}
+      {ui.active && !ui.active.hunt && (
         <div className={`pointer-events-none absolute inset-x-2 top-2 z-30 mx-auto max-w-xs rounded-xl px-3 py-2 text-center text-sm font-semibold text-white ${ui.active.role === 'bandit' ? 'bg-rose-700/85' : 'bg-blue-700/85'}`} role="status">
           {ui.active.role === 'bandit' ? (ui.active.caught ? '🚔 Du wurdest gefangen – die anderen Banditen laufen noch' : '🏴‍☠️ Du bist Bandit: entkomme der Polizei!') : `🚓 Du bist Polizei: ramme ${ui.active.banditName}!`}
           {ui.active.total && ui.active.total > 1 && <span className="ml-2 text-xs font-normal">{ui.active.got ?? 0}/{ui.active.total} gefangen</span>}
@@ -61,8 +68,8 @@ export default function ChasePanel({ ui, peers, open, onClose, api, meName, myId
         <div className="absolute inset-0 z-40 grid place-items-center bg-black/50 p-4" role="dialog" aria-label="Ergebnis der Polizeijagd">
           <div className="w-full max-w-xs rounded-2xl bg-slate-900/95 p-5 text-center text-white">
             <p className="text-3xl">{ui.over.mine ? '🏆' : '😬'}</p>
-            <p className="mt-1 text-lg font-bold">{ui.over.win === 'police' ? 'Die Polizei hat alle Banditen gefangen!' : 'Die Banditen sind entkommen!'}</p>
-            <p className="mt-1 text-sm text-slate-300">{ui.over.mine ? 'Ihr habt gewonnen.' : 'Diesmal verloren.'}</p>
+            <p className="mt-1 text-lg font-bold">{ui.over.solo ? (ui.over.win === 'police' ? 'Festgenommen!' : 'Du bist entkommen!') : ui.over.win === 'police' ? 'Die Polizei hat alle Banditen gefangen!' : 'Die Banditen sind entkommen!'}</p>
+            <p className="mt-1 text-sm text-slate-300">{ui.over.solo ? (ui.over.mine ? 'Die Sterne sind weg.' : 'Die Beute ist weg.') : ui.over.mine ? 'Ihr habt gewonnen.' : 'Diesmal verloren.'}</p>
             {ui.over.coins !== undefined && (ui.over.coins > 0 ? <p className="mt-1 text-sm font-semibold text-emerald-300">+{ui.over.coins.toLocaleString('de-DE')} Coins</p> : ui.over.capped ? <p className="mt-1 text-xs text-slate-400">Tageslimit für Jagd-Coins erreicht.</p> : null)}
           </div>
         </div>

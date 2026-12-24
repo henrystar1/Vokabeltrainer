@@ -3,6 +3,23 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 187,
+    title: 'Offene Stadt: flüssiger, echte Läden, Tresor-Raub, neue Berge',
+    items: [
+      'Viel flüssiger: Gezeichnet wird nur noch, was du wirklich siehst. Alles hinter Häusern fällt weg. Auf „Automatik“ passt sich auch die Schärfe an dein Gerät an.',
+      'Die Stadt ist nicht mehr flach: Straßen gehen sanft bergauf und bergab.',
+      'Supermärkte, Fitnessstudios, Waffenladen und Fahrradlädle sind jetzt eigene Gebäude mit Glasfront und richtiger Einrichtung.',
+      'Bankraub neu: Erst den Tresor aufbohren (die Polizei kommt schon), dann Vitrinen einschlagen und Diamanten, Krone, Schmuck, Gold und Geld einpacken. Ab 5 Stücken gibt es Coins, wenn du entkommst.',
+      'Neuer Juwelier neben der Bank: Glas einschlagen, Schmuck einstecken, abhauen.',
+      'Polizei neu: Die Sterne verschwinden erst, wenn du außer Sicht bist und lange genug versteckt bleibst. Das Suchgebiet siehst du auf der Minimap. Steht ein Polizist zu lange direkt neben dir, wirst du festgenommen und die Beute ist weg.',
+      'Klare Tasten: Q schlägt immer, F oder Klick schießt, 1 bis 9 wählt die Waffe, R lädt nach.',
+      'Fünf neue Waffen im Waffenladen: Revolver, Maschinenpistole, Schrotflinte, Sturmgewehr und Scharfschützengewehr. Jede hat einen Vorteil und einen Nachteil.',
+      'Waffen liegen richtig in den Händen, mit Rückstoß, Mündungsfeuer, Hülsen und Ton. Schläge wechseln zwischen links, rechts, Haken und Tritt.',
+      'Die drei Berge sind neu: mit Graten, Felswänden, Wald und Schnee. Die Pisten sind mal steil, mal flach, mit Slalom und Bestzeit.',
+      'Neue Seilbahnstationen: Du läufst einfach in die Gondel hinein und fährst los.',
+    ],
+  },
+  {
     nr: 186,
     title: 'Die offene Stadt: großes Rundum-Upgrade',
     items: [

@@ -9,7 +9,7 @@ const FLAKES = 1400, BOX = 70, TOP = 38
 export interface Snow { set: (cover: number, snowing: number, show: boolean) => void; tick: (ms: number) => void }
 export function buildSnow(THREE: THREE, scene: T.Scene, follow: T.Object3D): Snow {
   // Dächer: dünne weiße Platten
-  const bl = city().buildings.filter((b) => !b.hid && b.h > 1)
+  const bl = city().buildings.filter((b) => (!b.hid || b.shop) && b.h > 1)
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 1, emissive: 0xdfe8f5, emissiveIntensity: 0.5, transparent: true, opacity: 0 })
   const roofs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 1), roofMat, bl.length)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion()

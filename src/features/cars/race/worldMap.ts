@@ -18,7 +18,7 @@ function paths(): Paths {
   cacheOff = codeOff.school
   const cd = city(), p = (): Path2D => new Path2D()
   const o: Paths = { bld: p(), park: p(), roads: p(), tun: p(), brg: p(), lake: p(), sea: p(), rail: p(), school: p() }
-  for (const b of cd.buildings) if (!b.hid) o.bld.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
+  for (const b of cd.buildings) if (!b.hid || b.shop) o.bld.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
   for (const q of cd.parks) o.park.rect(q.x - q.size / 2, q.z - q.size / 2, q.size, q.size)
   for (const path of outRoads()) path.forEach(([x, z], i) => { if (i) o.roads.lineTo(x, z); else o.roads.moveTo(x, z) })
   for (const t of TUNNELS) { if (t.dir === 'x') { o.tun.moveTo(t.a0, t.c); o.tun.lineTo(t.a1, t.c) } else { o.tun.moveTo(t.c, t.a0); o.tun.lineTo(t.c, t.a1) } }

@@ -1,29 +1,25 @@
 /** Geometrie von Skipiste, Mountainbike-Trail, Schanzen und Buckeln (rein mathematisch, ohne Abhängigkeiten, damit mountains.ts sie fürs Gelände nutzen kann). */
 export type Pt = [number, number]
 
-/** Muster-Layout (Koordinaten relativ zum Berggipfel, Talseite bei −x): Skipiste vom Gipfel ins Tal – lange Serpentine quer zum Hang, ein steiles Stück direkt unterhalb der Bergstation */
-const PISTE_LOCAL: Pt[] = [[-50, 0], [-68, -35], [-82, -100], [-120, 102], [-162, -110], [-204, 112], [-242, -100], [-280, 88], [-310, 12], [-326, 2]]
-/** Mountainbike-Trail: eigene Strecke auf der Nordseite des Berges, weit weg von der Piste (gut zu erkennen) */
-const TRAIL_LOCAL: Pt[] = [[-42, 70], [-34, 118], [-70, 196], [-132, 248], [-200, 236], [-252, 192], [-292, 132], [-314, 68], [-326, 34]]
+/** Verläufe relativ zum Berg (Talseite bei −x): weite Schwünge über die ganze Flanke, dazwischen Steilhänge und Flachstücke (Höhenprofil in peaks.ts) */
+const PISTE_LOCAL: Pt[] = [[-42, 24], [-56, 66], [-84, 112], [-118, 118], [-140, 70], [-146, 0], [-154, -76], [-180, -132], [-212, -136], [-230, -80], [-236, -4], [-246, 72], [-270, 112], [-294, 84], [-306, 40], [-320, 22]]
+const PISTE_HOCH: Pt[] = [[-42, 24], [-52, 74], [-78, 128], [-108, 124], [-120, 56], [-122, -30], [-132, -112], [-158, -160], [-184, -130], [-188, -40], [-192, 60], [-206, 146], [-230, 152], [-244, 80], [-248, -20], [-256, -104], [-278, -112], [-292, -60], [-302, 10], [-320, 22]]
+/** Mountainbike-Trail: eigene Strecke auf der Nordseite des Berges, weit weg von der Piste */
+const TRAIL_LOCAL: Pt[] = [[-14, 62], [-2, 104], [-30, 138], [-52, 172], [-30, 206], [-62, 226], [-108, 214], [-126, 246], [-170, 250], [-196, 216], [-232, 222], [-254, 186], [-290, 150], [-300, 100], [-322, 60]]
+const CR = (l: Pt[], n = 7): Pt[] => { const o: Pt[] = []; for (let i = 0; i < l.length - 1; i++) { const p0 = l[Math.max(0, i - 1)], p1 = l[i], p2 = l[i + 1], p3 = l[Math.min(l.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); o.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]) } } o.push(l[l.length - 1]); return o }
 /** Skigebiete: Gipfelmitte des Berges (muss zu MOUNTAINS passen) und ob das Layout gespiegelt wird (Talseite bei +x) */
-export const AREA_CFG: ReadonlyArray<{ cx: number; cz: number; mirror: boolean; spiral?: boolean }> = [
+export const AREA_CFG: ReadonlyArray<{ cx: number; cz: number; mirror: boolean; /** hoher Berg: längere Piste */ spiral?: boolean }> = [
   { cx: -480, cz: 1250, mirror: false },
   { cx: 480, cz: 1250, mirror: true },
   { cx: 0, cz: 1750, mirror: false, spiral: true },
 ]
-/** Spiralpiste um den Gipfel (für den sehr hohen Berg: die Zickzack-Piste wäre dort zu steil). Endet auf der Westseite im Tal. */
-function spiralLocal(r0: number, r1: number, turns: number, dir: 1 | -1, step = 22): Pt[] {
-  const len = Math.PI * (r0 + r1) * turns, n = Math.ceil(len / step), pts: Pt[] = []
-  for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t, th = -Math.PI / 2 + dir * 2 * Math.PI * turns * (t - 1); pts.push([r * Math.sin(th), r * Math.cos(th)]) }
-  return pts
-}
 const place = (l: Pt[], c: (typeof AREA_CFG)[number]): Pt[] => l.map(([x, z]) => [c.cx + (c.mirror ? -x : x), c.cz + z] as Pt)
 /** Pisten und Trails aller Skigebiete */
-export const AREA_PISTE: Pt[][] = AREA_CFG.map((c) => place(c.spiral ? spiralLocal(50, 316, 1.0, 1) : PISTE_LOCAL, c))
-export const AREA_TRAIL: Pt[][] = AREA_CFG.map((c) => place(TRAIL_LOCAL, c))
+export const AREA_PISTE: Pt[][] = AREA_CFG.map((c) => place(CR(c.spiral ? PISTE_HOCH : PISTE_LOCAL), c))
+export const AREA_TRAIL: Pt[][] = AREA_CFG.map((c) => place(CR(TRAIL_LOCAL), c))
 export const SKI_PISTE: Pt[] = AREA_PISTE[0]
 export const MTB_TRAIL: Pt[] = AREA_TRAIL[0]
-export const PISTE_W = 9, TRAIL_W = 4.5
+export const PISTE_W = 11, TRAIL_W = 4.5
 
 export function distSeg(px: number, pz: number, a: Pt, b: Pt): number {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
@@ -59,10 +55,8 @@ export interface Mogul { x: number; z: number; r: number; ht: number }
 export const MOGULS: Mogul[] = (() => {
   const out: Mogul[] = []
   AREA_PISTE.forEach((pi, ai) => {
-    // Zickzack-Pisten: gerade Beine; Spiralpiste: drei Abschnitte nach Bogenlänge
-    const wins: Array<[number, number]> = []
-    if (AREA_CFG[ai].spiral) { const L = lineLen(pi); for (const [f0, f1] of [[0.3, 0.4], [0.52, 0.62], [0.72, 0.82]]) wins.push([L * f0, L * f1]) }
-    else for (const [i0, i1] of [[2, 3], [4, 5], [6, 7]]) { let s0 = 0; for (let i = 0; i < i0; i++) s0 += Math.hypot(pi[i + 1][0] - pi[i][0], pi[i + 1][1] - pi[i][1]); wins.push([s0, s0 + Math.hypot(pi[i1][0] - pi[i0][0], pi[i1][1] - pi[i0][1])]) }
+    const wins: Array<[number, number]> = [], L = lineLen(pi); void ai
+    for (const [f0, f1] of [[0.24, 0.32], [0.5, 0.58], [0.74, 0.81]]) wins.push([L * f0, L * f1])
     for (const [w0, w1] of wins) for (let s = w0 + 22, i = 0; s < w1 - 22; s += 13, i++) {
       const p = alongLine(pi, s), o = i % 2 ? 2.8 : -2.8
       out.push({ x: p.x - p.dz * o, z: p.z + p.dx * o, r: 3.6, ht: 0.9 })

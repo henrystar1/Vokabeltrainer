@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { addBaton } from './swatMan'
-import { makeGunModel } from './gunMesh'
+import { holdGun } from './gunMesh'
+import { GUNS, GUN_ORDER, gunOfMask, type GunKind } from './guns'
 import { addIronSuit } from './ironSuit'
 import { makeAircraft, makeBlackHole } from './aircraftMesh'
 import { PLANES } from './flight'
@@ -10,19 +11,19 @@ import { setShadow } from './gfx/meshKit'
 
 type THREE = typeof T
 
-/** Ausrüstung aus dem Waffenladen: Schussweste, Helm, Schlagstock, Pistole. Preise müssen zu supabase/migrations/0116 passen. */
-export type GearId = 'vest' | 'helmet' | 'baton' | 'pistol'
+/** Ausrüstung aus dem Waffenladen. Preise müssen zu supabase/migrations/0116 und 0134 passen. */
+export type GearId = 'vest' | 'helmet' | 'baton' | GunKind
 export interface GearItem { id: GearId; name: string; icon: string; price: number; bit: number; desc: string }
 export const GEAR: GearItem[] = [
   { id: 'vest', name: 'Schussweste', icon: '🦺', price: 400, bit: 1, desc: 'Schläge, Schüsse und Rammen tun etwa halb so viel weh.' },
   { id: 'helmet', name: 'Helm', icon: '⛑️', price: 300, bit: 2, desc: 'Noch ein bisschen weniger Schaden – und du siehst richtig taff aus.' },
   { id: 'baton', name: 'Schlagstock', icon: '🏏', price: 250, bit: 4, desc: 'Schläge machen fast dreimal so viel Schaden und der Stock ist in deiner Hand zu sehen.' },
-  { id: 'pistol', name: 'Pistole', icon: '🔫', price: 600, bit: 8, desc: 'Zu Fuß schießen: Maus/Tippen zielt, auch über weite Strecken. Polizisten brauchen 3 Treffer.' },
+  ...GUN_ORDER.map((k): GearItem => ({ id: k, name: GUNS[k].name, icon: GUNS[k].icon, price: { pistol: 600, revolver: 900, smg: 1400, shotgun: 1600, rifle: 2200, sniper: 2800 }[k], bit: GUNS[k].bit, desc: `${GUNS[k].plus}. ${GUNS[k].minus}.` })),
 ]
 export type GearSet = Record<GearId, boolean>
-export const NO_GEAR: GearSet = { vest: false, helmet: false, baton: false, pistol: false }
+export const NO_GEAR: GearSet = Object.fromEntries(GEAR.map((g) => [g.id, false])) as GearSet
 export const gearMask = (g: GearSet): number => GEAR.reduce((m, it) => m | (g[it.id] ? it.bit : 0), 0)
-export const gearFromList = (l: string[]): GearSet => ({ vest: l.includes('vest'), helmet: l.includes('helmet'), baton: l.includes('baton'), pistol: l.includes('pistol') })
+export const gearFromList = (l: string[]): GearSet => Object.fromEntries(GEAR.map((g) => [g.id, l.includes(g.id)])) as GearSet
 
 /** Kennung des Raumanzugs */
 export const SPACE_BIT = 32768
@@ -122,15 +123,6 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
   if (mask & 4 && !m.userData.bt) addBaton(THREE, m)
   // Schlagstock nur sichtbar, solange er gewählt ist (nie zusammen mit einer Schusswaffe in der Hand)
   for (const o of (m.userData.btMeshes as T.Object3D[] | undefined) ?? []) o.visible = !!(mask & 4)
-  const gunBit = mask & 32 ? 32 : mask & 16 ? 16 : mask & 8 ? 8 : 0
-  if (gunBit !== ((m.userData.gunBit as number | undefined) ?? 0)) {
-    const arm = m.userData.armR as T.Group | undefined
-    if (arm) {
-      if (m.userData.gunMesh) arm.remove(m.userData.gunMesh as T.Object3D)
-      m.userData.gunMesh = undefined
-      if (gunBit) { const gm = makeGunModel(THREE, gunBit === 32 ? 'sniper' : gunBit === 16 ? 'rifle' : 'pistol'); arm.add(gm); m.userData.gunMesh = gm }
-      m.userData.gunBit = gunBit; m.userData.gunned = gunBit !== 0
-    }
-  }
+  holdGun(THREE, m, gunOfMask(mask))
   m.userData.gr = mask
 }

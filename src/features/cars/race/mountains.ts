@@ -3,6 +3,7 @@ import { CITY } from './city'
 import { WORLD_SOUTH } from './school'
 import { bumpH, pruneBumps } from './skislope'
 import { rollH } from './terrain'
+import { PEAKS, mountainRoad, peakH, type Mountain } from './peaks'
 
 /** Gelände hinter der Stadt: Außenbereich nördlich der Stadtmauer (Tor in der Mitte) mit drei Bergen und Straßen darüber. */
 export const OUT = { x0: -1400, x1: 3400, z0: CITY.half, z1: 2500 }
@@ -28,39 +29,12 @@ export const RING_CORNERS: ReadonlyArray<Pt> = [[RING.h, RING.h], [-RING.h, RING
 export const WORLD = { x0: -1400, x1: 1700, z0: WORLD_SOUTH, z1: OUT.z1 }
 
 export type Pt = [number, number]
-export interface Mountain { x: number; z: number; R: number; H: number; a0: number; dir: 1 | -1; turns: number }
-/** Winkel a: Punkt = (x + r·sin a, z + r·cos a). Die Serpentine beginnt am Fuß auf der Seite der Hauptstraße. */
-export const MOUNTAINS: ReadonlyArray<Mountain> = [
-  { x: -480, z: 1250, R: 330, H: 190, a0: Math.PI / 2, dir: -1, turns: 3.0 },
-  { x: 480, z: 1250, R: 330, H: 230, a0: -Math.PI / 2, dir: 1, turns: 3.75 },
-  { x: 0, z: 1750, R: 330, H: 400, a0: Math.PI, dir: 1, turns: 6.6 },
-]
-const sm = (t: number) => t * t * (3 - 2 * t)
-/** Grundform des Geländes (ohne Schanzen und Buckel): die Stadt ist eben, ringsum sanfte Hügel (terrain.ts), dazu die drei Berge (glatte Kuppen, oben fast flach). */
+export type { Mountain } from './peaks'
+export const MOUNTAINS = PEAKS
+/** Grundform des Geländes (ohne Schanzen und Buckel): Stadt und sanfte Hügel (terrain.ts), dazu die drei Berge (peaks.ts). */
 export function baseHillH(x: number, z: number): number {
-  let h = rollH(x, z)
-  if (z < OUT.z0) return h
-  for (const m of MOUNTAINS) {
-    const r = Math.hypot(x - m.x, z - m.z)
-    if (r < m.R) h = Math.max(h, roadCut(m, x - m.x, z - m.z, r, m.H * sm(1 - r / m.R)))
-  }
-  return h
-}
-/** Straßenterrasse: die Serpentine läuft quer zum Hang, deshalb wird das Gelände auf ihrer Breite auf Höhe der Mittellinie eingeebnet (Böschung davor/dahinter), die Straße liegt also eben und nicht schräg. */
-const ROAD_HALF = 9, ROAD_BLEND = 16
-function roadCut(m: Mountain, dx: number, dz: number, r: number, hTerrain: number): number {
-  if (r > m.R * 0.97 + ROAD_HALF + ROAD_BLEND || r < m.R * 0.12 - ROAD_HALF) return hTerrain
-  const u = ((Math.atan2(dx, dz) - m.a0) * m.dir) / (Math.PI * 2)
-  let best = Infinity, rk = 0
-  for (let k = Math.ceil(-u - 0.001); k <= Math.floor(m.turns - u + 0.001); k++) {
-    const t = Math.max(0, Math.min(1, (u + k) / m.turns)), rr = m.R * (0.96 - 0.84 * t), d = Math.abs(r - rr)
-    if (d < best) { best = d; rk = rr }
-  }
-  // Abstand zweier Windungen: die Böschungen dürfen sich nicht überlappen (sonst Klippen); sehr eng gewickelte Straßen werden nur teilweise eingeebnet
-  const gap = (0.84 * m.R) / m.turns, blend = Math.max(4, Math.min(ROAD_BLEND, gap / 2 - ROAD_HALF)), F = Math.min(1, gap / 80)
-  if (best >= ROAD_HALF + blend) return hTerrain
-  const w = (best <= ROAD_HALF ? 1 : 1 - sm((best - ROAD_HALF) / blend)) * F
-  return hTerrain * (1 - w) + m.H * sm(1 - rk / m.R) * w
+  const h = rollH(x, z)
+  return z < OUT.z0 ? h : Math.max(h, peakH(x, z))
 }
 /** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */
 export function hillH(x: number, z: number): number {
@@ -72,22 +46,15 @@ export function hillSlope(x: number, z: number, h: number): number {
   const d = 2.2
   return (hillH(x + Math.sin(h) * d, z + Math.cos(h) * d) - hillH(x - Math.sin(h) * d, z - Math.cos(h) * d)) / (2 * d)
 }
-/** Serpentinenstraße eines Berges von unten nach oben. */
-export function spiral(m: Mountain, step = 6): Pt[] {
-  const pts: Pt[] = []
-  const rOf = (t: number) => m.R * (0.96 - 0.84 * t)
-  const len = Math.PI * 2 * m.turns * m.R * 0.5
-  const n = Math.ceil(len / step)
-  for (let i = 0; i <= n; i++) { const t = i / n, a = m.a0 + m.dir * m.turns * Math.PI * 2 * t, r = rOf(t); pts.push([m.x + r * Math.sin(a), m.z + r * Math.cos(a)]) }
-  return pts
-}
+/** Bergstraße (Serpentinen mit Kehren) von unten nach oben. */
+export const spiral = (m: Mountain): Pt[] => mountainRoad(MOUNTAINS.indexOf(m))
 /** Alle Straßen im Außenbereich: Hauptstraße vom Tor, Abzweige zu den Bergen und die Serpentinen. */
 export function outRoads(): Pt[][] {
   const line = (a: Pt, b: Pt): Pt[] => { const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); return Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n] as Pt) }
-  const roads: Pt[][] = [line([0, CITY.half], [0, 1750 - 0.96 * 330])]
+  const roads: Pt[][] = [line([0, CITY.half], [0, 1385])]
   for (const m of MOUNTAINS) {
     const s = spiral(m)
-    if (m.z === 1250) roads.push(line([0, 1250], s[0]))
+    roads.push(m.z === 1250 ? line([0, 1250], s[0]) : [...line([0, 1385], [150, 1425]), ...line([150, 1425], [300, 1540]), ...line([300, 1540], s[0])])
     roads.push(s)
   }
   roads.push(ringPath())

@@ -32,16 +32,19 @@ function nearRoad(roads: Pt[][], x: number, z: number, lim: number): boolean {
 export function trees(): Tree[] {
   if (cache) return cache
   let seed = 90210
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
   const roads = outRoads()
   const out: Tree[] = []
   for (const m of MOUNTAINS) {
-    const reach = m.R * 1.35, n = 2400
+    const reach = m.R * 1.35, n = 9000
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * reach
       const x = m.x + r * Math.sin(a), z = m.z + r * Math.cos(a)
       if (x < OUT.x0 + 12 || x > OUT.x1 - 12 || z > OUT.z1 - 12 || z < RING.h + RING.w + 40) continue
-      if (hillH(x, z) > m.H * 0.72) continue            // Gipfel bleiben kahl
+      const y = hillH(x, z), n1 = noise2(x / 38, z / 38), n2 = noise2(x / 150 + 9, z / 150)
+      if (y > m.H * (0.44 + 0.3 * n2)) continue           // Baumgrenze: Gipfel bleiben kahl
+      if (n1 * 0.6 + n2 * 0.6 < 0.42 + rnd() * 0.3) continue // Wald in Gruppen mit Lichtungen
+      if (y > 1 && Math.hypot(hillH(x + 5, z) - y, hillH(x, z + 5) - y) > 5.5) continue // keine Bäume in der Felswand
       if (Math.abs(x) < 24) continue                      // Hauptstraße
       if (Math.hypot(x - BUNKER.ex, z - BUNKER.ez) < 26) continue // Bunker-Eingang bleibt frei
       if (nearRoad(roads, x, z, 15)) continue

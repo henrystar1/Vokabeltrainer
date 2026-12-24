@@ -78,3 +78,19 @@ export function setShadow(o: T.Object3D, cast = true, receive = true): void {
     m.castShadow = cast && solid; m.receiveShadow = receive && mt.type !== 'MeshBasicMaterial'
   })
 }
+
+/** Fasst alle Meshes eines unbewegten Teilbaums zusammen, die dasselbe Material-Objekt benutzen (auch mit Textur) */
+export function mergeSame(THREE: THREE, root: T.Object3D): void {
+  root.updateMatrixWorld(true)
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map<T.Material, T.BufferGeometry[]>(), gone: T.Object3D[] = [...root.children]
+  root.traverse((o) => {
+    const m = o as T.Mesh; if (!m.isMesh || Array.isArray(m.material)) return
+    for (let q: T.Object3D | null = m; q && q !== root; q = q.parent) if (!q.visible) return
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
+    const l = by.get(m.material); if (l) l.push(g); else by.set(m.material, [g])
+  })
+  for (const c of gone) root.remove(c)
+  for (const [mat, l] of by) { const g = mergeGeometries(l); l.forEach((q) => q.dispose()); if (g) root.add(new THREE.Mesh(g, mat)) }
+}
