@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 189,
+    title: 'Offene Stadt: fairer Bankraub, Tunnel in den Tresor, Autohaus',
+    items: [
+      'Bankraub fairer: Die Polizei hält vor der Bank und geht langsam in Stellung. Hinein kommt sie erst, wenn der Tresor offen ist und du das erste Stück genommen hast.',
+      'Heimlicher Weg: Aus dem Tunnel hinter der Bank bohrst du die Wand an und kletterst durch die Lüftung in den Tresor. Alarm gibt es erst, wenn du etwas nimmst.',
+      'Die Bank ruht nach einem Raub nur noch 2 Minuten, und die Beute wird auch bei schneller Flucht ausgezahlt.',
+      'Die Polizei fährt jetzt immer von der Wache los.',
+      'Autos holen geht nur noch im neuen Autohaus neben der Bank (A auf der Karte): Dort bekommst du deine gekauften Autos, höchstens 2 in 10 Minuten. Ist dein Auto explodiert oder untergegangen, musst du laufen oder eins klauen.',
+      'Auch Mitspieler und Bots kann man mit G aus langsamen oder stehenden Autos ziehen. Im Park ist man davor sicher.',
+      'Beim Springen bleibt die Figur aufrecht.',
+      'Am Hafen versinkt man nicht mehr im Boden.',
+    ],
+  },
+  {
     nr: 188,
     title: 'Offene Stadt: Aufträge, Autos klauen, Gefängnis, schneller Start',
     items: [

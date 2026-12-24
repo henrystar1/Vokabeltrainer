@@ -9,7 +9,7 @@ import type { PoolVocab } from '../../../types'
 /** Vokabel-Abfrage im Shop (Auto-Spawns) oder Fitnessstudio (Leben): jede richtige Antwort zählt, nach 10 gibt es die Belohnung (Server zählt und prüft). */
 const ITEMS: Record<'shop' | 'gym', Array<{ id: PerkItem; name: string; text: string; cost: number }>> = {
   shop: [
-    { id: 'spawn', name: 'Autoschlüssel-Paket', text: 'Bis zu 5 statt 2 Auto-Spawns, 30 Min', cost: 10 },
+    { id: 'spawn', name: 'Autoschlüssel-Paket', text: 'Im Autohaus 5 statt 2 Autos holen, 30 Min', cost: 10 },
     { id: 'speed', name: 'Turnschuhe', text: '40 % schneller laufen, 30 Min', cost: 10 },
     { id: 'jump', name: 'Sprungfedern', text: 'Höher springen, 30 Min', cost: 10 },
     { id: 'armor', name: 'Schutzweste', text: 'Nur halber Schaden (Autos, Schläge, Unfälle), 30 Min', cost: 15 },

@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 189 – Bankraub, Tunnelweg, Autohaus, Polizei ab Wache
+- **Bankraub**: `bankHold` (RaceView) = Polizei wartet vor der Bank; `breach` wird wahr, sobald Beute genommen wurde oder man die Bank verlässt (Funk `brc`). SQL `0135_race_bank_rest.sql`: 2 Minuten Ruhe über `race_bank_end`, Auszahlung ab 40 s.
+- **Tunnelweg** (`vent.ts`, `Poi.vent`): Bohrer mit `drill.tun`, danach `ventOpen`; `crawl` führt Figur und Kamera durch den Schacht. Die Jagd startet erst mit dem ersten Beutestück (`heistGo`).
+- **Polizei**: `fromStation` stellt alle Wagen in den Hof der Wache (`PBot.go` = Abfahrt). Bis der erste Wagen da ist (`copsHere`), zählt Verstecken nicht.
+- **Autohaus** (`DEALER`, Laden-Art `cars`, ganz hinten in der Hausliste): `spawnCar` nur noch dort, 2 Autos je 10 Minuten (5 mit Paket), gemerkt in `vt-race-pickups`.
+- **Mitspieler rausziehen**: Funk `jk` (Bitte) und `jo` (Bestätigung des Opfers); ohne Bestätigung bekommt man das Auto nicht. Für Bots antwortet der Admin-Client.
+- **Hafen**: `rollH` ist am Kai fest 0 (das 20-m-Raster fiel sonst zu früh ab).
+- Tests: `update189.test.ts`.
+
 ## Update 188 – schneller Start, Mini-Hügel, Häuser, Aufträge, Autoklau, Gefängnis, Maus
 - **Start in Stufen** (`gfx/stages.ts`): `scene.ts` baut nur die Stadt sofort; Berge, Schule, Flughafen, Läden usw. sind `Job`s, die `rs.grow(ms)` je Bild in Häppchen abarbeitet. `booting` in `RaceView`: Qualität `start`, Sichtweite `vis.far` wächst, danach niedrig/mittel/hoch nach gemessener Bildzeit. Eigene Welten laden erst nach `stages.onDone`.
 - **Mini-Hügel** (`gfx/lift.ts`): Blöcke und Kreuzungen liegen auf 0, nur Straßenstücke wölben sich. Fahrzeuge und Figuren werden als Ganzes gehoben (`liftObject`, Kennzeichen in `matrixWorld[15]`), nicht mehr je Eckpunkt.

@@ -59,6 +59,8 @@ export const racePerkAnswer = (kind: 'shop' | 'gym') => rpc<RacePerks>('race_per
 export const raceBankStatus = () => rpc<number>('race_bank_status')
 export const raceBankClaim = () => rpc<number>('race_bank_claim')
 export const raceBankPay = () => rpc<{ coins: number; koins: number | null }>('race_bank_pay')
+/** Raub vorbei (entkommen oder erwischt): ab jetzt ruht die Bank nur noch 2 Minuten */
+export const raceBankEnd = () => rpc<number>('race_bank_end')
 export const raceRevivePay = () => rpc<number>('race_revive_pay')
 export const raceGearList = () => rpc<string[]>('race_gear_list')
 export const raceMyRoles = () => rpc<{ ksk: boolean; iron: boolean }>('race_my_roles')

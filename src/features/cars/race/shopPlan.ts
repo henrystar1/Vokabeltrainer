@@ -17,7 +17,7 @@ export interface PlanLoot { u: number; v: number; y: number; kind: LootKind; gla
 export interface PlanSpot { u: number; v: number; r: number; kind: SpotKind; label: string }
 export interface Plan { fix: Fix[]; spots: PlanSpot[]; loot: PlanLoot[] }
 /** Ladengröße (Breite, Tiefe, Höhe): eigener flacher Bau statt eines Wohnblocks */
-export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8] }
+export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8], cars: [56, 32, 7.2] }
 
 export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
   const fix: Fix[] = [], spots: PlanSpot[] = [], loot: PlanLoot[] = []
@@ -59,6 +59,9 @@ export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
     for (const v of [-13, -8.4, -3.8, 0.8, 5.4]) f('accwall', W - 1, v, 1)
     f('plant', -W + 13, -D + 1.6)
     s(-W + 14.5, D - 8.2, 4.4, 'bikes', 'Fahrradlädle öffnen'); s(-W + 10, -D + 4, 2.8, 'testride', 'Probefahrt: Rad ausleihen')
+  } else if (kind === 'cars') {
+    f('reception', 10, D - 6); f('desk', 18, D - 6); f('desk', 23, D - 6); f('sofa', -4, D - 2.6); f('sofa', -8, D - 2.6); f('plant', -1, D - 2); f('plant', W - 1.6, D - 1.8); f('plant', W - 1.6, -D + 1.8); f('plant', -W + 1.6, D - 1.8)
+    s(10, D - 8.6, 5, 'cars', 'Eigenes Auto abholen')
   } else if (kind === 'bank') {
     for (let i = 0; i < 5; i++) f('teller', -12 + i * 6.05, -D + 11.6)
     for (const u of [-13, -7, -1]) f('desk', u, 8, 0); f('sofa', 4, -D + 3); f('sofa', 9, -D + 3); f('plant', 14, -D + 3); f('plant', W - 2, -D + 3); f('plant', -W + 14, -D + 2)

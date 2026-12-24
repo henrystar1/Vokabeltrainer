@@ -4,6 +4,14 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 189: Tunnelraub, Autohaus
+  'Eigenes Auto abholen (G)': 'Prendre ta voiture (G)',
+  'Fahrer rausziehen (G)': 'Sortir le conducteur (G)',
+  'Wand zum Tresor anbohren (G)': 'Percer le mur du coffre (G)',
+  'In die Lüftung klettern (G)': 'Entrer dans l’aération (G)',
+  'Durch die Lüftung zurück (G)': 'Repartir par l’aération (G)',
+  'Welches deiner Autos möchtest du abholen? Höchstens 2 in 10 Minuten, mit Autoschlüssel-Paket 5.': 'Quelle voiture veux-tu prendre ? 2 au maximum en 10 minutes, 5 avec le pack clés.',
+  'TRESOR AUFBOHREN (G) – die Polizei kommt': 'PERCER LE COFFRE (G) – la police arrive',
   // Update 188: Aufträge, Autoklau, Gefängnis, Maus
   '📋 Aufträge': '📋 Missions',
   'Aufträge': 'Missions',
@@ -148,7 +156,7 @@ export const FR: Record<string, string> = {
   'Zwei Teile der Strecke liegen zu dicht beieinander. Male sie weiter auseinander.': 'Deux parties du circuit sont trop proches. Écarte-les davantage.',
   'Aus der Linie lässt sich keine befahrbare Strecke machen. Versuche es mit weicheren Kurven.': 'Cette ligne ne donne pas de circuit praticable. Essaie avec des virages plus doux.',
   // Vokabel-Shop
-  'Autoschlüssel-Paket': 'Pack clés de voiture', 'Bis zu 5 statt 2 Auto-Spawns, 30 Min': 'Jusqu’à 5 voitures au lieu de 2, 30 min', '40 % schneller laufen, 30 Min': 'Courir 40 % plus vite, 30 min', 'Höher springen, 30 Min': 'Sauter plus haut, 30 min',
+  'Autoschlüssel-Paket': 'Pack clés de voiture', 'Im Autohaus 5 statt 2 Autos holen, 30 Min': 'À la concession : 5 voitures au lieu de 2, 30 min', '40 % schneller laufen, 30 Min': 'Courir 40 % plus vite, 30 min', 'Höher springen, 30 Min': 'Sauter plus haut, 30 min',
   'Nur halber Schaden (Autos, Schläge, Unfälle), 30 Min': 'Moitié des dégâts (voitures, coups, accidents), 30 min', 'Sofort volle Leben': 'Vie pleine tout de suite', '+10 Leben (höchstens +100)': '+10 vies (maximum +100)',
   'Richtig!': 'Juste !', 'Gekauft!': 'Acheté !', 'Shop – Theke': 'Boutique – comptoir', 'Admin: alles gratis.': 'Admin : tout est gratuit.', Prüfen: 'Vérifier', Schließen: 'Fermer', 'Vokabeln lernen': 'Apprendre du vocabulaire',
   'Lade Vokabeln …': 'Chargement du vocabulaire…', 'Du hast noch keine Vokabeln zum Abfragen.': 'Tu n’as pas encore de vocabulaire à réviser.',

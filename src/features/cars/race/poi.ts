@@ -6,11 +6,13 @@ import { canon, doorSide, layoutOf, setSpecial, type Solid } from './interior'
 import { FIX, SHOP_SIZE, shopPlan, vaultRoom, type Fix, type LootKind } from './shopPlan'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
-export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel'
-export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride'
+export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars'
+export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number }
 /** Gefängniszelle: Vorderseite von a nach b, Tür zwischen d0 und d1 (m ab a), Mitte und Blick zur Tür */
 export interface Cell { a: { x: number; z: number }; b: { x: number; z: number }; d0: number; d1: number; x: number; z: number; h: number; gate: Solid }
+/** Lüftungsweg vom Tunnel in den Tresor: Standplatz im Tunnel, Tunnelwand (z), Schachtmitte und Ausstieg im Tresorraum */
+export interface Vent { stand: { x: number; z: number }; wall: number; duct: { x: number; z: number }; out: { x: number; z: number } }
 export interface Poi {
   id: string; kind: PoiKind; name: string; b: Bld
   /** Tür (Welt) und Blick nach draußen */
@@ -24,13 +26,14 @@ export interface Poi {
   beds?: Array<{ x: number; z: number; h: number }>
   /** Ausgestellte Fahrräder (Fahrradlädle): Standort, Blickrichtung, Bauart, Farbe */
   cells?: Cell[]
+  vent?: Vent
   /** Kasse, die man ausrauben kann (Standort davor) */
   till?: { x: number; z: number }
   display?: Array<{ x: number; z: number; h: number; kind: string; color: string; y: number }>
 }
 export interface Loot { id: string; x: number; z: number; y: number; kind: LootKind; glass: boolean }
-export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9' }
-export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J' }
+export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9', cars: '#38bdf8' }
+export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J', cars: 'A' }
 /** Reichweite um die Tür (Karte, Leuchtsäule) */
 export const POI_RANGE = 7
 
@@ -65,6 +68,7 @@ export function pois(): Poi[] {
   take('weapons', 'Waffenladen', 1, 260, (b) => hash(b, 2) + 2)
   take('bikes', 'Fahrradlädle', 1, 240, (b) => -Math.min(b.w, b.d) * 10 - b.w * b.d / 100 + hash(b, 3))
   { const b = c.buildings.find((q) => q.kind === 'jewel'); if (b) out.push(furnish({ id: 'jewel0', kind: 'jewel', name: 'Juwelier', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
+  { const b = c.buildings.find((q) => q.kind === 'cars'); if (b) out.push(furnish({ id: 'cars0', kind: 'cars', name: 'Autohaus', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   cache = out
   return out
 }
@@ -101,6 +105,8 @@ function furnish(p: Poi): Poi {
     p.gate = rect(g[0], g[1], g[2], g[3], vr.h, 0, { ghost: true }); solids.push(p.gate)
     const gu = (g[0] + g[1]) / 2; spot(gu, g[2] - 1.8, 3.2, 'vault', 'Tresor aufbohren')
     for (let i = 0; i < 2; i++) { const v = 1 + i * 5; solids.push(rect(-W + 0.5, -W + 1.7, v, v + 1.4, 2.0, 0x1e3a8a), rect(-W + 1.7, -W + 1.78, v + 0.2, v + 1.2, 0.5, 0x22c55e, { y0: 1.35, deco: true }), rect(-W + 1.7, -W + 1.78, v + 0.3, v + 1.1, 0.12, 0x111827, { y0: 0.95, deco: true })); spot(-W + 3.2, v + 0.7, 2.2, 'atm', 'Geldautomat knacken') }
+    // Lüftungsschacht aus dem Tunnel unter der Straße hinter der Bank: endet in der vorderen Ecke des Tresorraums
+    { const q = toW(W - 14.3, D - 13.1), o = toW(W - 11.2, D - 13.1); p.vent = { stand: { x: q.x, z: -125.8 }, wall: -127, duct: q, out: o }; solids.push(rect(W - 14.95, W - 13.65, D - 13.75, D - 12.45, 2.5, 0, { ghost: true })) }
     // Geldautomaten vor dem Haus (Weltkoordinaten, links und rechts der Tür)
     for (const du of [8, 22]) spots.push({ x: p.b.x + du, z: p.b.z - p.b.d / 2 - 1.6, r: 2.2, kind: 'atm', label: 'Geldautomat knacken' })
     const m = toW(gu, g[2]), f = toW(gu, g[2] - 1), L = Math.hypot(f.x - m.x, f.z - m.z) || 1
@@ -188,6 +194,11 @@ function furnish(p: Poi): Poi {
       for (let i = 0; i < 6; i++) solids.push(rect(tu0 + 0.2, tu0 + 0.9, tv0 + 1 + i * 0.9, tv0 + 1.4 + i * 0.9, 0.04, i % 2 ? 0x111827 : 0xf8fafc, { y0: fl + 0.03, deco: true }))
       solids.push(rect(tu0 - 0.1, tu0 + 0.5, tv0 + tw + 0.5, tv0 + tw + 1.1, 1.8, 0x1f2937, { y0: fl, deco: true }), rect(tu0 - 0.1, tu0 + 0.5, tv0 + tw + 0.4, tv0 + tw + 1.2, 0.5, 0xf8fafc, { y0: fl + 1.3, deco: true }))
     }
+    p.display = display
+  } else if (p.kind === 'cars') {
+    // Ausstellung: fünf Autos auf flachen Podesten hinter der Glasfront
+    const show: Array<[number, string, string]> = [[-6.5, 'sportwagen', '#c81e2b'], [0.5, 'suv', '#1f3f6e'], [7.5, 'oldtimer', '#e6dcc2'], [14.5, 'supercar', '#ef8b1f'], [21.5, 'limousine', '#20242a']], display: NonNullable<Poi['display']> = []
+    show.forEach(([u, kind, color], i) => { const w = toW(u, -D + 9), a = toW(u, -D + 8), side = i % 2 ? 0.35 : -0.35; display.push({ x: w.x, z: w.z, h: Math.atan2(a.x - w.x, a.z - w.z) + side, kind, color, y: 0.42 }); solids.push(rect(u - 2.8, u + 2.8, -D + 5.6, -D + 12.4, 0.14, 0xd9dde0), rect(u - 1.5, u + 1.5, -D + 6.4, -D + 11.6, 1.5, 0, { ghost: true })) })
     p.display = display
   } else if (p.kind === 'hospital') {
     const beds: NonNullable<Poi['beds']> = []

@@ -57,6 +57,7 @@ const LOOK: Partial<Record<PoiKind, { wall: number; trim: number; sign: string; 
   weapons: { wall: 0x6e3f2c, trim: 0xc97a1c, sign: '#1d1a17', fg: '#ffb340', floor: 0x7c6a58, text: 'WAFFENLADEN', sub: 'Schützenbedarf und Schutzausrüstung', surf: 'brick' },
   bikes: { wall: 0x9b5d43, trim: 0x79ab1f, sign: '#24331a', fg: '#c8f06a', floor: 0xa98258, text: 'FAHRRADLÄDLE', sub: 'Räder · Werkstatt · Probefahrt', surf: 'brick' },
   jewel: { wall: 0xd9d2c5, trim: 0xb8923a, sign: '#1b1526', fg: '#f0d288', floor: 0x54483f, text: 'JUWELIER', sub: 'Diamanten · Gold · Uhren', surf: 'plaster' },
+  cars: { wall: 0xdfe2e5, trim: 0x1d6fa5, sign: '#0f2a40', fg: '#e9f6ff', floor: 0xb9bdc1, text: 'AUTOHAUS', sub: 'Abholung · Probesitzen · Service', surf: 'concrete' },
 }
 
 export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx {
@@ -143,7 +144,7 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
     for (const f of p.fix!) draw(f, inside, p.kind)
     if (b.shop) shell(p, g, inside, W, D, H); else vault(g, W, D)
     // Personal hinter dem Tresen
-    const staff: Array<[number, number, string, number]> = p.kind === 'shop' ? [[2.9, -D + 6.6, '#2f7d46', 5], [11.7, -D + 6.6, '#2f7d46', 9]] : p.kind === 'gym' ? [[-W + 17.6, -D + 7.9, '#e0457b', 12]] : p.kind === 'weapons' ? [[-1, D - 4.4, '#4a3b2a', 20]] : p.kind === 'jewel' ? [[2, D - 2, '#1c1a24', 27], [7, D - 2, '#1c1a24', 14]] : p.kind === 'bikes' ? [[-W + 14.5, D - 4.6, '#79ab1f', 8]] : [[-12, -D + 13, '#23304f', 3], [0, -D + 13, '#23304f', 17], [12, -D + 13, '#23304f', 22]]
+    const staff: Array<[number, number, string, number]> = p.kind === 'shop' ? [[2.9, -D + 6.6, '#2f7d46', 5], [11.7, -D + 6.6, '#2f7d46', 9]] : p.kind === 'gym' ? [[-W + 17.6, -D + 7.9, '#e0457b', 12]] : p.kind === 'weapons' ? [[-1, D - 4.4, '#4a3b2a', 20]] : p.kind === 'jewel' ? [[2, D - 2, '#1c1a24', 27], [7, D - 2, '#1c1a24', 14]] : p.kind === 'bikes' ? [[-W + 14.5, D - 4.6, '#79ab1f', 8]] : p.kind === 'cars' ? [[10, D - 4.6, '#1d4f78', 6], [18, D - 4.6, '#1d4f78', 15]] : [[-12, -D + 13, '#23304f', 3], [0, -D + 13, '#23304f', 17], [12, -D + 13, '#23304f', 22]]
     for (const [u, v, shirt, seed] of staff) { const m = makeHuman(THREE, { shirt, pants: '#20242c', seed }); m.position.set(u, FL, v); m.rotation.y = Math.PI; const q = m.userData as Record<string, T.Group>; for (const s of ['L', 'R']) { q[`arm${s}`].rotation.x = -0.55; q[`elbow${s}`].rotation.x = -0.95 } inside.add(m) }
     mergeSame(THREE, inside)
     const shared = new THREE.Group(); inside.add(shared)

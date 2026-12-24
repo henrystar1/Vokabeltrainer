@@ -26,12 +26,20 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   } else { u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8 }
   const inner = m.children[0] as T.Group
   inner.rotation.order = 'YXZ'
-  const lie = stun > 0 ? Math.min(1, stun * 3) : 0
-  inner.rotation.x = air ? -0.9 : -lie * 1.45 + (u.kneeL ? run * 0.13 : 0)
+  // Umgeworfen: in der Luft nach hinten geschleudert, am Boden liegend. Sprung aus eigener Kraft: aufrecht, Knie angezogen, Arme leicht zur Seite (weich ein- und ausgeblendet)
+  const thrown = air && stun > 0, lie = stun > 0 ? Math.min(1, stun * 3) : 0, jp = (m.userData.jumpK as number | undefined) ?? 0, jk = (m.userData.jumpK = jp + ((air && !thrown ? 1 : 0) - jp) * 0.22)
+  inner.rotation.x = thrown ? -0.9 : -lie * 1.45 + (u.kneeL ? run * 0.13 : 0) + jk * 0.1
   inner.position.y = lie * 0.18 + (u.kneeL && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
   inner.rotation.y = 0
   if (punch > 0 && punch < 1) strike(m, punch, (m.userData.punchKind as number | undefined) ?? 1); else { strikeEnd(m); u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
-  if (lie > 0 || air) { u.legL.rotation.x = 0.4; u.legR.rotation.x = -0.3; u.armL.rotation.x = -2.2; u.armR.rotation.x = -1.8 }
+  if (jk > 0.01 && lie === 0) {
+    const mix = (o: T.Object3D, v: number) => { o.rotation.x += (v - o.rotation.x) * jk }
+    mix(u.legL, -0.75); mix(u.legR, u.kneeL ? 0.12 : 0.35)
+    if (u.kneeL) { mix(u.kneeL, 1.15); mix(u.kneeR, 0.6); mix(u.elbowL, -0.7); mix(u.elbowR, -0.7) }
+    if (!(punch > 0 && punch < 1)) { mix(u.armL, -0.35); mix(u.armR, 0.3); u.armL.rotation.z = (u.kneeL ? 0.07 : 0) + 0.45 * jk; u.armR.rotation.z = (u.kneeL ? -0.07 : 0) - 0.45 * jk }
+  } else if (m.userData.jumpZ) u.armL.rotation.z = u.kneeL ? 0.07 : 0
+  m.userData.jumpZ = jk > 0.01
+  if (lie > 0) { u.legL.rotation.x = 0.4; u.legR.rotation.x = -0.3; u.armL.rotation.x = -2.2; u.armR.rotation.x = -1.8 }
 }
 
 /** Minecraft-Skin (64×64 oder altes 64×32, als PNG-Daten-URL) auf eine Figur legen. Liefert null, wenn das Bild nicht passt. */

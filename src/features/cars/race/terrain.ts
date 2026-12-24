@@ -55,6 +55,8 @@ export function terrainGrid(): Float32Array {
 /** Geländehöhe der Hügel bei (x, z), genau auf den gezeichneten Dreiecken (Diagonale von links oben nach rechts unten) */
 export function rollH(x: number, z: number): number {
   if (x > -905 && x < 820 && z > -880 && z < 800) return 0
+  // Hafenkai: eben bis zur Kaimauer (das 20-m-Raster fiele sonst schon 10 m vorher ins Meer ab und man versänke im Beton)
+  if (x >= 820 && x < SEA.x0 && Math.abs(z) <= SEA.z1) return 0
   const { x0, z0, cell, nx, nz } = TERRAIN
   const fx = Math.max(0, Math.min(nx - 1e-6, (x - x0) / cell)), fz = Math.max(0, Math.min(nz - 1e-6, (z - z0) / cell))
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, g = terrainGrid(), k = j * (nx + 1) + i
