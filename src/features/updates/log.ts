@@ -3,6 +3,22 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 193,
+    title: 'Offene Stadt: Berge, Fahrräder, Zielfernrohr, Hafen',
+    items: [
+      'Skipisten (weiß) und Mountainbike-Trails (orange) sind auf der Minimap und der großen Karte zu sehen.',
+      'Autos kommen nicht mehr jeden Berg hoch: Je nach Kraft und Reifen bleiben sie an steilen Stellen hängen und rutschen zurück. Die Bergstraße schaffen alle.',
+      'Motorrad und Fahrrad: Leertaste oder Shift halten macht einen Wheelie, der viel leichter zu halten ist. Gebremst wird nur noch mit S.',
+      'Fahrräder sind neu gebaut, laufen bergab wie Ski, springen über Schanzen und mit E auch aus der Fahrt.',
+      'Im Showroom steht nur noch ein Fahrrad, Bauart und Farbe wählst du aus. Im Fahrradlädle steht von jeder Bauart eines.',
+      'Scharfschützengewehr mit richtigem Zielfernrohr und Entfernungsanzeige. Die Kugel fliegt genau in die Mitte.',
+      'Alle Waffen sehen neu und genauer aus.',
+      'Gesundheitspaket im Shop zum Mitnehmen (höchstens 5): Mit B füllst du jederzeit deine Leben auf.',
+      'Hafen: Der Kran belädt Lkw, sie fahren zur Halle, der Stapler lädt ab, und die Lkw fahren zurück. Die Hallen stehen nicht mehr auf der Rennstrecke.',
+      'Geparkte Jets und Flugzeuge sind jetzt fest.',
+    ],
+  },
+  {
     nr: 192,
     title: 'Offene Stadt: Straßen wieder gerade, ruhiger Start mit Prozent-Anzeige',
     items: [

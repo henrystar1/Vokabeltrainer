@@ -921,7 +921,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     return g
   }
   if (kind === 'ski') return buildSkierNamed(THREE, color, name, isMe)
-  if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); bc.userData.wb = 1.16; if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
+  if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
   if (kind === 'supercar') { const sc = buildSupercar(THREE, color, name, isMe); sc.userData.win = { x: 0.88, y: 0.76, z: -0.05 }; return sc }
   const b = BODIES[kind] ?? BODIES.kleinwagen

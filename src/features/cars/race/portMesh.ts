@@ -6,6 +6,8 @@ import { bakeStatic } from './gfx/meshKit'
 import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, yardStacks, type Ship } from './port'
 import { CRANE, activeCrane, craneTick, truckOf } from './crane'
 import { activeForklift } from './forklift'
+import { TRUCKS, cranePose, forkPose, pickOf, setBotsOff, truckPose } from './portBots'
+import { partKit } from './gfx/partKit'
 
 type THREE = typeof T
 const PALETTE = [0xb91c1c, 0x1d4ed8, 0x15803d, 0xca8a04, 0xea580c, 0x6b7280, 0x0e7490, 0x7e22ce]
@@ -68,7 +70,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const quay = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x7f7d77, roughness: 0.95 }), 'concrete', { bump: 0.03, macro: 0.6, snow: true })); quay.rotation.x = -Math.PI / 2; quay.position.set((PORT.x0 + PORT.x1) / 2, 0.05, (PORT.z0 + PORT.z1) / 2); g.add(quay)
   box(g, 1.4, 0.6, pd, mat(night ? 0x374151 : 0x6b7280, 1), PORT.x1 - 0.7, 0.3, 0)
   box(g, 0.5, 0.02, pd, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), PORT.x1 - 3, 0.08, 0)
-  for (let z = PORT.z0 + 20; z < PORT.z1; z += 40) box(g, 0.9, 0.9, 0.9, mat(0x111827), PORT.x1 - 1.4, 0.5, z) // Poller
+  for (let z = PORT.z0 + 20; z < PORT.z1; z += 40) box(g, 0.9, 0.9, 0.9, mat(0x111827), PORT.x1 - 0.5, 0.9, z) // Poller auf der Kaimauer, neben der Fahrspur
 
   const ribMap = ctSideTex(THREE, 0xffffff, '')
   // Containerstapel auf dem Kai (Instanzen, bunt), mit Gassen zu den Pulten
@@ -82,7 +84,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const label = (txt: string, color: string, w: number, h: number, px = 128): T.Sprite => {
     const c = document.createElement('canvas'); c.width = px; c.height = px / 2
     const x = c.getContext('2d')!; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#fff'; x.lineWidth = 4; x.strokeRect(2, 2, c.width - 4, c.height - 4)
-    x.fillStyle = '#fff'; x.font = `bold ${Math.round(c.height * 0.62)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, c.width / 2, c.height / 2 + 2)
+    x.fillStyle = '#fff'; x.font = `bold ${Math.round(c.height * 0.62)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, c.width / 2, c.height / 2 + 2, c.width - 16)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(w, h, 1); return s
   }
@@ -201,32 +203,47 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const pl = label('KRAN', '#b45309', 5, 2.5, 256); pl.position.set(0, 5, 0); dk.add(pl)
   }
 
-  // Bot-Gabelstapler: pendeln zwischen Containerstapel und wartendem Lkw und beladen ihn
+  // Stapler: Rahmen mit Gegengewicht, Kabine mit Schutzdach, Hubmast, Räder mit Felgen; `mast` trägt Gabel und Last
+  const paintY = mat(0xf2b41c, 0.45), ink = mat(0x14171c, 0.7), rubber = mat(0x0e0f11, 0.95), rimM = new THREE.MeshStandardMaterial({ color: 0xb9c0c9, roughness: 0.35, metalness: 0.8 }), glassM = new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.5 }), steelM = new THREE.MeshStandardMaterial({ color: 0x8d96a1, roughness: 0.4, metalness: 0.8 })
+  const headM = new THREE.MeshBasicMaterial({ color: 0xfff3cf }), tailM = new THREE.MeshBasicMaterial({ color: 0xff3024 })
+  const kit = partKit(THREE)
+  const wheel = (rad: number, w: number): T.Group => { const q = new THREE.Group(), k = partKit(THREE); k.disc(rubber, rad, w, 0, 0, 0, 24); k.disc(rimM, rad * 0.58, w + 0.02, 0, 0, 0, 18); for (let i = 0; i < 5; i++) k.box(ink, w + 0.03, rad * 0.16, rad * 0.16, 0, Math.cos(i * 1.257) * rad * 0.36, Math.sin(i * 1.257) * rad * 0.36); k.flush(q); return q }
   const forklift = (): T.Group => {
-    const f = new THREE.Group()
-    box(f, 1.8, 1.0, 3.0, mat(0xfacc15, 0.6), 0, 0.9, 0)
-    box(f, 1.7, 0.1, 0.1, mat(0x111827), 0, 2.4, 0.4).scale.x = 1
-    for (const sx of [-0.8, 0.8]) { box(f, 0.12, 2.6, 0.12, mat(0x111827), sx, 1.7, 1.6); box(f, 0.14, 0.1, 1.3, mat(0x9ca3af), sx * 0.7, 0.45, 2.2); box(f, 0.1, 2.2, 0.1, mat(0x111827), sx, 1.9, -0.4) }
-    box(f, 1.7, 0.1, 1.6, mat(0x111827), 0, 2.4, -0.4)
-    box(f, 0.4, 0.2, 0.4, mat(0xf97316), 0, 2.55, -0.4)
-    for (const wz of [-1, 1]) for (const wx of [-0.95, 0.95]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12), mat(0x0f172a)); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.45, wz); f.add(w) }
-    return f
+    const f = new THREE.Group(), mast = new THREE.Group(), k = kit
+    k.slab(paintY, [[-1.75, 0.5], [-1.8, 1.25], [-1.55, 1.5], [-0.9, 1.5], [-0.8, 1.0], [0.75, 0.95], [1.0, 0.75], [1.0, 0.4], [-1.2, 0.36]], 1.75, 0, 0.09); k.box(ink, 1.5, 0.25, 0.5, 0, 0.62, -1.6); k.box(ink, 1.3, 0.12, 0.6, 0, 1.05, -0.1); k.slab(ink, [[-0.45, 1.05], [-0.62, 1.75], [-0.5, 1.78], [-0.3, 1.18], [0.15, 1.16], [0.15, 1.05]], 0.6, 0, 0.04)
+    for (const x of [-0.78, 0.78]) { k.tube(ink, 0.05, [[x, 0.95, 0.75], [x * 0.92, 2.35, 0.45]]); k.tube(ink, 0.05, [[x, 1.45, -1.2], [x * 0.92, 2.35, -0.95]]); k.tube(ink, 0.05, [[x * 0.92, 2.35, 0.45], [x * 0.92, 2.35, -0.95]]) }
+    for (let i = 0; i < 6; i++) k.box(ink, 1.5, 0.05, 0.05, 0, 2.38, -0.9 + i * 0.27); k.put(mat(0xff8a1e), new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12).translate(0, 2.48, -0.8)); k.tube(ink, 0.025, [[0, 1.0, 0.65], [0, 1.4, 0.4]]); k.put(ink, new THREE.TorusGeometry(0.17, 0.022, 8, 20).rotateX(-1.0).translate(0, 1.42, 0.38))
+    for (const x of [-0.6, 0.6]) { k.box(steelM, 0.11, 3.0, 0.16, x, 1.75, 1.22); k.box(headM, 0.16, 0.12, 0.05, x * 1.2, 1.12, 1.0); k.box(tailM, 0.16, 0.1, 0.04, x * 1.2, 1.2, -1.84) } k.box(steelM, 1.3, 0.12, 0.14, 0, 3.2, 1.22); k.box(steelM, 0.12, 2.4, 0.1, 0, 1.5, 1.2)
+    k.flush(f)
+    k.box(ink, 1.5, 0.12, 0.1, 0, 0.1, 1.36); k.box(ink, 1.5, 0.12, 0.1, 0, 0.6, 1.36); for (const x of [-0.45, 0.45]) { k.box(steelM, 0.16, 0.9, 0.08, x, 0.3, 1.42); k.slab(steelM, [[1.4, -0.16], [1.4, -0.06], [2.9, -0.12], [2.9, -0.15]], 0.16, x, 0.005) }
+    k.flush(mast); mast.position.y = 0.4; f.add(mast); f.userData.mast = mast
+    const wh: T.Group[] = []; for (const [z, rad] of [[0.75, 0.46], [-1.2, 0.38]] as const) for (const x of [-0.82, 0.82]) { const w = wheel(rad, 0.32); w.position.set(x, rad, z); w.userData.r = rad; f.add(w); wh.push(w) }
+    f.userData.wh = wh; return f
   }
-  const bots: Array<{ f: T.Group; load: T.Mesh; truck: T.Group; z0: number; ph: number }> = []
-  for (const s of SHIPS) for (let k = 0; k < 2; k++) {
-    const f = forklift(); g.add(f)
-    const load = new THREE.Mesh(ctG, ctMats[(k * 2 + SHIPS.indexOf(s)) % PALETTE.length]); load.scale.setScalar(0.9); load.position.set(0, 1.9, 3.8); load.rotation.y = 0; f.add(load)
-    // Abholender Lkw mit Auflieger, wartet westlich der Lagerhalle
-    const truck = new THREE.Group(); truck.position.set(PORT.x0 + 8 + k * 6, 0, s.z + 60 + k * 30); truck.rotation.y = Math.PI / 2; g.add(truck)
-    box(truck, 2.6, 0.5, 12, mat(0x334155), 0, 1.0, -1); box(truck, 2.5, 2.2, 2.4, mat(k ? 0x2563eb : 0xdc2626), 0, 1.6, 6); box(truck, 2.3, 0.8, 0.1, mat(0x7dd3fc, 0.2), 0, 2.2, 7.25)
-    for (const wz of [-5, -3.5, 5]) for (const wx of [-1.2, 1.2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 12), mat(0x0f172a)); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.6, wz); truck.add(w) }
-    bots.push({ f, load, truck, z0: s.z, ph: k * 3.1 + SHIPS.indexOf(s) })
+  // Sattelzug: Zugmaschine mit Windleitblech, Spiegeln, Stoßfänger; Containerauflieger mit Drehschemeln und drei Achsen
+  const semi = (col: number): { cab: T.Group; trailer: T.Group; load: T.Mesh; wh: T.Group[] } => {
+    const cab = new THREE.Group(), tr = new THREE.Group(), k = kit, paint = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.35, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.2 }), wh: T.Group[] = []
+    k.box(ink, 1.0, 0.28, 6.2, 0, 0.85, -0.7); k.slab(paint, [[0.35, 0.75], [0.35, 3.0], [0.7, 3.3], [1.75, 3.2], [2.3, 2.0], [2.4, 0.75]], 2.4, 0, 0.08); k.slab(ink, [[1.4, 0.45], [1.4, 0.8], [2.52, 0.8], [2.5, 0.45]], 2.48, 0, 0.05); k.box(ink, 2.0, 0.42, 0.05, 0, 1.25, 2.47); for (let i = 0; i < 4; i++) k.box(steelM, 1.9, 0.035, 0.03, 0, 1.12 + i * 0.09, 2.5)
+    k.put(glassM, new THREE.BoxGeometry(2.1, 1.05, 0.05).rotateX(-0.43).translate(0, 2.42, 2.17)); for (const x of [-1, 1]) { k.slab(glassM, [[1.0, 1.95], [1.0, 2.75], [1.65, 2.75], [1.98, 1.95]], 0.03, x * 1.27, 0.004); k.box(ink, 0.1, 0.55, 0.22, x * 1.5, 2.3, 2.0); k.box(headM, 0.38, 0.2, 0.05, x * 0.92, 0.95, 2.52); k.box(steelM, 0.5, 0.55, 1.1, x * 0.95, 0.75, -0.9); k.box(ink, 0.4, 0.06, 0.3, x * 1.15, 0.55, 1.2); k.box(ink, 0.5, 0.05, 1.1, x * 1.0, 1.12, -2.5) }
+    k.slab(paint, [[0.4, 3.0], [0.4, 3.85], [0.7, 3.9], [1.5, 3.25]], 2.0, 0, 0.06); k.tube(steelM, 0.07, [[1.0, 0.9, 0.2], [1.0, 3.4, 0.2]]); k.put(ink, new THREE.CylinderGeometry(0.5, 0.5, 0.1, 20).translate(0, 1.08, -2.5)); k.flush(cab)
+    for (const z of [1.5, -2.5]) for (const x of [-1, 1]) { const w = wheel(0.5, z < 0 ? 0.6 : 0.34); w.position.set(x * (z < 0 ? 0.95 : 1.05), 0.5, z); cab.add(w); wh.push(w); w.userData.r = 0.5 }
+    for (const x of [-0.45, 0.45]) k.slab(ink, [[6.1, 1.2], [6.1, 1.42], [-6.1, 1.42], [-6.1, 1.1], [3.0, 1.1]], 0.16, x, 0.01); for (const z of [-5.9, -2, 2, 5.9]) k.box(ink, CT.wid - 0.1, 0.16, 0.26, 0, 1.36, z); for (const x of [-1.05, 1.05]) { k.box(ink, 0.14, 0.85, 0.14, x * 0.75, 0.7, 2.7); k.box(steelM, 0.06, 0.35, 3.2, x * 1.2, 0.8, 0.3) }
+    k.box(ink, 2.5, 0.22, 0.12, 0, 0.75, -6.1); for (const x of [-1, 1]) k.box(tailM, 0.4, 0.12, 0.05, x * 0.95, 0.78, -6.18); k.box(new THREE.MeshBasicMaterial({ color: 0xf5c518 }), 1.1, 0.16, 0.04, 0, 1.0, -6.16); k.flush(tr)
+    for (const z of [-2.6, -3.85, -5.1]) for (const x of [-1, 1]) { const w = wheel(0.48, 0.4); w.position.set(x * 1.05, 0.48, z); w.userData.r = 0.48; tr.add(w); wh.push(w) }
+    const load = new THREE.Mesh(ctG, ctMats[0]); load.position.y = 1.5 + CT.hei / 2; load.castShadow = true; tr.add(load); g.add(cab, tr); return { cab, trailer: tr, load, wh }
   }
+  const crew = SHIPS.map((s, n) => {
+    const fork = forklift(), load = new THREE.Mesh(ctG, ctMats[0]); load.rotation.y = Math.PI / 2; load.position.set(0, CT.hei / 2 - 0.05, 1.5 + CT.wid / 2); (fork.userData.mast as T.Group).add(load); g.add(fork)
+    // Tor an der Nordseite der Halle: dunkle Öffnung mit Rahmen, Streifenvorhang oben und Beschriftung
+    const w = warehouseOf(s), k = kit; k.box(new THREE.MeshBasicMaterial({ color: 0x06080b }), 15, 6.6, 0.12, 752, 3.3, w.z1 + 0.06); for (const x of [-7.8, 7.8]) k.box(paintY, 0.6, 7, 0.5, 752 + x, 3.5, w.z1 + 0.25); k.box(paintY, 16.2, 0.6, 0.5, 752, 6.9, w.z1 + 0.25); for (let i = 0; i < 15; i++) k.box(mat(i % 2 ? 0x2b3138 : 0x3a424b, 0.9), 0.98, 1.0, 0.05, 745 + i, 6.1, w.z1 + 0.16); k.flush(g)
+    return { s, fork, load, trucks: Array.from({ length: TRUCKS }, (_, i) => semi([0x1f5fae, 0xb3261e, 0x2f7d46, 0xd9dde2, 0x5b3a8c][(n * 2 + i) % 5])), hide: '' }
+  })
+  setBotsOff((id) => { const a = activeCrane(), t = truckOf(id); return (!!a && a.ship === id) || t.state !== 'wait' || !!t.load })
 
   // Fahrbarer Gabelstapler (Spieler 2): steht am Übergabeplatz, bis jemand einsteigt
   const pfk = SHIPS.map((s) => {
     const f = forklift(); const h = forkliftHome(s); f.position.set(h.x, 0.05, h.z); f.rotation.y = h.h; g.add(f)
-    const load = new THREE.Mesh(ctG, ctMats[0]); load.scale.setScalar(0.9); load.position.set(0, 1.9, 3.8); load.visible = false; f.add(load)
+    const load = new THREE.Mesh(ctG, ctMats[0]); load.rotation.y = Math.PI / 2; load.position.set(0, 1.75, 2.9); load.visible = false; f.add(load)
     return { s, f, load }
   })
 
@@ -242,17 +259,22 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     lastMs = ms
     const v = portVersion(), now = Date.now(), a = activeCrane(), rev = a ? a.rev : -2
     if (v !== lastV || rev !== lastRev || now - lastCheck > 2000) { lastV = v; lastRev = rev; lastCheck = now; refresh(now) }
-    for (const b of bots) {
-      // Zyklus 24 s: leer zum Stapel (0–8), Container greifen/zum Lkw fahren (8–16), absetzen und zurück (16–24)
-      const u = (((ms / 1000 + b.ph * 4) % 24) + 24) % 24, yx = PORT.x0 + 22, tx = b.truck.position.x + 5, tz = b.truck.position.z
-      const sz = b.z0 + 40 + (b.ph % 3) * 4
-      const mix = (a: number, c: number, t: number) => a + (c - a) * t
-      let x: number, z: number, carry = false
-      if (u < 8) { x = mix(tx, yx, u / 8); z = mix(tz, sz, u / 8) } else if (u < 16) { x = mix(yx, tx, (u - 8) / 8); z = mix(sz, tz, (u - 8) / 8); carry = true } else { x = tx; z = tz }
-      const dx = (u < 8 ? yx : tx) - (u < 8 ? tx : yx), dz = (u < 8 ? sz : tz) - (u < 8 ? tz : sz)
-      if (u < 16) b.f.rotation.y = Math.atan2(dx, dz)
-      b.f.position.set(x, 0.05, z); b.load.visible = carry
-      b.truck.children[0].visible = true
+    const sec = now / 1000
+    for (const c of crew) {
+      const busy = (!!a && a.ship === c.s.id) || truckOf(c.s.id).state !== 'wait' || !!truckOf(c.s.id).load // Spieler am Kran: der Betrieb macht Pause
+      const n = Math.floor(sec / 40)
+      c.trucks.forEach((t, i) => {
+        t.cab.visible = t.trailer.visible = !busy; if (busy) return
+        const p = truckPose(c.s, i, sec), sx = Math.sin(p.h), cz = Math.cos(p.h)
+        t.cab.position.set(p.x + sx * 2.5, 0.05, p.z + cz * 2.5); t.cab.rotation.y = p.h; t.trailer.position.set(p.tx, 0.05, p.tz); t.trailer.rotation.y = p.th
+        if (p.loaded && !t.load.visible) t.load.material = ctMats[(n * 3 + i) % PALETTE.length]
+        t.load.visible = p.loaded; for (const w of t.wh) w.rotation.x = (p.d / (w.userData.r as number)) % (Math.PI * 2)
+      })
+      const f = forkPose(c.s, sec); c.fork.visible = !busy && !f.hidden
+      if (c.fork.visible) { const z0 = c.fork.position.z; c.fork.position.set(f.x, 0.05, f.z); c.fork.rotation.y = f.h; (c.fork.userData.mast as T.Group).position.y = f.lift; if (f.carry && !c.load.visible) { const from = c.trucks.reduce((m, t) => (Math.hypot(t.trailer.position.x - f.x, t.trailer.position.z - f.z) < Math.hypot(m.trailer.position.x - f.x, m.trailer.position.z - f.z) ? t : m)); c.load.material = from.load.material as T.Material[] } c.load.visible = f.carry; for (const w of c.fork.userData.wh as T.Group[]) w.rotation.x += ((f.z - z0) * Math.cos(f.h)) / (w.userData.r as number) }
+      // Container auf dem Schiff verschwindet, solange der Kran ihn trägt
+      const code = !busy && cranePose(c.s, sec).carry ? pickOf(c.s, sec).code : ''
+      if (code !== c.hide) { for (const t of tracked) if (t.ship.id === c.s.id && (t.code === code || t.code === c.hide)) t.mesh.visible = t.code !== code && !isTaken(t.ship.id, t.code, now); c.hide = code }
     }
     {
       const fk = activeForklift()
@@ -265,11 +287,13 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     }
     for (const r of rigs) {
       const mine = a && a.ship === r.ship.id ? a : null
-      const sy = mine ? mine.sy : CRANE.top, len = 36 - (sy + 0.3)
+      const tk = truckOf(r.ship.id), idle = !mine && tk.state === 'wait' && !tk.load, cp = idle ? cranePose(r.ship, sec) : null
+      const sy = mine ? mine.sy : cp ? cp.sy : CRANE.top, len = 36 - (sy + 0.3)
       if (mine) { r.cr.position.z = mine.z; r.trolley.position.x = mine.x }
-      else { r.cr.position.z = r.ship.z; r.trolley.position.x = SHIP_X - 8 + Math.sin(ms / 4000 + r.ship.z) * 6 }
+      else { r.cr.position.z = r.ship.z; r.trolley.position.x = cp ? cp.x : SHIP_X - 8 }
       r.rope.scale.y = len / 20; r.rope.position.y = -len / 2; r.spreader.position.y = sy - 36
-      r.carried.visible = !!mine?.carry
+      r.carried.visible = !!mine?.carry || !!cp?.carry; r.truck.visible = !idle
+      if (cp?.carry) { const t = tracked.find((q) => q.ship.id === r.ship.id && q.code === pickOf(r.ship, sec).code); if (t) r.carried.material = t.mesh.material as T.Material[] }
       if (mine?.carry) r.carried.material = ctColor(mine.carry)
       const t = truckOf(r.ship.id)
       r.truck.position.z = t.z; r.truckLoad.visible = !!t.load

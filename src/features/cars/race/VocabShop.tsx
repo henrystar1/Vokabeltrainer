@@ -13,13 +13,13 @@ const ITEMS: Record<'shop' | 'gym', Array<{ id: PerkItem; name: string; text: st
     { id: 'speed', name: 'Turnschuhe', text: '40 % schneller laufen, 30 Min', cost: 10 },
     { id: 'jump', name: 'Sprungfedern', text: 'Höher springen, 30 Min', cost: 10 },
     { id: 'armor', name: 'Schutzweste', text: 'Nur halber Schaden (Autos, Schläge, Unfälle), 30 Min', cost: 15 },
-    { id: 'heal', name: 'Erste-Hilfe-Set', text: 'Sofort volle Leben', cost: 3 },
+    { id: 'heal', name: 'Gesundheitspaket', text: 'Zum Mitnehmen: füllt jederzeit alle Leben auf (Taste B), höchstens 5', cost: 3 },
   ],
   gym: [{ id: 'hearts', name: 'Training', text: '+10 Leben (höchstens +100)', cost: 10 }],
 }
 
 /** Theke im Shop / Training im Fitnessstudio: richtige Vokabeln sammeln Punkte (Server zählt), damit kauft man Artikel. Admin bekommt alles gratis. */
-export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onClose }: { kind: 'shop' | 'gym'; perks: RacePerks | null; isAdmin: boolean; onPerks: (p: RacePerks) => void; onBought: (item: PerkItem) => void; onClose: () => void }) {
+export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onClose, packs = 0 }: { packs?: number; kind: 'shop' | 'gym'; perks: RacePerks | null; isAdmin: boolean; onPerks: (p: RacePerks) => void; onBought: (item: PerkItem) => void; onClose: () => void }) {
   const [pool, setPool] = useState<PoolVocab[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState<Question | null>(null)
@@ -57,8 +57,8 @@ export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onC
         <ul className="space-y-1.5">
           {ITEMS[kind].map((it) => (
             <li key={it.id} className="flex items-center gap-2 rounded-lg bg-white/10 p-2">
-              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{it.name}</p><p className="text-xs text-slate-300">{it.text}</p></div>
-              <button type="button" onClick={() => void buy(it.id)} disabled={!isAdmin && pts < it.cost} className="min-h-[40px] shrink-0 rounded-lg bg-emerald-500 px-3 text-sm font-bold text-slate-950 disabled:opacity-40">{isAdmin ? 'Gratis' : `${it.cost} Vok.`}</button>
+              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{it.name}{it.id === 'heal' ? ` (${packs} dabei)` : ''}</p><p className="text-xs text-slate-300">{it.text}</p></div>
+              <button type="button" onClick={() => void buy(it.id)} disabled={(!isAdmin && pts < it.cost) || (it.id === 'heal' && packs >= 5)} className="min-h-[40px] shrink-0 rounded-lg bg-emerald-500 px-3 text-sm font-bold text-slate-950 disabled:opacity-40">{isAdmin ? 'Gratis' : `${it.cost} Vok.`}</button>
             </li>
           ))}
         </ul>

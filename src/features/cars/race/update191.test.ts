@@ -32,7 +32,7 @@ describe('Wheelie', () => {
   }
   it('mit etwas Gefühl (0,18 s Reaktion) hält man ihn lange, Punkte zählen mit', () => { const r = ride(0.18, 15); expect(r.crash).toBe(false); expect(r.up).toBeGreaterThan(13); expect(r.s.pts).toBeGreaterThan(400) })
   it('wer nur zieht, stürzt; im Stand passiert nichts', () => {
-    let s = newWheelie(), fell = false; for (let i = 0; i < 300 && !fell; i++) { s = stepWheelie(s, { pull: true, gas: true, brake: false, v: 18, ok: true }, 1 / 60); fell = s.crashed } expect(fell).toBe(true)
+    let s = newWheelie(), fell = false; for (let i = 0; i < 900 && !fell; i++) { s = stepWheelie(s, { pull: true, gas: true, brake: false, v: 18, ok: true }, 1 / 60); fell = s.crashed } expect(fell).toBe(true)
     expect(stepWheelie(newWheelie(), { pull: true, gas: true, brake: false, v: 0, ok: true }, 0.1).a).toBe(0)
   })
   it('Motorräder haben Räder, Fahrer und eine Haltung, die sich mitbewegt', () => {

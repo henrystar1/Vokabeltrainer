@@ -1,6 +1,9 @@
 import { advance, inPolygon, pointAt, project, type Track } from './track'
 import { canFly, carKmh, flyConfig, flyHeight, isBike, kindDims, kindStats, toughOf } from '../stats'
 import { hillH, hillSlope } from './mountains'
+import { climbOf, climbStep, sideSlide } from './climb'
+import { bumpH } from './skislope'
+import { isBicycle } from '../bicycles'
 import { treePush } from './forest'
 import { stationPush } from './skiarea'
 import { customPush } from './customData'
@@ -14,19 +17,20 @@ import { boxHit, corners, impactDamage, type Box } from './collide'
 import { botSteer, type RaceLine } from './line'
 
 /** Fahrwerte eines Autos: Höchstgeschwindigkeit (m/s), Beschleunigung, Lenkung, Bremse. */
-export interface CarStats { top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number }
+export interface CarStats { top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number; /** größte Steigung, die das Fahrzeug schafft (climb.ts) */ climb?: number; /** Fahrrad und Ski: rollen leicht, springen über Schanzen und mit E */ light?: boolean }
 /** Werte je Art; mit `kmh` (eigener Höchstwert des Autos) wird Tempo und Beschleunigung entsprechend skaliert. */
 export const statsFor = (kind: string, kmh?: number | null, up?: Up | null): CarStats => {
   const k = kindStats(kind)
-  const f = carKmh(kind, kmh) / k.kmh
+  const f = isBicycle(kind) ? 1 : carKmh(kind, kmh) / k.kmh
   const d = kindDims(kind)
   const u = up ? upFactors(up) : { top: 1, acc: 1, turn: 1, brake: 1 }
-  return { top: (k.kmh * f * u.top) / 3.6, acc: k.acc * Math.pow(f, 0.8) * u.acc, turn: k.turn * u.turn, brake: k.brake * Math.pow(f, 0.5) * u.brake, len: d.len, wid: d.wid, fly: canFly(kind), bike: isBike(kind), tough: toughOf(kind) }
+  return { top: (k.kmh * f * u.top) / 3.6, acc: k.acc * Math.pow(f, 0.8) * u.acc, turn: k.turn * u.turn, brake: k.brake * Math.pow(f, 0.5) * u.brake, len: d.len, wid: d.wid, fly: canFly(kind), bike: isBike(kind), tough: toughOf(kind), climb: climbOf(kind, k.acc * Math.pow(f, 0.8) * u.acc), light: isBicycle(kind) || kind === 'ski' }
 }
 export const STATS: Record<string, CarStats> = Object.fromEntries(['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen'].map((k) => [k, statsFor(k)]))
 
 export interface Input { gas: boolean; brake: boolean; left: boolean; right: boolean; /** Flug starten (nur Roadster) */ fly?: boolean; /** Polizeijagd läuft: Häuser sind solide Wände (nicht auf Dächer landen), niedrigere Flughöhengrenze */ chase?: boolean; /** Auto-Drift des Fahrassistenten: driftet ohne Bremsen und ohne Tempoverlust */ drift?: boolean; /** Gewünschte Drehrate der Fahrtrichtung (rad/s) beim Auto-Drift */ turn?: number }
 export interface Car {
+  /** Pause bis zum nächsten Sprung (Fahrrad, Ski) */ hop?: number
   x: number; z: number
   /** Fahrtrichtung in Bogenmaß: 0 = nach +z, wächst gegen den Uhrzeigersinn von oben (dx = sin h, dz = cos h) */
   h: number
@@ -142,7 +146,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   const drifting = drift && can && (auto ? v > 14 : brake && target !== 0 && v > 14)
   if (gas) v += acc * (1 - Math.max(0, v) / (st.top * 1.08)) * dt
   if (brake) v -= (v > 0 ? st.brake * (drifting && !auto ? 0.3 : 1) : st.acc * 0.6) * dt
-  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), (4 + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
+  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), ((st.light && city ? 0.7 : 4) + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
   if (waiting) v -= Math.sign(v) * Math.min(Math.abs(v), 40 * dt)
   if (v > top) v -= (v - top) * Math.min(1, (steepDown > 0 ? 0.6 : 2.4) * dt)
   if (gravel && !flying) v -= v * Math.min(1, 0.5 * dt)
@@ -248,7 +252,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
       }
     }
   }
-  let y = c.y ?? 0, vy = c.vy ?? 0, loop = 0
+  let y = c.y ?? 0, vy = c.vy ?? 0, loop = 0, hopT = Math.max(0, (c.hop ?? 0) - dt)
   if (city) {
     // von der Brücke seitlich heruntergefahren: freier Fall bis zur Straße
     if ((c.lvl ?? 0) === 1 && lvl === 0) { y = bridgeH(c.x, c.z); vy = 0 }
@@ -260,6 +264,8 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
       const wasOn = ((c.lvl ?? 0) === 0 || (c.lvl ?? 0) === -1) && y <= gPrev + 0.02
       // im Parkhaus (unter dem Dach) kann man nicht abheben – man würde durch die Decken steigen
       const inGarage = inParkXZ(x, z, 0) && y < PARK.floorH * PARK.floors - 0.4 && !parkShaft(x, z)
+      // Fahrrad und Ski: über die Schanzenkante abheben, mit E ein kleiner Sprung aus dem Stand
+      const b0 = st.light && wasOn && v > 5 ? bumpH(c.x, c.z) : 0, kick = b0 > 0.4 && bumpH(x, z) < b0 - 0.25, hop = !!st.light && wasOn && !!inp.fly && can && gPrev >= gh - 0.3 && (c.hop ?? 0) <= 0
       const climb = st.fly && inp.fly && canDrive && !wrecked && !waiting && !inGarage
       if (climb) {
         vy = Math.min(17, Math.max(vy, 0) + 30 * dt)
@@ -268,7 +274,8 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
         // (in der Jagd um das Parkhaus herum höher, damit man oben auf dem Dach landen kann)
         const ceil = inp.chase ? Math.max(gh + 10, inParkXZ(x, z, 45) ? PARK_TOP + 10 : 0) : gh + 80
         if (y > ceil) { y = ceil; vy = Math.min(vy, 0) }
-      } else if (wasOn && y - gh < 1.4) { y = gh; vy = 0 }
+      } else if (kick || hop) { vy = kick ? Math.min(8, 0.8 + v * 0.24) + (hop ? 1.5 : 0) : 4.6; y = Math.max(gPrev, gh) + Math.max(0.05, vy * dt); hopT = 0.9 }
+      else if (wasOn && y - gh < 1.4) { y = gh; vy = 0 }
       else if (y > gh) {
         // Flug-Autos sinken langsam (loslassen = Gleiten nach unten), alle anderen fallen
         if (st.fly) vy += Math.max(-12 * dt, Math.min(20 * dt, -5.5 - vy)); else vy -= G * dt
@@ -278,6 +285,11 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
       if (y < gh) { y = gh; vy = Math.max(vy, 0) }
       // Steigung bremst bergauf und beschleunigt bergab
       if (hillH(x, z) > 0.05 && y <= gh + 0.3 && !flying) v -= G * (hillSlope(x, z, h) < 0 ? 0.9 : 0.55) * hillSlope(x, z, h) * Math.sign(v || 1) * Math.min(1, Math.abs(v) / 3) * dt
+      if (y <= gh + 0.3 && !flying && !inp.chase && hillH(x, z) > 0.4) {
+        const cap = st.climb ?? 0.35
+        v = climbStep(v, hillSlope(x, z, h), cap, gas ? acc : brake && v < 1 ? -st.acc * 0.6 : 0, dt)
+        const sl = sideSlide(x, z, cap); if (sl) { x += sl.x * dt; z += sl.z * dt; y = surfAt(x, z, y + 0.5, false) }
+      }
     } else { y = 0; vy = 0 }
   }
   let lp: Car['lp']
@@ -315,7 +327,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   }
   const total = free ? c.total : advance(c.total, pr2.s, t.length)
   const pull = c.dmg === 0 && dmg > 0 ? (Math.random() < 0.5 ? -1 : 1) : c.pull
-  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool }
+  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, hop: hopT, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool }
 }
 
 /** Zusammenstoß zweier Autos (Hitboxen): verschiebt `me` (Anteil `share` der Eindringtiefe), bremst und beschädigt.

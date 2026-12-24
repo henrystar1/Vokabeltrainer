@@ -40,6 +40,11 @@ export const AIRPORT = {
   guardPost: { x: 790, z: 2012 },
 }
 export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
+/** Geparkte Flugzeuge: Rumpf und Flügel als Rechtecke (Nase zeigt nach −z) */
+export const PARKED_JETS: ReadonlyArray<ARect> = [
+  ...AIRPORT.jetSlots.flatMap((s) => [rc(s.x, s.z, 2.4, 13.6), rc(s.x, s.z + 2.2, 9.4, 4.4)]),
+  ...AIRPORT_SW.map((q) => (q.kind === 'tie' ? rc(q.x, q.z, 5.4, 4.6) : rc(q.x, q.z, 3, 11))),
+]
 
 export interface AirSpot { kind: 'air'; id: string; label: string; x: number; z: number }
 /** Diebstahlstelle in Reichweite (zu Fuß) */
@@ -58,7 +63,7 @@ export function airportClear(x: number, z: number, m = 0): boolean {
 export function airportPush(x: number, z: number, r = 0.6): { nx: number; nz: number; depth: number } | null {
   if (codeOff.airport) return null
   if (!airportClear(x, z, 4)) return null
-  for (const o of AIRPORT_SOLIDS) {
+  for (const o of [...PARKED_JETS, ...AIRPORT_SOLIDS]) {
     const cx = Math.max(o.x0, Math.min(o.x1, x)), cz = Math.max(o.z0, Math.min(o.z1, z))
     const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz)
     if (d < r) {

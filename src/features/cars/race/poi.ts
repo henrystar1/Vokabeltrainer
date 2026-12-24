@@ -176,12 +176,12 @@ function furnish(p: Poi): Poi {
       solids.push(rect(u - 0.7, u + 0.7, v - 1.2, v + 1.2, 0.16, 0x1e293b, { y0: y, deco: true }), rect(u - 0.7, u + 0.7, v - 1.2, v - 1.0, 0.5, green, { y0: y + 0.16, deco: true }))
       display.push({ x: w.x, z: w.z, h: Math.atan2(a.x - w.x, a.z - w.z) + turn, kind, color, y: y + 0.16 })
     }
-    // EG: 2 Reihen à 4: Rennräder vorn, Gravel dahinter (Raster wächst mit der Hausgröße)
+    // EG: ein Rennrad und ein Gravel, OG: ein Hardtail und ein Fully – Farben gibt es an der Theke
     const gUs: number[] = []
     for (let u = -W + 13.5; u <= W - 4.5 && gUs.length < 4; u += Math.max(4.4, (2 * W - 30) / 4)) gUs.push(u)
-    gUs.forEach((u, i) => { place(u, -D + 16, 'rennrad', cols[i % 4], 0, i % 2 ? 0.35 : -0.35); place(u, -D + 25, 'gravel', cols[i % 4], 0, i % 2 ? -0.35 : 0.35) })
+    { const a = gUs[0], b = gUs[gUs.length - 1]; place(a, -D + 16, 'rennrad', cols[0], 0, -0.35); place(b, -D + 16, 'gravel', cols[1], 0, 0.35) }
     // OG: Mountainbikes hinten, davor die Teststrecke
-    gUs.forEach((u, i) => { place(u, D - 10, 'hardtail', cols[i % 4], fl, i % 2 ? 0.3 : -0.3); place(u, D - 17, 'fully', cols[i % 4], fl, i % 2 ? -0.3 : 0.3) })
+    { const a = gUs[0], b = gUs[gUs.length - 1]; place(a, D - 10, 'hardtail', cols[2], fl, -0.3); place(b, D - 10, 'fully', cols[3], fl, 0.3) }
     // Teststrecke (OG): Rundkurs aus dunklem Belag mit gelben Randlinien, Kegel, Wippe, Hindernisbrett, Start/Ziel
     const tu0 = -W + 12, tu1 = W - 12, tv0 = -D + 7, tv1 = D - 24, tw = 2.2
     if (tu1 - tu0 > 14 && tv1 - tv0 > 8) {

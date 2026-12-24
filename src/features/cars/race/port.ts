@@ -59,7 +59,7 @@ const yardMidZ = (ship: Ship): number => { const w = warehouseOf(ship); return (
 /** Mittelpunkt eines Stellplatzes (Container liegt längs in z) */
 export function slotPos(ship: Ship, code: string): { x: number; z: number } | null {
   const p = parseSlot(code); if (!p) return null
-  return { x: warehouseOf(ship).x0 - 8 - p.col * 3.6, z: yardMidZ(ship) + (p.row - 1) * 14 }
+  return { x: warehouseOf(ship).x1 + 5 + p.col * 3.6, z: yardMidZ(ship) + (p.row - 1) * 14 }
 }
 /** Übergabeplatz an der Kaiseite der Lagerhalle: Der Transporter legt den Container hier ab, der Gabelstapler holt ihn. */
 export const padOf = (ship: Ship): { x: number; z: number } => ({ x: SEA.x0 - 6, z: yardMidZ(ship) - 14 })
@@ -158,8 +158,8 @@ export const GANGWAY = { lz: -40, hw: 1.6, x0: SEA.x0 - 15, x1: SHIP_X - DECK.hx
 export const gangwayY = (x: number): number => 0.05 + Math.max(0, Math.min(1, (x - GANGWAY.x0) / (GANGWAY.x1 - GANGWAY.x0))) * (DECK.top - 0.05)
 /** Brücke (Aufbau am Heck, Schiffskoordinaten) */
 export const BRIDGE = { hx: 14, z0: -SHIP.len / 2 + 5, z1: -SHIP.len / 2 + 23 }
-/** Lagerhalle je Schiff am Kai (Weltrechteck) */
-export const warehouseOf = (ship: Ship): { x0: number; x1: number; z0: number; z1: number } => ({ x0: SEA.x0 - 36, x1: SEA.x0 - 8, z0: ship.z + 90, z1: ship.z + 124 })
+/** Lagerhalle je Schiff (Weltrechteck): zwischen Stadtrand und Rennstrecke (x = 785…815), damit die Strecke frei bleibt */
+export const warehouseOf = (ship: Ship): { x0: number; x1: number; z0: number; z1: number } => ({ x0: 738, x1: 766, z0: ship.z + 90, z1: ship.z + 124 })
 
 /** Containerstapel auf dem Kai: Mitte, Stapelhöhe (1–3), Farbzahl */
 export interface YardStack { x: number; z: number; n: number; seed: number }
@@ -171,7 +171,7 @@ export function yardStacks(): YardStack[] {
     const z = PORT.z0 + 40 + zi * 50, x = PORT.x0 + 16 + xi * 18
     if (SHIPS.some((s) => Math.abs(z - s.z) < 22)) continue
     // Lagerhalle und Hof bleiben frei
-    if (SHIPS.some((s) => { const w = warehouseOf(s); return z > w.z0 - 8 && z < w.z1 + 8 && x > w.x0 - 24 })) continue
+    if (SHIPS.some((s) => { const w = warehouseOf(s); return z > w.z0 - 8 && z < w.z1 + 50 })) continue
     if (Math.abs(x - 800) < 17) continue // Rennstrecke läuft über den Kai
     out.push({ x, z, n: 1 + ((zi * 7 + xi * 3) % 3), seed: zi * 5 + xi * 11 })
   }
@@ -191,6 +191,9 @@ function quaySolids(): QuaySolid[] {
   return (solidCache = l)
 }
 /** Fährt ein Kran gerade (Minispiel), stehen seine Beine woanders und zählen nicht als Hindernis */
+/** fahrende Lkw und Stapler (portBots.ts trägt sich hier ein) */
+let botPush: (x: number, z: number, r: number) => Push | null = () => null
+export const setBotPush = (f: typeof botPush): void => { botPush = f }
 let craneMoving: (ship: Ship['id']) => boolean = () => false
 export const setCraneMoving = (f: (ship: Ship['id']) => boolean): void => { craneMoving = f }
 
@@ -225,6 +228,7 @@ export const setHiddenContainers = (f: (ship: Ship['id'], code: string) => boole
 /** Rückschub: Schiffsrumpf (von unten/aus dem Wasser), Reling, Brücke, Container, Lagerhallen. y ≤ −90: Auto (nur die Lagerhalle). */
 export function portPush(x: number, z: number, y: number, r = 0.6): Push | null {
   const car = y <= -90
+  if ((car || y < 2.5) && x > PORT.x0 && x < SEA.x0) { const p = botPush(x, z, r); if (p) return p }
   for (const s of SHIPS) {
     const w = warehouseOf(s)
     if (x > w.x0 - 3 && x < w.x1 + 3 && z > w.z0 - 3 && z < w.z1 + 3 && (car || y < 9)) { const p = boxPush(x, z, w.x0, w.x1, w.z0, w.z1, r); if (p) return p }

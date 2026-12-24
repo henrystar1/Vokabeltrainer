@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 193 – Berge, Fahrräder, Zielfernrohr, Hafen
+- **Steigfähigkeit** (`climb.ts`): `climbOf(kind, acc)` = größte Steigung aus Kraft und Reifen (`CarStats.climb`); `climbStep` nimmt Schwung und Antrieb, `sideSlide` lässt quer am Hang rutschen. In der Polizeijagd (`inp.chase`) ausgeschaltet, damit Streifen nicht festhängen.
+- **Leichte Fahrzeuge** (`CarStats.light`: Fahrrad, Ski): wenig Rollwiderstand, Absprung an Schanzenkanten (`bumpH`), Sprung mit E (`Car.hop`). Fahrräder benutzen immer das Tempo der Bauart.
+- **Wheelie** (`wheelie.ts`): halten = zum Kipppunkt, `push` wandert mit Gas nach hinten, loslassen oder S senkt.
+- **Modelle**: `gfx/partKit.ts` (Baukasten), `bicycleMesh.ts`, `gunMesh.ts`. `poseRider` führt die Füße an der Kurbel mit.
+- **Hafen** (`portBots.ts`): Umlauf hängt nur von `Date.now()` ab (alle sehen dasselbe): `truckPose`, `cranePose`, `forkPose`; macht am jeweiligen Schiff Pause, solange ein Spieler den Kran bedient. Lagerhallen bei x = 738…766.
+- **Gesundheitspakete**: Kauf über den vorhandenen Artikel `heal`, Vorrat in `vt-race-packs`. Kein neues SQL.
+- Tests: `update193.test.ts`.
+
 ## Update 192 – Straßen wieder gerade, Start erst wenn es ruhig läuft
 - `gfx/lift.ts` und `gfx/visible.ts` sind wieder auf dem Stand von 190 (nur kleine Wellen der Fahrbahn); Karte, Minimap und Zielen rechnen ohne Umrechnung. Straßennamen (`streets.ts`) bleiben.
 - `boot.ts`: `BootMeter` macht aus echten Schritten Prozente. Der Ladebildschirm (`covered`) bleibt, bis alle Bauaufträge fertig sind, die Grafikstufe steht, Shader und Texturen vorbereitet sind und `Settle` 1,2 s ohne Ruckler gesehen hat (höchstens 6 s, insgesamt höchstens 40 s). Solange sind Tasten gesperrt; `reveal()` setzt `startAt`. Tests: `update192.test.ts`.

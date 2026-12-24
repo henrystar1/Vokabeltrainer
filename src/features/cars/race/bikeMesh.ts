@@ -11,11 +11,12 @@ const SPEC: Record<string, Spec> = {
   chopper: { r: 0.33, wb: 1.86, rear: 0.11, front: 0.055, seat: [-0.4, 0.68], bar: [0.22, 1.1], barW: 0.42, peg: [0.42, 0.36], lean: -0.06, suit: '#2b211b', helm: 0x101113, head: [0.5, 0.86] },
 }
 /** Körperhaltung: Hüfte auf den Sitz, Hände an die Griffe, Füße auf die Rasten – auch wenn sich der Fahrer beim Wheelie zurücklehnt (`w` = Winkel) */
-export function poseRider(g: T.Object3D, w: number): void {
-  const d = g.userData.ride as { rider: T.Group; s: Spec; hip: number; sh: number; q: number } | undefined; if (!d) return
-  const q = Math.max(0, Math.min(1, w / 0.8)); if (Math.abs(q - d.q) < 0.004) return
-  d.q = q
-  const { rider, s } = d, u = rider.userData.man as Record<string, T.Object3D>, lean = s.lean - q * (0.3 + s.lean * 0.45), hz = s.seat[0] - q * 0.1, hy = s.seat[1] + 0.1, c = Math.cos(lean), n = Math.sin(lean)
+export function poseRider(g: T.Object3D, w: number, stand = 0): void {
+  const d = g.userData.ride as { rider: T.Group; s: Spec; hip: number; sh: number; q: number; /** Fahrrad: Kurbel, der die Füße folgen */ crank?: T.Object3D; arm?: number; ca?: number; up?: number } | undefined; if (!d) return
+  // `stand` 0–1: Mountainbiker geht bei schneller Abfahrt aus dem Sattel
+  const q = Math.max(0, Math.min(1, w / 0.8)), ca = d.crank?.rotation.x ?? 0; if (Math.abs(q - d.q) < 0.004 && Math.abs(ca - (d.ca ?? 0)) < 0.01 && Math.abs(stand - (d.up ?? 0)) < 0.01) return
+  d.q = q; d.ca = ca; d.up = stand
+  const { rider, s } = d, u = rider.userData.man as Record<string, T.Object3D>, lean = s.lean - q * (0.3 + s.lean * 0.45) + stand * 0.3, hz = s.seat[0] - q * 0.1 - stand * 0.1, hy = s.seat[1] + 0.1 + stand * 0.07, c = Math.cos(lean), n = Math.sin(lean)
   rider.position.set(0, hy, hz); rider.rotation.x = lean
   const local = (t: P2): P2 => { const z = t[0] - hz, y = t[1] - hy; return [z * c - y * n, z * n + y * c] }
   const bend = (up: T.Object3D, low: T.Object3D, from: P2, to: P2, a: number, b: number, knee: boolean) => {
@@ -25,7 +26,7 @@ export function poseRider(g: T.Object3D, w: number): void {
   }
   const thigh = -u.kneeL.position.y, upper = -u.elbowL.position.y
   for (const [k, sg] of [['L', 1], ['R', -1]] as const) {
-    bend(u[`leg${k}`], u[`knee${k}`], [0, 0], local([s.peg[0], s.peg[1] + 0.09]), thigh, d.hip - thigh - 0.08, true); u[`leg${k}`].rotation.z = sg * 0.13
+    bend(u[`leg${k}`], u[`knee${k}`], [0, 0], local(d.crank ? [s.peg[0] - sg * (d.arm ?? 0.17) * Math.sin(ca), s.peg[1] - sg * (d.arm ?? 0.17) * Math.cos(ca) + 0.1] : [s.peg[0], s.peg[1] + 0.09]), thigh, d.hip - thigh - 0.08, true); u[`leg${k}`].rotation.z = sg * 0.13
     bend(u[`arm${k}`], u[`elbow${k}`], [0, d.sh - d.hip], local(s.bar), upper, 0.3, false); u[`arm${k}`].rotation.z = sg * 0.2
   }
 }

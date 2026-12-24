@@ -35,10 +35,10 @@ describe('Gabelstapler', () => {
     expect(Math.hypot(f.x - x0, f.z - z0)).toBeGreaterThan(2); expect(f.h).not.toBe(h0); expect(f.v).toBeLessThanOrEqual(FORK.vMax + 0.01)
   })
   it('fährt nicht durch die Lagerhalle', () => {
-    const f = startForklift(ship.id), w = { x: 808, z: ship.z + 107 }
+    const f = startForklift(ship.id), w = { x: 752, z: ship.z + 107 }
     f.x = 826; f.z = w.z; f.h = -Math.PI / 2
     for (let i = 0; i < 200; i++) stepForklift(f, { fwd: true, back: false, left: false, right: false }, 0.05)
-    expect(f.x).toBeGreaterThan(822)
+    expect(f.x).toBeGreaterThan(766)
   })
   it('Aufnehmen am Übergabeplatz, richtig absetzen', () => {
     pushPad(ship.id, { id: 'a', code: 'C3', slot: 'H-B3' })

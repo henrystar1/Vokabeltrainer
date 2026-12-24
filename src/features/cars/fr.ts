@@ -4,6 +4,9 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 193
+  '🏍 Wheelie (Leertaste)': '🏍 Wheelie (Espace)', 'Halten = oben bleiben · kurz loslassen oder S = senken': 'Maintenir = rester en l’air · relâcher ou S = baisser', 'Zielfernrohr': 'Lunette de visée', 'Gesundheitspaket benutzen (B)': 'Utiliser un kit de soin (B)',
+  'Gesundheitspaket': 'Kit de soin', 'Zum Mitnehmen: füllt jederzeit alle Leben auf (Taste B), höchstens 5': 'À emporter : remplit toute ta vie à tout moment (touche B), 5 au maximum', 'Du hast schon volle Leben.': 'Ta vie est déjà pleine.', 'Kein Gesundheitspaket dabei. Im Shop an der Theke gibt es welche.': 'Pas de kit de soin. Tu en trouves au comptoir du magasin.',
   // Update 192
   'Fortschritt': 'Progression',
   // Update 191

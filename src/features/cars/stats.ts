@@ -39,12 +39,12 @@ export const KIND_STATS: Record<string, KindStats> = {
   crossbike: { kmh: 175, acc: 24, turn: 2.7, brake: 34 },
   sportbike: { kmh: 260, acc: 30, turn: 2.6, brake: 44 },
   hyperbike: { kmh: 420, acc: 40, turn: 2.4, brake: 54 },
-  /** Fahrräder: gemütlich, wendig, bremsen gut */
+  /** Fahrräder: treten wie bisher, bergab laufen sie wie Ski, Wheelie wie das Motorrad */
   ski: { kmh: 90, acc: 5, turn: 2.0, brake: 9 },
-  hardtail: { kmh: 32, acc: 6, turn: 2.6, brake: 22 },
-  rennrad: { kmh: 46, acc: 7, turn: 2.4, brake: 22 },
-  gravel: { kmh: 38, acc: 6.5, turn: 2.5, brake: 22 },
-  fully: { kmh: 30, acc: 6, turn: 2.7, brake: 22 },
+  hardtail: { kmh: 45, acc: 9, turn: 2.7, brake: 26 },
+  rennrad: { kmh: 58, acc: 9.5, turn: 2.4, brake: 24 },
+  gravel: { kmh: 50, acc: 9, turn: 2.5, brake: 24 },
+  fully: { kmh: 44, acc: 9, turn: 2.8, brake: 28 },
 }
 export const kindStats = (kind: string): KindStats => KIND_STATS[kind] ?? KIND_STATS.kleinwagen
 /** Tatsächliche Höchstgeschwindigkeit eines Autos: eigener Wert aus dem Shop, sonst der der Art. */

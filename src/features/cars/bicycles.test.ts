@@ -33,20 +33,20 @@ describe('Fahrräder', () => {
       expect((m.userData.paint as THREE.MeshStandardMaterial).color.getHexString()).toBe('dc2626')
     }
   })
-  it('Fahrradlädle: ein Haus mit Theke und 16 ausgestellten Rädern aller Bauarten und Farben', () => {
+  it('Fahrradlädle: ein Haus mit Theke und je einem ausgestellten Rad pro Bauart', () => {
     const p = pois().filter((q) => q.kind === 'bikes')
     expect(p).toHaveLength(1)
     expect(p[0].name).toBe('Fahrradlädle')
     expect(p[0].spots.some((s) => s.kind === 'bikes')).toBe(true)
     const d = p[0].display!
-    expect(d).toHaveLength(16)
+    expect(d).toHaveLength(4)
     expect(new Set(d.map((x) => x.kind)).size).toBe(4)
     expect(new Set(d.map((x) => x.color)).size).toBeGreaterThanOrEqual(4)
     for (const x of d) expect(buildingAt(x.x, x.z)).toBe(p[0].b)
     // zwei Etagen: Rennrad/Gravel unten, Mountainbikes oben; Teststrecke und Probefahrt
     expect(layoutOf(p[0].b).floors).toBe(2)
-    expect(d.filter((x) => x.y < 1).map((x) => x.kind).sort().join()).toBe('gravel,gravel,gravel,gravel,rennrad,rennrad,rennrad,rennrad')
-    expect(d.filter((x) => x.y > 4).map((x) => x.kind).sort().join()).toBe('fully,fully,fully,fully,hardtail,hardtail,hardtail,hardtail')
+    expect(d.filter((x) => x.y < 1).map((x) => x.kind).sort().join()).toBe('gravel,rennrad')
+    expect(d.filter((x) => x.y > 4).map((x) => x.kind).sort().join()).toBe('fully,hardtail')
     expect(p[0].spots.some((s) => s.kind === 'testride')).toBe(true)
     expect(p[0].solids.filter((q) => (q.y0 ?? 0) >= 5 && q.color === 0x1f2937).length).toBeGreaterThanOrEqual(4)
   })

@@ -10,7 +10,7 @@ import AdminCarBuilder from './AdminCarBuilder'
 import { useAuthOptional } from '../auth/AuthProvider'
 import type { RaceCarOption } from './race/useRaceCars'
 import { getColor, getPick, setColor, setPick } from './carPrefs'
-import { isBicycle } from './bicycles'
+import { BICYCLE_COLORS, BICYCLE_INFO, BICYCLE_KINDS, isBicycle } from './bicycles'
 import { SUPERCAR, canFly, carKmh, isBike, kindStats } from './stats'
 import { UP_LABEL, UP_MAX, UP_PARTS, upFactors, upPrice, type UpPart } from './tuning'
 
@@ -194,12 +194,20 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
   const isAdmin = useAuthOptional()?.isAdmin ?? false
   const builder = useAsync(() => (isAdmin ? Promise.resolve(true) : carBuilderOk().catch(() => false)), [isAdmin])
   const canBuild = isAdmin || builder.data === true
-  const entries = useMemo<Entry[]>(() => {
+  /** gewähltes Fahrrad (Bauart und Farbe): im Showroom steht nur ein Rad, der Rest ist Auswahl */
+  const [bikeSel, setBikeSel] = useState<string | null>(null)
+  const all = useMemo<Entry[]>(() => {
     const own = new Map(cars.map((c) => [c.id, c]))
     const list: Entry[] = shop.filter((c) => c.owned || c.active !== false).map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: c.color, price: c.price, owned: c.owned, top: c.top_kmh, up: own.get(c.id)?.up ?? null }))
     if (superOk) { const s = own.get(SUPERCAR.id); list.unshift({ id: SUPERCAR.id, name: SUPERCAR.name, kind: SUPERCAR.kind, color: SUPERCAR.color, price: 0, owned: true, top: s?.top ?? SUPERCAR.top, up: s?.up ?? null, special: true }) }
     return list
   }, [shop, cars, superOk])
+  const entries = useMemo<Entry[]>(() => {
+    const bikes = all.filter((e) => isBicycle(e.kind)); if (bikes.length < 2) return all
+    const one = bikes.find((e) => e.id === (bikeSel ?? getPick())) ?? bikes.find((e) => e.owned) ?? bikes[0]
+    let done = false
+    return all.flatMap((e) => (!isBicycle(e.kind) ? [e] : done ? [] : ((done = true), [one])))
+  }, [all, bikeSel])
   const [idx, setIdx] = useState(0)
   const [colors, setColors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -267,6 +275,23 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
         {pop && <p key={pop.key} className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 animate-[vt-rise_1.7s_ease-out_forwards] text-4xl font-black text-emerald-300 [text-shadow:0_0_18px_#10b981,0_2px_8px_#000]">{pop.text}</p>}
         <style>{'@keyframes vt-rise{0%{opacity:0;transform:translate(-50%,24px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}'}</style>
       </div>
+      {isBicycle(cur.kind) && all.some((e) => isBicycle(e.kind) && e.id !== cur.id) && (() => {
+        const bikes = all.filter((e) => isBicycle(e.kind)), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+        const choose = (e: Entry | undefined) => { if (!e) return; setBikeSel(e.id); setPick(e.id); setMsg(null) }
+        const tile = 'min-h-[44px] rounded-lg border px-3 text-sm font-semibold'
+        return (
+          <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Bauart">
+              {BICYCLE_KINDS.filter((k) => bikes.some((e) => e.kind === k)).map((k) => <button key={k} type="button" role="radio" aria-checked={cur.kind === k} onClick={() => choose(bikes.find((e) => e.kind === k && same(e.color, cur.color)) ?? bikes.find((e) => e.kind === k))} className={`${tile} ${cur.kind === k ? 'border-accent-cyan bg-accent-cyan/15 text-white' : 'border-white/15 text-slate-200'}`}>{BICYCLE_INFO[k].label}</button>)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Fahrradfarbe">
+              {bikes.filter((e) => e.kind === cur.kind).map((e) => <button key={e.id} type="button" role="radio" aria-checked={e.id === cur.id} aria-label={BICYCLE_COLORS.find((q) => same(q.hex, e.color))?.label ?? e.name} onClick={() => choose(e)} className={`h-11 w-11 rounded-full border-4 ${e.id === cur.id ? 'border-white' : e.owned ? 'border-emerald-400' : 'border-white/20'}`} style={{ background: e.color }} />)}
+              <span className="text-xs text-slate-400">Grüner Rand: gehört dir schon.</span>
+            </div>
+            <p className="text-sm text-slate-300">{BICYCLE_INFO[cur.kind as keyof typeof BICYCLE_INFO]?.desc}</p>
+          </div>
+        )
+      })()}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-300">{cur.owned ? <span className="text-emerald-300">In deiner Garage{cur.special ? ' (Admin-Auto)' : ''}</span> : <>Preis: <b>{cur.price.toLocaleString('de-DE')} Coins</b></>}</p>
         {cur.owned && !cur.special && <button type="button" disabled={busy !== null} onClick={() => void sell()} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold disabled:opacity-40 ${sellArm === cur.id ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-white/20 text-slate-200 hover:bg-white/10'}`}>{busy === 'sell' ? '…' : sellArm === cur.id ? 'Ja, verkaufen' : `Verkaufen · ca. ${Math.floor(cur.price / 2).toLocaleString('de-DE')} Coins`}</button>}

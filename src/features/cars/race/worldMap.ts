@@ -10,9 +10,10 @@ import { SCHOOL_AREA, SCHOOL_BUILDINGS, SCHOOL_ROAD, SCHOOL_TRACK, SCHOOL_YARD }
 import { PAD } from './space'
 import { LINES } from './transit'
 import { NS, OW } from './streets'
+import { AREA_PISTE, AREA_TRAIL, PISTE_W, TRAIL_W } from './skislope'
 
 interface Rect { x0: number; x1: number; z0: number; z1: number }
-interface Paths { blk: Path2D; bld: Path2D; park: Path2D; roads: Path2D; tun: Path2D; brg: Path2D; lake: Path2D; sea: Path2D; rail: Path2D; school: Path2D }
+interface Paths { blk: Path2D; bld: Path2D; park: Path2D; roads: Path2D; tun: Path2D; brg: Path2D; lake: Path2D; sea: Path2D; rail: Path2D; school: Path2D; piste: Path2D; trail: Path2D }
 const quad = (p: Path2D, x: number, z: number, w: number, d: number): void => p.rect(x, z, w, d)
 const path = (p: Path2D, pts: ReadonlyArray<readonly [number, number] | number[]>): void => pts.forEach(([x, z], i) => { if (i) p.lineTo(x, z); else p.moveTo(x, z) })
 let cache: Paths | null = null, cacheOff = false
@@ -20,12 +21,14 @@ function paths(): Paths {
   if (cache && cacheOff === codeOff.school) return cache
   cacheOff = codeOff.school
   const cd = city(), p = (): Path2D => new Path2D()
-  const o: Paths = { blk: p(), bld: p(), park: p(), roads: p(), tun: p(), brg: p(), lake: p(), sea: p(), rail: p(), school: p() }
+  const o: Paths = { blk: p(), bld: p(), park: p(), roads: p(), tun: p(), brg: p(), lake: p(), sea: p(), rail: p(), school: p(), piste: p(), trail: p() }
   const P = CITY.pitch, B = P - CITY.street
   for (let i = -CITY.K; i < CITY.K; i++) for (let k = -CITY.K; k < CITY.K; k++) quad(o.blk, i * P + P / 2 - B / 2, k * P + P / 2 - B / 2, B, B)
   for (const b of cd.buildings) if (!b.hid || b.shop) quad(o.bld, b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
   for (const q of cd.parks) quad(o.park, q.x - q.size / 2, q.z - q.size / 2, q.size, q.size)
   for (const r of outRoads()) path(o.roads, r)
+  for (const l of AREA_PISTE) path(o.piste, l)
+  for (const l of AREA_TRAIL) path(o.trail, l)
   for (const t of TUNNELS) path(o.tun, t.dir === 'x' ? [[t.a0, t.c], [t.a1, t.c]] : [[t.c, t.a0], [t.c, t.a1]])
   for (const br of BRIDGES) path(o.brg, [[br.bx0, br.bz], [br.bx1, br.bz]])
   for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2, r = lakeR(a), x = LAKE_CX + Math.cos(a) * r, z = LAKE_CZ + Math.sin(a) * r; if (i) o.lake.lineTo(x, z); else o.lake.moveTo(x, z) }
@@ -70,6 +73,11 @@ export function paintWorld(g: CanvasRenderingContext2D, k: number): void {
   box(g, FARM.area, '#a3813d')
   g.fillStyle = '#94a3b8'; g.beginPath(); g.arc(PAD.x, PAD.z, PAD.r, 0, 7); g.fill(); g.strokeStyle = '#facc15'; g.lineWidth = Math.max(3, 2 / k); g.beginPath(); g.arc(PAD.x, PAD.z, PAD.r * 0.5, 0, 7); g.stroke()
   g.strokeStyle = '#d6d3d1'; g.lineWidth = Math.max(8, 2 / k); g.stroke(m.roads)
+  // Skipiste (weiß, blauer Rand) und Mountainbike-Trail (orange, dunkler Rand) in echter Breite
+  g.lineCap = 'round'
+  g.strokeStyle = '#1d4ed8'; g.lineWidth = Math.max(PISTE_W * 2 + 5, 6 / k); g.stroke(m.piste); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(PISTE_W * 2, 3.5 / k); g.stroke(m.piste)
+  g.strokeStyle = '#451a03'; g.lineWidth = Math.max(TRAIL_W * 2 + 5, 5 / k); g.stroke(m.trail); g.strokeStyle = '#fb923c'; g.lineWidth = Math.max(TRAIL_W * 2, 2.8 / k); g.stroke(m.trail)
+  g.lineCap = 'butt'
   if (codeOff.school) paintPlan(g)
   else {
     // Schule: Gelände, Zufahrt, Hof, Laufbahn, Gebäude
