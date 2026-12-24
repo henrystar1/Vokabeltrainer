@@ -1,22 +1,28 @@
 import type * as T from 'three'
 import type { Cell } from './poi'
 import { Batch, setShadow } from './gfx/meshKit'
+import { inZone, newNeedle, type Needle } from './timing'
 type THREE = typeof T
 
-/** Gefängnis: Strafzeit absitzen oder heimlich das Schloss knacken, wenn der Wärter nicht hinschaut. */
-export interface Jail { cell: number; left: number; pick: number; /** Zeit im Takt des Wärters */ t: number; last: number }
-export const GUARD = { every: 7.5, look: 2.6, warn: 1.1 }
-export const jailTime = (stars: number): number => Math.min(50, 20 + stars * 5)
-export const newJail = (cell: number, stars: number): Jail => ({ cell, left: jailTime(stars), pick: 0, t: 0, last: -9 })
+/** Gefängnis: Strafzeit absitzen oder ausbrechen. Das Schloss hat Stifte, die man im richtigen Moment setzt, solange der Wärter nicht hinschaut. Ein Dietrich aus der Fabrik macht es leichter. */
+export interface Jail { cell: number; left: number; /** gesetzte Stifte, wie viele es sind, Dietrich im Schloss */ pins: number; need: number; tool: boolean; needle: Needle; /** Zeit im Takt des Wärters */ t: number; last: number; /** so oft erwischt */ caught: number }
+export const GUARD = { every: 9, look: 2.2, warn: 1.2 }
+/** Nach dem Ausbruch merkt es der Wärter erst nach dieser Zeit (s) – war man leise, dauert es länger */
+export const HEAD_START = { quiet: 16, loud: 8 }
+export const jailTime = (stars: number): number => Math.min(90, 40 + stars * 10)
+const pinNeedle = (pins: number, tool: boolean, rnd?: number): Needle => newNeedle(tool ? 0.3 : 0.2, (tool ? 0.65 : 0.8) + pins * 0.12, rnd)
+export const newJail = (cell: number, stars: number, tool = false, rnd?: number): Jail => ({ cell, left: jailTime(stars), pins: 0, need: tool ? 2 : 3, tool, needle: pinNeedle(0, tool, rnd), t: 0, last: -9, caught: 0 })
 /** 'weg' = sicher, 'kommt' = Schritte zu hören, 'schaut' = nichts anfassen */
 export function guardState(t: number): 'weg' | 'kommt' | 'schaut' { const k = t % GUARD.every, a = GUARD.every - GUARD.look; return k >= a ? 'schaut' : k >= a - GUARD.warn ? 'kommt' : 'weg' }
-export function tickJail(j: Jail, dt: number): { j: Jail; free: boolean } { const n = { ...j, left: j.left - dt, t: j.t + dt }; return { j: n, free: n.left <= 0 } }
-/** Einmal am Schloss drehen */
-export function pickLock(j: Jail): { j: Jail; ev: 'ok' | 'erwischt' | 'offen' | 'warten' } {
-  if (j.t - j.last < 0.35) return { j, ev: 'warten' }
-  if (guardState(j.t) === 'schaut') return { j: { ...j, pick: 0, left: j.left + 5, last: j.t }, ev: 'erwischt' }
-  const pick = Math.min(1, j.pick + 0.09)
-  return { j: { ...j, pick, last: j.t }, ev: pick >= 1 ? 'offen' : 'ok' }
+export function tickJail(j: Jail, dt: number): { j: Jail; free: boolean } { const n = { ...j, left: j.left - dt, t: j.t + dt, needle: { ...j.needle, t: j.needle.t + dt } }; return { j: n, free: n.left <= 0 } }
+/** Einen Stift setzen. Daneben: der Zeiger springt um. Schaut der Wärter hin: ein Stift fällt zurück und die Strafe wird länger. */
+export function pickLock(j: Jail, rnd?: number): { j: Jail; ev: 'ok' | 'daneben' | 'erwischt' | 'offen' | 'warten' } {
+  if (j.t - j.last < 0.3) return { j, ev: 'warten' }
+  const n = { ...j, last: j.t }
+  if (guardState(j.t) === 'schaut') { n.pins = Math.max(0, j.pins - 1); n.left += 5; n.caught++; n.needle = pinNeedle(n.pins, j.tool, rnd); return { j: n, ev: 'erwischt' } }
+  if (!inZone(j.needle)) { n.needle = pinNeedle(j.pins, j.tool, rnd); return { j: n, ev: 'daneben' } }
+  n.pins++; n.needle = pinNeedle(n.pins, j.tool, rnd)
+  return { j: n, ev: n.pins >= n.need ? 'offen' : 'ok' }
 }
 
 /** Gitterstäbe vor den Zellen mit Schiebetüren (Weltkoordinaten). `open(i, k)` schiebt die Tür der Zelle i auf (k 0–1). */

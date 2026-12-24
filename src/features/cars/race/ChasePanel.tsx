@@ -69,7 +69,7 @@ export default function ChasePanel({ ui, peers, open, onClose, api, meName, myId
           <div className="w-full max-w-xs rounded-2xl bg-slate-900/95 p-5 text-center text-white">
             <p className="text-3xl">{ui.over.mine ? '🏆' : '😬'}</p>
             <p className="mt-1 text-lg font-bold">{ui.over.solo ? (ui.over.win === 'police' ? 'Festgenommen!' : 'Du bist entkommen!') : ui.over.win === 'police' ? 'Die Polizei hat alle Banditen gefangen!' : 'Die Banditen sind entkommen!'}</p>
-            <p className="mt-1 text-sm text-slate-300">{ui.over.solo ? (ui.over.mine ? 'Die Sterne sind weg.' : 'Die Beute ist weg.') : ui.over.mine ? 'Ihr habt gewonnen.' : 'Diesmal verloren.'}</p>
+            <p className="mt-1 text-sm text-slate-300">{ui.over.solo ? (ui.over.mine ? 'Die Sterne sind weg.' : 'Deine Beute liegt in der Asservatenkammer.') : ui.over.mine ? 'Ihr habt gewonnen.' : 'Diesmal verloren.'}</p>
             {ui.over.coins !== undefined && (ui.over.coins > 0 ? <p className="mt-1 text-sm font-semibold text-emerald-300">+{ui.over.coins.toLocaleString('de-DE')} Coins</p> : ui.over.capped ? <p className="mt-1 text-xs text-slate-400">Tageslimit für Jagd-Coins erreicht.</p> : null)}
           </div>
         </div>

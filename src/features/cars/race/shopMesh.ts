@@ -9,6 +9,8 @@ import { makeGunModel } from './gunMesh'
 import { GUN_ORDER } from './guns'
 import { makeHuman } from './humanMesh'
 import { buildBicycle } from './bicycleMesh'
+import { buildFactoryFx, drawFactoryFix, type FabMats, type FactoryFx } from './factoryMesh'
+import type { StationId } from './factory'
 
 type THREE = typeof T
 /** Oberkante des Bodens in Läden */
@@ -21,6 +23,8 @@ export interface ShopFx {
   /** Bohrer am Tresor: Fortschritt 0–1, null = weg */
   drill: (p: number | null, jam: boolean, now: number) => void
   tick: (now: number, dt: number) => void
+  /** Maschine in der Fabrik reagiert auf einen Treffer */
+  fab: (st: StationId) => void
 }
 
 function canvasTex(THREE: THREE, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): T.CanvasTexture {
@@ -58,6 +62,7 @@ const LOOK: Partial<Record<PoiKind, { wall: number; trim: number; sign: string; 
   bikes: { wall: 0x9b5d43, trim: 0x79ab1f, sign: '#24331a', fg: '#c8f06a', floor: 0xa98258, text: 'FAHRRADLÄDLE', sub: 'Räder · Werkstatt · Probefahrt', surf: 'brick' },
   jewel: { wall: 0xd9d2c5, trim: 0xb8923a, sign: '#1b1526', fg: '#f0d288', floor: 0x54483f, text: 'JUWELIER', sub: 'Diamanten · Gold · Uhren', surf: 'plaster' },
   cars: { wall: 0xdfe2e5, trim: 0x1d6fa5, sign: '#0f2a40', fg: '#e9f6ff', floor: 0xb9bdc1, text: 'AUTOHAUS', sub: 'Abholung · Probesitzen · Service', surf: 'concrete' },
+  factory: { wall: 0x7b8790, trim: 0xe08a1e, sign: '#1a2733', fg: '#ffd24a', floor: 0x8f9498, text: 'FABRIK', sub: 'Pressen · Schweißen · Lackieren', surf: 'concrete' },
 }
 
 export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx {
@@ -72,7 +77,8 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
   const sphere = new THREE.SphereGeometry(1, 12, 9)
   const text = (l1: string, l2: string, w: number, h: number, bg: string, fg: string, glow = false) => { const t = canvasTex(THREE, 1024, Math.round((1024 * h) / w), (g) => { const H = g.canvas.height; g.fillStyle = bg; g.fillRect(0, 0, 1024, H); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${Math.round(H * (l2 ? 0.54 : 0.66))}px "Trebuchet MS", sans-serif`; if (glow) { g.shadowColor = fg; g.shadowBlur = H * 0.12 } g.fillText(l1, 512, H * (l2 ? 0.4 : 0.54), 960); g.shadowBlur = 0; if (l2) { g.font = `600 ${Math.round(H * 0.17)}px "Trebuchet MS", sans-serif`; g.globalAlpha = 0.85; g.fillText(l2, 512, H * 0.82, 960) } }); return new THREE.MeshBasicMaterial({ map: t }) }
 
-  let bits: T.Material | null = null
+  let bits: T.Material | null = null, fabFx: FactoryFx | null = null, fabIn: T.Group | null = null
+  const fabM: FabMats = { M, steel, dark, chrome, lamp: lampM, glass, sign: (a, b2, w, h, bg, fg) => text(a, b2, w, h, bg, fg) }
   // ── Beute ──
   const lootAt = new Map<string, { item: T.Group; glass?: T.Mesh; shards?: T.Mesh; st: LootState; spin: boolean }>()
   const gem = new THREE.MeshPhysicalMaterial({ color: 0xdff4ff, roughness: 0.02, metalness: 0.1, clearcoat: 1, emissive: 0x9fd8ff, emissiveIntensity: 0.35, flatShading: true }), ruby = new THREE.MeshPhysicalMaterial({ color: 0xc41230, roughness: 0.05, clearcoat: 1, emissive: 0x7a0018, emissiveIntensity: 0.5, flatShading: true }), cash = M(0x6f9a63, 0.85), band = M(0xe8dfc4, 0.8)
@@ -99,6 +105,7 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
     const tube = (m: T.Material, x: number, y: number, z: number, r: number, l: number, ax: 'x' | 'y' | 'z') => b.geo(new THREE.CylinderGeometry(r, r, l, 12), m, x, y, z, 0, ax === 'z' ? Math.PI / 2 : 0, ax === 'x' ? Math.PI / 2 : 0)
     const plate = (m: T.Material, x: number, y: number, z: number, r: number, t: number) => b.geo(new THREE.CylinderGeometry(r, r, t, 22), m, x, y, z, 0, 0, Math.PI / 2)
     switch (f.k) {
+      case 'terminal': case 'steelrack': case 'press': case 'weldcell': case 'paintbooth': case 'shipping': case 'line': drawFactoryFix(THREE, b, f.k, FIX[f.k], fabM); break
       case 'gondola': box(M(0x4c4f54, 0.6), 0, h / 2, 0, w, h, 0.5); box(M(0x4c4f54, 0.6), 0, 0.09, 0, w, 0.18, d); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(steel, 0, 0.42 + i * 0.4, s * 0.42, w, 0.025, 0.36); for (let i = 0; i < 2; i++) { const x = (i - 0.5) * w * 0.5; face(goodsM[(n + i) % 4], x, h / 2 + 0.09, -0.5, w / 2, h - 0.18); face(goodsM[(n + i + 2) % 4], x, h / 2 + 0.09, 0.5, w / 2, h - 0.18, true) } box(M(LOOK[kind]!.trim, 0.5), 0, h + 0.06, 0, w, 0.12, 0.54); for (const s of [-1, 1]) { box(white, s * (w / 2 + 0.02), h / 2, 0, 0.04, h, d); face(goodsM[(n + 3) % 4], s * w * 0.499, 0, 0, 0.01, 0.01) } break
       case 'fridge': box(M(0x35383c, 0.5), 0, h / 2, 0.06, w, h, d - 0.12); face(coldM[n % 2], 0, h / 2 + 0.05, -d / 2 + 0.1, w - 0.14, h - 0.42); for (const s of [-1, 1]) { b.box(glass, w / 2 - 0.05, h - 0.34, 0.03, s * w * 0.25, h / 2 + 0.05, -d / 2 + 0.02); tube(chrome, s * 0.08, h / 2, -d / 2 - 0.03, 0.014, 0.8, 'y') } box(lampM, 0, h - 0.13, -d / 2 + 0.05, w - 0.2, 0.06, 0.05); box(dark, 0, 0.09, -d / 2 + 0.08, w, 0.18, 0.05); break
       case 'fruit': { box(oak, 0, 0.35, 0, w, 0.7, d); const cols = [0xd23b2a, 0xe08a1e, 0x7fae2e, 0xe5c52f, 0x8c2f57, 0x4d8a35, 0xc96f2a, 0xb8242f]; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = (i - 1.5) * w * 0.245, z = (j - 0.5) * d * 0.48, y = 0.76 + j * 0.16; box(wood, x, y, z, w * 0.235, 0.14, d * 0.46, 0, -0.18); const m = M(cols[(i + j * 4 + n) % 8], 0.5); for (let k = 0; k < 15; k++) b.geo(new THREE.SphereGeometry(0.062, 8, 6), m, x - 0.22 + (k % 5) * 0.11, y + 0.1 + Math.floor(k / 5) * 0.02, z - 0.2 + Math.floor(k / 5) * 0.19) } for (const s of [-1, 1]) tube(wood, s * (w / 2 - 0.05), 1.4, d / 2 - 0.05, 0.035, 1.5, 'y'); for (let i = 0; i < 8; i++) box(i % 2 ? white : M(0x2f7d46, 0.8), (i - 3.5) * (w / 8), 2.14, 0, w / 8, 0.03, d, 0, 0.22); break }
@@ -144,10 +151,11 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
     for (const f of p.fix!) draw(f, inside, p.kind)
     if (b.shop) shell(p, g, inside, W, D, H); else vault(g, W, D)
     // Personal hinter dem Tresen
-    const staff: Array<[number, number, string, number]> = p.kind === 'shop' ? [[2.9, -D + 6.6, '#2f7d46', 5], [11.7, -D + 6.6, '#2f7d46', 9]] : p.kind === 'gym' ? [[-W + 17.6, -D + 7.9, '#e0457b', 12]] : p.kind === 'weapons' ? [[-1, D - 4.4, '#4a3b2a', 20]] : p.kind === 'jewel' ? [[2, D - 2, '#1c1a24', 27], [7, D - 2, '#1c1a24', 14]] : p.kind === 'bikes' ? [[-W + 14.5, D - 4.6, '#79ab1f', 8]] : p.kind === 'cars' ? [[10, D - 4.6, '#1d4f78', 6], [18, D - 4.6, '#1d4f78', 15]] : [[-12, -D + 13, '#23304f', 3], [0, -D + 13, '#23304f', 17], [12, -D + 13, '#23304f', 22]]
+    const staff: Array<[number, number, string, number]> = p.kind === 'shop' ? [[2.9, -D + 6.6, '#2f7d46', 5], [11.7, -D + 6.6, '#2f7d46', 9]] : p.kind === 'gym' ? [[-W + 17.6, -D + 7.9, '#e0457b', 12]] : p.kind === 'weapons' ? [[-1, D - 4.4, '#4a3b2a', 20]] : p.kind === 'jewel' ? [[2, D - 2, '#1c1a24', 27], [7, D - 2, '#1c1a24', 14]] : p.kind === 'bikes' ? [[-W + 14.5, D - 4.6, '#79ab1f', 8]] : p.kind === 'cars' ? [[10, D - 4.6, '#1d4f78', 6], [18, D - 4.6, '#1d4f78', 15]] : p.kind === 'factory' ? [[-W + 16, -D + 8.4, '#e08a1e', 4], [17, -D + 4.6, '#2b5f8f', 13], [4, D - 9.6, '#2b5f8f', 21], [-12, D - 9.6, '#e08a1e', 9]] : [[-12, -D + 13, '#23304f', 3], [0, -D + 13, '#23304f', 17], [12, -D + 13, '#23304f', 22]]
     for (const [u, v, shirt, seed] of staff) { const m = makeHuman(THREE, { shirt, pants: '#20242c', seed }); m.position.set(u, FL, v); m.rotation.y = Math.PI; const q = m.userData as Record<string, T.Group>; for (const s of ['L', 'R']) { q[`arm${s}`].rotation.x = -0.55; q[`elbow${s}`].rotation.x = -0.95 } inside.add(m) }
     mergeSame(THREE, inside)
     const shared = new THREE.Group(); inside.add(shared)
+    if (p.kind === 'factory') { const at = (k: string) => { const f = p.fix!.find((q) => q.k === k)!; return { u: f.u, v: f.v } }; fabFx = buildFactoryFx(THREE, FL, { presse: at('press'), schweiss: at('weldcell'), band: at('line') }, 58, fabM); fabIn = inside; inside.add(fabFx.group) }
     // Beute: eigene Teile, damit sie einzeln verschwinden können
     for (const [i, l] of (p.loot ?? []).entries()) {
       const c = Math.cos(-g.rotation.y), s = Math.sin(-g.rotation.y), dx = l.x - b.x, dz = l.z - b.z, u = dx * c + dz * s, v = -dx * s + dz * c, item = lootModel(l.kind)
@@ -197,6 +205,7 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
     else if (p.kind === 'gym') { const mir = new THREE.MeshStandardMaterial({ color: 0xb9c6cf, roughness: 0.03, metalness: 1 }); mir.userData.shared = true; for (let i = 0; i < 6; i++) q.box(mir, 2.8, 2.9, 0.04, -11.5 + i * 2.9, 2.5, D - 0.42); q.box(M(0xe0457b, 0.6, 0, 0.6), W * 1.7, 0.12, 0.05, 0, 4.4, D - 0.43); pic('NUR NOCH EINE WIEDERHOLUNG', '', 12, 1.1, W - 0.4, 4.4, 0, -Math.PI / 2, '#26282d', '#ff7aa8'); q.box(M(0x55585e, 0.95), W * 1.9, 0.02, D * 1.5, 0, FL + 0.01, 2) }
     else if (p.kind === 'weapons') { pic('ERST DENKEN, DANN HANDELN', 'Verkauf nur an Inhaber eines Waffenscheins', 7, 1, 0, H - 0.95, D - 0.4, Math.PI, '#2a2019', '#ffce7a'); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(frame, 0.05, top - 0.7, 0.05, s > 0 ? 1 + i * 2.1 : -W + 1 + i * 1.1, FL + top / 2 + 0.1, z + 0.1) }
     else if (p.kind === 'jewel') { q.box(M(0x6e1f33, 0.95), 2.6, 0.02, 15, u0, FL + 0.012, -D + 9); for (const [x, zz] of [[-4.5, -1], [5, -1]] as const) { q.cyl(gold, 0.015, 0.015, 1.1, x, H - 0.9, zz, 8); q.geo(new THREE.TorusGeometry(0.62, 0.025, 8, 36), gold, x, H - 1.45, zz, 0, Math.PI / 2); q.geo(new THREE.TorusGeometry(0.34, 0.02, 8, 30), gold, x, H - 1.75, zz, 0, Math.PI / 2); for (let i = 0; i < 26; i++) { const a = i * 0.483, r = i % 2 ? 0.62 : 0.34; q.geo(new THREE.OctahedronGeometry(0.045), lampM, x + Math.cos(a) * r, H - (i % 2 ? 1.56 : 1.86), zz + Math.sin(a) * r, 0, 0, 0, [0.7, 1.6, 0.7]) } } for (const s of [-1, 1]) for (const x of s < 0 ? [-W + 0.7, u0 - 2] : [u0 + 2, W - 0.7]) b.geo(new THREE.CylinderGeometry(0.26, 0.3, top, 20), M(0xe8e2d5, 0.35, 0, 0.05), x, FL + top / 2, -D - 0.25) }
+    else if (p.kind === 'factory') { const y = M(0xe8b21e, 0.5, 0.2); for (const v of [-9, 9]) q.box(steel, W * 2 - 1, 0.3, 0.25, 0, H - 1.5, v); q.box(y, 0.7, 0.6, 18.6, 6, H - 1.15, 0); q.box(dark, 1, 0.5, 1, 6, H - 1.6, -5); q.cyl(steel, 0.03, 0.03, 2.2, 6, H - 2.9, -5, 8); for (let i = 0; i < 7; i++) for (const v of [-9, 9]) q.box(steel, 0.25, 1, 0.25, -W + 5 + i * 10.4, H - 0.9, v); pic('SICHERHEIT GEHT VOR', 'Helm · Handschuhe · Köpfchen', 14, 1.6, 0, 5.6, D - 0.4, Math.PI, '#1a2733', '#ffd24a'); for (const v of [-7.2, -6.9]) q.box(y, W * 1.7, 0.012, 0.12, 0, FL + 0.012, v); for (const x of [-W * 0.55, -W * 0.38]) { b.cyl(M(0x9a5a44, 0.9, 0, 0), 1.1, 1.4, 9, x, H + 4.4, D * 0.45, 20); b.cyl(M(0xd9d2c5, 0.9, 0, 0), 1.14, 1.16, 1, x, H + 7.6, D * 0.45, 20) } }
     else if (p.kind === 'bikes') { for (let i = 0; i < 4; i++) { const m = buildBicycle(THREE, ['rennrad', 'gravel', 'hardtail', 'fully'][i], ['#c2352b', '#2f6db3', '#79ab1f', '#e0a020'][i]); const r = m.userData.rider as T.Object3D | undefined; if (r) r.visible = false; m.position.set(-W + 19 + i * 3.4, 3.35, D - 1.2); m.rotation.y = Math.PI / 2; m.rotation.z = 0; n.add(m) } for (let i = 0; i < 5; i++) b.geo(new THREE.TorusGeometry(0.42, 0.03, 8, 24, Math.PI), chrome, u0 + 4 + i * 1, 0.27, -D - 2.6, Math.PI / 2) }
     for (const s of p.solids) if (!s.ghost && s.h > 0.01) { const c = Math.cos(-g.rotation.y), sn = Math.sin(-g.rotation.y), dx = (s.x0 + s.x1) / 2 - p.b.x, dz = (s.z0 + s.z1) / 2 - p.b.z, sx = s.x1 - s.x0, sz = s.z1 - s.z0, sw2 = (p.rot ?? 0) % 2 === 1; q.box(M(s.color, 0.7), sw2 ? sz : sx, s.h, sw2 ? sx : sz, dx * c + dz * sn, (s.y0 ?? 0) + s.h / 2 + (s.y0 ? 0 : FL), -dx * sn + dz * c) }
     // Hof hinter dem Laden
@@ -242,7 +251,9 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
     },
     setVault(open) { fx.want = open ? 1 : 0 },
     drill(q, jam, now) { if (!fx.rig || !fx.bit) return; fx.rig.visible = q !== null; if (q === null) return; if (!jam) fx.bit.rotation.y = now * 0.05; fx.bit.position.z = 0.52 + q * 0.3; fx.rig.position.x += 0; fx.rig.rotation.z = jam ? 0 : Math.sin(now * 0.09) * 0.006 },
+    fab(st) { fabFx?.pulse(st) },
     tick(now, dt) {
+      if (fabFx && fabIn?.visible) fabFx.tick(now, dt)
       if (fx.pivot && fx.open !== fx.want) { fx.open += Math.max(-dt * 0.45, Math.min(dt * 0.45, fx.want - fx.open)); const k = Math.max(0, (fx.open - 0.35) / 0.65); if (fx.wheel) fx.wheel.rotation.z = Math.min(1, fx.open / 0.35) * 5; fx.pivot.rotation.y = -1.95 * k * k * (3 - 2 * k) }
       if (now - last > 60) { last = now; for (const e of lootAt.values()) if (e.spin && e.st !== 'weg') e.item.rotation.y = now * 0.0006 }
     },

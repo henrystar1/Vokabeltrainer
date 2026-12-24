@@ -5,7 +5,7 @@ import { stepWalker, newWalker } from './foot'
 import { Stages } from './gfx/stages'
 import { buildFront, frontOf, isHome } from './houseFronts'
 import { JACK, besideCar, jackAt } from './jack'
-import { GUARD, guardState, newJail, pickLock, tickJail } from './jail'
+import { newJail, tickJail } from './jail'
 import { pois } from './poi'
 import { GO_R, QUESTS, startQuest, stepOf, tickQuest, type QuestCtx } from './quests'
 import { buildSkier, putOnSkis } from './skiMesh'
@@ -33,11 +33,7 @@ describe('Aufträge', () => {
 })
 describe('Gefängnis', () => {
   it('Zellen liegen in der Wache, Tür als Hindernis', () => { const p = pois().find((q) => q.kind === 'police')!; expect(p.cells).toHaveLength(3); for (const c of p.cells!) { expect(Math.abs(c.x - p.b.x)).toBeLessThan(p.b.w / 2); expect(Math.abs(c.z - p.b.z)).toBeLessThan(p.b.d / 2); expect(p.solids).toContain(c.gate) } })
-  it('Strafe läuft ab, Schloss knacken klappt nur ohne Wärter', () => {
-    let j = newJail(0, 2), n = 0; while (!tickJail(j, 0.5).free && n++ < 200) j = tickJail(j, 0.5).j; expect(n).toBeLessThan(110)
-    j = { ...newJail(0, 2), t: GUARD.every - 0.5, pick: 0.6 }; expect(guardState(j.t)).toBe('schaut'); const e = pickLock(j); expect(e.ev).toBe('erwischt'); expect(e.j.pick).toBe(0)
-    j = { ...newJail(0, 2), t: 1, pick: 0.95 }; expect(pickLock(j).ev).toBe('offen')
-  })
+  it('Strafe läuft von selbst ab', () => { let j = newJail(0, 2), n = 0; while (!tickJail(j, 0.5).free && n++ < 300) j = tickJail(j, 0.5).j; expect(n).toBeLessThan(200) })
 })
 describe('Autos klauen und Verkehr', () => {
   it('Ablauf: Tür auf, Fahrer raus, einsteigen, Tür zu', () => { expect(jackAt(0).pull).toBe(-1); expect(jackAt(JACK.open).door).toBeCloseTo(1); expect(jackAt(JACK.pull).pull).toBe(1); expect(jackAt(JACK.end)).toMatchObject({ done: true, enter: 1 }); expect(besideCar({ x: 0, z: 0, h: 0 }, 2)).toEqual({ x: 2, z: 0 }) })

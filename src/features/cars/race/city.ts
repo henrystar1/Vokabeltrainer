@@ -22,7 +22,9 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
 
 /** Autohaus-Block (Mitte) */
 export const DEALER = { cx: 60, cz: -180 }
-export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+/** Fabrik: Block am Ostrand, nahe am Hafen */
+export const FACTORY = { cx: 660, cz: 180 }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars' | 'factory'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
@@ -142,6 +144,9 @@ export function city(): CityData {
   // Autohaus auf dem Block westlich der Bank (Park raus; ebenfalls ganz hinten angehängt): vorne ein großer Hof, auf dem abgeholte Autos stehen
   for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === DEALER.cx && parks[i].z === DEALER.cz) parks.splice(i, 1)
   buildings.push({ x: DEALER.cx, z: DEALER.cz + 22, w: 56, d: 32, h: 7.2, c: 0, col: 0xe8eaec, door: 0, kind: 'cars', hid: true, shop: true })
+  // Fabrik auf einem ehemaligen Park (ebenfalls ganz hinten angehängt)
+  for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === FACTORY.cx && parks[i].z === FACTORY.cz) parks.splice(i, 1)
+  buildings.push({ x: FACTORY.cx, z: FACTORY.cz + 18, w: 72, d: 44, h: 9.5, c: 0, col: 0x8a9096, door: 0, kind: 'factory', hid: true, shop: true })
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue

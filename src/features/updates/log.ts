@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 196,
+    title: 'Offene Stadt: Fabrik und besserer Ausbruch',
+    items: [
+      'Wer verhaftet wird, ist sofort kostenlos wiederbelebt und hat volle Leben.',
+      'Ausbrechen ist jetzt ein Minispiel: Drücke G, wenn der Zeiger im grünen Feld ist, und setze so drei Stifte. Schaut der Wärter hin, fällt ein Stift zurück.',
+      'Der Ausbruch lohnt sich: Deine Beute liegt in der Asservatenkammer neben den Zellen. Entkommst du mit der Tasche, bekommst du Coins.',
+      'Bis zum Alarm hast du 16 Sekunden Vorsprung (8, wenn dich der Wärter erwischt hat). Vor der Tür steht ein Fluchtauto, und die Polizei kommt von weiter weg.',
+      'Neu: die Fabrik am Ostrand der Stadt (⚙ auf der Karte), mit Presse, Schweißzelle, Lackierkabine und Montageband.',
+      'In der Fabrik baust du Autoteile für Coins, Dietriche für den Ausbruch, Reparatur-Sets und Erste-Hilfe-Koffer. Ohne Fehler bekommst du zwei Stück.',
+      'Mit einem Reparatur-Set ist dein Auto mit R sofort heil, auch während der Wartezeit.',
+    ],
+  },
+  {
     nr: 195,
     title: 'Offene Stadt: Peer oder Supabase, stabilere Verbindung',
     items: [

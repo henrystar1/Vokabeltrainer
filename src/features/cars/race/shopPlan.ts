@@ -1,13 +1,14 @@
 import type { PoiKind, SpotKind } from './poi'
 
 /** Einrichtungspläne der Läden, der Bank und des Juweliers (kanonisch: u quer, v Tiefe, Tür bei u = −W+10, v = −D). Aus demselben Plan entstehen Hindernisse, Bedienstellen, Beute und die Modelle (shopMesh.ts). */
-export type FixKind = 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk'
+export type FixKind = 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk' | 'terminal' | 'steelrack' | 'press' | 'weldcell' | 'paintbooth' | 'shipping' | 'line'
 /** Grundfläche (Breite, Tiefe) und Höhe; Vorderseite zeigt bei turn 0 zur Tür (−v) */
 export const FIX: Record<FixKind, readonly [number, number, number]> = {
   gondola: [7, 1.2, 1.9], fridge: [2.4, 0.9, 2.3], fruit: [2.6, 1.6, 1.1], checkout: [1.5, 3.4, 1.1], freezer: [2.6, 1.3, 1], carts: [0.9, 3.4, 1.1],
   treadmill: [0.95, 2.1, 1.1], spin: [0.6, 1.4, 1.1], bench: [2.3, 2.1, 1.2], rack: [2.3, 1.7, 2.4], dumbbells: [3.4, 0.9, 1.2], ring: [7.4, 7.4, 1.2], bag: [0.6, 0.6, 2.2], reception: [4.4, 1.2, 1.2], lockers: [3.2, 0.6, 2.1],
   gunwall: [4.2, 0.5, 2.9], glasscounter: [3, 0.9, 1.05], dummy: [0.7, 0.7, 1.9], crate: [1.5, 1, 1], vitrine: [1.5, 0.9, 1.5], showcase: [2.6, 0.6, 2.3], jewelcounter: [5, 1, 1.05], workbench: [4.6, 0.9, 1], repair: [0.8, 1.9, 1.6], accwall: [4.4, 0.7, 2.6],
   plant: [0.8, 0.8, 1.4], sofa: [2.6, 1, 0.8], teller: [6, 1.3, 1.1], boxes: [6, 0.4, 3], goldshelf: [2.2, 0.8, 1], trolley: [1.7, 0.9, 1], desk: [2.2, 1.1, 0.8],
+  terminal: [2, 1, 1.9], steelrack: [7, 1.4, 3.4], press: [4.4, 3.2, 5.6], weldcell: [5.4, 4, 3.2], paintbooth: [6, 5, 3.8], shipping: [4.4, 4.2, 1.2], line: [60, 4.2, 1],
 }
 export interface Fix { k: FixKind; u: number; v: number; /** Vierteldrehungen: 1 = schaut nach −u, −1 = nach +u, 2 = nach +v */ t: number; /** Variante */ n: number }
 export type LootKind = 'diamant' | 'krone' | 'kette' | 'ring' | 'uhr' | 'gold' | 'geld'
@@ -17,7 +18,7 @@ export interface PlanLoot { u: number; v: number; y: number; kind: LootKind; gla
 export interface PlanSpot { u: number; v: number; r: number; kind: SpotKind; label: string }
 export interface Plan { fix: Fix[]; spots: PlanSpot[]; loot: PlanLoot[] }
 /** Ladengröße (Breite, Tiefe, Höhe): eigener flacher Bau statt eines Wohnblocks */
-export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8], cars: [56, 32, 7.2] }
+export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8], cars: [56, 32, 7.2], factory: [72, 44, 9.5] }
 
 export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
   const fix: Fix[] = [], spots: PlanSpot[] = [], loot: PlanLoot[] = []
@@ -62,6 +63,15 @@ export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
   } else if (kind === 'cars') {
     f('reception', 10, D - 6); f('desk', 18, D - 6); f('desk', 23, D - 6); f('sofa', -4, D - 2.6); f('sofa', -8, D - 2.6); f('plant', -1, D - 2); f('plant', W - 1.6, D - 1.8); f('plant', W - 1.6, -D + 1.8); f('plant', -W + 1.6, D - 1.8)
     s(10, D - 8.6, 5, 'cars', 'Eigenes Auto abholen')
+  } else if (kind === 'factory') {
+    // Reihenfolge der Bedienstellen = STATIONS in factory.ts
+    f('terminal', -W + 16, -D + 7); s(-W + 16, -D + 5.2, 2.2, 'fab', 'Auftragspult')
+    f('steelrack', -W + 1.3, 1, -1); f('steelrack', -W + 1.3, 8.6, -1); s(-W + 3.8, 1, 2.8, 'fab', 'Materiallager')
+    f('press', -14, 2); s(-14, -1.4, 2.4, 'fab', 'Presse')
+    f('weldcell', -2, 2); s(-2, -1.6, 2.4, 'fab', 'Schweißzelle')
+    f('paintbooth', 11, 2); s(11, -1.9, 2.6, 'fab', 'Lackierkabine')
+    f('shipping', 25, 2); s(25, -1.4, 2.6, 'fab', 'Versand')
+    f('line', 2, D - 6); f('crate', W - 2, -D + 4, 1); f('crate', W - 2, -D + 7, 1); f('workbench', 14, -D + 3, 2); f('workbench', 20, -D + 3, 2); f('lockers', W - 1, -4, 1); f('plant', -W + 14, -D + 1.6)
   } else if (kind === 'bank') {
     for (let i = 0; i < 5; i++) f('teller', -12 + i * 6.05, -D + 11.6)
     for (const u of [-13, -7, -1]) f('desk', u, 8, 0); f('sofa', 4, -D + 3); f('sofa', 9, -D + 3); f('plant', 14, -D + 3); f('plant', W - 2, -D + 3); f('plant', -W + 14, -D + 2)

@@ -40,7 +40,7 @@ describe('Waffen', () => {
 describe('Läden, Tresor, Juwelier', () => {
   it('Läden sind flache Ladenbauten, der Juwelier hat genug Beute, Haus-Nummern bleiben gleich', () => {
     for (const p of pois()) if (['shop', 'gym', 'bikes', 'weapons', 'jewel'].includes(p.kind)) { expect(p.b.shop).toBe(true); expect(p.b.h).toBeLessThan(12); expect(p.fix!.length).toBeGreaterThan(8) }
-    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 2]).toBe(j.b)
+    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 3]).toBe(j.b)
   })
   it('Bedienstellen und Beute sind erreichbar – der Tresor erst, wenn die Tür offen ist', () => {
     for (const p of pois()) {
