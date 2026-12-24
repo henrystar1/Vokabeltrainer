@@ -2,6 +2,10 @@ import { BUNKER } from './bunker'
 import { farmClear, farmPush } from './farm'
 import { airportClear, airportPush } from './airport'
 import { skiClear } from './skiarea'
+import { coastX } from './lake'
+import { inSchoolArea } from './school'
+import { PAD } from './space'
+import { noise2 } from './terrain'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
 /** Wald an und um die Berge: feste (deterministische) Baumpositionen, abseits der Straßen. */
@@ -46,8 +50,18 @@ export function trees(): Tree[] {
       out.push({ x, z, s: 0.8 + rnd() * 0.9 })
     }
   }
-  cache = out
-  return out
+  // Lockere Wäldchen auf den Hügeln rund um die Stadt
+  for (let i = 0; i < 5200; i++) {
+    const west = i % 3 !== 0
+    const x = west ? -1390 + rnd() * 470 : -1390 + rnd() * 2100, z = west ? -1800 + rnd() * 4100 : rnd() < 0.55 ? -1860 + rnd() * 940 : 2120 + rnd() * 340
+    if (noise2(x / 120, z / 120) < 0.52) continue
+    if (x > coastX(z) - 40 || Math.abs(x) < 30 || inSchoolArea(x, z, 16) || airportClear(x, z, 20) || farmClear(x, z, 14)) continue
+    if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 30 || (z > -920 && z < RING.h && x > -915)) continue
+    if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || nearRoad(roads, x, z, 15)) continue
+    out.push({ x, z, s: 0.8 + rnd() * 1.1 })
+  }
+  cache = out.filter((t) => t.x < coastX(t.z) - 30)
+  return cache
 }
 
 function gridOf(): Map<string, Tree[]> {
@@ -60,7 +74,7 @@ function gridOf(): Map<string, Tree[]> {
 
 /** Stößt ein Punkt gegen einen Baumstamm? Gibt die Richtung weg vom Stamm und die Eindringtiefe zurück. */
 export function treePush(x: number, z: number): { nx: number; nz: number; depth: number } | null {
-  if (z < RING.h) return null
+  if (z < RING.h && z > -880 && x > -900) return null
   const fp = farmPush(x, z) ?? airportPush(x, z); if (fp) return fp
   const g = gridOf(), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL)
   let best: { nx: number; nz: number; depth: number } | null = null

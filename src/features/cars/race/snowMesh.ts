@@ -1,6 +1,6 @@
 import type * as T from 'three'
-import { CITY, city } from './city'
-import { LAKE } from './lake'
+import { city } from './city'
+import { snowAmount } from './gfx/surfaces'
 
 type THREE = typeof import('three')
 const FLAKES = 1400, BOX = 70, TOP = 38
@@ -8,13 +8,6 @@ const FLAKES = 1400, BOX = 70, TOP = 38
 /** Schnee: Decke auf dem Boden und auf den Dächern (Deckkraft = Schneehöhe), fallende Flocken um die Kamera. */
 export interface Snow { set: (cover: number, snowing: number, show: boolean) => void; tick: (ms: number) => void }
 export function buildSnow(THREE: THREE, scene: T.Scene, follow: T.Object3D): Snow {
-  // Bodendecke: großes Rechteck mit Loch für den See (dort liegt das Wasser)
-  const H = 3200
-  const shape = new THREE.Shape([new THREE.Vector2(-H, -H), new THREE.Vector2(H, -H), new THREE.Vector2(H, H), new THREE.Vector2(-H, H)])
-  shape.holes.push(new THREE.Path([new THREE.Vector2(LAKE.x0, -LAKE.z0), new THREE.Vector2(LAKE.x0, -LAKE.z1), new THREE.Vector2(LAKE.x1, -LAKE.z1), new THREE.Vector2(LAKE.x1, -LAKE.z0)]))
-  const sheetMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 1, emissive: 0xdfe8f5, emissiveIntensity: 0.55, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
-  const sheet = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), sheetMat)
-  sheet.position.y = 0.035; sheet.renderOrder = 1; sheet.visible = false; scene.add(sheet)
   // Dächer: dünne weiße Platten
   const bl = city().buildings.filter((b) => !b.hid && b.h > 1)
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 1, emissive: 0xdfe8f5, emissiveIntensity: 0.5, transparent: true, opacity: 0 })
@@ -22,7 +15,6 @@ export function buildSnow(THREE: THREE, scene: T.Scene, follow: T.Object3D): Sno
   const m = new THREE.Matrix4(), q = new THREE.Quaternion()
   bl.forEach((b, i) => { m.compose(new THREE.Vector3(b.x, b.h + 0.17, b.z), q, new THREE.Vector3(b.w + 0.3, 1, b.d + 0.3)); roofs.setMatrixAt(i, m) })
   roofs.instanceMatrix.needsUpdate = true; roofs.frustumCulled = false; roofs.visible = false; scene.add(roofs)
-  void CITY
   // Flocken
   const pos = new Float32Array(FLAKES * 3), seed = new Float32Array(FLAKES * 3)
   for (let i = 0; i < FLAKES; i++) { seed[i * 3] = Math.random(); seed[i * 3 + 1] = Math.random(); seed[i * 3 + 2] = Math.random() }
@@ -34,7 +26,7 @@ export function buildSnow(THREE: THREE, scene: T.Scene, follow: T.Object3D): Sno
   let falling = 0, t = 0
   return {
     set(cover, snowing, show) {
-      sheet.visible = cover > 0.02; sheetMat.opacity = 0.92 * cover
+      snowAmount.value = cover // Boden, Gelände und Bäume färben sich im Material (gfx/surfaces.ts)
       roofs.visible = cover > 0.02; roofMat.opacity = Math.min(1, cover * 1.2)
       falling = show ? snowing : 0; flakes.visible = falling > 0.02; fm.opacity = 0.9 * falling
     },

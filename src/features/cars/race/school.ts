@@ -5,7 +5,7 @@ const rc = (x0: number, x1: number, z0: number, z1: number): SRect => ({ x0, x1,
 /** Gelände der Schulanlage (Weltkoordinaten) */
 export const SCHOOL_AREA: SRect = rc(-190, 230, -1420, -880)
 /** Südgrenze der erweiterten Welt (die Rennstrecke liegt bei z = −800) */
-export const WORLD_SOUTH = -1700
+export const WORLD_SOUTH = -1900
 
 export type SchoolRoof = 'grey' | 'green' | 'white'
 export interface SchoolBuilding { id: string; name: string; rect: SRect; h: number; floors: number; /** Tür-Seite: 0 Süd, 1 West, 2 Nord, 3 Ost */ door: 0 | 1 | 2 | 3; roof: SchoolRoof; /** Turnhalle: ein großer Raum ohne Etagen */ hall?: boolean; /** Pavillon mit Glasfronten */ glass?: boolean }

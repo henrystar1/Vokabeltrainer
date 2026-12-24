@@ -1,0 +1,25 @@
+import type * as T from 'three'
+
+/** Blendet Kleinteile aus, die im Bild nur noch wenige Pixel groß wären (über Ebenen, damit `visible` den Besitzern der Teile gehört). Prüft je Bild nur einen Teil der Liste. */
+export interface FarCull { tick: (x: number, y: number, z: number, fov: number) => void }
+const HIDDEN = 5
+export function makeFarCull(THREE: typeof T, roots: T.Object3D[]): FarCull {
+  const list: Array<{ m: T.Object3D; r: number; c: T.Vector3; on: boolean }> = []
+  for (const root of roots) { root.updateMatrixWorld(true); root.traverse((o) => {
+    const m = o as T.Mesh; if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh || !m.frustumCulled) return
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
+    const s = m.geometry.boundingSphere, r = (s?.radius ?? 1e9) * m.matrixWorld.getMaxScaleOnAxis(); if (s && r < 14) list.push({ m, r, c: s.center.clone(), on: true })
+  }) }
+  const v = new THREE.Vector3(); let at = 0
+  return {
+    tick(x, y, z, fov) {
+      const far = 125 * (66 / Math.max(12, fov)), n = Math.min(list.length, Math.ceil(list.length / 12))
+      for (let k = 0; k < n; k++) {
+        const e = list[at]; at = (at + 1) % list.length
+        v.copy(e.c).applyMatrix4(e.m.matrixWorld)
+        const on = Math.hypot(v.x - x, v.y - y, v.z - z) < e.r * far + 25
+        if (on !== e.on) { e.on = on; e.m.layers.set(on ? 0 : HIDDEN) }
+      }
+    },
+  }
+}

@@ -1,7 +1,8 @@
 import type * as T from 'three'
 import { city } from './city'
 import { addGround, codeOff, resetCustom, setHits, setLern, setObbs, setSurfaces, type HitBox, type LernSpot } from './customData'
-import { buildBauGroup, deriveBau, parseDoc, type Piece, type Surface } from './bau'
+import { deriveBau, parseDoc, type Piece, type Surface } from './bau'
+import { buildBauReal, furnish } from './bauMesh'
 
 /** Eintrag in public/welt/welt.json */
 export interface TeilCfg { /** GLB-Datei in public/welt/ (oder leer, wenn `bau` gesetzt ist) */ datei?: string; /** Editor-Datei (*.bau.json) in public/welt/ – Wände, Flächen, Treppen aus editor.html */ bau?: string; /** Name eines Code-Teils, der ausgeblendet wird: "Schule", "Flughafen", "Bauernhof" */ ersetzt?: string; /** Hitboxen des ersetzten Code-Teils abschalten (dann gelten nur noch die hit_-Boxen im Modell) */ codeHitboxenAus?: boolean; x?: number; y?: number; z?: number; /** Drehung um die senkrechte Achse in Grad */ drehung?: number; skala?: number }
@@ -60,8 +61,8 @@ export async function loadCustomWorld(THREE: typeof T, scene: T.Scene): Promise<
         // Editor-Datei: Platzierung/Drehung/Skala gelten hier nicht (Koordinaten sind schon Weltkoordinaten)
         const r = await fetch(`${base}welt/${encodeURIComponent(t.bau)}`, { cache: 'no-cache' })
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        const doc = parseDoc(await r.json()), d = deriveBau(doc)
-        g.add(buildBauGroup(THREE, doc)); obbAll.push(...d.obbs); surfAll.push(...d.surfaces); lernAll.push(...d.lern)
+        const doc = furnish(parseDoc(await r.json())), d = deriveBau(doc), real = buildBauReal(THREE, doc)
+        g.add(real.group); obbAll.push(...d.obbs, ...real.solid); surfAll.push(...d.surfaces); lernAll.push(...d.lern)
       } else if (t.datei) {
         const gltf = await loader.loadAsync(`${base}welt/${encodeURIComponent(t.datei)}`)
         g.add(gltf.scene)
@@ -69,7 +70,7 @@ export async function loadCustomWorld(THREE: typeof T, scene: T.Scene): Promise<
         const sc = scanModel(THREE, g)
         hitsAll.push(...sc.hits); lernAll.push(...sc.lern); for (const tr of sc.tris) addGround(tr)
       } else continue
-      g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true } })
+      g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) { if (!t.bau) m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true } })
       scene.add(g); groups.push(g)
       if (t.ersetzt) {
         const old = scene.getObjectByName(t.ersetzt)

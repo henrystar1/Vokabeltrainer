@@ -28,6 +28,11 @@ export function makeGunModel(THREE: THREE, kind: GunKind): T.Group {
 /** Hat das Modell eine Waffe in der Hand, den rechten Arm nach vorn strecken (nach `poseWalker` aufrufen). */
 export function armUp(m: T.Group): void {
   if (!m.userData.gunned) return
-  const a = m.userData.armR as T.Group | undefined
-  if (a) a.rotation.x = -1.5
+  const u = m.userData as Record<string, T.Group | undefined>
+  if (u.armR) u.armR.rotation.x = -1.5
+  if (u.elbowR && u.elbowL && u.armL) {
+    // beidhändiger Anschlag: rechte Hand am Griff, linke stützt den Lauf
+    u.elbowR.rotation.x = 0; u.armR!.rotation.z = 0.06
+    u.armL.rotation.x = -1.32; u.armL.rotation.y = -0.62; u.elbowL.rotation.x = -0.32
+  }
 }

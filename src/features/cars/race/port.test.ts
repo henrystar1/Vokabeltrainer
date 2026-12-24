@@ -27,7 +27,7 @@ describe('Containerhafen', () => {
   it('Meer ist Wasser, Ausgeworfene landen am Kai, Welt reicht bis zum Meer', () => {
     expect(inWater(1000, 0)).toBe(true); expect(inWater(780, 0)).toBe(false)
     const e = lakeEject(1000, 100)!; expect(inSea(e.x, e.z)).toBe(false)
-    expect(cityPush(1400, 0)).toBeNull(); expect(cityPush(1600, 0)).not.toBeNull(); expect(cityPush(1400, 900)).not.toBeNull()
+    expect(cityPush(1400, 0)).toBeNull(); expect(cityPush(1600, 0)).toBeNull(); expect(cityPush(1400, 900)).toBeNull() // offenes Meer, keine Sperre
   })
   it('Quest: richtig holen, Fehlgriffe, Nachschub', () => {
     let q = startQuest('mitte', () => 0)

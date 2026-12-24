@@ -1,49 +1,50 @@
 import type * as T from 'three'
-import { isLakeFrozen, LAKE, LAKE_R, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
+import { waterMaterial } from './gfx/water'
+import { withSurface } from './gfx/surfaces'
+import { bakeStatic } from './gfx/meshKit'
+import { isLakeFrozen, LAKE, lakeR, LAKE_CX, LAKE_CZ, WATER_Y, DOCKS, dockRoot, PIER_W, PLATFORM, type Dock } from './lake'
 
 type THREE = typeof T
 
-function waterTex(THREE: THREE): T.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = c.height = 256
-  const g = c.getContext('2d')!
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256)
-  // weiche Wellenbänder (kachelbar): Sinus-Linien in leicht hellerem/dunklerem Ton
-  for (let i = 0; i < 46; i++) {
-    const y0 = (i * 37) % 256, a = 2 + (i % 5), ph = i * 1.7
-    g.strokeStyle = i % 2 ? 'rgba(200,225,255,0.55)' : 'rgba(150,185,225,0.45)'; g.lineWidth = 1 + (i % 3) * 0.6
-    g.beginPath()
-    for (let x = 0; x <= 256; x += 8) { const y = y0 + Math.sin((x / 256) * Math.PI * 2 * (1 + (i % 2)) + ph) * a; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y) }
-    g.stroke()
+/** Fläche aus Ringen parallel zur Uferlinie: off = Abstand vom Ufer (+ = im Wasser), dazu die Höhe und eine Kennzahl je Ring; innen bis zur Mitte geschlossen */
+function shoreRings(THREE: THREE, rings: ReadonlyArray<readonly [off: number, y: number, v: number]>, mid: readonly [number, number], attr: string, colorOf?: (v: number, a: number) => [number, number, number]): T.BufferGeometry {
+  const N = 160, pos: number[] = [], val: number[] = [], col: number[] = [], idx: number[] = []
+  for (const [off, y, v] of rings) for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, r = Math.max(2, lakeR(a) - off)
+    pos.push(LAKE_CX + Math.cos(a) * r, y, LAKE_CZ + Math.sin(a) * r); val.push(v); if (colorOf) col.push(...colorOf(v, a))
   }
-  for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect((i * 97) % 256, (i * 61) % 256, 2 + (i % 3), 1) }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
-  t.repeat.set((LAKE.x1 - LAKE.x0) / 22, (LAKE.z1 - LAKE.z0) / 22)
-  return t
+  const c = pos.length / 3; pos.push(LAKE_CX, mid[0], LAKE_CZ); val.push(mid[1]); if (colorOf) col.push(...colorOf(mid[1], 0))
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) { const a = k * N + i, b = k * N + ((i + 1) % N); idx.push(a, b, a + N, b, b + N, a + N) }
+  for (let i = 0; i < N; i++) idx.push((rings.length - 1) * N + i, (rings.length - 1) * N + ((i + 1) % N), c)
+  // Umlauf so, dass die Oberseite nach oben zeigt
+  for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute(attr, new THREE.Float32BufferAttribute(val, 1)); if (colorOf) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
 }
 
-/** See: Wasserfläche (halbtransparent, bewegte Textur), Ufermauer, Stege, Hafengebäude. Liefert Tag/Nacht- und Zeit-Hook. */
-export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick: (ms: number) => void; setNight: (n: number) => void } {
+/** See: Wasserfläche (halbtransparent, bewegte Textur), Ufermauer, Stege, Hafengebäude. Liefert den Zeit-Hook. */
+export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick: (ms: number) => void } {
   const g = new THREE.Group(); scene.add(g)
-  const tex = waterTex(THREE)
-  const wm = new THREE.MeshStandardMaterial({ color: night ? 0x1d4f7a : 0x2f9fd8, map: tex, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.88, emissive: 0x0a3a5e, emissiveIntensity: 0.25 })
-  const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), wm)
-  water.rotation.x = -Math.PI / 2; water.position.set(LAKE_CX, WATER_Y, LAKE_CZ); water.renderOrder = 2; g.add(water)
-  // Seegrund: dunkler, damit die Mitte tiefer wirkt
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), new THREE.MeshBasicMaterial({ color: 0x0b3b5c })); bed.rotation.x = -Math.PI / 2; bed.position.set(LAKE_CX, 0.02, LAKE_CZ); g.add(bed)
-  // Ufermauer (Beton) rundum, mit Poller-Streifen
-  const concrete = new THREE.MeshStandardMaterial({ color: night ? 0x59606b : 0x9aa3af, roughness: 0.95 })
-  // Rundes Ufer: Mauerstücke im Kreis
-  const SEG = 96, segLen = (2 * Math.PI * (LAKE_R + 0.5)) / SEG + 0.3
-  const segG = new THREE.BoxGeometry(segLen, 0.5, 1)
-  for (let i = 0; i < SEG; i++) {
-    const a = (i / SEG) * Math.PI * 2, m = new THREE.Mesh(segG, concrete)
-    m.position.set(LAKE_CX + Math.cos(a) * (LAKE_R + 0.5), 0.2, LAKE_CZ + Math.sin(a) * (LAKE_R + 0.5)); m.rotation.y = -a - Math.PI / 2; g.add(m)
-  }
-  // Gras in den Ecken: Rechteck des Seegeländes mit rundem Loch
+  const wat = waterMaterial(THREE, { deep: 0x0a2b33, shallow: 0x4f8f86, wave: 0.16 })
+  const water = new THREE.Mesh(shoreRings(THREE, [[-0.5, WATER_Y, 1], [2, WATER_Y, 0.9], [6, WATER_Y, 0.6], [14, WATER_Y, 0.3], [30, WATER_Y, 0.06], [60, WATER_Y, 0]], [WATER_Y, 0], 'shore'), wat.mat)
+  water.renderOrder = 2; g.add(water)
+  // Ufer und Seegrund: Sand, der sanft ins Wasser abfällt
+  const bed = new THREE.Mesh(shoreRings(THREE, [[-7, 0.035, 0], [-3, 0.04, 0.4], [0, 0.0, 1], [1.6, -0.3, 1], [7, -1.5, 0.7], [20, -3, 0.2]], [-4, 0], 'depthK', (v) => [0.1 + 0.42 * v, 0.14 + 0.32 * v, 0.05 + 0.2 * v]), withSurface(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'plaster', { bump: 0.04, macro: 0.5, snow: true }))
+  bed.receiveShadow = true; g.add(bed)
+  // Wiese um den See: Rechteck des Seegeländes mit Loch in Uferform
   const grassShape = new THREE.Shape([new THREE.Vector2(LAKE.x0 - 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z1 - 12), new THREE.Vector2(LAKE.x0 - 12, -LAKE.z1 - 12)])
-  const hole = new THREE.Path(); hole.absarc(LAKE_CX, -LAKE_CZ, LAKE_R + 1, 0, Math.PI * 2, true); grassShape.holes.push(hole)
-  const grass = new THREE.Mesh(new THREE.ShapeGeometry(grassShape, 48), new THREE.MeshStandardMaterial({ color: night ? 0x1f4d2a : 0x4a9d3f, roughness: 1 }))
-  grass.rotation.x = -Math.PI / 2; grass.position.y = 0.03; g.add(grass) // Shape-y = -Welt-z
+  grassShape.holes.push(new THREE.Path(Array.from({ length: 160 }, (_, i) => { const a = -(i / 160) * Math.PI * 2, r = lakeR(a) + 6.6; return new THREE.Vector2(LAKE_CX + Math.cos(a) * r, -(LAKE_CZ + Math.sin(a) * r)) })))
+  const grass = new THREE.Mesh(new THREE.ShapeGeometry(grassShape), withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x4a5f2c, roughness: 1 }), 'grass', { bump: 0.05, macro: 0.6, tint: 0.75, snow: true }))
+  grass.rotation.x = -Math.PI / 2; grass.position.y = 0.03; grass.receiveShadow = true; g.add(grass) // Shape-y = -Welt-z
+  // Schilf und Steine am Ufer (nicht an den Stegen)
+  {
+    const reedG = new THREE.ConeGeometry(0.035, 1, 4).translate(0, 0.5, 0), stoneG = new THREE.IcosahedronGeometry(1, 1)
+    const spots: Array<[number, number, number]> = []; const h = (k: number) => { const v = Math.sin(k * 91.7) * 43758.5; return v - Math.floor(v) }
+    for (let i = 0; i < 1500; i++) { const a = Math.floor(h(i) * 34) / 34 * Math.PI * 2 + (h(i + 0.3) - 0.5) * 0.09, r = lakeR(a) - h(i + 0.6) * 2.6, x = LAKE_CX + Math.cos(a) * r, z = LAKE_CZ + Math.sin(a) * r; if (!DOCKS.some((d) => { const q = dockRoot(d); return Math.hypot(q.x - x, q.z - z) < 19 })) spots.push([x, z, h(i + 0.9)]) }
+    const reed = new THREE.InstancedMesh(reedG, new THREE.MeshStandardMaterial({ color: 0x5f6b32, roughness: 0.9 }), spots.length), stones = new THREE.InstancedMesh(stoneG, withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.95 }), 'rock', { scale: 3, bump: 0.05 }), 120), o = new THREE.Object3D()
+    spots.forEach(([x, z, k], i) => { o.position.set(x, -0.4, z); o.rotation.set((k - 0.5) * 0.35, k * 6, (h(i) - 0.5) * 0.35); o.scale.set(1, 1.3 + k * 1.3, 1); o.updateMatrix(); reed.setMatrixAt(i, o.matrix) })
+    for (let i = 0; i < 120; i++) { const a = h(i + 40) * 6.283, r = lakeR(a) + (h(i + 41) - 0.4) * 5, s2 = 0.2 + h(i + 42) * 0.6; o.position.set(LAKE_CX + Math.cos(a) * r, -0.05, LAKE_CZ + Math.sin(a) * r); o.rotation.set(h(i) * 3, h(i + 1) * 6, 0); o.scale.set(s2 * 1.3, s2 * 0.7, s2); o.updateMatrix(); stones.setMatrixAt(i, o.matrix) }
+    reed.computeBoundingSphere(); stones.computeBoundingSphere(); g.add(reed, stones)
+  }
   // Geländer-Pfosten + Schwimmer-Bojen an der Seegrenze (Schwimmbereich) – kleine Bojen in der Nähe der Seewache
   const buoyG = new THREE.SphereGeometry(0.45, 8, 6), buoyM = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), buoyW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
   const rescue = dockRoot(DOCKS.find((d) => d.id === 'rescue')!)
@@ -60,10 +61,11 @@ export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(8, 2, 1); return s
   }
+  const docks: T.Object3D[] = []
   for (const d of DOCKS) buildDock(d)
   function buildDock(d: Dock) {
     const r = dockRoot(d)
-    const dk = new THREE.Group(); dk.position.set(r.x, 0, r.z); dk.rotation.y = Math.atan2(r.dx, r.dz); g.add(dk) // lokal: +z = ins Wasser, +x = rechts
+    const dk = new THREE.Group(); dk.position.set(r.x, 0, r.z); dk.rotation.y = Math.atan2(r.dx, r.dz); g.add(dk); docks.push(dk) // lokal: +z = ins Wasser, +x = rechts
     // Plattform am Ufer
     box(dk, PLATFORM, 0.3, PLATFORM + 1, plank, 0, 0.0, PLATFORM / 2 - 0.5).position.y = 0.0
     // Steg
@@ -102,14 +104,14 @@ export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   }
   // Eisdecke (nur sichtbar, wenn der See zugefroren ist): milchig-blau, glatt, knapp über dem Seegrund (Figuren stehen darauf)
   const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeaf7, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.93 })
-  const ice = new THREE.Mesh(new THREE.CircleGeometry(LAKE_R, 96), iceM); ice.rotation.x = -Math.PI / 2; ice.position.set(LAKE_CX, 0.05, LAKE_CZ); ice.renderOrder = 3; ice.visible = false; g.add(ice)
+  const ice = new THREE.Mesh(shoreRings(THREE, [[-1, 0.05, 0]], [0.05, 0], 'shore'), iceM); ice.renderOrder = 3; ice.visible = false; g.add(ice)
   let wasIce = false
   const tick = (ms: number) => {
     const f = isLakeFrozen()
-    if (f !== wasIce) { wasIce = f; ice.visible = f; water.visible = !f; bed.visible = !f }
-    tex.offset.set((ms / 1000) * 0.006, (ms / 1000) * 0.004)
+    if (f !== wasIce) { wasIce = f; ice.visible = f; water.visible = !f }
+    wat.tick(ms / 1000)
     for (const b of buoys) b.position.y = WATER_Y + 0.05 + Math.sin(ms / 600 + (b.userData.p as number)) * 0.12
   }
-  const setNight = (n: number) => { wm.color.setHex(n > 0.5 ? 0x1d4f7a : 0x2f9fd8); wm.emissiveIntensity = 0.25 * (1 - 0.6 * n) }
-  return { tick, setNight }
+  bakeStatic(THREE, docks, g)
+  return { tick }
 }

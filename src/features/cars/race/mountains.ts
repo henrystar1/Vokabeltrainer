@@ -2,9 +2,10 @@ import { customGround, customOn } from './customData'
 import { CITY } from './city'
 import { WORLD_SOUTH } from './school'
 import { bumpH, pruneBumps } from './skislope'
+import { rollH } from './terrain'
 
 /** Gelände hinter der Stadt: Außenbereich nördlich der Stadtmauer (Tor in der Mitte) mit drei Bergen und Straßen darüber. */
-export const OUT = { x0: -900, x1: 900, z0: CITY.half, z1: 2150 }
+export const OUT = { x0: -1400, x1: 3400, z0: CITY.half, z1: 2500 }
 /** Halbe Breite der Toröffnung in der Stadtmauer (Nordseite, Straße x = 0). */
 export const GATE = 14
 /** Rennstrecke rund um die Stadt: Quadrat mit Mittellinie |x|,|z| = RING.h, abgerundete Ecken, Breite ±RING.w. */
@@ -24,7 +25,7 @@ export function ringPath(step = 12): Pt[] {
 /** Eckpunkte der Rennstrecke (für die Bot-Navigation um die Stadtmauer). */
 export const RING_CORNERS: ReadonlyArray<Pt> = [[RING.h, RING.h], [-RING.h, RING.h], [-RING.h, -RING.h], [RING.h, -RING.h]]
 /** Gesamte Spielwelt (für die Karte): Stadt plus Außenbereich. */
-export const WORLD = { x0: -900, x1: 1500, z0: WORLD_SOUTH, z1: OUT.z1 }
+export const WORLD = { x0: -1400, x1: 1700, z0: WORLD_SOUTH, z1: OUT.z1 }
 
 export type Pt = [number, number]
 export interface Mountain { x: number; z: number; R: number; H: number; a0: number; dir: 1 | -1; turns: number }
@@ -35,10 +36,10 @@ export const MOUNTAINS: ReadonlyArray<Mountain> = [
   { x: 0, z: 1750, R: 330, H: 400, a0: Math.PI, dir: 1, turns: 6.6 },
 ]
 const sm = (t: number) => t * t * (3 - 2 * t)
-/** Grundform des Geländes (ohne Schanzen und Buckel): 0 überall außer an den Bergen (glatte Kuppen, oben fast flach). */
+/** Grundform des Geländes (ohne Schanzen und Buckel): die Stadt ist eben, ringsum sanfte Hügel (terrain.ts), dazu die drei Berge (glatte Kuppen, oben fast flach). */
 export function baseHillH(x: number, z: number): number {
-  if (z < OUT.z0) return 0
-  let h = 0
+  let h = rollH(x, z)
+  if (z < OUT.z0) return h
   for (const m of MOUNTAINS) {
     const r = Math.hypot(x - m.x, z - m.z)
     if (r < m.R) h = Math.max(h, roadCut(m, x - m.x, z - m.z, r, m.H * sm(1 - r / m.R)))

@@ -2,13 +2,15 @@ import type * as T from 'three'
 type THREE = typeof T
 
 import { makeShip } from './shipMesh'
-export type AirKind = 'jet' | 'xwing' | 'tie' | 'destroyer' | 'ship'
+import { makeAirliner, makeJet } from './planeMesh'
+export type AirKind = 'jet' | 'xwing' | 'tie' | 'destroyer' | 'ship' | 'airliner'
 /** Größe (Länge in m), Treffer bis zum Abschuss und Reaktionszeit der Flugzeuge */
 export const AIR_SPEC: Record<AirKind, { len: number; hp: number; sp: number; name: string }> = {
   jet: { len: 14, hp: 10, sp: 95, name: 'Kampfjet' },
   xwing: { len: 12, hp: 14, sp: 70, name: 'X-Flügler' },
   tie: { len: 7, hp: 8, sp: 80, name: 'TIE-Jäger' },
   destroyer: { len: 90, hp: 70, sp: 12, name: 'Sternzerstörer' },
+  airliner: { len: 38, hp: 60, sp: 80, name: 'Passagierflugzeug' },
   ship: { len: 11, hp: 30, sp: 120, name: 'Raumschiff' },
 }
 
@@ -23,33 +25,13 @@ function plate(THREE: THREE, pts: Array<[number, number]>, thick: number, mat: T
 /** Fluggerät mit Nase bei +z. Alles bunte/graue Standardmaterialien, ohne Texturen. */
 export function makeAircraft(THREE: THREE, kind: AirKind): T.Group {
   if (kind === 'ship') return makeShip(THREE)
+  if (kind === 'jet' || kind === 'airliner') { const p = kind === 'jet' ? makeJet(THREE) : makeAirliner(THREE); p.userData.len = AIR_SPEC[kind].len; return p }
   const g = new THREE.Group()
   const mt = (c: number, o: Partial<T.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.3, ...o })
   const add = (m: T.Object3D, x = 0, y = 0, z = 0): T.Object3D => { m.position.set(x, y, z); g.add(m); return m }
   const box = (mm: T.Material, w: number, h: number, d: number, x: number, y: number, z: number) => add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm), x, y, z)
   const cylZ = (mm: T.Material, r0: number, r1: number, len: number, x: number, y: number, z: number, seg = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, seg), mm); m.rotation.x = Math.PI / 2; return add(m, x, y, z) }
-  if (kind === 'jet') {
-    const body = mt(0x6b7280), dark = mt(0x1f2937), glass = mt(0x38bdf8, { transparent: true, opacity: 0.7, roughness: 0.1 }), glow = new THREE.MeshBasicMaterial({ color: 0xfb923c })
-    cylZ(body, 0.85, 0.75, 8, 0, 0, -1)
-    cylZ(body, 0.75, 0.05, 4.2, 0, 0, 5.1, 12)                            // Nase
-    add(plate(THREE, [[0.6, 2.5], [-0.6, 2.5], [-6, -3.2], [-6, -4], [-0.6, -3.6], [0.6, -3.6], [6, -4], [6, -3.2]], 0.2, body)) // Deltaflügel
-    for (const sx of [-1, 1]) {
-      box(dark, 0.15, 2.2, 1.8, sx * 1.1, 1.1, -3.4).rotation.z = sx * -0.2   // Seitenleitwerke
-      box(body, 2.2, 0.15, 1.4, sx * 1.9, 0.2, -4.6)                          // Höhenruder
-      cylZ(dark, 0.55, 0.5, 2, sx * 0.7, -0.1, -5.6); cylZ(glow, 0.4, 0.3, 0.4, sx * 0.7, -0.1, -6.8) // Triebwerke
-      box(dark, 0.14, 0.14, 1.2, sx * 4.4, -0.05, -1.5)                       // Raketen unter den Flügeln
-    }
-    const cp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), glass); cp.scale.set(0.9, 0.7, 2); add(cp, 0, 0.7, 2.4)
-    const red = mt(0xdc2626, { roughness: 0.4 }), white = mt(0xe5e7eb)
-    for (const sx of [-1, 1]) {
-      box(dark, 0.7, 0.6, 2.4, sx * 0.95, -0.25, 1.2)                             // Lufteinlässe
-      box(red, 0.12, 1.4, 0.8, sx * 1.1, 1.6, -4.0).rotation.z = sx * -0.2          // rote Leitwerksspitzen
-      box(white, 0.1, 0.1, 6, sx * 5.8, 0.12, -3.6)                                 // Randstreifen
-      box(red, 1.4, 0.05, 1.2, sx * 3.2, 0.12, -2.4)                                // Kokarde
-    }
-    cylZ(dark, 0.05, 0.05, 2.4, 0, 0, 7.6, 6)                                       // Pitotrohr
-    box(dark, 0.9, 0.3, 2.2, 0, -0.55, -0.5)                                        // Bauchpylon
-  } else if (kind === 'xwing') {
+  if (kind === 'xwing') {
     const body = mt(0xe5e7eb, { metalness: 0.2 }), red = mt(0xdc2626), dark = mt(0x374151), glass = mt(0x7dd3fc, { transparent: true, opacity: 0.7 })
     cylZ(body, 0.6, 0.45, 7, 0, 0, 0)
     cylZ(body, 0.45, 0.05, 4, 0, 0, 5.4, 10)                                // lange Nase

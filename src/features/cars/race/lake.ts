@@ -1,27 +1,41 @@
-/** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) bilden das Ufer. Reine Daten und Formeln (ohne three). */
+/** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
 export const LAKE_CX = (LAKE.x0 + LAKE.x1) / 2
 export const LAKE_CZ = (LAKE.z0 + LAKE.z1) / 2
-/** Das Meer östlich der Stadt (hinter dem Containerhafen): Rechteck, Küste bei x = SEA.x0 (Kaimauer). */
+/** Der Hafenabschnitt des Meeres östlich der Stadt: Küste bei x = SEA.x0 (Kaimauer). Das Meer selbst ist nach Osten offen (coastX). */
 export const SEA = { x0: 830, x1: 1500, z0: -700, z1: 700 }
 /** Liegt der Punkt im Meer? m > 0 verkleinert das Rechteck (Abstand zur Küste), m < 0 vergrößert es. */
-export const inSea = (x: number, z: number, m = 0): boolean => x > SEA.x0 + m && x < SEA.x1 - m && z > SEA.z0 + m && z < SEA.z1 - m
+export const inSea = (x: number, z: number, m = 0): boolean => x > (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH) + m
+/** Küstenlinie: am Hafen gerade (Kaimauer), nördlich und südlich davon weicht sie als Bucht zurück und wird zum Sandstrand. Nach Osten ist das Meer offen. */
+export function coastX(z: number): number {
+  const a = Math.abs(z)
+  if (a <= SEA.z1) return SEA.x0
+  const t = Math.min(1, (a - SEA.z1) / 900)
+  return SEA.x0 + 640 * t * t * (3 - 2 * t) + Math.sin(z / 83) * 14 * Math.min(1, (a - SEA.z1) / 120)
+}
+/** Breite des Strandes bis zur Wasserlinie (das Gelände fällt mit 6 % ab) */
+const BEACH = 15
 
 /** Wasserhöhe über dem Boden (Spielfigur schwimmt knapp darunter) */
-export const WATER_Y = 0.08
+export const WATER_Y = -0.22
+/** Meeresspiegel (die Kaimauer ragt darüber hinaus) */
+export const SEA_Y = -0.9
+export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : WATER_Y)
 
-/** Der See ist rund: Kreis im Rechteck (Radius = halbe Breite). Die Ecken des Rechtecks sind Gras. */
+/** Größter Seeradius (halbe Breite des Seegeländes) */
 export const LAKE_R = (LAKE.x1 - LAKE.x0) / 2
+/** Uferlinie: natürliche, unregelmäßige Form mit Buchten und Landzungen – Abstand des Ufers von der Seemitte in Richtung a */
+export const lakeR = (a: number): number => LAKE_R * Math.min(1, 0.875 + 0.075 * Math.sin(2 * a + 0.6) + 0.06 * Math.sin(3 * a - 1.1) + 0.035 * Math.sin(5 * a + 2.2) + 0.018 * Math.sin(9 * a))
 
 /** Liegt der Punkt im Seegelände (altes Rechteck: dort gibt es weder Häuser noch Straßen)? m > 0 verkleinert, m < 0 vergrößert. */
 export const inLakeArea = (x: number, z: number, m = 0): boolean => x > LAKE.x0 + m && x < LAKE.x1 - m && z > LAKE.z0 + m && z < LAKE.z1 - m
 
-/** Liegt der Punkt im Wasser (Kreis)? m > 0 verkleinert den Kreis (Abstand zum Ufer), m < 0 vergrößert ihn. */
-export const inLake = (x: number, z: number, m = 0): boolean => Math.hypot(x - LAKE_CX, z - LAKE_CZ) < LAKE_R - m
+/** Liegt der Punkt im Wasser? m > 0 hält Abstand zum Ufer, m < 0 zählt den Uferstreifen mit. */
+export const inLake = (x: number, z: number, m = 0): boolean => { const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz); return d < LAKE_R - m && d < lakeR(Math.atan2(dz, dx)) - m }
 
 /** Zieht einen Punkt auf Wasser zurück ans Ufer (Boote bleiben im See). Liefert die Normale der Wand, wenn korrigiert wurde. */
 export function lakeClamp(x: number, z: number, m = 2.2): { x: number; z: number; nx: number; nz: number } | null {
-  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz), r = LAKE_R - m
+  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz), a = Math.atan2(dz, dx), r = lakeR(a) - m
   if (d <= r) return null
   const ux = d > 1e-6 ? dx / d : 1, uz = d > 1e-6 ? dz / d : 0
   return { x: LAKE_CX + ux * r, z: LAKE_CZ + uz * r, nx: -ux, nz: -uz }
@@ -39,14 +53,12 @@ export const DOCKS: ReadonlyArray<Dock> = [
 
 /** Wurzel des Stegs am Ufer und Richtung ins Wasser (Einheitsvektor). */
 export function dockRoot(d: Dock): { x: number; z: number; dx: number; dz: number } {
-  // Wurzel liegt auf dem Kreisufer (Schnitt der Linie t mit dem Kreis)
-  const half = (off: number) => Math.sqrt(Math.max(0, LAKE_R * LAKE_R - off * off))
-  switch (d.side) {
-    case 'W': return { x: LAKE_CX - half(d.t - LAKE_CZ), z: d.t, dx: 1, dz: 0 }
-    case 'E': return { x: LAKE_CX + half(d.t - LAKE_CZ), z: d.t, dx: -1, dz: 0 }
-    case 'N': return { x: d.t, z: LAKE_CZ + half(d.t - LAKE_CX), dx: 0, dz: -1 }
-    default: return { x: d.t, z: LAKE_CZ - half(d.t - LAKE_CX), dx: 0, dz: 1 }
-  }
+  // Die Wurzel liegt am Ufer: von außen auf der Linie t zum See laufen, bis das Wasser beginnt
+  const [dx, dz] = d.side === 'W' ? [1, 0] : d.side === 'E' ? [-1, 0] : d.side === 'N' ? [0, -1] : [0, 1]
+  const x0 = dx !== 0 ? LAKE_CX - dx * (LAKE_R + 1) : d.t, z0 = dz !== 0 ? LAKE_CZ - dz * (LAKE_R + 1) : d.t
+  let s = 0
+  while (s < LAKE_R && !inLake(x0 + dx * s, z0 + dz * s)) s += 0.5
+  return { x: x0 + dx * s, z: z0 + dz * s, dx, dz }
 }
 
 export type BoatKind = 'boat' | 'policeboat' | 'swatboat' | 'armyboat' | 'rescueboat'
@@ -70,6 +82,40 @@ export function boatSlots(): Array<{ kind: BoatKind; x: number; z: number; h: nu
     }
   }
   return out
+}
+
+/** Boote am Kai des Containerhafens (für Fahrten aufs offene Meer) */
+export const SEA_BOATS: ReadonlyArray<{ kind: BoatKind; x: number; z: number; h: number; color: string }> = [
+  { kind: 'boat', x: SEA.x0 + 5, z: 215, h: 0, color: '#f8fafc' }, { kind: 'boat', x: SEA.x0 + 5, z: -215, h: Math.PI, color: '#0f766e' },
+]
+/** Boot im Meer: bleibt vor der Kaimauer bzw. dem Strand */
+export function seaClamp(x: number, z: number, m = 2.5): { x: number; z: number } | null {
+  const c = (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH + 6) + m
+  return x < c ? { x: c, z } : null
+}
+
+/** Feste Teile an den Stegen: Hafengebäude und Rettungsturm (Weltrechtecke) */
+export function dockSolids(): Array<{ x0: number; x1: number; z0: number; z1: number }> {
+  return (dockSolidCache ??= DOCKS.flatMap((d) => {
+    const r = dockRoot(d)
+    // lokal: +z = ins Wasser, +x = rechts vom Steg (wie in lakeMesh.ts)
+    const rect = (lx: number, lz: number, w: number, l: number) => {
+      const x = r.x + r.dx * lz + r.dz * lx, z = r.z + r.dz * lz - r.dx * lx, hx = r.dx !== 0 ? l / 2 : w / 2, hz = r.dx !== 0 ? w / 2 : l / 2
+      return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz }
+    }
+    const hut = rect(-4.2, 3.6, d.id === 'rescue' ? 5 : 5.4, 5)
+    return d.id === 'rescue' ? [hut, rect(5.2, 2.8, 2, 2)] : [hut]
+  }))
+}
+let dockSolidCache: Array<{ x0: number; x1: number; z0: number; z1: number }> | null = null
+/** Rückschub an den Hafengebäuden (zu Fuß) */
+export function dockPush(x: number, z: number, y: number): { nx: number; nz: number; depth: number } | null {
+  if (y > 4 || !inLakeArea(x, z, -14)) return null
+  for (const q of dockSolids()) {
+    const d = [x - q.x0, q.x1 - x, z - q.z0, q.z1 - z], m = Math.min(...d)
+    if (m > 0) return m === d[0] ? { nx: -1, nz: 0, depth: m } : m === d[1] ? { nx: 1, nz: 0, depth: m } : m === d[2] ? { nx: 0, nz: -1, depth: m } : { nx: 0, nz: 1, depth: m }
+  }
+  return null
 }
 
 /** Ausdauer beim Schwimmen (Sekunden), danach ertrinkt man. */
@@ -132,7 +178,7 @@ export function rescueLanding(): { x: number; z: number } {
 /** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
 export function lakeEject(x: number, z: number): { x: number; z: number } | null {
   if (!inWater(x, z)) return null
-  if (inSea(x, z)) return { x: SEA.x0 - 10, z } // Meer: an die Kaimauer
-  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = LAKE_R + 8
+  if (inSea(x, z)) return { x: coastX(z) - 10, z } // Meer: an die Kaimauer bzw. den Strand
+  const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = lakeR(Math.atan2(dz, dx)) + 8
   return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }
 }

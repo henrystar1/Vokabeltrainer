@@ -23,8 +23,8 @@ describe('Rennstrecke um die Stadt', () => {
     expect(cityPush(0, H)).toBeNull()
     expect(cityPush(H + 40, 0)).toBeNull()
     expect(cityPush(0, -H - 80)).toBeNull()
-    expect(cityPush(-905, 0)?.nx).toBe(1)
-    expect(cityPush(0, -1705)?.nz).toBe(1)
+    expect(cityPush(-1405, 0)?.nx).toBe(1)
+    expect(cityPush(0, -1905)?.nz).toBe(1)
   })
 })
 
@@ -32,7 +32,7 @@ describe('Wald', () => {
   it('viele Bäume, nicht auf Straßen oder der Rennstrecke, Stämme blockieren', () => {
     const ts = trees()
     expect(ts.length).toBeGreaterThan(1500)
-    for (const t of ts) { expect(t.z).toBeGreaterThan(RING.h + RING.w); expect(hillH(t.x, t.z)).toBeLessThan(Math.max(...MOUNTAINS.map((m) => m.H)) * 0.72 + 0.5) }
+    for (const t of ts) { expect(Math.max(Math.abs(t.x), Math.abs(t.z))).toBeGreaterThan(RING.h + RING.w); expect(hillH(t.x, t.z)).toBeLessThan(Math.max(...MOUNTAINS.map((m) => m.H)) * 0.72 + 0.5) }
     const t0 = ts[0]
     const p = treePush(t0.x + 0.1, t0.z)
     expect(p).not.toBeNull()

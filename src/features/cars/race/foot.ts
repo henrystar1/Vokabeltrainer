@@ -5,9 +5,10 @@ import { treePush } from './forest'
 import { stationPush, stationTop } from './skiarea'
 import { customPush, customTop } from './customData'
 import { portPush, portTop } from './port'
+import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
-import { inWater, onIce } from './lake'
+import { dockPush, inWater, onIce, waterLevel } from './lake'
 import { SPACE_Y, spacePush, spaceTop } from './space'
 
 /** Zu Fuß in der Stadt: Spielfigur, Kollision mit Häusern/Bäumen und Verletzungen durch Autos. */
@@ -40,12 +41,8 @@ export const footConfig = {
   walk: WALK, run: RUN, /** Shop: Tempo- und Sprung-Faktor */ speed: 1, jump: 1,
   /** Fallbeschleunigung (m/s²; Erde 24 im Spiel) */ grav: 24,
   /** Sprunghöhe in m (0 = Standard der Erde); Startgeschwindigkeit ergibt sich aus Gravitation */ jumpH: 0,
-  /** Rover-Modus: Auto-artige Steuerung (Gas, Trägheit, Lenken nur bei Fahrt) */ rover: false,
 }
 /** Fahrgeschwindigkeit des Rovers (m/s, negativ = rückwärts) */
-let roverV = 0
-export const roverSpeed = (): number => roverV
-export const resetRover = (): void => { roverV = 0 }
 export const setFootSpeeds = (walk?: number | null, run?: number | null): void => {
   footConfig.walk = walk && walk >= 1 && walk <= 40 ? walk : WALK
   footConfig.run = run && run >= 1 && run <= 40 ? run : RUN
@@ -61,7 +58,7 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   const g0 = groundAt0(x, z, y, lvl)
-  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), portTop(x, z, y), spaceTop(x, z, y)) : g0
+  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), portTop(x, z, y), transitTop(x, z, y), spaceTop(x, z, y)) : g0
 }
 function groundAt0(x: number, z: number, y: number, lvl: number): number {
   if (lvl === -2) return BUNKER.y
@@ -88,12 +85,12 @@ function groundAt0(x: number, z: number, y: number, lvl: number): number {
 }
 
 /** Stößt die Figur (Kreis) gegen etwas? Gibt die Rückschubrichtung zurück. */
-function pushAt(x: number, z: number, px: number, pz: number, y: number) {
+export function pushAt(x: number, z: number, px: number, pz: number, y: number) {
   // Im Weltall (Mond, Mars, Venus, Jupiter, Raumstation) gilt die Weltgrenze der Erde nicht: sonst wird man beim Aussteigen zurückgeschoben
   if (y > SPACE_Y - 100) return spacePush(x, z, y)
   const bi = buildingAt(x, z)
   if (bi) return interiorPush(bi, x, z, y)
-  return cityPush(x, z) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? portPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz)
+  return cityPush(x, z) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */
@@ -110,23 +107,13 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   let h = w.h
   const lvl0 = w.lvl ?? 0
   const steerIn = (inp.left ? 1 : 0) - (inp.right ? 1 : 0) - (inp.turn ?? 0)
-  if (footConfig.rover) {
-    // Wie ein Auto: Gas/Bremse beschleunigen langsam, Lenken wirkt nur in Fahrt (kein Drehen auf der Stelle)
-    const target = stunned ? 0 : inp.fwd ? footConfig.run : inp.back ? -footConfig.walk * 0.4 : 0
-    const rate = target === 0 ? 0.9 : Math.abs(target) > Math.abs(roverV) || target * roverV < 0 ? 0.8 : 1.2
-    roverV += (target - roverV) * Math.min(1, dt * rate)
-    if (Math.abs(roverV) < 0.05 && target === 0) roverV = 0
-    h += steerIn * 1.5 * dt * Math.max(-1, Math.min(1, roverV / 7))
-  } else {
-    roverV = 0
-    if (!stunned) h += steerIn * 2.7 * dt
-  }
+  if (!stunned) h += steerIn * 2.7 * dt
   const g0 = groundAt(w.x, w.z, w.y, lvl0)
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
   const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
   const air = !grounded && !swim
   const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
-  const sp = footConfig.rover ? roverV : stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
+  const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)
   const dec = Math.exp(-(ice ? 0.25 : 2.2) * dt)
@@ -157,10 +144,10 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     if (into > 0) { vx += bn * into; vz += bm * into }
   }
   const swimNow = lvl === 0 && w.y < 0.7 && inWater(x, z)
-  const g = swimNow ? -0.3 : groundAt(x, z, w.y, lvl)
+  const g = swimNow ? waterLevel(x, z) - 0.12 : groundAt(x, z, w.y, lvl)
   let y = w.y, vy = w.vy
   if (swimNow) { vy = 0; y = y + (g - y) * Math.min(1, dt * 6) }
-  else if (inp.jump && grounded && !stunned && !footConfig.rover) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
+  else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
   if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
   const speed = Math.hypot(Math.sin(h) * sp + vx, Math.cos(h) * sp + vz)
   return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow }

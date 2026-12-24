@@ -3,6 +3,24 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 186,
+    title: 'Die offene Stadt: großes Rundum-Upgrade',
+    items: [
+      'Neue Grafik: Himmel mit Sonne und Wolken, echte Schatten, Hauswände aus Putz und Klinker, spiegelnde Fenster, neue Autos, Flugzeuge, Züge und Menschen. Die Stufe stellst du unter „Einstellungen“ ein.',
+      'Flugzeuge fliegen jetzt wie echte: Schub geben, abheben, Kurven mit Schräglage, Strömungsabriss, Fahrwerk, Schleudersitz. Mit L landet der Autopilot.',
+      'Fehler behoben: Beim Klauen eines Jets saß man plötzlich im Auto statt im Flugzeug.',
+      'Rover und Traktor fahren mit Gas, Bremse und Lenken wie ein Auto.',
+      'Neue Knöpfe: Es steht immer drauf, was passiert, und ein Druck genügt. X und G steigen beide ein, aus oder benutzen etwas.',
+      'Hügelige Landschaft und offenes Meer mit Strand: keine Sperre und kein Zurücksetzen mehr. See, Meer und Hafen haben passende Ufer und Hitboxen.',
+      'Die Eisenbahn fährt neben der Stadt statt mittendurch. Züge haben Hitboxen – Vorsicht an den Gleisen!',
+      'Löschzüge fahren immer zur Wache zurück, auch wenn du deinen irgendwo stehen lässt.',
+      'Neue Schule auf der Minimap und der großen Karte, mit Fassaden, Klassenzimmern, Bäumen und Laternen.',
+      'Aliens laufen richtig, weichen sich aus und lassen sich abschießen. Planeten sind fest: Das Raumschiff prallt ab.',
+      'Der Raumanzug legt sich Teil für Teil an (Taste K). Der Fluganzug fliegt mit Schwung und hat einen Fallschirm.',
+      'Wachen gehen Streife, alarmieren sich gegenseitig, weichen aus und laden nach.',
+    ],
+  },
+  {
     nr: 185,
     title: 'Kamera-Fixes und mehr verschiebbare Knöpfe',
     items: [

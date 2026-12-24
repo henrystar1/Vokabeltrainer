@@ -4,6 +4,8 @@ import { hillH, hillSlope } from './mountains'
 import { treePush } from './forest'
 import { stationPush } from './skiarea'
 import { customPush } from './customData'
+import { portPush } from './port'
+import { SEA_Y, inSea } from './lake'
 import { PARK, PARK_TOP, PARK_TUNNEL, inParkXZ, parkPush, parkShaft, parkSurfaces } from './parkhaus'
 import { CITY, bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { G, STUNT, arenaPush, groundH, loopPoint } from './stunt'
@@ -94,6 +96,7 @@ export function addDamage(c: Car, amount: number, cap = DMG_MAX): Car {
  *  Driften: Bremse + Lenken bei Tempo schiebt das Heck raus (`drift` = erlaubt). */
 /** Höhe der Fläche, auf der das Auto bei (x, z) steht: Gelände, Dächer und Parkhaus-Ebenen, die höchstens 1,4 m über dem Auto liegen (man steigt nicht auf Häuser, aber Rampen hinauf). */
 function surfAt(x: number, z: number, y: number, chase: boolean): number {
+  if (inSea(x, z)) return SEA_Y // Wasserlinie: Boote fahren darauf, Autos platschen hinein und gehen unter
   const inP = inParkXZ(x, z)
   let g = inP ? -Infinity : hillH(x, z)
   const r = chase ? 0 : roofH(x, z)
@@ -233,7 +236,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
     if (lvl <= 0) {
       let bd = 0, bnx = 0, bnz = 0
       for (const [cx, cz] of corners({ x, z, h, l: st.len, w: st.wid })) {
-        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) ?? customPush(cx, cz, -99, 1.2) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) : null)
+        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) ?? customPush(cx, cz, -99, 1.2) ?? portPush(cx, cz, -99, 0.3) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) : null)
         if (p && !((p as { lo?: number }).lo !== undefined && (c.y ?? 0) + 2 < ((p as { lo?: number }).lo as number)) && (lvl === 0 || Math.abs(cx) > CITY.half || Math.abs(cz) > CITY.half) && (('top' in p ? p.top : undefined) === undefined || inp.chase || (c.y ?? 0) < (('top' in p ? p.top : 0) as number) - 0.4 || lvl !== 0) && p.depth > bd) { bd = p.depth; bnx = p.nx; bnz = p.nz }
       }
       if (bd > 0) {

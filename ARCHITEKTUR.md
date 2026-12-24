@@ -1255,3 +1255,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 
 ## Autobauer-Recht
 - Der Admin kann im Nutzer-Fenster (`CarBuilderSection`) „Darf Autos bauen“ vergeben. SQL `0133_car_builders.sql`: Tabelle `car_builders`, Spalte `cars.created_by`, `car_builder_ok`, `admin_car_builder_get/set`. `admin_car_custom_save` und `admin_car_delete` erlauben Admins alles, Bauern nur ihre eigenen Autos. `car_list` liefert `mine`. Im Showroom zeigt `AdminCarBuilder` Bauern nur ihre eigenen Autos.
+
+## Update 186 – offene Stadt überarbeitet
+- **Gelände/Wasser**: `terrain.ts` (20-m-Höhenraster, von Physik und Zeichnung gemeinsam benutzt; ebene Masken für Stadt, Ring, Gleise, Flughafen, Hof, Schule, Rampe, Bunker), `outlandMesh.ts`. `lake.ts`: Uferlinie `lakeR(winkel)`, Küste `coastX(z)`, offenes Meer `inSea`, `waterLevel`.
+- **Grafik** (`race/gfx/`): `surfaces.ts` (`withSurface`: Muster in Weltkoordinaten), `sky.ts`, `water.ts`, `foliage.ts`, `quality.ts` (Stufen + Automatik), `meshKit.ts` (`Batch`, `bakeStatic`), `tiles.ts` (große InstancedMeshes in Kacheln; das Original bleibt unsichtbarer Datenspeicher), `farCull.ts` (Kleinteile in der Ferne über Ebene 5 ausblenden, nie über `visible`). Modelle: `carMesh`, `planeMesh`, `humanMesh`, `spaceSuit`, `transitMesh`, `bauMesh`.
+- **Fliegen** (`flight.ts`, ohne three): `stepAir` (Flugzeuge), `stepHover` (Raumschiff, Fluganzug; `bodies` = feste Planeten), `autoLand`. In `RaceView` gibt es genau einen Einstieg `boardPlane` und einen Ausstieg `dropPlane`; `setVehicle`, `intoCar`, `startRescue`, `hospitalWake` legen das Flugzeug immer ab. Flugzeug-Kennungen nur über `PLANE_BIT`/`planeKindOf` (`gear.ts`). Netz: `pt`/`rl` = Nick-/Rollwinkel.
+- **Rover/Traktor** (`wheeled.ts`): Einspurmodell mit Lenkeinschlag; `drv` in `RaceView` (`driveStart/driveStep/driveStop`).
+- **Bedienung**: `keys.ts` (gehaltene und einmalige Tasten, Loslassen bei Fokusverlust). `leaveHint`, `vehHint`, `spotHint` liefern Beschriftung und Wirkung der Knöpfe; `act('veh')` = X, `act('spot')` = G. `Hud.tsx` = Kacheln und Bordinstrumente.
+- **Karten** (`worldMap.ts`): `paintWorld` zeichnet Minimap und große Karte; die Editor-Schule kommt aus `customPlan()`.
+- **Schule** (`public/welt/Schule.bau.json`): im Spiel `buildBauReal` + `furnish` (Bänke, Tafeln, Bäume, Laternen mit Hitboxen), im Editor weiter `buildBauGroup`.
+- **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
+- Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.

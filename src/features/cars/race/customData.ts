@@ -120,3 +120,6 @@ export function lernSpotNear(x: number, z: number, y: number): LernSpot | null {
   for (const s of lern) if (Math.hypot(s.x - x, s.z - z) < 3.5 && Math.abs(s.y - y) < 3) return s
   return null
 }
+
+/** Grundriss der eigenen Welt-Teile für die Karten (Wände und Flächen); `v` ändert sich nach jedem Laden */
+export const customPlan = (): { walls: Piece[]; floors: Surface[] } => ({ walls: obbs, floors: surfs })

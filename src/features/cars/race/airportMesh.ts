@@ -17,26 +17,6 @@ function numberTex(THREE: THREE, n: string): T.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
 
-/** Passagierflugzeug (Nase bei +z) */
-function airliner(THREE: THREE): T.Group {
-  const g = new THREE.Group()
-  const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), blue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x334155 })
-  const win = new THREE.MeshBasicMaterial({ color: 0x1e3a5f })
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 34, 16), white); body.rotation.x = Math.PI / 2; g.add(body)
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), white); nose.rotation.x = Math.PI / 2; nose.position.z = 17; nose.scale.set(1, 1.5, 1); g.add(nose)
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 16), white); tail.rotation.x = -Math.PI / 2; tail.position.set(0, 0.6, -21); g.add(tail)
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.64, 2.64, 34, 16, 1, true), blue); stripe.rotation.x = Math.PI / 2; stripe.scale.set(1, 1, 0.12); stripe.position.y = -0.8; g.add(stripe)
-  for (let i = 0; i < 14; i++) for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.7), win); w.position.set(sx * 2.6, 0.7, -12 + i * 2); g.add(w) }
-  for (const sx of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(14, 0.35, 5), white); wing.position.set(sx * 8.5, -1.2, -1); wing.rotation.y = sx * -0.45; wing.rotation.z = sx * 0.05; g.add(wing)
-    const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.0, 4.2, 14), dark); eng.rotation.x = Math.PI / 2; eng.position.set(sx * 7, -2.5, 1.5); g.add(eng)
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(6, 0.25, 2.6), white); fin.position.set(sx * 3.6, 0.8, -20); fin.rotation.y = sx * -0.3; g.add(fin)
-  }
-  const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7, 4.5), blue); rudder.position.set(0, 5, -19.5); rudder.rotation.x = 0.35; g.add(rudder)
-  for (const z of [-1, 9]) for (const sx of z === 9 ? [0] : [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2, 0.3), dark); st.position.set(sx * 1.6, -3.4, z); g.add(st); const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 10), dark); wh.rotation.z = Math.PI / 2; wh.position.set(sx * 1.6, -4.4, z); g.add(wh) }
-  return g
-}
-
 /** Flughafen "Martinsfeld": Bahn mit Nummern, Schwellenbalken und Anflugfeuern, Rollweg mit gelber Linie, zwei Vorfelder, Terminal mit Glasfassade, Dachkante, Fluggastbrücken und Passagierflugzeug, Tower mit Radar, Hangars (einer offen mit Jet), Tanklager, Feuerwehrwache, Bodenfahrzeuge, Container, Parkplatz, Zaun, Flutlichter und Schild. */
 export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => void } {
   const root = new THREE.Group(); root.name = 'Flughafen'; scene.add(root)
@@ -90,7 +70,7 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   box(steel, 0.5, 4, 0.5, mx - 10, 11, tm.z0 - 0.7); box(steel, 0.5, 4, 0.5, mx + 10, 11, tm.z0 - 0.7)
   // Fluggastbrücken zum Passagierflugzeug
   for (const dx of [-9, 9]) { const j = box(0x94a3b8, 3, 3, 16, mx + dx * 0.45, 4.2, tm.z0 - 9); j.rotation.y = 0; box(0x475569, 3.4, 3.4, 3, mx + dx * 0.45, 4.2, tm.z0 - 17.5) }
-  const al = airliner(THREE); al.position.set(AIRPORT.airliner.x, 1.6, AIRPORT.airliner.z); al.rotation.y = Math.PI; root.add(al)
+  const al = makeAircraft(THREE, 'airliner'); al.position.set(AIRPORT.airliner.x, 3.9, AIRPORT.airliner.z); al.rotation.y = Math.PI; root.add(al)
   // ── Tower mit Radar ──
   const t = AIRPORT.tower, tx = (t.x0 + t.x1) / 2, tz = (t.z0 + t.z1) / 2
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 26, 12), mat(0xe5e7eb)); shaft.position.set(tx, 13, tz); root.add(shaft)
@@ -107,7 +87,7 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
     const arch = new THREE.Mesh(ag, mat(0x94a3b8, { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })); arch.scale.set(1, 0.32, 1); arch.position.set(cx, 3, cz); arch.castShadow = true; root.add(arch)
     box(0x94a3b8, w, 3, d, cx, 1.5, cz)
     for (let k = -4; k <= 4; k++) box(0x7b8794, 0.3, 0.3, d + 0.2, cx + k * (w / 9), 3 + w * 0.16 * Math.cos((k / 4.5) * Math.PI / 2), cz)
-    if (i === 0) { box(0x0b1220, w * 0.7, 7.5, 0.4, cx, 3.8, h.z0 - 0.15); const j = makeAircraft(THREE, 'jet'); j.position.set(cx, 1.3, h.z0 + 8); j.rotation.y = Math.PI; root.add(j); box(0x475569, 5, 7.2, 0.4, cx - w * 0.35 - 2.5, 3.7, h.z0 - 0.6); box(0x475569, 5, 7.2, 0.4, cx + w * 0.35 + 2.5, 3.7, h.z0 - 0.6) }
+    if (i === 0) { box(0x0b1220, w * 0.7, 7.5, 0.4, cx, 3.8, h.z0 - 0.15); const j = makeAircraft(THREE, 'jet'); j.position.set(cx, 1.85, h.z0 + 8); j.rotation.y = Math.PI; root.add(j); box(0x475569, 5, 7.2, 0.4, cx - w * 0.35 - 2.5, 3.7, h.z0 - 0.6); box(0x475569, 5, 7.2, 0.4, cx + w * 0.35 + 2.5, 3.7, h.z0 - 0.6) }
     else { box(0x374151, w * 0.7, 7.5, 0.4, cx, 3.8, h.z0 - 0.15); for (let k = 0; k < 6; k++) box(0x1f2937, 0.2, 7.5, 0.5, cx - w * 0.35 + (k + 0.5) * (w * 0.7 / 6), 3.8, h.z0 - 0.4) }
     box(0xdc2626, w * 0.7, 0.8, 0.5, cx, 7.9, h.z0 - 0.2)
     box(0xfde047, 6, 2, 0.2, cx, 11, h.z0 - 0.1)
@@ -137,7 +117,7 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 10, 6), mat(0xe5e7eb)); pole.position.set(560, 5, 1900); root.add(pole)
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })); sock.rotation.z = -Math.PI / 2; sock.position.set(562.4, 9.5, 1900); root.add(sock)
   // ── geparkte Kampfjets (Nase zur Bahn) ──
-  for (const s of AIRPORT.jetSlots) { const j = makeAircraft(THREE, 'jet'); j.position.set(s.x, 1.2, s.z); j.rotation.y = Math.PI; root.add(j) }
+  for (const s of AIRPORT.jetSlots) { const j = makeAircraft(THREE, 'jet'); j.position.set(s.x, 1.85, s.z); j.rotation.y = Math.PI; root.add(j) }
   for (const q of AIRPORT_SW) { const j = makeAircraft(THREE, q.kind); j.position.set(q.x, q.kind === 'tie' ? 3.2 : 1.6, q.z); j.rotation.y = Math.PI; root.add(j) }
   return { dispose: () => { scene.remove(root) } }
 }

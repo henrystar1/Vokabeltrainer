@@ -2,6 +2,7 @@ import type * as T from 'three'
 import { SCHOOL_AREA, SCHOOL_BUILDINGS, SCHOOL_CARS, SCHOOL_COURTS, SCHOOL_ROAD, SCHOOL_SAND, SCHOOL_TRACK, SCHOOL_YARD, type SRect } from './school'
 import { classrooms, initSchool, schoolBld } from './schoolRooms'
 import { layoutOf } from './interior'
+import { crownGeometry, leafMaterial } from './gfx/foliage'
 type THREE = typeof T
 
 const hashN = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
@@ -71,8 +72,8 @@ export function buildSchool(THREE: THREE, scene: T.Scene, night: boolean): void 
     root.add(g)
   }
   // Bäume
-  const trunk = mat(0x6b4a2b), crown = [mat(0x2f7a3a), mat(0x3f8f45), mat(0x276a33)]
-  const tree = (x: number, z: number, s: number, i: number) => { cyl(0.35 * s, 3.2 * s, trunk, x, 1.6 * s, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6 * s, 0), crown[i % 3]); c.position.set(x, 4.6 * s, z); root.add(c) }
+  const trunk = mat(0x6b4a2b), crownG = crownGeometry(THREE, 28, 7), crown = [0x6c8234, 0x5d7a30, 0x7d8c3a].map((c) => { const m = leafMaterial(THREE, false); m.color.set(c); return m })
+  const tree = (x: number, z: number, s: number, i: number) => { cyl(0.35 * s, 3.2 * s, trunk, x, 1.6 * s, z, 6); const c = new THREE.Mesh(crownG, crown[i % 3]); c.scale.setScalar(3.1 * s); c.rotation.y = i; c.position.set(x, 5 * s, z); root.add(c) }
   let ti = 0
   for (let i = 0; i < 45; i++) {
     const x = SCHOOL_AREA.x0 + 8 + hashN(i, 11) * (SCHOOL_AREA.x1 - SCHOOL_AREA.x0 - 16), z = SCHOOL_AREA.z0 + 8 + hashN(i, 12) * (SCHOOL_AREA.z1 - SCHOOL_AREA.z0 - 16)

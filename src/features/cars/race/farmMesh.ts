@@ -1,3 +1,6 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { Batch } from './gfx/meshKit'
+import { crownGeometry, leafMaterial } from './gfx/foliage'
 import type * as T from 'three'
 import { ANIMALS, FARM, FARM_NAME, TRACTOR_HOME, animalAt, type AnimalKind } from './farm'
 
@@ -136,11 +139,28 @@ export function buildFarm(THREE: THREE, scene: T.Scene): FarmView {
   // Traktor (eigene Gruppe, damit man ihn fahren kann)
   const tractor = new THREE.Group(); tractor.name = 'Traktor'
   {
-    const n0 = root.children.length, tx = 0, tz = 0
-    box(0x2f8f3a, 1.8, 1.3, 3.2, tx, 1.5, tz); box(0x2f8f3a, 1.7, 1.4, 1.4, tx, 2.6, tz - 0.8); box(0x8ccbe8, 1.5, 1.1, 0.1, tx, 2.7, tz - 0.05)
-    for (const sx2 of [-1, 1]) { const w = cyl(0x1a1a1a, 1.05, 0.7, tx + sx2 * 1.2, 1.05, tz - 0.9, 16); w.rotation.z = Math.PI / 2; const w2 = cyl(0x1a1a1a, 0.6, 0.5, tx + sx2 * 1.1, 0.6, tz + 1.3, 14); w2.rotation.z = Math.PI / 2 }
-    cyl(0x555555, 0.1, 1.2, tx + 0.5, 2.3, tz + 1.5, 8)
-    for (const m of root.children.slice(n0)) tractor.add(m)
+    const b = new Batch(THREE), m = (c: number, r = 0.5, me = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me })
+    const green = m(0x2c6b34, 0.38, 0.15), dark = m(0x1c1f22, 0.75), steel = m(0x8f969c, 0.35, 0.8), rubber = m(0x17181a, 0.95), rim = m(0xd9a521, 0.45, 0.3), light = new THREE.MeshBasicMaterial({ color: 0xfff3cf }), rear = new THREE.MeshBasicMaterial({ color: 0xb3221b })
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xa8c4cc, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })
+    // Motorhaube mit Kühlergrill, Rahmen, Auspuff
+    b.geo(new RoundedBoxGeometry(0.86, 0.78, 1.75, 4, 0.14), green, 0, 1.42, 1.05); b.box(dark, 0.62, 0.56, 0.05, 0, 1.4, 1.93); for (let k = 0; k < 6; k++) b.box(steel, 0.58, 0.02, 0.03, 0, 1.2 + k * 0.08, 1.965)
+    for (const sx of [-1, 1]) { b.box(dark, 0.02, 0.36, 1.1, sx * 0.435, 1.38, 1.0); b.cyl(light, 0.085, 0.085, 0.03, sx * 0.27, 1.66, 1.93, 20, Math.PI / 2) }
+    b.box(dark, 0.6, 0.42, 3.1, 0, 0.92, 0.35); b.cyl(steel, 0.05, 0.05, 1.05, 0.34, 2.25, 1.15, 14); b.cyl(steel, 0.075, 0.075, 0.45, 0.34, 2.05, 1.15, 14)
+    // Kabine: Boden, Pfosten, Dach, Scheiben, Kotflügel, Trittstufen, Sitz, Lenkrad
+    b.box(dark, 1.3, 0.1, 1.5, 0, 1.12, -0.6); b.geo(new RoundedBoxGeometry(1.5, 0.16, 1.7, 3, 0.07), green, 0, 2.86, -0.62)
+    for (const sx of [-1, 1]) { b.box(dark, 0.06, 1.7, 0.06, sx * 0.66, 1.98, 0.12, 0, -0.06); b.box(dark, 0.06, 1.7, 0.06, sx * 0.66, 1.98, -1.32, 0, 0.05); b.box(glass, 0.01, 1.35, 1.36, sx * 0.67, 2.08, -0.6); b.geo(new THREE.CylinderGeometry(1.04, 1.04, 0.52, 28, 1, true, -Math.PI * 0.42, Math.PI * 0.8), green, sx * 0.98, 0.95, -0.9, 0, 0, Math.PI / 2); for (const y of [0.45, 0.78]) b.box(steel, 0.3, 0.04, 0.34, sx * 0.72, y, 0.16); b.box(rear, 0.12, 0.09, 0.03, sx * 0.62, 1.62, -1.42) }
+    b.box(glass, 1.26, 1.25, 0.01, 0, 2.12, 0.14); b.box(glass, 1.26, 1.15, 0.01, 0, 2.16, -1.36); b.box(dark, 0.52, 0.12, 0.48, 0, 1.36, -0.78); b.box(dark, 0.5, 0.6, 0.1, 0, 1.68, -1.04); b.geo(new THREE.TorusGeometry(0.2, 0.022, 8, 26), dark, 0, 1.78, -0.12, 0, -0.9)
+    // Pflug am Heck
+    b.box(steel, 2.1, 0.12, 0.12, 0, 0.85, -2.25); b.box(steel, 0.12, 0.12, 0.9, 0, 0.85, -1.8); for (let k = 0; k < 4; k++) b.box(steel, 0.1, 0.75, 0.24, -0.9 + k * 0.6, 0.5, -2.3, 0.35, 0.4)
+    green.side = THREE.DoubleSide; b.build(tractor)
+    const wheels: T.Object3D[] = []
+    for (const [sx, z, r, w] of [[-1, -0.9, 0.92, 0.46], [1, -0.9, 0.92, 0.46], [-1, 1.35, 0.56, 0.32], [1, 1.35, 0.56, 0.32]] as const) {
+      const g = new THREE.Group(), wb = new Batch(THREE); g.position.set(sx * (r > 0.7 ? 0.98 : 0.82), r, z); g.userData.r = r
+      wb.cyl(rubber, r * 0.95, r * 0.95, w, 0, 0, 0, 34, 0, Math.PI / 2); wb.cyl(rim, r * 0.58, r * 0.58, w + 0.02, 0, 0, 0, 26, 0, Math.PI / 2); wb.cyl(dark, r * 0.18, r * 0.18, w + 0.08, 0, 0, 0, 16, 0, Math.PI / 2)
+      for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2; for (const q of [-1, 1]) wb.box(rubber, w * 0.55, 0.09, 0.07, q * w * 0.24, Math.cos(a + q * 0.08) * r * 0.965, Math.sin(a + q * 0.08) * r * 0.965, 0, a) }
+      wb.build(g); tractor.add(g); wheels.push(g)
+    }
+    tractor.userData.wheels = wheels
     tractor.position.set(TRACTOR_HOME.x, 0, TRACTOR_HOME.z); root.add(tractor)
   }
 
@@ -169,7 +189,7 @@ export function buildFarm(THREE: THREE, scene: T.Scene): FarmView {
   // Bäume
   for (const [x, z] of [[100, 830], [112, 818], [236, 810], [250, 800 + 6], [300, 815], [100, 940], [200, 946], [330, 900]] as const) {
     cyl(0x6b4a2a, 0.45, 3.2, x, 1.6, z, 8)
-    add(new THREE.Mesh(new THREE.SphereGeometry(2.8, 10, 8), mat(0x3f8a34)), x, 5, z)
+    { const lm = leafMaterial(THREE, false); lm.color.set(0x6c8234); const cr = new THREE.Mesh(crownGeometry(THREE, 28, 5), lm); cr.scale.setScalar(3.3); add(cr, x, 5.4, z) }
   }
 
   // Schild-Bogen an der Zufahrt

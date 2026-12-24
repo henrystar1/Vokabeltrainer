@@ -1,6 +1,9 @@
 import type * as T from 'three'
-import { SEA } from './lake'
-import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, type Ship } from './port'
+import { SEA, SEA_Y, coastX } from './lake'
+import { waterMaterial } from './gfx/water'
+import { withSurface } from './gfx/surfaces'
+import { bakeStatic } from './gfx/meshKit'
+import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, yardStacks, type Ship } from './port'
 import { CRANE, activeCrane, craneTick, truckOf } from './crane'
 import { activeForklift } from './forklift'
 
@@ -32,38 +35,37 @@ function ctDoorTex(THREE: THREE, color: number): T.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
 
-function seaTex(THREE: THREE): T.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = c.height = 256
-  const g = c.getContext('2d')!
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256)
-  for (let i = 0; i < 50; i++) {
-    const y0 = (i * 41) % 256, a = 2 + (i % 6), ph = i * 1.3
-    g.strokeStyle = i % 2 ? 'rgba(210,235,255,0.55)' : 'rgba(140,180,225,0.45)'; g.lineWidth = 1 + (i % 3) * 0.7
-    g.beginPath()
-    for (let x = 0; x <= 256; x += 8) { const y = y0 + Math.sin((x / 256) * Math.PI * 2 * (1 + (i % 2)) + ph) * a; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y) }
-    g.stroke()
-  }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
-  t.repeat.set((SEA.x1 - SEA.x0) / 30, (SEA.z1 - SEA.z0) / 30)
-  return t
+/** Offenes Meer: Streifen entlang der Küstenlinie bis zum Horizont */
+function seaGeometry(THREE: THREE): T.BufferGeometry {
+  const off: Array<[number, number]> = [[-14, 1], [0, 1], [10, 0.72], [26, 0.4], [60, 0.12], [140, 0], [500, 0], [1600, 0], [5200, 0]], pos: number[] = [], sh: number[] = [], idx: number[] = [], zs: number[] = []
+  for (let z = -5200; z < -1700; z += 700) zs.push(z)
+  for (let z = -1700; z <= 1720; z += 20) zs.push(z)
+  for (let z = 2400; z <= 5400; z += 750) zs.push(z)
+  for (const z of zs) for (const [o, s] of off) { const quay = Math.abs(z) <= SEA.z1; pos.push(coastX(z) + (quay ? Math.max(o, -0.6) : o + 14), SEA_Y, z); sh.push(quay ? s * 0.55 : s) }
+  const n = off.length
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(sh, 1)); g.setIndex(idx); g.computeVertexNormals(); return g
 }
 
 /** Meer, Kai, Containerstapel, drei Containerschiffe mit je 99 Containern (A1–K9), Kräne und Kranpulte. Die Container verschwinden vom Schiff, wenn sie per Kran geholt wurden (port.ts). */
-export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick: (ms: number) => void; setNight: (n: number) => void } {
+export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick: (ms: number) => void } {
   const g = new THREE.Group(); scene.add(g)
   const mat = (color: number, rough = 0.85) => new THREE.MeshStandardMaterial({ color, roughness: rough })
   const box = (par: T.Object3D, w: number, h: number, d: number, m: T.Material, x: number, y: number, z: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); par.add(b); return b }
-  const W = SEA.x1 - SEA.x0, D = SEA.z1 - SEA.z0, cx = (SEA.x0 + SEA.x1) / 2, cz = (SEA.z0 + SEA.z1) / 2
 
-  // Meer
-  const tex = seaTex(THREE)
-  const wm = new THREE.MeshStandardMaterial({ color: night ? 0x143e66 : 0x1f7fb8, map: tex, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.9, emissive: 0x0a3a5e, emissiveIntensity: 0.2 })
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(W, D), wm); water.rotation.x = -Math.PI / 2; water.position.set(cx, 0.08, cz); water.renderOrder = 2; g.add(water)
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: 0x082f49 })); bed.rotation.x = -Math.PI / 2; bed.position.set(cx, 0.02, cz); g.add(bed)
+  // Meer (nach Osten offen) und dunkler Grund an der Kaimauer
+  const wat = waterMaterial(THREE, { deep: 0x06222f, shallow: 0x3b8790, wave: 0.26 })
+  const water = new THREE.Mesh(seaGeometry(THREE), wat.mat); water.renderOrder = 2; water.frustumCulled = false; g.add(water)
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(9000, 12000), new THREE.MeshStandardMaterial({ color: 0x0a1c22, roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.set(SEA.x0 + 4500, -9.4, 0); g.add(bed)
+  // Land hinter dem Kartenrand (aus der Luft sichtbar)
+  const far = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 })
+  for (const [x, z, w, d] of [[-1765, 5000, 6470, 5000], [-1765, -4400, 6470, 5000], [-3900, 300, 5000, 4400]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), far); m.rotation.x = -Math.PI / 2; m.position.set(x, -3, z); g.add(m) }
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 10, SEA.z1 - SEA.z0), withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x6d6b66, roughness: 0.95 }), 'concrete', { bump: 0.05 })); wall.position.set(SEA.x0 - 0.8, -4.95, 0); g.add(wall)
+  const staticParts: T.Object3D[] = []
 
   // Kai: Beton, Kaimauer, gelbe Linie
   const pw = PORT.x1 - PORT.x0, pd = PORT.z1 - PORT.z0
-  const quay = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), mat(night ? 0x4b5563 : 0x8b939f, 1)); quay.rotation.x = -Math.PI / 2; quay.position.set((PORT.x0 + PORT.x1) / 2, 0.05, (PORT.z0 + PORT.z1) / 2); g.add(quay)
+  const quay = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x7f7d77, roughness: 0.95 }), 'concrete', { bump: 0.03, macro: 0.6, snow: true })); quay.rotation.x = -Math.PI / 2; quay.position.set((PORT.x0 + PORT.x1) / 2, 0.05, (PORT.z0 + PORT.z1) / 2); g.add(quay)
   box(g, 1.4, 0.6, pd, mat(night ? 0x374151 : 0x6b7280, 1), PORT.x1 - 0.7, 0.3, 0)
   box(g, 0.5, 0.02, pd, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), PORT.x1 - 3, 0.08, 0)
   for (let z = PORT.z0 + 20; z < PORT.z1; z += 40) box(g, 0.9, 0.9, 0.9, mat(0x111827), PORT.x1 - 1.4, 0.5, z) // Poller
@@ -71,13 +73,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const ribMap = ctSideTex(THREE, 0xffffff, '')
   // Containerstapel auf dem Kai (Instanzen, bunt), mit Gassen zu den Pulten
   const boxG = new THREE.BoxGeometry(1, 1, 1)
-  const stacks: Array<[number, number, number, number]> = []
-  for (let zi = 0; zi < 26; zi++) for (let xi = 0; xi < 3; xi++) {
-    const z = PORT.z0 + 40 + zi * 50, x = PORT.x0 + 16 + xi * 18
-    if (SHIPS.some((s) => Math.abs(z - s.z) < 22)) continue
-    const n = 1 + ((zi * 7 + xi * 3) % 3)
-    for (let k = 0; k < n; k++) stacks.push([x, z, k, (zi * 5 + xi * 11 + k) % PALETTE.length])
-  }
+  const stacks = yardStacks().flatMap((q) => Array.from({ length: q.n }, (_, k): [number, number, number, number] => [q.x, q.z, k, (q.seed + k) % PALETTE.length]))
   const yard = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.2, map: ribMap }), stacks.length)
   const dummy = new THREE.Object3D(), col = new THREE.Color()
   stacks.forEach(([x, z, k, ci], i) => { dummy.position.set(x, 0.05 + CT.hei / 2 + k * CT.hei, z); dummy.scale.set(CT.wid, CT.hei, CT.len); dummy.updateMatrix(); yard.setMatrixAt(i, dummy.matrix); yard.setColorAt(i, col.setHex(PALETTE[ci])) })
@@ -164,7 +160,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     {
       const gx0 = GANGWAY.x0, gx1 = GANGWAY.x1 + 0.5, y0 = gangwayY(gx0), y1 = gangwayY(gx1)
       const len = Math.hypot(gx1 - gx0, y1 - y0), ang = Math.atan2(y1 - y0, gx1 - gx0)
-      const gw = new THREE.Group(); gw.position.set((gx0 + gx1) / 2, (y0 + y1) / 2, s.z + GANGWAY.lz); gw.rotation.z = ang; g.add(gw)
+      const gw = new THREE.Group(); staticParts.push(gw); gw.position.set((gx0 + gx1) / 2, (y0 + y1) / 2, s.z + GANGWAY.lz); gw.rotation.z = ang; g.add(gw)
       box(gw, len, 0.3, GANGWAY.hw * 2, mat(0x9ca3af, 0.6), 0, -0.15, 0)
       for (let k = 1; k < len / 1.2; k++) box(gw, 0.12, 0.04, GANGWAY.hw * 2 - 0.2, mat(0x4b5563), -len / 2 + k * 1.2, 0.02, 0)
       for (const sz of [-1, 1]) { box(gw, len, 0.08, 0.08, mat(0xfacc15), 0, 1.0, sz * (GANGWAY.hw - 0.05)); box(gw, len, 0.08, 0.08, mat(0xfacc15), 0, 0.5, sz * (GANGWAY.hw - 0.05)) }
@@ -198,7 +194,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     rigs.push({ ship: s, cr, trolley, rope, spreader, carried, truck, truckLoad, slotCt, padCt: padCtOf.get(s.id)! })
 
     // Kranpult auf dem Kai
-    const d = deskOf(s), dk = new THREE.Group(); dk.position.set(d.x, 0, d.z); g.add(dk)
+    const d = deskOf(s), dk = new THREE.Group(); staticParts.push(dk); dk.position.set(d.x, 0, d.z); g.add(dk)
     box(dk, 4.2, 1.1, 1.8, mat(0x1e293b), 0, 0.6, 0); box(dk, 3.6, 0.9, 0.12, mat(0x0f172a), 0, 1.55, 0.2).rotation.x = -0.4
     box(dk, 3.2, 0.7, 0.05, new THREE.MeshBasicMaterial({ color: 0x22d3ee }), 0, 1.56, 0.27).rotation.x = -0.4
     box(dk, 4.8, 0.2, 2.6, mat(0xf59e0b), 0, 3.4, 0); for (const sx of [-2.2, 2.2]) box(dk, 0.2, 3.4, 0.2, dark, sx, 1.7, -1)
@@ -241,7 +237,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   }
   refresh(Date.now())
   const tick = (ms: number) => {
-    tex.offset.set((ms / 1000) * 0.005, (ms / 1000) * 0.003)
+    wat.tick(ms / 1000)
     craneTick(lastMs < 0 ? 0 : (ms - lastMs) / 1000)
     lastMs = ms
     const v = portVersion(), now = Date.now(), a = activeCrane(), rev = a ? a.rev : -2
@@ -281,6 +277,6 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
       const q = padQueue(r.ship.id); r.padCt.visible = q.length > 0; if (q.length) r.padCt.material = ctColor(q[0].code)
     }
   }
-  const setNight = (n: number) => { wm.color.setHex(n > 0.5 ? 0x143e66 : 0x1f7fb8); wm.emissiveIntensity = 0.2 * (1 - 0.6 * n) }
-  return { tick, setNight }
+  bakeStatic(THREE, staticParts, g)
+  return { tick }
 }

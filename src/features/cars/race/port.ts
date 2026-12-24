@@ -161,6 +161,39 @@ export const BRIDGE = { hx: 14, z0: -SHIP.len / 2 + 5, z1: -SHIP.len / 2 + 23 }
 /** Lagerhalle je Schiff am Kai (Weltrechteck) */
 export const warehouseOf = (ship: Ship): { x0: number; x1: number; z0: number; z1: number } => ({ x0: SEA.x0 - 36, x1: SEA.x0 - 8, z0: ship.z + 90, z1: ship.z + 124 })
 
+/** Containerstapel auf dem Kai: Mitte, Stapelhöhe (1–3), Farbzahl */
+export interface YardStack { x: number; z: number; n: number; seed: number }
+let stackCache: YardStack[] | null = null
+export function yardStacks(): YardStack[] {
+  if (stackCache) return stackCache
+  const out: YardStack[] = []
+  for (let zi = 0; zi < 26; zi++) for (let xi = 0; xi < 3; xi++) {
+    const z = PORT.z0 + 40 + zi * 50, x = PORT.x0 + 16 + xi * 18
+    if (SHIPS.some((s) => Math.abs(z - s.z) < 22)) continue
+    // Lagerhalle und Hof bleiben frei
+    if (SHIPS.some((s) => { const w = warehouseOf(s); return z > w.z0 - 8 && z < w.z1 + 8 && x > w.x0 - 24 })) continue
+    if (Math.abs(x - 800) < 17) continue // Rennstrecke läuft über den Kai
+    out.push({ x, z, n: 1 + ((zi * 7 + xi * 3) % 3), seed: zi * 5 + xi * 11 })
+  }
+  return (stackCache = out)
+}
+/** Feste Teile auf dem Kai: Containerstapel, Kranbeine, Kranpulte (Weltrechtecke mit Höhe) */
+interface QuaySolid { x0: number; x1: number; z0: number; z1: number; h: number; crane?: Ship['id'] }
+let solidCache: QuaySolid[] | null = null
+function quaySolids(): QuaySolid[] {
+  if (solidCache) return solidCache
+  const l: QuaySolid[] = yardStacks().map((q) => ({ x0: q.x - CT.wid / 2, x1: q.x + CT.wid / 2, z0: q.z - CT.len / 2, z1: q.z + CT.len / 2, h: q.n * CT.hei }))
+  const bx = SEA.x0 - 7
+  for (const s of SHIPS) {
+    for (const dz of [-13, 13]) for (const dx of [-3, 3]) l.push({ x0: bx + dx - 0.7, x1: bx + dx + 0.7, z0: s.z + dz - 0.7, z1: s.z + dz + 0.7, h: 36, crane: s.id })
+    const d = deskOf(s); l.push({ x0: d.x - 2.1, x1: d.x + 2.1, z0: d.z - 0.9, z1: d.z + 0.6, h: 2 })
+  }
+  return (solidCache = l)
+}
+/** Fährt ein Kran gerade (Minispiel), stehen seine Beine woanders und zählen nicht als Hindernis */
+let craneMoving: (ship: Ship['id']) => boolean = () => false
+export const setCraneMoving = (f: (ship: Ship['id']) => boolean): void => { craneMoving = f }
+
 /** Oberkante des Schiffs-Decks bzw. der Gangway, auf der man steht (Füße höchstens ~1,2 m darunter); sonst −Infinity. */
 export function portTop(x: number, z: number, y: number): number {
   if (x < GANGWAY.x0 - 1 || x > SHIP_X + DECK.hx + 1) return -Infinity
@@ -180,6 +213,11 @@ function boxPush(x: number, z: number, x0: number, x1: number, z0: number, z1: n
   let k = 0; for (let q = 1; q < 4; q++) if (d[q] < d[k]) k = q
   return k === 0 ? { nx: -1, nz: 0, depth: d[0] } : k === 1 ? { nx: 1, nz: 0, depth: d[1] } : k === 2 ? { nx: 0, nz: -1, depth: d[2] } : { nx: 0, nz: 1, depth: d[3] }
 }
+/** Boote auf dem Meer: der Schiffsrumpf ist fest */
+export function hullPush(x: number, z: number, r = 2.4): Push | null {
+  for (const s of SHIPS) { const p = boxPush(x - SHIP_X, z - s.z, -SHIP.wid / 2, SHIP.wid / 2, -SHIP.len / 2 - 4, SHIP.len / 2, r); if (p) return p }
+  return null
+}
 /** Container, die der Spieler gerade nicht sieht (vom Kran gehalten), sind nicht fest – Funktion wird von crane.ts gesetzt. */
 let hiddenCt: (ship: Ship['id'], code: string) => boolean = () => false
 export const setHiddenContainers = (f: (ship: Ship['id'], code: string) => boolean): void => { hiddenCt = f }
@@ -190,6 +228,10 @@ export function portPush(x: number, z: number, y: number, r = 0.6): Push | null 
   for (const s of SHIPS) {
     const w = warehouseOf(s)
     if (x > w.x0 - 3 && x < w.x1 + 3 && z > w.z0 - 3 && z < w.z1 + 3 && (car || y < 9)) { const p = boxPush(x, z, w.x0, w.x1, w.z0, w.z1, r); if (p) return p }
+  }
+  if (x > PORT.x0 && x < PORT.x1 + 1 && Math.abs(z) < SEA.z1) for (const q of quaySolids()) {
+    if (x < q.x0 - 3 || x > q.x1 + 3 || z < q.z0 - 3 || z > q.z1 + 3 || (!car && y > q.h - 0.4) || (q.crane && craneMoving(q.crane))) continue
+    const p = boxPush(x, z, q.x0, q.x1, q.z0, q.z1, Math.min(r, 0.3)); if (p) return p
   }
   if (car || x < SHIP_X - 25 || x > SHIP_X + 25) return null
   for (const s of SHIPS) {

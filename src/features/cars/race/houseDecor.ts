@@ -1,3 +1,5 @@
+import { crownGeometry, leafMaterial } from './gfx/foliage'
+import { withSurface } from './gfx/surfaces'
 import type * as T from 'three'
 import type { Bld } from './city'
 import { CITY } from './city'
@@ -8,7 +10,7 @@ type THREE = typeof T
 
 /** Eine Instanz (Quader/Zylinder/Kegel/Kugel) mit Farbe */
 export interface Piece { x: number; y: number; z: number; rot: number; sx: number; sy: number; sz: number; c: number }
-export type Layer = 'box' | 'cyl' | 'cone' | 'ball'
+export type Layer = 'box' | 'cyl' | 'cone' | 'ball' | 'leaf'
 
 const hash = (b: Bld, k: number) => { const s = Math.sin(b.x * 12.9898 + b.z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s) }
 
@@ -27,7 +29,7 @@ export function yardSides(b: Bld): Array<{ nx: number; nz: number; /** Wandmitte
 
 /** Geometrie des Gartens und der Balkone eines Hauses (Welt). pool = Villa: Rasen kleiner, dafür Pool + Terrasse + Palmen. */
 export function decorFor(b: Bld, night = false): Record<Layer, Piece[]> {
-  const L: Record<Layer, Piece[]> = { box: [], cyl: [], cone: [], ball: [] }
+  const L: Record<Layer, Piece[]> = { box: [], cyl: [], cone: [], ball: [], leaf: [] }
   const add = (l: Layer, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: number, rot = 0) => L[l].push({ x, y, z, rot, sx, sy, sz, c })
   const d = layoutOf(b).door
   const k = night ? 0.6 : 1
@@ -73,7 +75,7 @@ export function decorFor(b: Bld, night = false): Record<Layer, Piece[]> {
       const p = o(u, s.gap * 0.55)
       const hgt = 3.2 + hash(b, si + t) * 1.8
       add('cyl', p.x, hgt / 2, p.z, 0.35, hgt, 0.35, dim(0x6b4423))
-      add('ball', p.x, hgt + 0.8, p.z, 2.4, 2.2, 2.4, dim(hash(b, t + 5) > 0.5 ? 0x2f8a3a : 0x3f9d4a))
+      add('leaf', p.x, hgt + 1.0, p.z, 2.1, 2.0, 2.1, hash(b, t + 5) > 0.5 ? 0x6f8a35 : 0x5d7a30, hash(b, t) * 6)
     }
     for (let i = 0; i < 4; i++) {
       const u = (hash(b, si * 11 + i) - 0.5) * (s.len - 6)
@@ -116,23 +118,25 @@ export function decorFor(b: Bld, night = false): Record<Layer, Piece[]> {
 
 /** Alle Gärten und Balkone als wenige InstancedMeshes; je Haus lässt sich alles ausblenden (Villa/Haustil ersetzt es). */
 export function buildHouseDecor(THREE: THREE, scene: T.Scene, night: boolean, buildings: ReadonlyArray<Bld>): { hide: (b: Bld, on: boolean) => void; dispose: () => void } {
-  const geos: Record<Layer, T.BufferGeometry> = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.6, 1, 6), cone: new THREE.ConeGeometry(0.5, 1, 7), ball: new THREE.IcosahedronGeometry(0.5, 1) }
-  const lists: Record<Layer, Piece[]> = { box: [], cyl: [], cone: [], ball: [] }
+  const geos: Record<Layer, T.BufferGeometry> = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.6, 1, 6), cone: new THREE.ConeGeometry(0.5, 1, 7), ball: new THREE.IcosahedronGeometry(0.5, 1), leaf: crownGeometry(THREE, 22) }
+  const lists: Record<Layer, Piece[]> = { box: [], cyl: [], cone: [], ball: [], leaf: [] }
   const ranges = new Map<Bld, Record<Layer, [number, number]>>()
   for (const b of buildings) {
     if (!b.yd) continue
     const d = decorFor(b, night)
     const r = {} as Record<Layer, [number, number]>
-    for (const l of ['box', 'cyl', 'cone', 'ball'] as Layer[]) { r[l] = [lists[l].length, lists[l].length + d[l].length]; lists[l].push(...d[l]) }
+    for (const l of ['box', 'cyl', 'cone', 'ball', 'leaf'] as Layer[]) { r[l] = [lists[l].length, lists[l].length + d[l].length]; lists[l].push(...d[l]) }
     ranges.set(b, r)
   }
   const meshes = {} as Record<Layer, T.InstancedMesh>
-  const o = new THREE.Object3D(), col = new THREE.Color()
-  for (const l of ['box', 'cyl', 'cone', 'ball'] as Layer[]) {
+  const o = new THREE.Object3D(), col = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 }
+  // Grüntöne an die Wiesen der Umgebung angleichen
+  const natural = (c: T.Color) => { c.getHSL(hsl); if (hsl.h > 0.2 && hsl.h < 0.45 && hsl.s > 0.2) c.setHSL(0.24 + (hsl.h - 0.3) * 0.2, 0.36, hsl.l * 0.72); return c }
+  for (const l of ['box', 'cyl', 'cone', 'ball', 'leaf'] as Layer[]) {
     const list = lists[l]
-    const im = new THREE.InstancedMesh(geos[l], new THREE.MeshStandardMaterial({ roughness: 0.9 }), Math.max(1, list.length))
+    const im = new THREE.InstancedMesh(geos[l], l === 'leaf' ? leafMaterial(THREE, false) : withSurface(THREE, new THREE.MeshStandardMaterial({ roughness: 0.92 }), 'plaster', { scale: 1.6, bump: 0.008, tint: 0.4, snow: true }), Math.max(1, list.length))
     im.count = list.length
-    list.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.rot, 0); o.scale.set(q.sx, q.sy, q.sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); col.setHex(q.c); im.setColorAt(i, col) })
+    list.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.rot, 0); o.scale.set(q.sx, q.sy, q.sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); natural(col.setHex(q.c)); im.setColorAt(i, col) })
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true
     im.frustumCulled = false; scene.add(im); meshes[l] = im
   }

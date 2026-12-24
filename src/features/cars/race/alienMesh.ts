@@ -1,22 +1,39 @@
 import type * as T from 'three'
+import { Batch } from './gfx/meshKit'
 type THREE = typeof T
 
-/** Kleiner grüner Alien: Kopf mit großen schwarzen Augen, Antennen, schlanker Körper */
+/** Alien: hager, langgliedrig, feuchte graugrüne Haut, großer Schädel mit schwarzen Augen, Krallen; Knie und Ellbogen beweglich */
 export function makeAlienMesh(THREE: THREE): T.Group {
-  const g = new THREE.Group()
-  const skin = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.55 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x052e16, roughness: 0.3 })
-  const add = (geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number): T.Mesh => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o }
-  add(new THREE.CapsuleGeometry(0.28, 0.7, 4, 8), skin, 0, 0.95, 0)
-  const head = add(new THREE.SphereGeometry(0.42, 14, 12), skin, 0, 1.77, 0); head.scale.set(1, 1.25, 1)
-  for (const s of [-1, 1]) {
-    const eye = add(new THREE.SphereGeometry(0.14, 10, 8), dark, s * 0.18, 1.8, 0.33); eye.scale.set(0.8, 1.3, 0.5); eye.rotation.z = s * 0.4
-    add(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 5), skin, s * 0.2, 2.45, 0).rotation.z = -s * 0.3
-    add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0abfc }), s * 0.31, 2.64, 0)
-    add(new THREE.CylinderGeometry(0.07, 0.06, 0.8, 6), skin, s * 0.18, 0.4, 0)
-    const arm = add(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), skin, s * 0.42, 1.05, 0.2); arm.rotation.x = -0.9
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  const skin = new THREE.MeshPhysicalMaterial({ color: 0x6d8063, roughness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.35 }), dark = new THREE.MeshPhysicalMaterial({ color: 0x050706, roughness: 0.04, clearcoat: 1 }), claw = new THREE.MeshStandardMaterial({ color: 0x23251f, roughness: 0.4 }), vein = new THREE.MeshStandardMaterial({ color: 0x9fd8b0, emissive: 0x3fae78, emissiveIntensity: 0.7, roughness: 0.5 })
+  const ball = () => new THREE.SphereGeometry(1, 20, 14), lathe = (p: Array<[number, number]>) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 14)
+  const into = (o: T.Object3D, f: (b: Batch) => void) => { const b = new Batch(THREE); f(b); b.build(o) }
+  into(body, (b) => {
+    b.geo(lathe([[0.02, 0.92], [0.12, 0.95], [0.1, 1.08], [0.16, 1.26], [0.19, 1.4], [0.13, 1.5], [0.05, 1.56], [0.045, 1.68]]), skin, 0, 0, 0, 0, 0, 0, [1.1, 1, 0.75])
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) b.geo(new THREE.TorusGeometry(0.125 + i * 0.012, 0.009, 5, 14, 1.5), skin, 0, 1.18 + i * 0.065, 0.012, s > 0 ? -0.2 : Math.PI - 1.3, Math.PI / 2)
+    for (let i = 0; i < 6; i++) b.geo(new THREE.ConeGeometry(0.018, 0.07, 6), claw, 0, 1.05 + i * 0.085, -0.115 - Math.sin(i * 0.6) * 0.03, 0, -1.9)
+    b.geo(ball(), skin, 0, 1.83, 0.02, 0, -0.12, 0, [0.145, 0.19, 0.2]); b.geo(ball(), skin, 0, 1.92, -0.09, 0, 0, 0, [0.14, 0.14, 0.17]); b.geo(ball(), skin, 0, 1.69, 0.09, 0, 0, 0, [0.07, 0.06, 0.08])
+    for (const s of [-1, 1]) { b.geo(ball(), dark, s * 0.075, 1.82, 0.155, s * 0.45, 0.15, s * 0.5, [0.052, 0.078, 0.03]); b.geo(new THREE.CapsuleGeometry(0.007, 0.16, 3, 6), vein, s * 0.06, 2.0, -0.03, 0, 1.1, s * 0.35) }
+    b.box(claw, 0.06, 0.008, 0.02, 0, 1.665, 0.16)
+  })
+  const joint = (o: T.Object3D, x: number, y: number, z = 0) => { const j = new THREE.Group(); j.position.set(x, y, z); o.add(j); return j }
+  const u: Record<string, T.Object3D> = { body }
+  for (const [n, s] of [['L', 1], ['R', -1]] as const) {
+    const leg = joint(body, s * 0.1, 0.96), knee = joint(leg, 0, -0.46), arm = joint(body, s * 0.2, 1.42), el = joint(arm, 0, -0.38)
+    into(leg, (b) => b.geo(lathe([[0.01, 0.05], [0.075, 0], [0.07, -0.15], [0.04, -0.4], [0.045, -0.48], [0.01, -0.5]]), skin)); into(knee, (b) => { b.geo(lathe([[0.01, 0.02], [0.045, 0], [0.05, -0.12], [0.028, -0.4], [0.01, -0.44]]), skin); b.geo(ball(), skin, 0, -0.455, 0.05, 0, 0, 0, [0.045, 0.035, 0.12]); for (const t of [-0.03, 0, 0.03]) b.geo(new THREE.ConeGeometry(0.014, 0.08, 6), claw, t, -0.465, 0.18, t * 6, Math.PI / 2) })
+    into(arm, (b) => { b.geo(ball(), skin, 0, 0, 0, 0, 0, 0, [0.06, 0.06, 0.06]); b.geo(lathe([[0.01, 0.02], [0.045, 0], [0.034, -0.2], [0.03, -0.38], [0.01, -0.4]]), skin) }); into(el, (b) => { b.geo(lathe([[0.01, 0.02], [0.034, 0], [0.036, -0.1], [0.02, -0.38], [0.01, -0.4]]), skin); for (const t of [-0.03, 0, 0.03]) { b.geo(new THREE.CapsuleGeometry(0.009, 0.12, 3, 6), skin, t, -0.46, 0.01, 0, 0.25, t * 3); b.geo(new THREE.ConeGeometry(0.01, 0.07, 6), claw, t * 1.5, -0.55, -0.015, 0, Math.PI) } })
+    u[`leg${n}`] = leg; u[`knee${n}`] = knee; u[`arm${n}`] = arm; u[`el${n}`] = el
   }
+  g.userData = u
   return g
+}
+/** Haltung: geducktes, federndes Laufen; Schlag; Taumeln; Umfallen (dead 0–1) */
+export function poseAlien(g: T.Group, ph: number, sp: number, atk: number, stun: number, dead: number): void {
+  const u = g.userData as Record<string, T.Group>, a = Math.min(1, sp / 4), s = Math.sin(ph), k = (p: number) => Math.max(0, Math.cos(p)) * a
+  u.legL.rotation.x = -0.28 - s * 0.75 * a; u.legR.rotation.x = -0.28 + s * 0.75 * a; u.kneeL.rotation.x = 0.55 + k(ph) * 0.95; u.kneeR.rotation.x = 0.55 + k(ph + Math.PI) * 0.95
+  const strike = atk > 0 ? Math.sin((1 - atk / 0.45) * Math.PI) : 0
+  u.armL.rotation.x = -0.5 + s * 0.5 * a - strike * 1.5; u.armR.rotation.x = -0.5 - s * 0.5 * a - strike * 1.9; u.elL.rotation.x = u.elR.rotation.x = -0.9 + strike * 0.7
+  u.body.rotation.x = 0.24 + a * 0.16 - (stun > 0 ? 0.5 : 0) - dead * 1.6; u.body.rotation.z = Math.sin(ph) * 0.05 * a; u.body.position.y = -0.09 + Math.abs(Math.cos(ph)) * 0.06 * a + dead * 0.12
 }
 
 /** UFO: silberne Scheibe mit Glaskuppel, bunten Lichtern und Lichtstrahl nach unten */

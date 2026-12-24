@@ -1,0 +1,80 @@
+import type * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+type THREE = typeof T
+
+/** Sammelt Formen je Material und baut daraus wenige große Meshes (wenige Zeichenaufrufe). */
+export class Batch {
+  private parts = new Map<T.Material, T.BufferGeometry[]>()
+  private m: T.Matrix4
+  private q: T.Quaternion
+  private e: T.Euler
+  constructor(private THREE: THREE) { this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ') }
+  geo(g: T.BufferGeometry, mat: T.Material, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s: [number, number, number] = [1, 1, 1]): this {
+    const { THREE } = this
+    const c = g.index ? g.toNonIndexed() : g.clone()
+    this.m.compose(new THREE.Vector3(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz)), new THREE.Vector3(...s))
+    c.applyMatrix4(this.m)
+    for (const k of Object.keys(c.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') c.deleteAttribute(k)
+    if (!c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2))
+    const l = this.parts.get(mat); if (l) l.push(c); else this.parts.set(mat, [c])
+    return this
+  }
+  box(mat: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): this { return this.geo(new this.THREE.BoxGeometry(w, h, d), mat, x, y, z, ry, rx, rz) }
+  cyl(mat: T.Material, r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 12, rx = 0, rz = 0): this { return this.geo(new this.THREE.CylinderGeometry(r1, r0, h, seg), mat, x, y, z, 0, rx, rz) }
+  build(parent: T.Object3D): T.Mesh[] {
+    const out: T.Mesh[] = []
+    for (const [mat, list] of this.parts) {
+      const g = mergeGeometries(list); if (!g) continue
+      list.forEach((l) => l.dispose())
+      const o = new this.THREE.Mesh(g, mat); parent.add(o); out.push(o)
+    }
+    this.parts.clear()
+    return out
+  }
+}
+
+const matKey = (m: T.Material): string | null => {
+  const s = m as T.MeshStandardMaterial
+  if (s.map || s.alphaMap || s.normalMap || s.transparent || s.vertexColors || s.userData.shared) return null
+  return [m.type, s.color?.getHex(), s.roughness, s.metalness, s.emissive?.getHex(), s.emissiveIntensity, m.side].join('|')
+}
+/** Fasst unbewegte Einzelteile (direkte und verschachtelte Meshes ohne Textur) nach Material zusammen. Nur für Bauten benutzen, deren Teile später niemand mehr einzeln anfasst. */
+export function bakeStatic(THREE: THREE, objs: T.Object3D[], parent: T.Object3D): void {
+  const groups = new Map<string, { mat: T.Material; geos: T.BufferGeometry[]; meshes: T.Mesh[] }>()
+  const inv = new THREE.Matrix4()
+  parent.updateMatrixWorld(true); inv.copy(parent.matrixWorld).invert()
+  for (const o of objs) { o.updateMatrixWorld(true); o.traverse((c) => {
+    const m = c as T.Mesh
+    if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh || !m.visible || m.userData.dynamic || Array.isArray(m.material)) return
+    const k = matKey(m.material); if (!k) return
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a)
+    if (!g.attributes.normal) g.computeVertexNormals()
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+    let e = groups.get(k); if (!e) groups.set(k, (e = { mat: m.material, geos: [], meshes: [] }))
+    e.geos.push(g); e.meshes.push(m)
+  }) }
+  for (const e of groups.values()) {
+    if (e.meshes.length < 2) { e.geos.forEach((g) => g.dispose()); continue }
+    const g = mergeGeometries(e.geos); if (!g) continue
+    e.geos.forEach((q) => q.dispose())
+    parent.add(new THREE.Mesh(g, e.mat))
+    for (const m of e.meshes) { for (const ch of [...m.children]) m.parent?.attach(ch); m.parent?.remove(m) }
+  }
+}
+/** Führt `build` aus und fasst alles, was dabei direkt in `scene` landet, zusammen */
+export function baked<R>(THREE: THREE, scene: T.Object3D, build: () => R): R {
+  const before = new Set(scene.children), r = build()
+  bakeStatic(THREE, scene.children.filter((c) => !before.has(c)), scene)
+  return r
+}
+/** Schattenwurf für einen Teilbaum einstellen (durchsichtige und selbstleuchtende Teile werfen keinen) */
+export function setShadow(o: T.Object3D, cast = true, receive = true): void {
+  o.traverse((c) => {
+    const m = c as T.Mesh; if (!m.isMesh) return
+    const mt = (Array.isArray(m.material) ? m.material[0] : m.material) as T.MeshStandardMaterial
+    const solid = !mt.transparent && mt.type !== 'MeshBasicMaterial'
+    m.castShadow = cast && solid; m.receiveShadow = receive && mt.type !== 'MeshBasicMaterial'
+  })
+}

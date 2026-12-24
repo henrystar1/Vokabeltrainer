@@ -1,5 +1,5 @@
 import { SEA } from './lake'
-import { CT, COLS, ROWS, SHIP, SHIPS, SHIP_X, ORDERS_TO_WIN, codeOf, grab, isTaken, pushPad, setHiddenContainers, startQuest, warehouseOf, type Quest, type Ship } from './port'
+import { CT, COLS, ROWS, SHIP, SHIPS, SHIP_X, ORDERS_TO_WIN, codeOf, grab, isTaken, pushPad, setCraneMoving, setHiddenContainers, startQuest, warehouseOf, type Quest, type Ship } from './port'
 import { forkliftTick } from './forklift'
 
 /**
@@ -54,6 +54,7 @@ export const stored = (id: Ship['id']): number => truckOf(id).delivered
 
 let active: CraneSim | null = null
 export const activeCrane = (): CraneSim | null => active
+setCraneMoving((ship) => active !== null && active.ship === ship)
 setHiddenContainers((ship, code) => active !== null && active.ship === ship && active.carry === code)
 
 export function startCrane(shipId: Ship['id'], rand: () => number = Math.random, now = Date.now()): CraneSim {

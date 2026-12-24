@@ -3,6 +3,10 @@ import { addBaton } from './swatMan'
 import { makeGunModel } from './gunMesh'
 import { addIronSuit } from './ironSuit'
 import { makeAircraft, makeBlackHole } from './aircraftMesh'
+import { PLANES } from './flight'
+import { humanGear } from './humanMesh'
+import { addSpaceSuit, removeSpaceSuit } from './spaceSuit'
+import { setShadow } from './gfx/meshKit'
 
 type THREE = typeof T
 
@@ -20,11 +24,22 @@ export const NO_GEAR: GearSet = { vest: false, helmet: false, baton: false, pist
 export const gearMask = (g: GearSet): number => GEAR.reduce((m, it) => m | (g[it.id] ? it.bit : 0), 0)
 export const gearFromList = (l: string[]): GearSet => ({ vest: l.includes('vest'), helmet: l.includes('helmet'), baton: l.includes('baton'), pistol: l.includes('pistol') })
 
+/** Kennung des Raumanzugs */
+export const SPACE_BIT = 32768
+/** Kennungen der Flugzeuge in der Ausrüstungs-Maske: Jet, X-Flügler, TIE, Raumschiff, Passagierflugzeug */
+export const PLANE_BIT = { jet: 1024, xwing: 2048, tie: 4096, ship: 8192, airliner: 16384 } as const
+export type FlyKind = keyof typeof PLANE_BIT
+const PLANE_BITS = 1024 | 2048 | 4096 | 8192 | 16384
+export const planeKindOf = (mask: number): FlyKind | null => (Object.keys(PLANE_BIT) as FlyKind[]).find((k) => mask & PLANE_BIT[k]) ?? null
+/** Höhe der Rumpfmitte über dem Boden */
+export const PLANE_LEG: Record<FlyKind, number> = { jet: PLANES.jet.leg, xwing: PLANES.xwing.leg, tie: PLANES.tie.leg, airliner: PLANES.airliner.leg, ship: 0 }
+
 /** Ausrüstung sichtbar an ein Laufmodell hängen (idempotent pro Teil). */
 export function addGear(THREE: THREE, m: T.Group, mask: number): void {
   const done = ((m.userData.gr as number | undefined) ?? 0)
-  const inner = (m.children[0] as T.Group | undefined) ?? m
-  if (mask & 1 && !(done & 1)) {
+  const inner = (m.children[0] as T.Group | undefined) ?? m, human = !!m.userData.human
+  if (human && mask & 1 && !(done & 1)) humanGear(THREE, inner, 1)
+  else if (mask & 1 && !(done & 1)) {
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.52, 0.28), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 }))
     vest.position.set(0, 1.08, 0)
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.04), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.4 }))
@@ -33,7 +48,8 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
     tag.position.set(0, 0.94, 0.15)
     inner.add(vest, plate, tag)
   }
-  if (mask & 2 && !(done & 2)) {
+  if (human && mask & 2 && !(done & 2)) humanGear(THREE, inner, 2)
+  else if (mask & 2 && !(done & 2)) {
     const helm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.3 }))
     helm.position.set(0, 1.84, 0)
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.5 }))
@@ -48,18 +64,17 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
     const hg = m.userData.holeG as T.Object3D | undefined; if (hg) { m.remove(hg); m.userData.holeG = undefined }
     for (const c of m.children) c.visible = true
   }
-  // geklautes Flugzeug (Jet 1024, X-Flügler 2048, TIE 4096, Raumschiff 8192): die Figur verschwindet, das Fluggerät trägt den Spieler
-  const PL = 1024 | 2048 | 4096 | 8192
-  if (mask & PL && (mask & PL) !== (done & PL)) {
-    const old0 = m.userData.planeG as T.Object3D | undefined; if (old0) m.remove(old0)
-    for (const c of m.children) if (!(c as T.Sprite).isSprite) c.visible = false
-    const pg = makeAircraft(THREE, mask & 8192 ? 'ship' : mask & 1024 ? 'jet' : mask & 2048 ? 'xwing' : 'tie'); pg.scale.setScalar(0.6); pg.position.y = 1.2; m.add(pg); m.userData.planeG = pg
-  } else if (!(mask & PL) && done & PL) {
-    const pg = m.userData.planeG as T.Object3D | undefined; if (pg) { m.remove(pg); m.userData.planeG = undefined }
-    for (const c of m.children) c.visible = true
+  // Flugzeug: die Figur verschwindet, das Fluggerät trägt den Spieler (Räder bzw. Landebeine auf Höhe der Füße)
+  if ((mask & PLANE_BITS) !== (done & PLANE_BITS)) {
+    const old = m.userData.planeG as T.Object3D | undefined; if (old) { m.remove(old); m.userData.planeG = undefined }
+    const kind = planeKindOf(mask)
+    for (const c of m.children) if (!(c as T.Sprite).isSprite) c.visible = !kind
+    if (kind) { const pg = makeAircraft(THREE, kind); pg.position.y = PLANE_LEG[kind]; pg.rotation.order = 'YXZ'; setShadow(pg); m.add(pg); m.userData.planeG = pg }
   }
+  if (mask & SPACE_BIT && !(done & SPACE_BIT)) addSpaceSuit(THREE, m); else if (!(mask & SPACE_BIT) && done & SPACE_BIT) removeSpaceSuit(m)
   if (mask & 64 && !(done & 64)) addIronSuit(THREE, m)
-  if (mask & 128 && !(done & 128)) {
+  if (human && mask & 128 && !(done & 128)) humanGear(THREE, inner, 128)
+  else if (mask & 128 && !(done & 128)) {
     // Feuerwehr-Einsatzjacke: roter Mantel mit gelben Reflexstreifen, gelber Helm mit Nackenschutz, Atemluftflasche, Axt am Gürtel
     const coat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.32), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 })); coat.position.set(0, 1.12, 0)
     const hem = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.34), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 })); hem.position.set(0, 0.74, 0)
@@ -73,7 +88,8 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
     const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); crest.position.set(0, 1.96, 0)
     inner.add(coat, hem, s1, s2, tank, helm, brim, nape, crest)
   }
-  if (mask & 256 && !(done & 256)) {
+  if (human && mask & 256 && !(done & 256)) humanGear(THREE, inner, 256)
+  else if (mask & 256 && !(done & 256)) {
     // KSK-Spezialausrüstung: schwarz-olivgrüner Kampfanzug, Plattenträger mit Taschen, Kampfhelm mit Nachtsichtgerät und Sturmhaube, Funkgerät, Knie- und Ellenbogenschützer
     const mt = (c: number, r = 0.7, me = 0.2, em = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me, emissive: em, emissiveIntensity: em ? 1.3 : 0 })
     const olive = mt(0x2b3326, 0.85, 0.05), black = mt(0x0b0d10, 0.55, 0.4), tan = mt(0x8a7a52, 0.8, 0.05), steel = mt(0x6b7280, 0.35, 0.8), glow = mt(0x22d3ee, 0.3, 0.3, 0x0891b2), warn = mt(0xdc2626, 0.5, 0.1, 0x7f1d1d)
