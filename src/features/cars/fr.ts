@@ -4,6 +4,11 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 199
+  'Als Schütze einsteigen (X)': 'Monter comme tireur (X)', 'Schütze': 'Tireur', 'Dein Schütze schießt – du fährst.': 'Ton tireur tire – toi, tu conduis.', 'Zwei Taschen – hau ab! (G)': 'Deux sacs – file ! (G)',
+  'Du bist der Schütze! Schau dich um, der Turm folgt dir. Klick, F oder FEUER schießt.': 'Tu es le tireur ! Regarde autour de toi, la tourelle te suit. Clic, F ou FEU pour tirer.', 'Du bist der Schütze! Ziel mit dem Fadenkreuz. Klick, F oder FEUER schießt.': 'Tu es le tireur ! Vise avec le réticule. Clic, F ou FEU pour tirer.',
+  '💰 Ein Geldtransporter fährt durch die Stadt! Du siehst ihn auf der Karte.': '💰 Un fourgon blindé traverse la ville ! Tu le vois sur la carte.', 'Der Geldtransporter steht! Hol dir hinten die Taschen.': 'Le fourgon est arrêté ! Prends les sacs à l’arrière.', 'Überfall auf den Geldtransporter! Die Polizei ist unterwegs.': 'Attaque du fourgon blindé ! La police arrive.',
+  'Der Transporter ist leer.': 'Le fourgon est vide.', 'Mehr kannst du nicht tragen. Der Rest ist für deine Freunde.': 'Tu ne peux pas porter plus. Le reste est pour tes amis.', 'Zwei Taschen – mehr geht nicht. Häng die Polizei ab!': 'Deux sacs, c’est le maximum. Sème la police !', 'Eine Tasche! Nimm noch eine oder hau ab.': 'Un sac ! Prends-en un autre ou file.', 'Die Geldtaschen sind weg.': 'Les sacs sont perdus.', 'Entkommen! Das Geld aus den Taschen kommt gleich.': 'Échappé ! L’argent des sacs arrive bientôt.', 'Wache ausgeschaltet!': 'Garde neutralisé !',
   // Update 198
   'Rauf ins Cockpit …': 'En route pour le cockpit …', 'Rein in das Waffenauto …': 'Tu montes dans le véhicule armé …', 'Granate – weich aus!': 'Obus – esquive !', 'Schüsse von dort': 'Tirs venant de là',
   // Update 197
@@ -424,6 +429,7 @@ export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^Iron Man von (.+) nehmen$/, (_, n) => `Retirer Iron Man à ${n}`],
   [/^(.+) Iron Man geben$/, (_, n) => `Donner Iron Man à ${n}`],
   [/^Farbe (.+)$/, (_, c) => `Couleur ${c}`],
+  [/^Geldtasche nehmen \(noch (\d)\) \(G\)$/, (_, n) => `Prendre un sac (reste ${n}) (G)`],
   [/^Meine Garage \((\d+)\)$/, (_, n) => `Mon garage (${n})`],
 ]
 

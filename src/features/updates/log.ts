@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 199,
+    title: 'Offene Stadt: Zu zweit im Panzer und Überfall auf den Geldtransporter',
+    items: [
+      'Panzer und Kampfhubschrauber kann man zu zweit benutzen: Steigst du bei einem Mitspieler ein, bist du der Schütze. Er fährt, du drehst den Turm oder die Bordkanone und schießt.',
+      'Im Hubschrauber behält der Pilot die Raketen, der Schütze hat die Kanone.',
+      'Neu: Alle 12 Minuten fährt ein Geldtransporter mit zwei Begleitwagen durch die Stadt, für alle an derselben Stelle. Auf der Karte ist er ein gelber Punkt.',
+      'Beschieße oder ramme ihn, bis er stehen bleibt. Dann gehen hinten die Türen auf, und vier Wachen steigen aus.',
+      'Im Transporter liegen vier Geldtaschen. Jeder kann höchstens zwei tragen, zusammen holt ihr also mehr heraus.',
+      'Coins gibt es, sobald du die Polizei abgehängt hast. Wirst du erwischt, sind deine Taschen weg.',
+    ],
+  },
+  {
     nr: 198,
     title: 'Offene Stadt: Schüsse für alle sichtbar, neue Einstiege, besserer Panzer',
     items: [

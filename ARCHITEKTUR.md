@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 199 – Schütze und Geldtransporter
+- **Schütze**: Wer bei einem Mitspieler in Panzer oder Kampfhubschrauber mitfährt (`ride`), beansprucht den Sitz mit dem Feld `gs`; bei Gleichstand gewinnt die kleinere Kennung (`gunnerOf`). `gunnerIn()` = Art des Fahrzeugs, das ich bediene, `gk()` = Geschützart, `crew()` = mein Schütze, wenn ich fahre. Der Schütze sendet `tw`, der Fahrer übernimmt es und gibt es an alle weiter. Geschosse des eigenen Schützen treffen den Fahrer nicht (`mate`).
+- **Geldtransporter** (`convoy.ts`, `convoyMesh.ts`): Runde und Ort folgen aus der Uhrzeit (`slotOf`, `distAt`, `poseOn`). Übertragen (`kv`) wird nur der Stand `Heist`; `merge` ist reihenfolgeunabhängig. Bezahlt wird je Tasche über `robPay` nach der Flucht (Jagd-Art `konvoi`). Schaden läuft über `convoyTargets`/`convoyBlast`.
+
 ## Update 198 – Schüsse übertragen, Einstiege, Panzer
 - **Schüsse** (`shotNet.ts`): `ShotBox` sammelt Leuchtspuren (`t`), Starts (`l`) und Explosionen (`b`) und sendet sie als Ereignis `sh`, nur wenn ein Mitspieler näher als 480 m ist. Fliegende Geschosse rechnet jedes Gerät selbst. **Ob ein Mitspieler getroffen ist, entscheidet sein eigenes Gerät** (`foreignBlast`, `splash`) und meldet es mit `rh` zurück. `rk` geht nur noch an Verwaltungs-Bots. Kugeln treffen weiter sofort (`sd`, mit `u` = Schütze für den Richtungspfeil).
 - **Einsteigen** (`tankCtl.ts`): `boardRoute`/`boardAt` für `tank`, `heli`, `armycar`; Modelle haben `userData.open(k, seite)` (Luke, Haube, Tür). Alle Wege ins Fahrzeug (Basis, geparkt, verlassen) gehen über `startBoard`.
