@@ -53,6 +53,8 @@ function ground(THREE: THREE, g: T.Object3D, w: number, l: number): void { const
 
 /** Drehpunkt des Turms, der Kanone und Länge bis zur Mündung (für Zielen und Schuss) */
 export const TANK = { ty: 1.62, tz: -0.35, gy: 0.46, gz: 1.35, muzzle: 5.15, rate: 1.15, up: 0.34, down: 0.13, hatch: { x: 0.62, y: 2.62, z: -0.75 } } as const
+/** Luke, Kanzelhaube oder Tür öffnen (0–1); `side`: Seite, von der man einsteigt (+1 = links) */
+export type OpenFn = (k: number, side: 1 | -1) => void
 export interface TankRig { /** Turm (rad, relativ zur Wanne), Rohr (rad, + = hoch), Rückstoß 0–1, Luke 0–1 */ aim: (yaw: number, pitch: number, recoil?: number) => void; hatch: (k: number) => void; /** Ketten um d Meter weiter (links, rechts) */ roll: (dl: number, dr: number) => void; muzzle: T.Object3D }
 
 function makeTank(THREE: THREE): T.Group {
@@ -122,7 +124,7 @@ function makeTank(THREE: THREE): T.Group {
   b.rod(tp, 0.17, 0.5, 1.2, 0, 0, 24, 0.14); for (const [z0, z1, r] of [[1.15, 2.1, 0.115], [2.15, 2.95, 0.11], [3.65, 4.95, 0.095]] as const) b.rod(tp, r, z0, z1, 0, 0, 22, r - 0.006); for (const z of [2.12, 2.98, 3.62]) b.rod(m.dark, 0.122, z - 0.025, z + 0.025, 0, 0, 20); b.rod(tp, 0.155, 3.0, 3.6, 0, 0, 24); b.rod(m.dark, 0.115, 4.93, TANK.muzzle, 0, 0, 22); b.rod(m.black, 0.07, TANK.muzzle - 0.01, TANK.muzzle + 0.004, 0, 0, 20); b.box(m.dark, 0.06, 0.05, 0.05, 0, 0.13, 5.02); b.rod(m.black, 0.03, 0.6, 0.98, 0.06, -0.3, 10); b.flush(slide)
   const muzzle = new THREE.Object3D(); muzzle.position.z = TANK.muzzle; slide.add(muzzle)
   const rig: TankRig = { muzzle, aim: (y, p, r = 0) => { turret.rotation.y = y; gun.rotation.x = -p; slide.position.z = -0.42 * r }, hatch: (h) => { lid.rotation.x = -1.9 * h }, roll: (dl, dr) => { if (Math.abs(dl) + Math.abs(dr) < 0.0005) return; off[0] += dr; off[1] += dl; setTracks() } }
-  g.userData.turret = turret; g.userData.tank = rig; ground(THREE, g, 4.3, 7.9)
+  g.userData.open = ((o) => rig.hatch(o)) satisfies OpenFn; g.userData.turret = turret; g.userData.tank = rig; ground(THREE, g, 4.3, 7.9)
   return g
 }
 
@@ -135,10 +137,15 @@ function makeHeli(THREE: THREE, color?: string): T.Group {
   const paint: T.MeshStandardMaterial = white || own ? new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.25 }) : camoMat(THREE, [0x3f4a34, 0x2a3024, 0x4c4a36], 1.5, 0.7)
   // Rumpf vom Heck zur Nase, Kanzel in zwei Stufen (Schütze vorn, Pilot dahinter)
   k.put(paint, fuselage(THREE, [[-7.5, 2.72, 0.1, 0.14, 0.12], [-6.6, 2.6, 0.17, 0.2, 0.2], [-4.6, 2.42, 0.27, 0.28, 0.3], [-3, 2.28, 0.44, 0.42, 0.5], [-1.9, 2.12, 0.66, 0.62, 0.7], [-0.6, 2.02, 0.76, 0.76, 0.82], [0.8, 1.95, 0.72, 0.6, 0.8], [2, 1.82, 0.62, 0.42, 0.68], [3.05, 1.66, 0.48, 0.32, 0.52], [3.7, 1.54, 0.3, 0.22, 0.34], [3.95, 1.5, 0.1, 0.09, 0.12]]))
-  k.put(m.glass, fuselage(THREE, [[-0.35, 2.62, 0.36, 0.18, 0.2], [0.05, 2.62, 0.5, 0.42, 0.3], [0.7, 2.52, 0.55, 0.5, 0.36], [1.35, 2.36, 0.53, 0.42, 0.36], [1.5, 2.2, 0.53, 0.36, 0.3], [2.1, 2.1, 0.5, 0.36, 0.3], [2.75, 1.92, 0.4, 0.22, 0.25], [3.05, 1.86, 0.26, 0.08, 0.12]], 3.2, 24))
+  const hood = partKit(THREE); hood.put(m.glass, fuselage(THREE, [[-0.35, 2.62, 0.36, 0.18, 0.2], [0.05, 2.62, 0.5, 0.42, 0.3], [0.7, 2.52, 0.55, 0.5, 0.36], [1.35, 2.36, 0.53, 0.42, 0.36]], 3.2, 24))
+  k.put(m.glass, fuselage(THREE, [[1.36, 2.3, 0.53, 0.42, 0.34], [1.5, 2.2, 0.53, 0.36, 0.3], [2.1, 2.1, 0.5, 0.36, 0.3], [2.75, 1.92, 0.4, 0.22, 0.25], [3.05, 1.86, 0.26, 0.08, 0.12]], 3.2, 24))
   // Rahmen der Kanzel
-  const rib = (z: number, y: number, w: number, h: number) => k.tube(paint, 0.028, [[-w, y - 0.1, z], [-w * 0.86, y + h * 0.72, z], [0, y + h + 0.02, z], [w * 0.86, y + h * 0.72, z], [w, y - 0.1, z]], 8)
-  rib(0.05, 2.62, 0.52, 0.42); rib(0.72, 2.52, 0.57, 0.5); rib(1.42, 2.3, 0.55, 0.42); rib(2.1, 2.1, 0.52, 0.36); for (const s of [-1, 1]) { k.tube(paint, 0.022, [[s * 0.44, 2.92, 0.05], [s * 0.46, 2.88, 0.72], [s * 0.45, 2.62, 1.42]], 6); k.tube(paint, 0.022, [[s * 0.44, 2.45, 1.45], [s * 0.42, 2.38, 2.1], [s * 0.3, 2.06, 2.8]], 6) }
+  const rib = (z: number, y: number, w: number, h: number, on = k) => on.tube(paint, 0.028, [[-w, y - 0.1, z], [-w * 0.86, y + h * 0.72, z], [0, y + h + 0.02, z], [w * 0.86, y + h * 0.72, z], [w, y - 0.1, z]], 8)
+  rib(0.05, 2.62, 0.52, 0.42, hood); rib(0.72, 2.52, 0.57, 0.5, hood); rib(1.32, 2.37, 0.55, 0.43, hood); rib(1.42, 2.3, 0.55, 0.42); rib(2.1, 2.1, 0.52, 0.36); for (const s of [-1, 1]) { hood.tube(paint, 0.022, [[s * 0.44, 2.92, 0.05], [s * 0.46, 2.88, 0.72], [s * 0.45, 2.66, 1.33]], 6); k.tube(paint, 0.022, [[s * 0.44, 2.45, 1.45], [s * 0.42, 2.38, 2.1], [s * 0.3, 2.06, 2.8]], 6) }
+  // Platz des Piloten: sichtbar, sobald die Haube offen ist
+  k.put(m.black, fuselage(THREE, [[-0.3, 2.56, 0.3, 0.2, 0.1], [0.1, 2.5, 0.43, 0.2, 0.1], [0.75, 2.42, 0.45, 0.17, 0.1], [1.28, 2.3, 0.4, 0.17, 0.1]], 3.2, 24)); k.box(m.canvas, 0.46, 0.52, 0.1, 0, 2.66, -0.12, -0.16); k.box(m.canvas, 0.24, 0.14, 0.1, 0, 2.9, -0.17, -0.16); k.box(m.dark, 0.7, 0.2, 0.16, 0, 2.52, 1.2, -0.3); for (const x of [-0.2, 0, 0.2]) k.box(m.lamp, 0.13, 0.09, 0.02, x, 2.55, 1.11, -0.3)
+  const lid = new THREE.Group(), lidIn = new THREE.Group(); lid.position.set(0, 2.72, -0.35); lidIn.position.set(0, -2.72, 0.35); hood.flush(lidIn); lid.add(lidIn); g.add(lid)
+  g.userData.open = ((o) => { lid.rotation.x = -1.12 * o }) satisfies OpenFn
   // Triebwerke mit Einlass und Auspuff, Getriebehaube
   k.put(paint, fuselage(THREE, [[-2.2, 2.95, 0.12, 0.12, 0.3], [-1.6, 2.98, 0.4, 0.42, 0.4], [-0.5, 3.0, 0.46, 0.5, 0.4], [0.15, 2.92, 0.34, 0.24, 0.3], [0.35, 2.85, 0.1, 0.08, 0.1]]))
   for (const s of [-1, 1]) {
@@ -177,13 +184,20 @@ function makeHeli(THREE: THREE, color?: string): T.Group {
 }
 
 function makeArmyCar(THREE: THREE, color?: string): T.Group {
+  const doors: Array<[number, T.Group]> = []
   const g = new THREE.Group(), m = M(THREE), k = partKit(THREE), paint = camoMat(THREE, color?.toLowerCase() === '#6d6548' ? [0x8b7c58, 0x6a5c40, 0x9d9072] : WOOD, 0.8)
   // Gepanzerter Geländewagen: V-förmige Wanne, kantige Haube, steile Kabine
   k.put(paint, plates(THREE, [deck([[0.45, 2.1], [0.55, -2.1]], 0.5), deck([[0.86, 2.36], [0.95, -2.36]], 0.86), deck([[0.84, 2.38], [0.96, 0.95], [0.96, -2.38]], 1.22), deck([[0.7, 2.18], [0.92, 0.95], [0.92, -2.34]], 1.32)]))
   k.put(paint, plates(THREE, [deck([[0.86, 1.02], [0.95, 0.9], [0.95, -1.5], [0.9, -1.55]], 1.3), deck([[0.78, 0.62], [0.82, 0.55], [0.82, -1.35], [0.78, -1.4]], 1.98)])); k.box(paint, 1.55, 0.06, 1.9, 0, 2.0, -0.4)
   for (const s of [-1, 1]) {
-    for (const [z, l] of [[0.22, 0.62], [-0.72, 0.72]] as const) { const p = new THREE.PlaneGeometry(l, 0.42).rotateY(s * Math.PI / 2); p.rotateZ(s * 0.19); k.put(m.glass, p.translate(s * 0.897, 1.66, z)); k.box(m.dark, 0.03, 0.03, l + 0.06, s * 0.94, 1.42, z); k.box(m.dark, 0.05, 0.04, 0.16, s * 0.965, 1.25, z - l * 0.3) }
+    for (const [z, l] of [[-0.72, 0.72]] as const) { const p = new THREE.PlaneGeometry(l, 0.42).rotateY(s * Math.PI / 2); p.rotateZ(s * 0.19); k.put(m.glass, p.translate(s * 0.897, 1.66, z)); k.box(m.dark, 0.03, 0.03, l + 0.06, s * 0.94, 1.42, z); k.box(m.dark, 0.05, 0.04, 0.16, s * 0.965, 1.25, z - l * 0.3) }
     k.box(m.dark, 0.02, 0.75, 0.02, s * 0.965, 1.05, -0.24); k.box(m.dark, 0.02, 0.75, 0.02, s * 0.965, 1.05, 0.68)
+    // Panzertür: Türblatt mit Scheibe, dahinter der dunkle Einstieg mit Sitz
+    k.box(m.black, 0.02, 0.5, 0.86, s * 0.958, 1.05, 0.22); { const q = new THREE.PlaneGeometry(0.8, 0.62).rotateY(s * Math.PI / 2); q.rotateZ(s * 0.19); k.put(m.black, q.translate(s * 0.893, 1.63, 0.2)) } k.box(m.canvas, 0.03, 0.14, 0.44, s * 0.965, 1.12, 0.12); k.box(m.canvas, 0.03, 0.5, 0.12, s * 0.935, 1.42, -0.1, -0.14)
+    { const leaf = new THREE.Group(), d = partKit(THREE), off = s * 0.965; leaf.position.set(off, 0, 0.67); d.box(paint, 0.075, 0.56, 0.9, s * 0.02, 1.05, -0.45); d.box(m.dark, 0.04, 0.44, 0.78, -s * 0.03, 1.05, -0.45)
+      const up = (w: number, h: number, y: number, z: number, mt: T.Material, t = 0.05) => { const b = new THREE.BoxGeometry(t, h, w).rotateZ(s * 0.19); d.put(mt, b.translate(s * (0.945 - (y - 1.3) * 0.195) - off, y, z)) }
+      up(0.86, 0.13, 1.38, -0.45, paint); up(0.8, 0.08, 1.92, -0.45, paint); up(0.1, 0.6, 1.64, -0.84, paint); up(0.1, 0.6, 1.64, -0.08, paint); up(0.66, 0.44, 1.66, -0.46, m.glass, 0.035); d.box(m.steel, 0.05, 0.04, 0.17, s * 0.075, 1.24, -0.76); for (const y of [0.9, 1.22]) d.box(m.dark, 0.06, 0.09, 0.05, s * 0.05, y, 0)
+      d.flush(leaf); g.add(leaf); doors.push([s, leaf]) }
     // Radkästen, Trittbrett, Spiegel, Leuchten
     for (const z of [1.5, -1.5]) { k.box(paint, 0.34, 0.07, 1.3, s * 1.02, 1.22, z); k.box(paint, 0.34, 0.07, 0.4, s * 1.02, 1.07, z + 0.78, 0.8); k.box(paint, 0.34, 0.07, 0.4, s * 1.02, 1.07, z - 0.78, -0.8) }
     k.box(m.dark, 0.22, 0.05, 1.5, s * 1.03, 0.62, 0); k.box(m.black, 0.14, 0.22, 0.05, s * 1.14, 1.62, 0.92); k.tube(m.black, 0.015, [[s * 0.9, 1.5, 0.9], [s * 1.1, 1.6, 0.93]], 6)
@@ -199,6 +213,7 @@ function makeArmyCar(THREE: THREE, color?: string): T.Group {
   const mount = new THREE.Group(); mount.position.set(0, 2.03, -0.55); const c = partKit(THREE); c.put(m.dark, new THREE.CylinderGeometry(0.5, 0.54, 0.1, 28)); for (const s of [-1, 1]) { c.box(paint, 0.05, 0.46, 0.7, s * 0.46, 0.3, 0.1); c.box(paint, 0.36, 0.5, 0.05, s * 0.28, 0.32, 0.5) } c.tube(m.steel, 0.05, [[0, 0, 0.1], [0, 0.42, 0.1]], 10); c.box(m.black, 0.16, 0.18, 0.75, 0, 0.5, 0.25); c.rod(m.black, 0.035, 0.6, 1.75, 0.5, 0, 14); c.rod(m.dark, 0.055, 1.6, 1.78, 0.5, 0, 12); c.box(paint, 0.22, 0.2, 0.3, 0.2, 0.44, 0.2); c.flush(mount); g.add(mount)
   const wheels: T.Group[] = [], R = 0.52
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) { const w = new THREE.Group(), w1 = new THREE.Group(), p = partKit(THREE); p.disc(m.rubber, R, 0.34, 0, 0, 0, 30); for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; for (const s of [-1, 1]) p.put(m.rubber, new THREE.BoxGeometry(0.17, 0.05, 0.08).translate(s * 0.09, R + 0.012, (s * 0.04)).rotateX(a)) } p.disc(paint, R * 0.6, 0.355, 0, 0, 0, 22); p.disc(m.dark, R * 0.36, 0.37, 0, 0, 0, 18); for (let i = 0; i < 8; i++) { const a = i * 0.785; p.disc(m.steel, 0.022, 0.38, 0, Math.cos(a) * 0.25, Math.sin(a) * 0.25, 6) } p.flush(w1); w.add(w1); w.position.set(sx * 0.98, R, sz * 1.5); w.name = sz > 0 ? 'front' : 'rear'; g.add(w); wheels.push(w) }
+  g.userData.open = ((o, side) => { for (const [s, l] of doors) l.rotation.y = s === side ? -s * 1.2 * o : 0 }) satisfies OpenFn
   g.userData.wheels = wheels; g.userData.wheelR = R; ground(THREE, g, 2.7, 5.2); return g
 }
 

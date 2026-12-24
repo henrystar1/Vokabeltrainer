@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { TANK, makeArmyModel, type TankRig } from './armyMesh'
 import { ARMY, ARMY_PROPS, city } from './city'
 import { buildingAt } from './interior'
-import { BOARD, aimAt, aimOff, boardAt, obbDist, obbPush, stepAim } from './tankCtl'
+import { BOARD, aimAt, aimOff, boardAt, boardRoute, obbDist, obbPush, stepAim, walkTime } from './tankCtl'
 
 describe('Panzerturm', () => {
   it('dreht auf dem kürzesten Weg mit begrenztem Tempo', () => {
@@ -20,10 +20,10 @@ describe('Panzerturm', () => {
 describe('Aufsteigen', () => {
   it('von jeder Seite bis in die Luke, beim Feind fliegt erst der Fahrer raus', () => {
     for (const side of [1, -1] as const) for (const enemy of [false, true]) {
-      let t = 0, top = 0, p = boardAt(0, { x: side * 3, z: 1 }, side, 0.6, enemy); while (!p.done && t < 6) { t += 0.05; p = boardAt(t, { x: side * 3, z: 1 }, side, 0.6, enemy); top = Math.max(top, p.y) }
+      const r = boardRoute('tank', { x: side * 3, z: 1 }, side), at = (q: number) => boardAt('tank', q, r, side, 0.6, enemy); let t = 0, top = 0, p = at(0); while (!p.done && t < 6) { t += 0.05; p = at(t); top = Math.max(top, p.y) }
       expect(t).toBeLessThan(enemy ? 3.9 : 3); expect(top).toBeGreaterThan(2.3); expect(p.sink).toBe(1); expect(p.hatch).toBeCloseTo(0)
     }
-    expect(boardAt(BOARD.open - 0.1, { x: 3, z: 0 }, 1, 0, true).out).toBe(-1); expect(boardAt(BOARD.out, { x: 3, z: 0 }, 1, 0, true)).toMatchObject({ out: 1, sink: 0 })
+    const r = boardRoute('tank', { x: 3, z: 0 }, 1), w = walkTime(r); expect(boardAt('tank', w + BOARD.open - 0.1, r, 1, 0, true).out).toBe(-1); expect(boardAt('tank', w + BOARD.out, r, 1, 0, true)).toMatchObject({ out: 1, sink: 0 })
   })
 })
 describe('Militärbasis', () => {

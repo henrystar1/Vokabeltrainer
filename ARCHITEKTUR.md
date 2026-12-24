@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 198 – Schüsse übertragen, Einstiege, Panzer
+- **Schüsse** (`shotNet.ts`): `ShotBox` sammelt Leuchtspuren (`t`), Starts (`l`) und Explosionen (`b`) und sendet sie als Ereignis `sh`, nur wenn ein Mitspieler näher als 480 m ist. Fliegende Geschosse rechnet jedes Gerät selbst. **Ob ein Mitspieler getroffen ist, entscheidet sein eigenes Gerät** (`foreignBlast`, `splash`) und meldet es mit `rh` zurück. `rk` geht nur noch an Verwaltungs-Bots. Kugeln treffen weiter sofort (`sd`, mit `u` = Schütze für den Richtungspfeil).
+- **Einsteigen** (`tankCtl.ts`): `boardRoute`/`boardAt` für `tank`, `heli`, `armycar`; Modelle haben `userData.open(k, seite)` (Luke, Haube, Tür). Alle Wege ins Fahrzeug (Basis, geparkt, verlassen) gehen über `startBoard`.
+- **Panzer rammen**: `shove` schiebt andere mit vollem Anteil weg, der Panzer bleibt unbeeinflusst; `rolls` entscheidet, ob er selbst draufrollt (nur dann Sterne, höchstens drei).
+
 ## Update 197 – Militärbasis und Panzer
 - **Modelle** (`armyMesh.ts`): `camoMat` ist ein Tarnlack im Shader (Flecken im Modellraum). `userData.tank` (`TankRig`): `aim` (Turm, Rohr, Rückstoß), `hatch`, `roll` (Ketten als Instanzen auf einer Bahn), `muzzle`. Maße für Zielen und Luke stehen in `TANK`.
 - **Turm** (`tankCtl.ts`): `aimAt`/`stepAim` mit begrenztem Tempo. In `RaceView` steuert `tickTurret` den eigenen Turm nach der Kamera, `tankShot` feuert vom echten Rohr aus (`launchRocket`), `botTurret` den der Armee. Übertragen als Feld `tw` (Position und angehängte Polizei-Meldungen); alte Versionen ignorieren es.

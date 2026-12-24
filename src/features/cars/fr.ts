@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 198
+  'Rauf ins Cockpit …': 'En route pour le cockpit …', 'Rein in das Waffenauto …': 'Tu montes dans le véhicule armé …', 'Granate – weich aus!': 'Obus – esquive !', 'Schüsse von dort': 'Tirs venant de là',
   // Update 197
   'Panzer klauen (X)': 'Voler le char (X)', 'Panzer kapern (X)': 'Capturer le char (X)', 'Hubschrauber klauen (X)': 'Voler l’hélicoptère (X)', 'Waffenauto klauen (X)': 'Voler le véhicule armé (X)', 'Rauf auf den Panzer!': 'Monte sur le char !', 'Du kletterst in den Panzer …': 'Tu grimpes dans le char …', 'Panzer gekapert! Maus zielt mit dem Turm, Klick oder F feuert, WASD fährt.': 'Char capturé ! La souris oriente la tourelle, clic ou F pour tirer, WASD pour rouler.', 'Kanone abfeuern (F)': 'Tirer au canon (F)',
   // Update 196

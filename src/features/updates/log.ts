@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 198,
+    title: 'Offene Stadt: Schüsse für alle sichtbar, neue Einstiege, besserer Panzer',
+    items: [
+      'In Panzer, Hubschrauber und Waffenauto steigst du jetzt immer mit Animation ein, auch wenn du nur kurz draußen warst. Beim Hubschrauber klappt die Haube hoch, und der Rotor läuft an.',
+      'Mitspieler sehen deine Granaten, Raketen und Kugeln fliegen und hören sie.',
+      'Granaten und ungelenkten Raketen von Mitspielern kann man ausweichen: Ein Pfeil warnt dich, woher sie kommen. Weiter weg von der Explosion gibt es weniger Schaden.',
+      'Schießt ein Mitspieler auf dich, zeigt ein Pfeil, von wo. Triffst du jemanden mit einer Granate, siehst du das Treffer-Kreuz.',
+      'Der Panzer lässt sich nicht mehr einkeilen: Autos und Polizei prallen ab und werden weggeschoben.',
+      'Fährt jemand anderes in dich hinein, bekommst du im Panzer keine Sterne mehr. Fürs Überrollen gibt es höchstens drei.',
+    ],
+  },
+  {
     nr: 197,
     title: 'Offene Stadt: Neue Militärbasis, Panzer mit drehbarem Turm',
     items: [
