@@ -85,6 +85,22 @@ export function registerCustomRows(rows: Array<{ kind: string; spec?: unknown; t
   }
 }
 
+/** Seitenfenster eines eigenen Autos: größte Glasfläche an der Seite; ohne Glas die Oberkante der Karosserie. Hier lehnt sich die Figur heraus. */
+export function specWindow(THREE: typeof import('three'), spec: CarSpec): { x: number; y: number; z: number } {
+  const box = (q: SpecPart) => {
+    const [a, b, c] = q.t === 'box' ? [q.s[0] / 2, q.s[1] / 2, q.s[2] / 2] : q.t === 'sph' ? q.s : [q.s[0], q.s[1] / 2, q.s[0]], m = new THREE.Matrix4(), r = q.r ?? [0, 0, 0]
+    m.makeRotationFromEuler(new THREE.Euler(...(r.map((v) => (v * Math.PI) / 180) as [number, number, number]))).setPosition(...q.p); return new THREE.Box3(new THREE.Vector3(-a, -b, -c), new THREE.Vector3(a, b, c)).applyMatrix4(m)
+  }
+  const all = spec.parts.map((q) => ({ c: q.c ?? 'paint', b: box(q) })), lim = spec.wid / 2 + 0.08, side = (b: T.Box3) => Math.max(b.max.x, -b.min.x)
+  const glass = all.filter((q) => q.c === 'glass' && side(q.b) > spec.wid * 0.24 && q.b.max.y - q.b.min.y > 0.14 && q.b.max.z - q.b.min.z > 0.25).sort((p, q) => (q.b.max.y - q.b.min.y) * (q.b.max.z - q.b.min.z) - (p.b.max.y - p.b.min.y) * (p.b.max.z - p.b.min.z))[0]?.b
+  const body = all.filter((q) => side(q.b) <= lim + 0.25 && q.b.max.z - q.b.min.z > spec.len * 0.2), top = Math.max(0.6, ...body.map((q) => q.b.max.y))
+  // lange Kabinen (Bus): der Fahrer sitzt vorn
+  const len = glass ? glass.max.z - glass.min.z : 0, z = glass ? (len > 2.2 ? glass.max.z - 0.8 : (glass.max.z + glass.min.z) / 2) : 0, y = glass ? glass.min.y + Math.min(0.2, (glass.max.y - glass.min.y) * 0.3) : Math.min(1.5, top * 0.8)
+  // ganz nach außen: kein Karosserieteil darf an dieser Stelle weiter herausragen
+  const x = Math.max(spec.wid * 0.3, ...all.filter((q) => q.b.min.z < z + 0.2 && q.b.max.z > z - 0.2 && q.b.min.y < y + 0.15 && q.b.max.y > y - 0.02 && side(q.b) <= lim).map((q) => side(q.b)))
+  return { x, y, z }
+}
+
 /** Das Auto aus dem Bauplan als 3D-Gruppe (Blickrichtung +z, Boden bei y = 0), mit den Daten, die Rennen und Schaden brauchen. */
 export function buildSpecCar(THREE: typeof import('three'), spec: CarSpec, color: string): T.Group {
   const g = new THREE.Group()
@@ -141,7 +157,7 @@ export function buildSpecCar(THREE: typeof import('three'), spec: CarSpec, color
   if (body) g.userData.body = body
   g.userData.len = spec.len
   g.userData.wid = spec.wid
-  if (spec.bike) g.userData.lean = lean
+  if (spec.bike) { g.userData.lean = lean; g.userData.wb = Math.max(...zs) - Math.min(...zs) } else g.userData.win = specWindow(THREE, spec)
   return g
 }
 

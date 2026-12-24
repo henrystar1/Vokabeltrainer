@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { tickSuit } from './ironSuit'
+import { tickFalcon } from './falconSuit'
 import { tickSpaceSuit } from './spaceSuit'
 import { strike, strikeEnd } from './gunMesh'
 import { makeHuman, type Outfit } from './humanMesh'
@@ -13,7 +14,7 @@ export function makeWalkerModel(THREE: THREE, shirt: string, pants = '#1f2937', 
 
 /** Haltung: Laufphase `ph`, Tempo `sp` (m/s); umgeworfen (`stun` > 0) liegt die Figur, in der Luft (`air`) kippt sie nach hinten. */
 export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air: boolean, punch = 0): void {
-  tickSuit(m); tickSpaceSuit(m)
+  tickSuit(m); tickSpaceSuit(m); tickFalcon(m)
   const u = m.userData as Record<string, T.Group>
   const amp = Math.min(1, sp / 3.5), run = Math.max(0, Math.min(1, (sp - 4.6) / 3)), s0 = Math.sin(ph), sw = s0 * amp * 0.9
   if (u.kneeL) {

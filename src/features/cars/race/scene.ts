@@ -30,7 +30,9 @@ import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
 import { Stages } from './gfx/stages'
 import { baked, setShadow } from './gfx/meshKit'
-import { cityLift, groundGrid, walkSlab } from './gfx/lift'
+import { groundGrid, shown, walkSlab } from './gfx/lift'
+import { buildStreetSigns } from './streets'
+import { buildMotorbike } from './bikeMesh'
 import { makeVisibility, type Visibility } from './gfx/visible'
 import { makeTiler, type Tiler } from './gfx/tiles'
 import { makeFarCull, type FarCull } from './gfx/farCull'
@@ -422,9 +424,9 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     if (isCity) { r.shadowMap.autoUpdate = false; if (++shadowN % (cfg.shadow >= 2048 ? 2 : cfg.shadow > 512 ? 3 : 5) === 0) r.shadowMap.needsUpdate = true }
     sky.update(nightN, sec, cloud)
     // auf Schattenpixel einrasten, sonst flimmern die Kanten beim Fahren
-    const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, sx = Math.round(x / g) * g, sz = Math.round(z / g) * g, sy = Math.round(y / 4) * 4
-    tiler?.tick(sx, sz, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(sx, sy, sz, fov)
-    const ly = sy + (isCity ? cityLift(sx, sz, sy) : 0); sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
+    const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, W = isCity ? shown(x, z, y) : { x, y, z }, sx = Math.round(W.x / g) * g, sz = Math.round(W.z / g) * g, sy = Math.round(W.y / 4) * 4
+    tiler?.tick(x, z, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(x, y, z, fov)
+    const ly = sy; sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
     if (envN < 0 || Math.abs(nightN - envN) > 0.14) {
       envN = nightN; pm ??= new THREE.PMREMGenerator(r)
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62
@@ -919,7 +921,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     return g
   }
   if (kind === 'ski') return buildSkierNamed(THREE, color, name, isMe)
-  if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
+  if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); bc.userData.wb = 1.16; if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
   if (kind === 'supercar') { const sc = buildSupercar(THREE, color, name, isMe); sc.userData.win = { x: 0.88, y: 0.76, z: -0.05 }; return sc }
   const b = BODIES[kind] ?? BODIES.kleinwagen
@@ -1043,85 +1045,9 @@ function damageCar(THREE: THREE, g: T.Group, dmg: number, slip: number, v: numbe
   })
 }
 
-const tyreMat = (THREE: THREE) => new THREE.MeshStandardMaterial({ color: 0x14161b, roughness: 0.9 })
 
 /** Motorrad (Sportbike, Chopper, Crossbike): Fahrer, Tank, Gabel, Lenker. Alles in `lean`, damit es sich in Kurven neigt. */
-function buildBike(THREE: THREE, kind0: string, color: string, name: string, isMe: boolean): T.Group {
-  const hyper = kind0 === 'hyperbike'
-  const kind = hyper ? 'sportbike' : kind0
-  const g = new THREE.Group()
-  const lean = new THREE.Group()
-  g.add(lean)
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.6 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f14, roughness: 0.6, metalness: 0.3 })
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xcfd6e2, roughness: 0.2, metalness: 0.9 })
-  const suit = new THREE.MeshStandardMaterial({ color: kind === 'chopper' ? 0x3b2a1a : 0x1f2937, roughness: 0.7 })
-  const helm = new THREE.MeshStandardMaterial({ color: kind === 'crossbike' ? 0xf8fafc : 0xfacc15, roughness: 0.25, metalness: 0.2 })
-  const cfg = kind === 'chopper' ? { r: 0.36, wb: 2.1, fork: 0.5, bar: 1.15 } : kind === 'crossbike' ? { r: 0.4, wb: 1.35, fork: 0.35, bar: 1.2 } : { r: 0.33, wb: 1.4, fork: 0.35, bar: 0.95 }
-  const wheels: T.Group[] = []
-  for (const sz of [1, -1]) {
-    const w = new THREE.Group()
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(cfg.r, cfg.r, 0.17, 20), tyreMat(THREE)); tr.rotation.z = Math.PI / 2
-    const rm = new THREE.Mesh(new THREE.CylinderGeometry(cfg.r * 0.62, cfg.r * 0.62, 0.19, 12), chrome); rm.rotation.z = Math.PI / 2
-    w.add(tr, rm)
-    w.position.set(0, cfg.r, sz * cfg.wb / 2)
-    w.name = sz > 0 ? 'front' : 'rear'
-    lean.add(w); wheels.push(w)
-  }
-  // Rahmen, Motor, Tank, Sitz, Heck
-  const frame = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.28, cfg.wb * 0.62, 2, 0.05), dark); frame.position.set(0, cfg.r + 0.34, -0.05); lean.add(frame)
-  const engine = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.34, 0.5, 2, 0.08), kind === 'chopper' ? chrome : dark); engine.position.set(0, cfg.r + 0.2, 0.05); lean.add(engine)
-  const tank = new THREE.Mesh(new RoundedBoxGeometry(0.32, kind === 'chopper' ? 0.22 : 0.28, 0.6, 3, 0.1), paint); tank.position.set(0, cfg.r + 0.64, cfg.wb * 0.14); lean.add(tank)
-  const seat = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.1, 0.7, 2, 0.04), dark); seat.position.set(0, cfg.r + 0.56, -cfg.wb * 0.17); lean.add(seat)
-  if (kind === 'sportbike') {
-    const tail = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.2, 0.7, 3, 0.09), paint); tail.position.set(0, cfg.r + 0.68, -cfg.wb * 0.38); tail.rotation.x = 0.25; lean.add(tail)
-    const fair = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.42, 0.45, 3, 0.14), paint); fair.position.set(0, cfg.r + 0.68, cfg.wb / 2 - 0.2); lean.add(fair)
-    const ws = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.26, 0.05, 2, 0.02), new THREE.MeshStandardMaterial({ color: 0x15202e, roughness: 0.05, metalness: 0.9 })); ws.position.set(0, cfg.r + 0.98, cfg.wb / 2 - 0.35); ws.rotation.x = -0.6; lean.add(ws)
-  } else {
-    const fender = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.05, 0.7, 2, 0.02), paint); fender.position.set(0, cfg.r * 2 + (kind === 'crossbike' ? 0.18 : 0.06), cfg.wb / 2 + (kind === 'crossbike' ? 0.1 : 0)); lean.add(fender)
-    const rf = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.05, 0.8, 2, 0.02), paint); rf.position.set(0, cfg.r * 2 + 0.05, -cfg.wb / 2); lean.add(rf)
-  }
-  // Gabel und Lenker
-  for (const sx of [-0.09, 0.09]) {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, cfg.r + cfg.bar * 0.55 + cfg.fork, 6), chrome)
-    f.position.set(sx, cfg.r + (cfg.bar * 0.55) / 2 + cfg.fork / 2 - 0.1, cfg.wb / 2 - (kind === 'chopper' ? 0.35 : 0.14)); f.rotation.x = kind === 'chopper' ? 0.5 : 0.28; lean.add(f)
-  }
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, kind === 'sportbike' ? 0.55 : 0.8, 6), chrome); bar.rotation.z = Math.PI / 2
-  bar.position.set(0, cfg.bar, cfg.wb / 2 - (kind === 'chopper' ? 0.62 : 0.3)); lean.add(bar)
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff6c8 })); lamp.position.set(0, cfg.bar - 0.2, cfg.wb / 2 + 0.05); lean.add(lamp)
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); tailL.position.set(0, cfg.r + 0.62, -cfg.wb / 2 - 0.1); lean.add(tailL)
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.9, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(0.2, cfg.r + 0.12, -cfg.wb * 0.25); lean.add(pipe)
-  // Fahrer
-  const back = kind === 'chopper' ? -0.35 : kind === 'sportbike' ? 0.5 : 0.15
-  const torso = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.5, 0.26, 3, 0.1), suit); torso.position.set(0, cfg.r + 0.98, -cfg.wb * 0.12 + back * 0.15); torso.rotation.x = back; lean.add(torso)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), helm); head.position.set(0, cfg.r + 1.4, -cfg.wb * 0.06 + back * 0.35); lean.add(head)
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), dark); visor.position.set(0, cfg.r + 1.4, -cfg.wb * 0.06 + back * 0.35 + 0.12); lean.add(visor)
-  for (const sx of [-0.2, 0.2]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.62, 8), suit)
-    arm.position.set(sx, (cfg.r + 1.05 + cfg.bar) / 2 - 0.05, cfg.wb * 0.02 + 0.12); arm.rotation.x = 1.0; arm.rotation.z = sx > 0 ? -0.12 : 0.12; lean.add(arm)
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.62, 8), suit)
-    leg.position.set(sx * 1.05, cfg.r + 0.42, -cfg.wb * 0.04); leg.rotation.x = -0.9; lean.add(leg)
-  }
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, cfg.wb + 0.9), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }))
-  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.07; g.add(sh)
-  if (!isMe) g.add(nameSprite(THREE, name, 2.9))
-  g.userData.wheels = wheels
-  g.userData.wheelR = cfg.r
-  g.userData.lean = lean
-  g.userData.paint = paint
-  g.userData.paint0 = new THREE.Color(color)
-  g.userData.body = tank
-  g.userData.len = cfg.wb + 0.8
-  g.userData.wid = 0.8
-  if (hyper) {
-    // Hyper-Bike: Neonstreifen, Heckflügel und Doppelauspuff
-    const neon = new THREE.MeshBasicMaterial({ color: 0x38f8ff })
-    const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 1.5), neon); st1.position.set(0, 0.78, 0.1); lean.add(st1)
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.2), dark); wing.position.set(0, 0.95, -0.85); lean.add(wing)
-    for (const sx of [-0.1, 0.1]) { const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 8), chrome); pipe.rotation.x = Math.PI / 2; pipe.position.set(sx, 0.4, -0.9); lean.add(pipe) }
-  }
-  return g
-}
+function buildBike(THREE: THREE, kind: string, color: string, name: string, isMe: boolean): T.Group { const g = buildMotorbike(THREE, kind, color); if (!isMe) g.add(nameSprite(THREE, name, 2.3)); return g }
 
 /** Weicher Fleck unter dem Fahrzeug (Umgebungsverdeckung) */
 let shadeTex: T.CanvasTexture | null = null
@@ -1452,7 +1378,8 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
         q4(P3(tu, xa, tu.c - hw, da), P3(tu, xb, tu.c - hw, db), P3(tu, xb, tu.c + hw, db), P3(tu, xa, tu.c + hw, da))
         for (const sd of [-1, 1]) {
           if (inOther(tu, a + 0.5, tu.c + sd * hw)) continue
-          q4(P3(tu, xa, tu.c + sd * hw, 0), P3(tu, xb, tu.c + sd * hw, 0), P3(tu, xb, tu.c + sd * hw, db), P3(tu, xa, tu.c + sd * hw, da))
+          const ramp = (tu.r0 !== false && a < tu.a0 + CITY.ramp) || (tu.r1 !== false && a >= tu.a1 - CITY.ramp), top = ramp ? -0.05 : -0.14 // unter der Fahrbahn bleiben, sonst zeichnet sich die Wand als Strich auf der Straße ab
+          q4(P3(tu, xa, tu.c + sd * hw, Math.max(da, top)), P3(tu, xb, tu.c + sd * hw, Math.max(db, top)), P3(tu, xb, tu.c + sd * hw, db), P3(tu, xa, tu.c + sd * hw, da))
         }
       }
     }
@@ -1462,7 +1389,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
       const ox = tu.dir === 'x' ? a + sg * 1.5 : tu.c, oz = tu.dir === 'x' ? tu.c : a + sg * 1.5
       if (tunnelD(ox, oz) > 0) continue
       const d = tunnelD(tu.dir === 'x' ? a - sg * 3 : tu.c, tu.dir === 'x' ? tu.c : a - sg * 3)
-      q4(P3(tu, a, tu.c - hw, 0), P3(tu, a, tu.c + hw, 0), P3(tu, a, tu.c + hw, -d), P3(tu, a, tu.c - hw, -d))
+      q4(P3(tu, a, tu.c - hw, -0.14), P3(tu, a, tu.c + hw, -0.14), P3(tu, a, tu.c + hw, -d), P3(tu, a, tu.c - hw, -d))
     }
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
@@ -1550,7 +1477,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     sign.position.set(x0 + laneW / 2, PARK_TOP + 5, z0 - 0.5); scene.add(sign)
     box(0.5, 5, 0.5, x0 + laneW / 2, PARK_TOP + 2.5, z0 - 0.5, dark)
   })
-  stages.add(...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) })
+  stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) })
 
   // Brücken
   for (const br of BRIDGES) {

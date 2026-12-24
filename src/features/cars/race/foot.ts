@@ -1,5 +1,5 @@
 import { BUNKER, bunkerClamp } from './bunker'
-import { bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD } from './city'
+import { bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { hillH } from './mountains'
 import { treePush } from './forest'
 import { stationPush, stationTop } from './skiarea'
@@ -90,7 +90,8 @@ export function pushAt(x: number, z: number, px: number, pz: number, y: number) 
   if (y > SPACE_Y - 100) return spacePush(x, z, y)
   const bi = buildingAt(x, z)
   if (bi) return interiorPush(bi, x, z, y)
-  return cityPush(x, z) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz)
+  const c = cityPush(x, z)
+  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) ? c : null) /* unter Garagentoren hindurch */ ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */
@@ -127,7 +128,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   // Ebenenwechsel: Tunnelrampe hinunter, Brücke hinauf, wieder heraus
   if (lvl === 0) {
     const d = tunnelD(x, z)
-    if (d > 0.05 && d < 1.4 && w.y <= 0.3 && tunnelAt(x, z)) lvl = -1
+    if (d > 0.05 && w.y <= 0.3 && tunnelRamp(x, z)) lvl = -1 // von vorn die Rampe hinunter oder von der Seite hineinspringen
     else if (onDeck(x, z) && bridgeH(x, z) > 0.05 && w.y >= bridgeH(x, z) - 0.6 && w.y <= bridgeH(x, z) + 1) lvl = 1
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0

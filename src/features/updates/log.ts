@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 191,
+    title: 'Offene Stadt: gebogene Straßen, Hügel, Straßennamen, Wheelies',
+    items: [
+      'Die Stadt ist kein gerades Raster mehr: Straßen biegen ab, Kreuzungen sind schräg, und es gibt richtige Hügel.',
+      'Jede Straße hat einen Namen: auf blauen Schildern an den Kreuzungen, auf der Karte und unter der Minimap.',
+      'Mit M öffnest und schließt du die Karte. Sie startet bei dir und zeigt die Straßennamen. (Raketen vom Fluganzug liegen jetzt auf U.)',
+      'Neue Motorräder mit Speichen, Gabel, Motor und Auspuff. Der Fahrer sitzt richtig drauf und lehnt sich beim Wheelie zurück.',
+      'Wheelie zum Ausbalancieren: B zieht hoch, Gas hebt, Bremse senkt. Im grünen Bereich gibt es mehr Punkte. Zu weit nach hinten, und du stürzt.',
+      'Zu Fuß kommst du durch jedes Garagentor in die Tunnel und kannst auch von der Seite in die Rampe springen.',
+      'Bei selbst gebauten Autos lehnt sich die Figur jetzt aus dem echten Seitenfenster.',
+      'Neuer Fluganzug „Sturmfalke“ mit ausklappbaren Flügeln. Mit „Aussehen“ wechselst du zum alten Anzug.',
+      'Weniger Verbindungsabbrüche: Das Spiel sendet viel weniger Nachrichten und verbindet sich nach einer Störung schneller neu.',
+    ],
+  },
+  {
     nr: 190,
     title: 'Offene Stadt: Schießen aus dem Auto, Raketenwerfer, neuer KSK-Bunker',
     items: [

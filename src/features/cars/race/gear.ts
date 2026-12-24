@@ -3,6 +3,7 @@ import { addBaton } from './swatMan'
 import { holdGun } from './gunMesh'
 import { GUNS, GUN_ORDER, gunOfMask, type GunKind } from './guns'
 import { addIronSuit } from './ironSuit'
+import { FALCON_BIT, addFalconSuit } from './falconSuit'
 import { makeAircraft, makeBlackHole } from './aircraftMesh'
 import { PLANES } from './flight'
 import { humanGear } from './humanMesh'
@@ -74,6 +75,7 @@ export function addGear(THREE: THREE, m: T.Group, mask: number): void {
   }
   if (mask & SPACE_BIT && !(done & SPACE_BIT)) addSpaceSuit(THREE, m); else if (!(mask & SPACE_BIT) && done & SPACE_BIT) removeSpaceSuit(m)
   if (mask & 64 && !(done & 64)) addIronSuit(THREE, m)
+  if (mask & FALCON_BIT && !(done & FALCON_BIT)) addFalconSuit(THREE, m)
   if (human && mask & 128 && !(done & 128)) humanGear(THREE, inner, 128)
   else if (mask & 128 && !(done & 128)) {
     // Feuerwehr-Einsatzjacke: roter Mantel mit gelben Reflexstreifen, gelber Helm mit Nackenschutz, Atemluftflasche, Axt am Gürtel
