@@ -43,9 +43,18 @@ export function chooseDir(n: TNode, d: TDir, ok: (from: TNode, to: TNode) => boo
   return opts[Math.min(opts.length - 1, Math.floor(pick() * opts.length))]
 }
 
+/** Richtung zu einem eigenen Ziel: meistens näher heran, manchmal ein Umweg – so fährt jedes Auto seine eigene Strecke. */
+export function chooseToward(n: TNode, d: TDir, goal: TNode, ok: (from: TNode, to: TNode) => boolean, pick: () => number = Math.random): TDir {
+  const opts = [d, ((d + 1) % 4) as TDir, ((d + 3) % 4) as TDir].filter((t) => ok(n, step(n, t)))
+  if (!opts.length) return ((d + 2) % 4) as TDir
+  if (pick() < 0.12) return opts[Math.min(opts.length - 1, Math.floor(pick() * opts.length))]
+  const cost = (t: TDir) => { const q = step(n, t); return Math.abs(q.i - goal.i) + Math.abs(q.j - goal.j) + pick() * 0.9 }
+  return opts.map((t) => ({ t, c: cost(t) })).sort((a, b) => a.c - b.c)[0].t
+}
+
 /** Weiterfahren zur Kreuzung `n` in Richtung d: die Wegpunkte (Ausfahrt aus n, Einfahrt in die nächste Kreuzung) und die neue Richtung. */
-export function planNext(n: TNode, d: TDir, ok: (from: TNode, to: TNode) => boolean, pitch: number, pick?: () => number): { dir: TDir; node: TNode; points: Array<{ x: number; z: number }> } {
-  const d2 = chooseDir(n, d, ok, pick), n2 = step(n, d2)
+export function planNext(n: TNode, d: TDir, ok: (from: TNode, to: TNode) => boolean, pitch: number, pick?: () => number, goal?: TNode): { dir: TDir; node: TNode; points: Array<{ x: number; z: number }> } {
+  const d2 = goal ? chooseToward(n, d, goal, ok, pick) : chooseDir(n, d, ok, pick), n2 = step(n, d2)
   return { dir: d2, node: n2, points: [exitPoint(n, d2, pitch), entryPoint(n2, d2, pitch)] }
 }
 

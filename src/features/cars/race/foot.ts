@@ -33,7 +33,7 @@ export interface Walker {
   /** schwimmt im See */
   sw?: boolean
 }
-export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; turn?: number }
+export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number }
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
@@ -116,12 +116,13 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)
+  const sd = stunned || ice ? 0 : (inp.side ?? 0) * base * (inp.fwd || inp.back ? 0.6 : 0.8)
   const dec = Math.exp(-(ice ? 0.25 : 2.2) * dt)
   let vx = w.vx * dec, vz = w.vz * dec
   if (ice) { vx += Math.sin(h) * sp * 0.5 * dt; vz += Math.cos(h) * sp * 0.5 * dt }
   if (Math.hypot(vx, vz) < (ice ? 0.01 : 0.05)) { vx = 0; vz = 0 }
   const spUsed = ice ? 0 : sp
-  let x = w.x + (Math.sin(h) * spUsed + vx) * dt, z = w.z + (Math.cos(h) * spUsed + vz) * dt
+  let x = w.x + (Math.sin(h) * spUsed - Math.cos(h) * sd + vx) * dt, z = w.z + (Math.cos(h) * spUsed + Math.sin(h) * sd + vz) * dt
   let lvl = lvl0
   // Ebenenwechsel: Tunnelrampe hinunter, Brücke hinauf, wieder heraus
   if (lvl === 0) {
@@ -149,7 +150,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   if (swimNow) { vy = 0; y = y + (g - y) * Math.min(1, dt * 6) }
   else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
   if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
-  const speed = Math.hypot(Math.sin(h) * sp + vx, Math.cos(h) * sp + vz)
+  const speed = Math.hypot(Math.sin(h) * sp - Math.cos(h) * sd + vx, Math.cos(h) * sp + Math.sin(h) * sd + vz)
   return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow }
 }
 

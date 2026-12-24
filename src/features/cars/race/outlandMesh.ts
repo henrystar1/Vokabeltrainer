@@ -9,15 +9,13 @@ import { TERRAIN, noise2, terrainGrid } from './terrain'
 import { bakeStatic } from './gfx/meshKit'
 import { coniferGeometry, crownGeometry, leafMaterial } from './gfx/foliage'
 import { withSurface } from './gfx/surfaces'
+import type { Job } from './gfx/stages'
 
 type THREE = typeof import('three')
 
 /** Alles rund um die Stadt: hügeliges Gelände bis zu den Randbergen, Strand, Wald, die drei Berge, Rennstrecke und Landstraßen. */
-export function buildOutland(THREE: THREE, scene: T.Scene): void {
-  buildTerrain(THREE, scene)
-  buildForest(THREE, scene)
-  buildMountains(THREE, scene)
-  buildRoads(THREE, scene)
+export function outlandJobs(THREE: THREE, scene: T.Scene): Job[] {
+  return [() => buildTerrain(THREE, scene), () => buildRoads(THREE, scene), () => { peakGrid() }, () => buildMountains(THREE, scene), () => { trees() }, () => buildForest(THREE, scene)]
 }
 
 /** Gelände aus dem Höhenraster von terrain.ts (gleiche Dreiecke wie in der Physik) */
@@ -49,7 +47,8 @@ function buildTerrain(THREE: THREE, scene: T.Scene): void {
 }
 
 /** Wald: Nadelbäume an den Bergen, Mischwald auf den Hügeln (Instanzen in Kacheln, damit nur Sichtbares gezeichnet wird) */
-function buildForest(THREE: THREE, scene: T.Scene): void {
+function buildForest(THREE: THREE, scene: T.Scene): Job[] {
+  const jobs: Job[] = []
   const TILE = 210, tiles = new Map<string, Array<{ x: number; z: number; s: number; i: number }>>()
   trees().forEach((t, i) => { const k = `${Math.floor(t.x / TILE)},${Math.floor(t.z / TILE)}`; const l = tiles.get(k); if (l) l.push({ ...t, i }); else tiles.set(k, [{ ...t, i }]) })
   const conG = coniferGeometry(THREE), leafG = crownGeometry(THREE, 18), trunkG = new THREE.CylinderGeometry(0.16, 0.34, 1, 6).translate(0, 0.5, 0)
@@ -58,7 +57,7 @@ function buildForest(THREE: THREE, scene: T.Scene): void {
   const conFar = new THREE.ConeGeometry(0.3, 0.85, 6, 2).translate(0, 0.57, 0), leafFar = new THREE.IcosahedronGeometry(1.02, 1), farM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }); farM.userData.shared = true
   { const p = conFar.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.35 * Math.sin(i * 2.7); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) } }
   const o = new THREE.Object3D(), c = new THREE.Color()
-  for (const [key, list] of tiles) {
+  for (const [key, list] of tiles) jobs.push(() => {
     const [tx, tz] = key.split(',').map((q) => (Number(q) + 0.5) * TILE)
     const con = list.filter((t) => isConifer(t.x, t.z, t.i)), lea = list.filter((t) => !isConifer(t.x, t.z, t.i))
     const add = (g: T.BufferGeometry, m: T.Material, l: typeof list, put: (t: typeof list[number]) => void, far: [number, number], tint?: (t: typeof list[number]) => void) => {
@@ -73,21 +72,23 @@ function buildForest(THREE: THREE, scene: T.Scene): void {
     add(conG, conM, con, cp, [0, 330], cc); add(conFar, farM, con, cp, [330, 1e9], (t) => { cc(t); c.multiplyScalar(0.5) })
     const lp = (t: typeof list[number]) => { o.position.set(t.x, hillH(t.x, t.z) + 6.2 * t.s, t.z); o.scale.set(3.5 * t.s, 3.3 * t.s, 3.5 * t.s) }, lc = (t: typeof list[number]) => { c.setRGB(0.17 + v(t) * 0.13, 0.27 + v(t) * 0.1, 0.07 + v(t) * 0.04) }
     add(leafG, leafM, lea, lp, [0, 330], lc); add(leafFar, farM, lea, lp, [330, 1e9], (t) => { lc(t); c.multiplyScalar(0.55) })
-  }
+  })
+  return jobs
 }
 const isConifer = (x: number, z: number, i: number): boolean => MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.4) ? i % 5 !== 0 : i % 5 < 2
 
 const distNear = (x: number, z: number, l: ReadonlyArray<readonly [number, number]>): number => { let d = 1e9; for (const p of l) d = Math.min(d, Math.abs(p[0] - x) + Math.abs(p[1] - z) > 40 ? 1e9 : Math.hypot(p[0] - x, p[1] - z)); return d }
 
 /** Berge aus dem 5-m-Raster (peaks.ts): Fels an steilen Stellen, Almwiese unten, Schnee oben; in Kacheln, damit nur das Sichtbare gezeichnet wird */
-function buildMountains(THREE: THREE, scene: T.Scene): void {
+function buildMountains(THREE: THREE, scene: T.Scene): Job[] {
+  const jobs: Job[] = []
   const { x0, z0, cell, nx, nz } = GRID, h = peakGrid(), W = nx + 1, T0 = 28
   const mat = withSurface(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'grass', { more: ['rock', 'plaster'], soft: true, bump: 0.09, macro: 0.5, tint: 0.75, snow: true })
   const roads = PEAKS.map((_, i) => mountainRoad(i))
   const at = (i: number, j: number) => h[Math.max(0, Math.min(nz, j)) * W + Math.max(0, Math.min(nx, i))]
   const mix = (a: number[], b: number[], t: number) => a.map((v, k) => v + (b[k] - v) * Math.max(0, Math.min(1, t)))
   const grass = [0.115, 0.17, 0.055], alm = [0.2, 0.205, 0.09], scree = [0.29, 0.275, 0.25], rock = [0.17, 0.165, 0.16], snow = [0.86, 0.89, 0.93], trail = [0.24, 0.15, 0.08]
-  for (let tj = 0; tj < nz; tj += T0) for (let ti = 0; ti < nx; ti += T0) {
+  for (let tj = 0; tj < nz; tj += T0) for (let ti = 0; ti < nx; ti += T0) jobs.push(() => {
     const w = Math.min(T0, nx - ti), d = Math.min(T0, nz - tj), pos: number[] = [], col: number[] = [], nor: number[] = [], kind: number[] = [], idx: number[] = []
     let any = false
     for (let j = 0; j <= d; j++) for (let i = 0; i <= w; i++) {
@@ -102,11 +103,12 @@ function buildMountains(THREE: THREE, scene: T.Scene): void {
       // unter der Bergstraße liegt das Gelände etwas tiefer, damit nichts durch den Asphalt sticht
       if (y > 0.05 && roads.some((l) => distNear(x, z, l) < 9.5)) pos[pos.length - 2] -= 0.4
     }
-    if (!any) continue
+    if (!any) return
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + 1, c = a + w + 1, e = c + 1; if (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1] + pos[e * 3 + 1] < 0.02 && !MOUNTAINS.some((m) => Math.hypot(pos[a * 3] - m.x, pos[a * 3 + 2] - m.z) < m.R + 8)) continue; idx.push(a, c, b, b, c, e) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(idx)
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'Berge'; scene.add(m)
-  }
+  })
+  return jobs
 }
 
 function buildRoads(THREE: THREE, scene: T.Scene): void {

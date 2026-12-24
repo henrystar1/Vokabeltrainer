@@ -26,7 +26,12 @@ function makeCanvas(kind: Surface): HTMLCanvasElement {
       }
     }
   }
-  const grain = (n: number, a: number, w = 1, h = 1) => { for (let i = 0; i < n; i++) { g.fillStyle = gray(R() < 0.5 ? 0 : 255, a * R()); g.fillRect(R() * S, R() * S, w, h) } }
+  /** feines Korn direkt in die Bildpunkte (statt zehntausender Rechtecke) */
+  const grain = (n: number, a: number, w = 1, h = 1) => {
+    const im = g.getImageData(0, 0, S, S), d = im.data
+    for (let i = 0; i < n; i++) { const v = R() < 0.5 ? 0 : 255, q = a * R(), x0 = Math.floor(R() * S), y0 = Math.floor(R() * S); for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const k = ((y & (S - 1)) * S + (x & (S - 1))) * 4; for (let c = 0; c < 3; c++) d[k + c] += (v - d[k + c]) * q } }
+    g.putImageData(im, 0, 0)
+  }
   if (kind === 'brick') {
     const rows = 32, cols = 10, h = S / rows, w = S / cols
     g.fillStyle = '#a6a6a6'; g.fillRect(0, 0, S, S)

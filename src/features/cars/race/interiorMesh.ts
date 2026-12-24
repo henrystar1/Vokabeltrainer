@@ -49,7 +49,7 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e8, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false })
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7 })
   /** Wandstück mit Fensteröffnungen (Brüstung, Sturz, Rahmen und leicht getöntes Glas); Fenster außerhalb des Stücks werden übersprungen */
-  const wallWin = (g: T.Group, r: Rect, y0: number, y1: number, slots: WinSlot[], m: T.Material) => {
+  const wallWin = (g: T.Group, r: Rect, y0: number, y1: number, slots: WinSlot[], m: T.Material, fine = true) => {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0
     const c = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2
     const lo = alongX ? r.x0 : r.z0, hi = alongX ? r.x1 : r.z1
@@ -62,8 +62,8 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
       seg(u - 1.1, u + 1.1, y0, sill); seg(u - 1.1, u + 1.1, head, y1)
       const pm = (w: number, h: number, d: number, px: number, py: number, mat: T.Material) => { const q = new THREE.Mesh(new THREE.BoxGeometry(alongX ? w : d, h, alongX ? d : w), mat); q.position.set(alongX ? px : c, py, alongX ? c : px); g.add(q) }
       pm(2.0, head - sill, 0.04, u, (sill + head) / 2, glassMat)
-      pm(2.2, 0.08, 0.14, u, sill + 0.04, frameMat); pm(2.2, 0.08, 0.14, u, head - 0.04, frameMat)
-      pm(0.08, head - sill, 0.14, u - 1.06, (sill + head) / 2, frameMat); pm(0.08, head - sill, 0.14, u + 1.06, (sill + head) / 2, frameMat); pm(0.06, head - sill, 0.14, u, (sill + head) / 2, frameMat)
+      if (fine) { pm(2.2, 0.08, 0.14, u, sill + 0.04, frameMat); pm(2.2, 0.08, 0.14, u, head - 0.04, frameMat)
+      pm(0.08, head - sill, 0.14, u - 1.06, (sill + head) / 2, frameMat); pm(0.08, head - sill, 0.14, u + 1.06, (sill + head) / 2, frameMat); pm(0.06, head - sill, 0.14, u, (sill + head) / 2, frameMat) }
       cur0 = u + 1.1
     }
     seg(cur0, hi, y0, y1)
@@ -91,9 +91,9 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
     }
     // Außenwände: Erdgeschoss mit Türöffnung, darüber geschlossen
     if (windowsWanted(b)) {
-      const sG = windowSlots(b, true), sU = windowSlots(b, false), nf = Math.min(L.floors, WIN.floorCap)
+      const sG = windowSlots(b, true), sU = windowSlots(b, false), nf = L.floors
       for (const r of L.outerG) wallWin(g, r, 0, FH, sG, wallMat)
-      for (const r of L.outerUp) { for (let k = 1; k < L.floors; k++) { if (k < nf) wallWin(g, r, k * FH, (k + 1) * FH, sU, wallMat); else box(g, r, k * FH, (k + 1) * FH, wallMat) } }
+      for (const r of L.outerUp) { for (let k = 1; k < L.floors; k++) { if (k < nf) wallWin(g, r, k * FH, (k + 1) * FH, sU, wallMat, k < WIN.floorCap); else box(g, r, k * FH, (k + 1) * FH, wallMat) } }
     } else {
       for (const r of L.outerG) box(g, r, 0, FH, wallMat)
       for (const r of L.outerUp) box(g, r, FH, top, wallMat)

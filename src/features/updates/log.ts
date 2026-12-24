@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 188,
+    title: 'Offene Stadt: Aufträge, Autos klauen, Gefängnis, schneller Start',
+    items: [
+      'Schneller Start: Zuerst wird nur die Umgebung in einfacher Grafik gezeigt, danach wächst die Stadt weiter und die Grafik wird besser.',
+      'Straßen sind gerade und haben sanfte Mini-Hügel. Autos verziehen sich nicht mehr, auch nicht im Flug.',
+      'Neue Häuser: Altbauten mit Dachgauben und Erkern, Reihenhäuser mit Giebeln, Klinkerhäuser, Neubauten und Hochhäuser mit Balkonen. Fenster gibt es jetzt auf jeder Etage.',
+      'Aufträge von Toni (Knopf „Aufträge“ oder J): Pakete liefern, Autos klauen, Läden ausrauben, die Polizei abhängen, Juwelier und Bank. Eine gelbe Markierung zeigt den Weg, am Ende gibt es Coins.',
+      'Kassen in Supermarkt, Fahrradladen, Fitnessstudio und Waffenladen kann man ausrauben (Waffe ziehen, dann G an der Kasse).',
+      'Viel mehr Verkehr, und jedes Auto hat ein eigenes Ziel. Mit X klaust du ein fahrendes Auto: Tür auf, Fahrer raus, einsteigen.',
+      'Wer erwischt wird, landet im Gefängnis: Strafe absitzen oder das Schloss knacken, wenn der Wärter nicht schaut.',
+      'Maussteuerung am PC: Ein Klick ins Bild fängt die Maus. Sie dreht dann Figur und Kamera, gezielt wird mit dem Fadenkreuz in der Mitte. Rechte Maustaste zielt genauer, A und D gehen seitwärts, Esc gibt die Maus frei. Das Maus-Tempo steht in den Einstellungen.',
+      'Auf den Ski steht jetzt deine eigene Figur mit deinem Skin, und in der Gondel steht man.',
+    ],
+  },
+  {
     nr: 187,
     title: 'Offene Stadt: flüssiger, echte Läden, Tresor-Raub, neue Berge',
     items: [

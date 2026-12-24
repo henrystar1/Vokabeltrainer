@@ -1,8 +1,10 @@
 /** Grafikstufen: „auto“ startet hoch und schaltet herunter, wenn das Gerät nicht flüssig läuft. */
-export type Quality = 'niedrig' | 'mittel' | 'hoch'
+export type Quality = 'start' | 'niedrig' | 'mittel' | 'hoch'
 export type QualityPick = Quality | 'auto'
 export interface QualityCfg { pixel: number; shadow: number; shadowR: number; envMap: boolean }
 export const QUALITY: Record<Quality, QualityCfg> = {
+  // Startphase: grob, aber mit denselben Shadern wie „hoch“ (sonst müssten beim Hochschalten alle neu übersetzt werden)
+  start: { pixel: 0.75, shadow: 512, shadowR: 45, envMap: true },
   niedrig: { pixel: 1, shadow: 0, shadowR: 0, envMap: true },
   mittel: { pixel: 1.5, shadow: 1024, shadowR: 70, envMap: true },
   hoch: { pixel: 2, shadow: 2048, shadowR: 95, envMap: true },

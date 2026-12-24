@@ -17,23 +17,18 @@ let cache: Tree[] | null = null
 let grid: Map<string, Tree[]> | null = null
 const CELL = 24
 
-function nearRoad(roads: Pt[][], x: number, z: number, lim: number): boolean {
-  for (const r of roads) for (let i = 0; i < r.length - 1; i++) {
-    const [ax, az] = r[i], [bx, bz] = r[i + 1]
-    if (Math.abs(ax - x) > lim + 14 && Math.abs(bx - x) > lim + 14) continue
-    if (Math.abs(az - z) > lim + 14 && Math.abs(bz - z) > lim + 14) continue
-    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2))
-    if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < lim) return true
-  }
-  return false
+/** Straßenpunkte (alle 6 m) in einem groben Raster: schnelle Abfrage „ist eine Straße in der Nähe?“ */
+function roadIndex(roads: Pt[][]): (x: number, z: number, lim: number) => boolean {
+  const S = 24, m = new Map<number, number[]>(), key = (i: number, j: number) => (i + 4096) * 8192 + j + 4096
+  for (const r of roads) for (let i = 0; i < r.length - 1; i++) { const l = Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]), n = Math.max(1, Math.ceil(l / 6)); for (let k = 0; k < n; k++) { const x = r[i][0] + ((r[i + 1][0] - r[i][0]) * k) / n, z = r[i][1] + ((r[i + 1][1] - r[i][1]) * k) / n, q = key(Math.floor(x / S), Math.floor(z / S)), e = m.get(q); if (e) e.push(x, z); else m.set(q, [x, z]) } }
+  return (x, z, lim) => { const a = Math.floor(x / S), b = Math.floor(z / S), d2 = (lim + 1) ** 2; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const e = m.get(key(i, j)); if (e) for (let k = 0; k < e.length; k += 2) if ((e[k] - x) ** 2 + (e[k + 1] - z) ** 2 < d2) return true } return false }
 }
 
 export function trees(): Tree[] {
   if (cache) return cache
   let seed = 90210
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-  const roads = outRoads()
+  const near = roadIndex(outRoads())
   const out: Tree[] = []
   for (const m of MOUNTAINS) {
     const reach = m.R * 1.35, n = 9000
@@ -41,13 +36,13 @@ export function trees(): Tree[] {
       const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * reach
       const x = m.x + r * Math.sin(a), z = m.z + r * Math.cos(a)
       if (x < OUT.x0 + 12 || x > OUT.x1 - 12 || z > OUT.z1 - 12 || z < RING.h + RING.w + 40) continue
+      if (near(x, z, 15)) continue
       const y = hillH(x, z), n1 = noise2(x / 38, z / 38), n2 = noise2(x / 150 + 9, z / 150)
       if (y > m.H * (0.44 + 0.3 * n2)) continue           // Baumgrenze: Gipfel bleiben kahl
       if (n1 * 0.6 + n2 * 0.6 < 0.42 + rnd() * 0.3) continue // Wald in Gruppen mit Lichtungen
       if (y > 1 && Math.hypot(hillH(x + 5, z) - y, hillH(x, z + 5) - y) > 5.5) continue // keine Bäume in der Felswand
       if (Math.abs(x) < 24) continue                      // Hauptstraße
       if (Math.hypot(x - BUNKER.ex, z - BUNKER.ez) < 26) continue // Bunker-Eingang bleibt frei
-      if (nearRoad(roads, x, z, 15)) continue
       if (farmClear(x, z, 14) || airportClear(x, z, 14)) continue // Martinshof und Flughafen
       if (skiClear(x, z)) continue                       // Skigebiet bleibt frei
       out.push({ x, z, s: 0.8 + rnd() * 0.9 })
@@ -60,7 +55,7 @@ export function trees(): Tree[] {
     if (noise2(x / 120, z / 120) < 0.52) continue
     if (x > coastX(z) - 40 || Math.abs(x) < 30 || inSchoolArea(x, z, 16) || airportClear(x, z, 20) || farmClear(x, z, 14)) continue
     if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 30 || (z > -920 && z < RING.h && x > -915)) continue
-    if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || nearRoad(roads, x, z, 15)) continue
+    if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })
   }
   cache = out.filter((t) => t.x < coastX(t.z) - 30)

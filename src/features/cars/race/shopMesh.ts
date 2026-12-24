@@ -2,6 +2,7 @@ import type * as T from 'three'
 import { layoutOf } from './interior'
 import { pois, type Poi, type PoiKind } from './poi'
 import { FIX, LOOT_NAME, vaultRoom, type Fix, type LootKind } from './shopPlan'
+import type { Stages } from './gfx/stages'
 import { Batch, mergeSame, setShadow } from './gfx/meshKit'
 import { withSurface } from './gfx/surfaces'
 import { makeGunModel } from './gunMesh'
@@ -58,7 +59,7 @@ const LOOK: Partial<Record<PoiKind, { wall: number; trim: number; sign: string; 
   jewel: { wall: 0xd9d2c5, trim: 0xb8923a, sign: '#1b1526', fg: '#f0d288', floor: 0x54483f, text: 'JUWELIER', sub: 'Diamanten · Gold · Uhren', surf: 'plaster' },
 }
 
-export function buildShops(THREE: THREE, scene: T.Scene): ShopFx {
+export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx {
   const root = new THREE.Group(); root.name = 'Läden'; scene.add(root)
   const cacheM = new Map<string, T.MeshStandardMaterial>()
   /** Innenmaterial: leuchtet minimal selbst, weil im Haus kein Sonnenlicht ankommt */
@@ -134,12 +135,12 @@ export function buildShops(THREE: THREE, scene: T.Scene): ShopFx {
   }
 
   const fx: { pivot?: T.Group; wheel?: T.Group; ang: number; open: number; want: number; rig?: T.Group; bit?: T.Object3D } = { ang: 0, open: 0, want: 0 }
-  for (const p of pois()) {
-    if (!p.fix) continue
+  // je Laden ein Auftrag (nächster zuerst)
+  for (const p of [...pois()].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))) if (p.fix) stages.add(() => {
     const b = p.b, swap = (p.rot ?? 0) % 2 === 1, W = (swap ? b.d : b.w) / 2, D = (swap ? b.w : b.d) / 2, H = b.h
     const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = ((p.rot ?? 0) * Math.PI) / 2; root.add(g)
     const inside = new THREE.Group(); inside.position.copy(g.position); inside.rotation.copy(g.rotation); root.add(inside); inside.userData.lod = [0, p.kind === 'bank' ? 140 : 110, b.x, b.z]
-    for (const f of p.fix) draw(f, inside, p.kind)
+    for (const f of p.fix!) draw(f, inside, p.kind)
     if (b.shop) shell(p, g, inside, W, D, H); else vault(g, W, D)
     // Personal hinter dem Tresen
     const staff: Array<[number, number, string, number]> = p.kind === 'shop' ? [[2.9, -D + 6.6, '#2f7d46', 5], [11.7, -D + 6.6, '#2f7d46', 9]] : p.kind === 'gym' ? [[-W + 17.6, -D + 7.9, '#e0457b', 12]] : p.kind === 'weapons' ? [[-1, D - 4.4, '#4a3b2a', 20]] : p.kind === 'jewel' ? [[2, D - 2, '#1c1a24', 27], [7, D - 2, '#1c1a24', 14]] : p.kind === 'bikes' ? [[-W + 14.5, D - 4.6, '#79ab1f', 8]] : [[-12, -D + 13, '#23304f', 3], [0, -D + 13, '#23304f', 17], [12, -D + 13, '#23304f', 22]]
@@ -159,7 +160,7 @@ export function buildShops(THREE: THREE, scene: T.Scene): ShopFx {
       lootAt.set(l.id, e); void i
     }
     setShadow(g); setShadow(inside, false, true)
-  }
+  })
   function glassBits(): T.Material { return (bits ??= new THREE.MeshStandardMaterial({ color: 0xd8eef8, roughness: 0.05, metalness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })) }
 
   /** Ladenbau: Glasfront mit Sprossen, Wände, Decke mit Leuchten, Dach mit Technik, Schriftzug, Vordach */

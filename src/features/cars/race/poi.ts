@@ -9,6 +9,8 @@ import { FIX, SHOP_SIZE, shopPlan, vaultRoom, type Fix, type LootKind } from './
 export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel'
 export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number }
+/** Gefängniszelle: Vorderseite von a nach b, Tür zwischen d0 und d1 (m ab a), Mitte und Blick zur Tür */
+export interface Cell { a: { x: number; z: number }; b: { x: number; z: number }; d0: number; d1: number; x: number; z: number; h: number; gate: Solid }
 export interface Poi {
   id: string; kind: PoiKind; name: string; b: Bld
   /** Tür (Welt) und Blick nach draußen */
@@ -21,6 +23,9 @@ export interface Poi {
   /** Bett-Plätze (Aufwachen nach dem Tod): Standort neben dem Bett und Blickrichtung */
   beds?: Array<{ x: number; z: number; h: number }>
   /** Ausgestellte Fahrräder (Fahrradlädle): Standort, Blickrichtung, Bauart, Farbe */
+  cells?: Cell[]
+  /** Kasse, die man ausrauben kann (Standort davor) */
+  till?: { x: number; z: number }
   display?: Array<{ x: number; z: number; h: number; kind: string; color: string; y: number }>
 }
 export interface Loot { id: string; x: number; z: number; y: number; kind: LootKind; glass: boolean }
@@ -86,6 +91,7 @@ function furnish(p: Poi): Poi {
     p.fix = plan.fix; p.rot = doorSide(p.b)
     for (const f of plan.fix) { const [w, d, h] = FIX[f.k], a = f.t % 2 ? d / 2 : w / 2, b = f.t % 2 ? w / 2 : d / 2; solids.push(rect(f.u - a, f.u + a, f.v - b, f.v + b, h, 0, { ghost: true })) }
     for (const q of plan.spots) spot(q.u, q.v, q.r, q.kind, q.label)
+    if (p.kind === 'gym') p.till = toW(-W + 17.6, -D + 4.6); else { const k = p.spots.concat(spots).find((q) => q.kind === 'counter' || q.kind === 'bikes' || q.kind === 'weapons'); if (k) p.till = { x: k.x, z: k.z } }
     if (plan.loot.length) p.loot = plan.loot.map((q, i) => { const w = toW(q.u, q.v); return { id: `${p.id}-${i}`, x: w.x, z: w.z, y: q.y, kind: q.kind, glass: q.glass } })
   }
   if (p.kind === 'bank') {
@@ -104,7 +110,9 @@ function furnish(p: Poi): Poi {
     solids.push(rect(-W + 14, W - 22, -D + 11, -D + 12.4, 1.1, 0x64748b), rect(-W + 14, W - 22, -D + 11, -D + 12.4, 0.12, 0x3b82f6, { y0: 1.1, deco: true }))
     for (let i = 0; i < 3; i++) {
       const u = -W + 6 + i * 9
-      solids.push(rect(u, u + 6, D - 1.4, D - 0.6, 2.6, 0x475569), rect(u, u + 0.3, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u + 5.7, u + 6, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u, u + 6, D - 6, D - 5.7, 2.6, 0x94a3b8), rect(u + 1, u + 3.2, D - 3.2, D - 1.6, 0.5, 0x6b7280))
+      const gate = rect(u + 2, u + 3.6, D - 6, D - 5.8, 2.6, 0, { ghost: true }), a = toW(u, D - 5.9), b = toW(u + 6, D - 5.9), m = toW(u + 3.4, D - 4.4), o = toW(u + 3.4, D - 9)
+      ;(p.cells ??= []).push({ a, b, d0: 2, d1: 3.6, x: m.x, z: m.z, h: Math.atan2(o.x - m.x, o.z - m.z), gate }); solids.push(gate)
+      solids.push(rect(u, u + 6, D - 1.4, D - 0.6, 2.6, 0x475569), rect(u, u + 0.3, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u + 5.7, u + 6, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u, u + 2, D - 6, D - 5.8, 2.6, 0, { ghost: true }), rect(u + 3.6, u + 6, D - 6, D - 5.8, 2.6, 0, { ghost: true }), rect(u + 1, u + 3.2, D - 3.2, D - 1.6, 0.5, 0x6b7280))
     }
     solids.push(rect(W - 12, W - 1.5, D - 12, D - 1.5, 2.4, 0x1e293b), rect(W - 11, W - 2.5, D - 12.1, D - 11.8, 1.2, 0x3b82f6, { y0: 1.0, deco: true }))
     spot(W - 6.75, D - 14.4, 3.4, 'armory', 'Waffenkammer aufbrechen')

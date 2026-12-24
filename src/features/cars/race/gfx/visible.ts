@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { cityLift } from './lift'
+import { cityLift, liftObject } from './lift'
 
 /** Zeichnet nur, was man sehen kann. Straßennah verdecken Häuser fast die ganze Stadt: für jeden 120-m-Block wird (über mehrere Bilder verteilt) geprüft,
  *  ob eine freie Sichtlinie besteht. Außerdem fällt weg, was nur noch wenige Pixel groß wäre. Ausgeblendetes wird auch nicht animiert (keine Matrizen).
@@ -43,7 +43,7 @@ interface Unit { o: T.Object3D; /** Umkreis; feste Teile mit Mittelpunkt, bewegl
 /** Sichtbarkeit eines Blocks für niedrige, mittlere und hohe Teile */
 interface Cell { i: number; j: number; top: number; low: boolean; mid: boolean; high: boolean; slot: number }
 export interface VisStats { units: number; hidden: number }
-export interface Visibility { begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
+export interface Visibility { /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
 
 export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: ReadonlyArray<Occluder>, skip: ReadonlySet<T.Object3D>): Visibility {
   const occ = new Occlusion(occluders), cells = new Map<number, Cell>(), units = new Map<T.Object3D, Unit | null>(), hidden: T.Object3D[] = [], stats: VisStats = { units: 0, hidden: 0 }
@@ -81,8 +81,9 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   }
   const hide = (o: T.Object3D) => { if (o.visible) { o.visible = false; hidden.push(o) } }
   return {
-    stats, rebuild,
+    stats, rebuild, far: 1e9,
     begin(cam) {
+      const far = this.far
       frame++; age++
       if (age > 90 || Math.abs(scene.children.length - known) > 6) rebuild()
       const x = cam.position.x, z = cam.position.z, y = cam.position.y, street = y - cityLift(x, z) < 45 && Math.abs(x) < 2400 && Math.abs(z) < 2600
@@ -96,6 +97,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       for (const u of list) {
         const o = u.o; if (!o.visible || !o.parent) continue
         const ux = u.fixed ? u.x : o.position.x, uy = u.fixed ? u.y : o.position.y, uz = u.fixed ? u.z : o.position.z, d = Math.hypot(ux - x, uy - y, uz - z)
+        if (d - u.r > far) { hide(o); continue }
         if (d - u.r > NEAR) {
           if (u.r < d * px) { hide(o); continue }
           if (street && u.fixed && u.r >= 95) {
@@ -113,12 +115,12 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
         }
         const lod = o.userData.lod as [number, number, number, number] | undefined // [ab, bis, Kachelmitte x, z]
         if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < lod[0] || e >= lod[1]) { hide(o); continue } }
-        o.updateMatrixWorld()
+        if (!u.fixed && u.r < 13) liftObject(o, !!o.userData.wheels); else o.updateMatrixWorld()
       }
       for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()
       for (const o of groups) if (o.parent && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix) }
       // neue Teile, die noch nicht in der Liste stehen
-      if (scene.children.length !== known) for (const o of scene.children) if (!units.has(o) && o.visible) o.updateMatrixWorld()
+      if (scene.children.length !== known) for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || atZero(o)) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
       stats.hidden = hidden.length
     },
     end() { for (const o of hidden) o.visible = true; hidden.length = 0 },

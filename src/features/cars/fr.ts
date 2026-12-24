@@ -4,6 +4,30 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 188: Aufträge, Autoklau, Gefängnis, Maus
+  '📋 Aufträge': '📋 Missions',
+  'Aufträge': 'Missions',
+  'Auftrag': 'Mission',
+  'Aufträge von Toni': 'Missions de Toni',
+  'Erledige einen Auftrag und bekomme Coins. Die gelbe Markierung zeigt dir den Weg.': 'Termine une mission et gagne des coins. Le repère jaune te montre le chemin.',
+  'Eilige Pakete': 'Colis urgents',
+  'Heiße Ware': 'Marchandise volée',
+  'Kassensturz': 'La caisse',
+  'Ladenrunde': 'Tournée des magasins',
+  'Katz und Maus': 'Chat et souris',
+  'Pistenkurier': 'Coursier des pistes',
+  'Funkelnde Beute': 'Butin brillant',
+  'Der große Coup': 'Le grand coup',
+  'Mit Toni reden (G)': 'Parler à Toni (G)',
+  'Kasse ausrauben (G)': 'Braquer la caisse (G)',
+  'Auto klauen (X)': 'Voler la voiture (X)',
+  'Schloss knacken (G)': 'Crocheter la serrure (G)',
+  'Warte, der Wärter! (G)': 'Attends, le gardien ! (G)',
+  'Der Wärter schaut – nichts anfassen!': 'Le gardien regarde – ne touche à rien !',
+  'Schritte … gleich schaut er': 'Des pas … il va regarder',
+  'Luft ist rein: Schloss mit G knacken': 'La voie est libre : crochète avec G',
+  'Klick ins Bild: Maus steuern · Esc: Maus frei': 'Clique dans l’image : souris · Échap : libérer',
+  'Maus-Tempo': 'Vitesse de la souris',
   // Update 187: Waffen, Raub, Fahndung
   'Ton': 'Son',
   'Ton ausschalten': 'Couper le son',

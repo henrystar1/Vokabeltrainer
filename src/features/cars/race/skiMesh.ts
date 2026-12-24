@@ -35,6 +35,22 @@ export function buildSkier(THREE: THREE, color: string): T.Group {
   return g
 }
 
+/** Eigene Figur (mit eigenem Skin) auf die Ski stellen: Knie gebeugt, Oberkörper nach vorn, Stöcke in den Händen */
+export function putOnSkis(THREE: THREE, ski: T.Group, w: T.Group): void {
+  const rd = ski.userData.rider as T.Group; for (const o of [...rd.children]) rd.remove(o)
+  const u = w.userData as Record<string, T.Group>, inner = w.children[0] as T.Group, human = !!u.kneeL
+  w.position.set(0, human ? -0.1 : 0.12, human ? -0.34 : 0.05); inner.rotation.order = 'YXZ'; inner.rotation.x = human ? 0.42 : 0.24
+  const pole = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.6 }), grip = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.8 })
+  for (const s of ['L', 'R'] as const) {
+    const sg = s === 'L' ? 1 : -1
+    if (human) { u[`leg${s}`].rotation.x = -1.05; u[`knee${s}`].rotation.x = 1.0; u[`arm${s}`].rotation.x = -0.75; u[`arm${s}`].rotation.z = sg * 0.28; u[`elbow${s}`].rotation.x = -1.0 }
+    else { u[`leg${s}`].rotation.x = -0.24; u[`arm${s}`].rotation.x = -0.95; u[`arm${s}`].rotation.z = sg * 0.22 }
+    const g = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 1.15, 6), pole), gr = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.15, 8), grip), pl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 10), grip)
+    st.position.y = -0.5; pl.position.y = -1.0; g.add(st, gr, pl); g.position.set(sg * (human ? 0.4 : 0.46), human ? 0.98 : 0.98, human ? 0.42 : 0.5); g.rotation.set(0.75, 0, sg * 0.1); rd.add(g)
+  }
+  rd.add(w); ski.userData.skiMan = w
+}
+
 /** Moderne 8er-Gondel: Bodenwanne, Panoramascheiben, Sitzbänke, zwei Schiebetüren (öffnen sich in der Station), Gehänge mit Seilklemme. Kabinenboden bei y = −1,95. */
 function cabinModel(THREE: THREE, color: number): T.Group {
   const g = new THREE.Group(), b = new Batch(THREE)

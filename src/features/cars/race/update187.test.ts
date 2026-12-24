@@ -55,8 +55,13 @@ describe('Läden, Tresor, Juwelier', () => {
 describe('Höhenlinien der Stadt und Sichtbarkeit', () => {
   it('Blöcke sind eben, Straßen sanft geneigt, außen und am See ist die Höhe 0', () => {
     let lo = 9, hi = -9, st = 0
-    for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) { const x = i * 120 + 60, z = j * 120 + 60, h = cityLift(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); for (const [dx, dz] of [[44, 44], [-44, 10], [0, -44]]) expect(cityLift(x + dx, z + dz)).toBeCloseTo(h, 5); for (let k = 0; k < 6; k++) st = Math.max(st, Math.abs(liftSlope(i * 120, j * 120 + k * 20, 0))) }
-    expect(hi - lo).toBeGreaterThan(8); expect(st).toBeLessThan(0.09)
+    for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
+      for (const [dx, dz] of [[60, 60], [104, 104], [16, 70], [0, 0]]) expect(cityLift(i * 120 + dx, j * 120 + dz)).toBeCloseTo(0, 5)
+      for (let k = 0; k <= 12; k++) { const h = cityLift(i * 120, j * 120 + k * 10); lo = Math.min(lo, h); hi = Math.max(hi, h); st = Math.max(st, Math.abs(liftSlope(i * 120, j * 120 + k * 10, 0))) }
+    }
+    // sanfte Mini-Hügel: ein Stück hoch, ein Stück runter, nie steil; quer zur Straße eben
+    expect(hi).toBeGreaterThan(0.6); expect(hi).toBeLessThan(1.6); expect(lo).toBeLessThan(-0.3); expect(lo).toBeGreaterThan(-1); expect(st).toBeLessThan(0.13)
+    expect(cityLift(6, 60)).toBeCloseTo(cityLift(-6, 60), 5)
     expect(cityLift(540, -540)).toBe(0); expect(cityLift(0, 900)).toBe(0); expect(feetY(60, 60, 0)).toBeGreaterThan(0.2); expect(feetY(0, 0, 0)).toBe(0)
   })
   it('ein Haus verdeckt, was dahinter liegt – aber nicht, was höher ist oder daneben', () => {

@@ -1267,6 +1267,16 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 188 – schneller Start, Mini-Hügel, Häuser, Aufträge, Autoklau, Gefängnis, Maus
+- **Start in Stufen** (`gfx/stages.ts`): `scene.ts` baut nur die Stadt sofort; Berge, Schule, Flughafen, Läden usw. sind `Job`s, die `rs.grow(ms)` je Bild in Häppchen abarbeitet. `booting` in `RaceView`: Qualität `start`, Sichtweite `vis.far` wächst, danach niedrig/mittel/hoch nach gemessener Bildzeit. Eigene Welten laden erst nach `stages.onDone`.
+- **Mini-Hügel** (`gfx/lift.ts`): Blöcke und Kreuzungen liegen auf 0, nur Straßenstücke wölben sich. Fahrzeuge und Figuren werden als Ganzes gehoben (`liftObject`, Kennzeichen in `matrixWorld[15]`), nicht mehr je Eckpunkt.
+- **Häuser** (`houseFronts.ts`): `frontOf` teilt jede Hauswand in Hausteile (Farbe, Stil, Dach, Laden) und liefert alle Fenster; `buildFront` schreibt Gesimse, Erker, Balkone, Dächer. Nur Außenansicht, Kollision bleibt der Quader. Ausblenden je Haus über `setWinHidden`/`setFacHidden`/`hideOuterWindows`.
+- **Aufträge** (`quests.ts` Daten und Ablauf, `QuestPanel.tsx`): `tickQuest` ist rein rechnerisch, `RaceView` füttert `QuestCtx`. Lohn über `raceAtmPay` (höchstens alle 40 s, deshalb Wiederholung in `questPay`). Kassen: `Poi.till`, Jagd mit `extra = 'laden'`.
+- **Autoklau** (`jack.ts`): Zeitplan `jackAt`, Tür `buildDoor`. Verkehr: `Npc.goal` + `chooseToward`. NPC-Autos gibt es nur bei mir.
+- **Gefängnis** (`jail.ts`): Zellen in `Poi.cells`, Tür = `gate` (h = 0: offen), `goJail` nach jeder Festnahme.
+- **Maus am PC**: `locked` (Pointer Lock) in `RaceView`; `onMouseLook` dreht `foot.h`/`lookPitch`, Schulterblick-Kamera, `aimRay` nimmt die Bildmitte. Offene Fenster (`mouseBusy`) geben die Maus frei.
+- Tests: `update188.test.ts`.
+
 ## Update 187 – flüssiger, Höhen in der Stadt, Läden, Raub, Fahndung, Berge
 - **Höhenlinien der Stadt** (`gfx/lift.ts`): gerechnet wird weiter mit einer ebenen Stadt; erst beim Zeichnen hebt eine Formel (`cityLift`, gleich in TypeScript und als GLSL in den Shader-Bausteinen von three, `installLift`) alles an. Jeder 120-m-Block ist eben, nur die Straßen sind geneigt. `liftCamera` setzt die Kamera um und schaltet die angepasste Sichtprüfung (`Frustum`) frei. Große Flächen müssen an `CUTS` geteilt sein (`cutForLift`, `groundGrid`). `feetY`: Figuren stehen auf dem Gehweg (25 cm).
 - **Nur Sichtbares zeichnen** (`gfx/visible.ts`): `makeVisibility` prüft je Block (über 10 Bilder verteilt), ob Häuser ihn verdecken, blendet Winziges aus und rechnet für Ausgeblendetes keine Matrizen. `scene.matrixWorldAutoUpdate` ist aus – wer Teile außerhalb der Szene-Wurzel bewegt, muss `begin/end` um das Zeichnen lassen. `userData.lod = [ab, bis, x, z]` schaltet Detailstufen. Schatten jedes 2./3. Bild; `DynRes` in `quality.ts`.

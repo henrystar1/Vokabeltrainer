@@ -1,4 +1,4 @@
-import { windowFloors, windowSlots, windowsWanted, winY, WIN } from './windows'
+import { windowSlots, windowsWanted, winY, WIN } from './windows'
 import { makeArmyModel } from './armyMesh'
 import { makeBoatModel } from './boatMesh'
 import { LAKE, isBoat, inLakeArea } from './lake'
@@ -22,13 +22,15 @@ import { buildSpecCar, getSpec } from '../customCar'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roadProximity, type Track } from './track'
 import { addGlassHole, clearGlassHoles } from './glass'
-import { facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
+import { buildFront, frontOf, isHome, SIGNS, type Front, type Win } from './houseFronts'
+import { addBox, facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
 import { ARMY, BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
 import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
 import { buildSchool } from './schoolMesh'
-import { buildOutland } from './outlandMesh'
+import { outlandJobs } from './outlandMesh'
+import { Stages } from './gfx/stages'
 import { baked, setShadow } from './gfx/meshKit'
-import { cityLift, cutForLift, groundGrid } from './gfx/lift'
+import { cityLift, groundGrid, walkSlab } from './gfx/lift'
 import { makeVisibility, type Visibility } from './gfx/visible'
 import { makeTiler, type Tiler } from './gfx/tiles'
 import { makeFarCull, type FarCull } from './gfx/farCull'
@@ -126,6 +128,8 @@ export interface RaceScene {
   shadow: (o: T.Object3D) => void
   /** Himmel, Boden und Berge: wandert jedes Bild mit der Kamera mit (große Strecken). */
   follow: T.Group
+  /** Aufbau fortsetzen (höchstens etwa `ms`); true, wenn etwas gebaut wurde */
+  grow: (ms: number) => boolean
   /** nur Sichtbares zeichnen (Stadt) */
   vis?: Visibility
   /** Nur beim Übungsfeld: Boden-Markierungen an der Kamera ausrichten (damit der Asphalt „festsitzt“). */
@@ -159,6 +163,8 @@ export interface RaceScene {
   setVault: (open: boolean) => void
   /** Läden, Bank und Juwelier: Beute, Tresor, Bohrer */
   shops?: ShopFx
+  /** Rest der Welt, der nach dem Start stückweise dazukommt */
+  stages: Stages
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
   tickLake: (ms: number) => void
   /** Garten und Balkone eines Hauses aus-/einblenden */
@@ -370,7 +376,8 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   let hideBuilding: (b: Bld, on: boolean) => void = () => undefined
   let refreshInterior: () => void = () => undefined
   let shops: ShopFx | undefined
-  if (mode === 'city') ({ showInterior, setVault, shops, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding } = buildCity(THREE, scene, ground, !!th.night))
+  const stages = new Stages()
+  if (mode === 'city') ({ showInterior, setVault, shops, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding } = buildCity(THREE, scene, ground, !!th.night, stages))
   if (mode === 'fill') {
     // ausgefüllte Fläche: Asphalt im Vieleck, weiße Randlinie, keine Barriere
     const P = t.def.pts
@@ -397,7 +404,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     cityNight(nightN)
   }
   if (th.night) setNight(1)
-  let cfg = QUALITY.mittel
+  let cfg = QUALITY.mittel, shadowOn: boolean | null = null
   const setQuality: RaceScene['setQuality'] = (r, q) => {
     cfg = QUALITY[q]
     r.shadowMap.enabled = cfg.shadow > 0; r.shadowMap.type = THREE.PCFSoftShadowMap
@@ -407,11 +414,12 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       c.left = c.bottom = -R; c.right = c.top = R; c.near = 20; c.far = 620; c.updateProjectionMatrix()
       sun.shadow.mapSize.set(cfg.shadow, cfg.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.map?.dispose(); sun.shadow.map = null
     }
-    scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
+    if (shadowOn !== cfg.shadow > 0) scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
+    shadowOn = cfg.shadow > 0
   }
   const frame: RaceScene['frame'] = (r, x, y, z, sec, fov = 66) => {
     // Schatten nur jedes zweite (mittel: dritte) Bild neu zeichnen
-    if (isCity) { r.shadowMap.autoUpdate = false; if (++shadowN % (cfg.shadow >= 2048 ? 2 : 3) === 0) r.shadowMap.needsUpdate = true }
+    if (isCity) { r.shadowMap.autoUpdate = false; if (++shadowN % (cfg.shadow >= 2048 ? 2 : cfg.shadow > 512 ? 3 : 5) === 0) r.shadowMap.needsUpdate = true }
     sky.update(nightN, sec, cloud)
     // auf Schattenpixel einrasten, sonst flimmern die Kanten beim Fahren
     const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, sx = Math.round(x / g) * g, sz = Math.round(z / g) * g, sy = Math.round(y / 4) * 4
@@ -422,18 +430,27 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62
     }
   }
-  if (mode === 'city') buildSchool(THREE, scene, !!th.night)
-  const extra = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow), farm: buildFarm(THREE, scene), airport: buildAirport(THREE, scene) } : {}
+  const extra: Pick<RaceScene, 'headlights' | 'snow' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow) } : {}
+  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
-  if (isCity) for (const o of scene.children) if (o !== follow) o.traverse((c) => { if ((c as T.Mesh).isMesh) cutForLift(THREE, c as T.Mesh) })
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))
-  if (isCity) { tiler = makeTiler(THREE, scene, 120); for (const o of [...scene.children] as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile) { const box = o.geometry.type === 'BoxGeometry'; tiler.add(o, box && o.userData.fine ? 520 : 1700, o.castShadow && !o.userData.fine) } }
+  const tileUp = (l: T.Object3D[]) => { for (const o of l as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile) { const box = o.geometry.type === 'BoxGeometry'; tiler!.add(o, (o.userData.near as number | undefined) ?? (box && o.userData.fine ? 520 : 1700), o.castShadow && !o.userData.fine) } }
+  if (isCity) { tiler = makeTiler(THREE, scene, 120); tileUp([...scene.children]) }
   const lit = <G extends T.Object3D>(o: G): G => { setShadow(o); return o }
   const vis = isCity ? makeVisibility(THREE, scene, city().buildings.filter((b) => !b.hid && b.kind !== 'bank' && b.lo === undefined && b.w > 6 && b.d > 6 && b.h > 4), new Set<T.Object3D>([follow, sun, sun.target])) : undefined
-  if (isCity) for (const o of scene.children) { const m = o as T.Mesh; if (m.isMesh && !(m as unknown as T.InstancedMesh).isInstancedMesh && m.castShadow) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; if (m.userData.noCast || m === ground || (b.max.y - b.min.y < 0.12 && m.position.y < 0.5)) m.castShadow = false } }
+  const flatNoCast = (l: T.Object3D[]) => { for (const o of l) { const m = o as T.Mesh; if (m.isMesh && !(m as unknown as T.InstancedMesh).isInstancedMesh && m.castShadow) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; if (m.userData.noCast || m === ground || (b.max.y - b.min.y < 0.12 && m.position.y < 0.5)) m.castShadow = false } } }
+  if (isCity) flatNoCast(scene.children)
   if (vis) { scene.matrixWorldAutoUpdate = false; vis.rebuild() }
-  return { vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
+  /** Neue Teile aus einem Aufbauschritt genauso behandeln wie die ersten */
+  const grow = (ms: number): boolean => {
+    const before = new Set(scene.children); if (!stages.step(ms)) return false
+    const add = scene.children.filter((o) => !before.has(o)); for (const o of add) dress(THREE, o)
+    if (add.length) { farCull?.add(add.filter((o) => !(o as T.Light).isLight)); tileUp(add); flatNoCast(add); vis?.rebuild() }
+    if (stages.done) cityNight(nightN)
+    return true
+  }
+  const out: RaceScene = { grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
     const g = makeWalkerModel(THREE, shirt, pants, outfit, seed)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     setShadow(g)
@@ -453,6 +470,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     }
     return g
   }, showInterior, setVault, shops, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding }
+  return out
 }
 
 /** Letzter Schliff für die gebaute Welt: einfarbige matte Flächen bekommen ein passendes Oberflächenmuster (Rasen, Putz, Beton), grelle Farben werden natürlicher, Schatten werden eingeschaltet. */
@@ -1147,7 +1165,7 @@ function buildSupercar(THREE: THREE, color: string, name: string, isMe: boolean)
 }
 
 function buildSkierNamed(THREE: THREE, color: string, name: string, isMe: boolean): T.Group { const g = buildSkier(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 2.2)); return g }
-function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean): { shops: ShopFx; smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
+function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean, stages: Stages): { shops: ShopFx; smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
   const asphaltMat = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x46484c, roughness: 0.92 }), 'asphalt', { bump: 0.012, macro: 0.7, tint: 0.7, snow: true })
   ground.material = asphaltMat
   const P = CITY.pitch
@@ -1200,11 +1218,8 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   let hideOuterWindows: (b: Bld | null) => void = () => undefined
   let setWinHidden: (b: Bld, on: boolean) => void = () => undefined
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
-  const facRanges = new Map<Bld, [number, number]>()
   const lakeFx = buildLake(THREE, scene, night)
-  const portFx = buildPort(THREE, scene, night)
-  const skiFx = buildSkiArea(THREE, scene)
-  const transitFx = buildTransit(THREE, scene)
+  let portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = [], kinds: number[] = []
   // Wandart je Haus: 0 Putz, 1 Ziegel, 2 Betonplatten
@@ -1217,17 +1232,25 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   }
   // feste Wandfarben (Läden, Wachen) etwas weniger knallig
   const calm = (c: T.Color) => { const q = { h: 0, s: 0, l: 0 }; c.getHSL(q); return c.setHSL(q.h, q.s * 0.6, q.l * 0.9) }
-  const ranges = new Map<Bld, [number, number]>()
+  const ranges = new Map<Bld, [number, number]>(), fronts = new Map<Bld, Front>()
+  for (const b of buildings) if (isHome(b)) fronts.set(b, frontOf(b))
   for (const b of buildings) {
     const vStart = pos.length / 3
     if (b.hid) { ranges.set(b, [vStart, vStart]); continue }
     wallKind = b.col !== undefined ? (b.kind ? 2 : 0) : [0, 1, 0, 2, 0, 1][b.c]
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, h = b.h, c = b.col !== undefined ? calm(new THREE.Color(b.col)) : pal[b.c], y0 = b.lo ?? 0
     const tw = b.w / 6, td = b.d / 6, th = (h - y0) / 6
+    const fr = fronts.get(b)
+    if (fr) for (const q of fr.segs) {
+      // je Hausteil eine Wandfläche mit eigener Farbe und eigenem Material
+      wallKind = q.kind; const cc = new THREE.Color(q.color).multiplyScalar(night ? 0.6 : 1), A = [q.wx + q.tx * q.u0, q.wz + q.tz * q.u0], B = [q.wx + q.tx * q.u1, q.wz + q.tz * q.u1], [L, R] = q.nx > 0 || q.nz < 0 ? [B, A] : [A, B]
+      face([[L[0], y0, L[1]], [R[0], y0, R[1]], [R[0], h, R[1]], [L[0], h, L[1]]], [q.nx, 0, q.nz], tw, th, cc)
+    } else {
     face([[x0, y0, z1], [x1, y0, z1], [x1, h, z1], [x0, h, z1]], [0, 0, 1], tw, th, c)
     face([[x1, y0, z0], [x0, y0, z0], [x0, h, z0], [x1, h, z0]], [0, 0, -1], tw, th, c)
     face([[x1, y0, z1], [x1, y0, z0], [x1, h, z0], [x1, h, z1]], [1, 0, 0], td, th, c)
     face([[x0, y0, z0], [x0, y0, z1], [x0, h, z1], [x0, h, z0]], [-1, 0, 0], td, th, c)
+    }
     if (y0 > 0) face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], 0.01, 0.01, c.clone().multiplyScalar(0.4))
     wallKind = 2
     face([[x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0]], [0, 1, 0], 0.01, 0.01, c.clone().multiplyScalar(0.55))
@@ -1259,105 +1282,96 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3)); dg.setIndex(di)
     scene.add(new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
   }
-  // Fassadendetails (Dachrand, Gesims, Sockel, Dachaufbauten, Vordächer) als ein Mesh
+  // Fassadenschmuck und Dächer: je 120-m-Block ein Mesh, damit nur das Sichtbare gezeichnet wird
+  const roofWins = new Map<Bld, Win[]>()
   {
-    const fg: FacadeGeo = { pos: [], nor: [], col: [], idx: [] }
-    for (const b of buildings) if (wantsFacade(b)) { const a0 = fg.pos.length / 3; facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, fg, night ? 0.6 : 1); facRanges.set(b, [a0, fg.pos.length / 3]) }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(fg.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(fg.nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(fg.col, 3))
-    geo.setIndex(fg.idx)
-    scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })))
+    const cells = new Map<string, { g: FacadeGeo; at: Map<Bld, [number, number]> }>(), where = new Map<Bld, { p: T.BufferAttribute; a: number; b: number }>(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
+    withSurface(THREE, mat, 'plaster', { bump: 0.01, tint: 0.35, macro: 0.25, snow: true })
+    for (const b of buildings) {
+      const fr = fronts.get(b); if (!fr && !wantsFacade(b)) continue
+      const k = `${Math.floor(b.x / P)},${Math.floor(b.z / P)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { g: { pos: [], nor: [], col: [], idx: [] }, at: new Map() }))
+      const a0 = c.g.pos.length / 3; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
+      c.at.set(b, [a0, c.g.pos.length / 3])
+    }
+    for (const c of cells.values()) {
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(c.g.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(c.g.nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c.g.col, 3)); geo.setIndex(c.g.idx)
+      scene.add(new THREE.Mesh(geo, mat)); for (const [b, [a, e]] of c.at) where.set(b, { p: geo.getAttribute('position') as T.BufferAttribute, a, b: e })
+    }
     const saved = new Map<Bld, Float32Array>()
     setFacHidden = (b, on) => {
-      const r = facRanges.get(b); if (!r) return
-      const p = geo.getAttribute('position') as T.BufferAttribute, arr = p.array as Float32Array
-      if (on && !saved.has(b)) { saved.set(b, arr.slice(r[0] * 3, r[1] * 3)); arr.fill(0, r[0] * 3, r[1] * 3); p.needsUpdate = true }
-      else if (!on && saved.has(b)) { arr.set(saved.get(b)!, r[0] * 3); saved.delete(b); p.needsUpdate = true }
+      const r = where.get(b); if (!r) return
+      const arr = r.p.array as Float32Array
+      if (on && !saved.has(b)) { saved.set(b, arr.slice(r.a * 3, r.b * 3)); arr.fill(0, r.a * 3, r.b * 3); r.p.needsUpdate = true }
+      else if (!on && saved.has(b)) { arr.set(saved.get(b)!, r.a * 3); saved.delete(b); r.p.needsUpdate = true }
     }
+    // Ladenschilder: ein Bild mit allen Namen, je Schild ein Ausschnitt
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const cg = cv.getContext('2d')
+    if (cg) SIGNS.forEach((t, i) => { const y = (i % 16) * 64; cg.fillStyle = ['#2f5a45', '#7a2e28', '#2d4a66', '#5b4530', '#3a3a3d'][(i + 1) % 5]; cg.fillRect(0, y, 1024, 64); cg.fillStyle = '#f6ecd2'; cg.font = '700 46px Georgia, serif'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.fillText(t, 512, y + 34, 900) })
+    const sp: number[] = [], su: number[] = [], sn: number[] = [], si: number[] = []
+    for (const f of fronts.values()) for (const q of f.signs) { const tx = Math.abs(q.nz), tz = Math.abs(q.nx), s0 = q.nx > 0 || q.nz < 0 ? -1 : 1, o = sp.length / 3, v = 1 - (q.n + 1) / 16; for (const [u, w, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]] as const) { sp.push(q.x + tx * s0 * u * q.w / 2 + q.nx * 0.27, q.y + w * 0.24, q.z + tz * s0 * u * q.w / 2 + q.nz * 0.27); su.push(uu, v + vv / 16); sn.push(q.nx, 0, q.nz) } si.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); sg.setIndex(si)
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const sm = new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.15, roughness: 0.6 }); sm.userData.shared = true
+    scene.add(new THREE.Mesh(sg, sm)); nightHooks.push((n) => { sm.emissiveIntensity = 0.15 + 0.7 * n })
   }
   const smashGlass = baked(THREE, scene, () => bankDecor(THREE, scene, night))
-  // Echte Fenster (Rahmen, Glas, Fensterbank) auf allen Etagen und Eckpfeiler als InstancedMeshes; Tür und Garagentor bleiben frei.
+  // Fenster auf allen Etagen als Instanzen: Rahmenkasten und Glas (weit sichtbar), Sprossen/Bänke/Verdachung/Läden (nur nah).
   // Beim Betreten eines Hauses werden dessen Außenfenster ausgeblendet (von innen sieht man durch die Wandöffnungen hinaus).
   {
-    type Inst = { x: number; y: number; z: number; rot: number; sx: number; sy: number; sz: number; c: number[] }
-    const frames: Inst[] = [], glass: Inst[] = [], sills: Inst[] = [], lit: Inst[] = [], pil: Inst[] = []
-    const rng = { r: [0, 0, 0, 0] as number[] } // Bereich je Haus in frames/glass/sills (gleich lang) und lit
-    const ranges2 = new Map<Bld, { a: number; b: number; la: number; lb: number }>()
+    const ST = 12 // x, y, z, Sinus, Kosinus, sx, sy, sz, r, g, b, –
+    class List { d: number[] = []; get n() { return this.d.length / ST } add(x: number, y: number, z: number, nx: number, nz: number, sx: number, sy: number, sz: number, c: number, m = 1) { this.d.push(x, y, z, nx, nz, sx, sy, sz, (((c >> 16) & 255) / 255) * m, (((c >> 8) & 255) / 255) * m, ((c & 255) / 255) * m, 0) } }
+    const frames = new List(), glass = new List(), lit = new List(), alt = new List(), mod = new List(), shut = new List(), pil = new List(), lists = [frames, glass, lit, alt, mod, shut, pil], at = new Map<Bld, number[]>()
     let seed = 7
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-    void rng
     for (const b of buildings) {
-      if (!windowsWanted(b)) continue
-      const g0 = windowSlots(b, true), g1 = windowSlots(b, false), nf = windowFloors(b)
-      const a0 = frames.length, la = lit.length
-      for (let k = 0; k < nf; k++) {
-        const y = winY(b, k)
-        for (const sl of k === 0 ? g0 : g1) {
-          const wx = sl.x + sl.nx * 0.1, wz = sl.z + sl.nz * 0.1
-          frames.push({ x: wx, y, z: wz, rot: sl.rot, sx: WIN.gw + 0.24, sy: WIN.gh + 0.24, sz: 0.26, c: b.c % 2 ? [0.82, 0.81, 0.77] : [0.16, 0.17, 0.18] })
-          const v = 0.55 + rnd() * 0.45
-          glass.push({ x: wx + sl.nx * 0.03, y, z: wz + sl.nz * 0.03, rot: sl.rot, sx: WIN.gw, sy: WIN.gh, sz: 0.34, c: [v * 0.9, v, v * 1.05] })
-          if (rnd() < 0.3) lit.push({ x: wx + sl.nx * 0.05, y, z: wz + sl.nz * 0.05, rot: sl.rot, sx: WIN.gw, sy: WIN.gh, sz: 0.34, c: [1, 0.84, 0.5] })
-          if (k < 2) sills.push({ x: wx + sl.nx * 0.08, y: y - 1.07, z: wz + sl.nz * 0.08, rot: sl.rot, sx: 2.9, sy: 0.14, sz: 0.55, c: [0.78, 0.76, 0.72] })
-          else sills.push({ x: wx, y: -50, z: wz, rot: 0, sx: 0.01, sy: 0.01, sz: 0.01, c: [0, 0, 0] })
-        }
+      const fr = fronts.get(b); if (!fr && !windowsWanted(b)) continue
+      const a = lists.map((l) => l.n)
+      const put = (w: Win) => {
+        const o = w.type === 'laden' ? 0.02 : 0.08, X = (k: number) => w.x + w.nx * k, Z = (k: number) => w.z + w.nz * k, v = 0.55 + rnd() * 0.45
+        frames.add(X(o), w.y, Z(o), w.nx, w.nz, w.w + 0.2, w.h + 0.2, 0.2, w.frame)
+        glass.add(X(o + 0.03), w.y, Z(o + 0.03), w.nx, w.nz, w.w, w.h, 0.2, 0xffffff, v)
+        if (rnd() < (w.type === 'laden' ? 0.8 : 0.3)) lit.add(X(o + 0.035), w.y, Z(o + 0.035), w.nx, w.nz, w.w, w.h, 0.2, 0xffd680, w.type === 'laden' ? 0.8 : 0.6 + rnd() * 0.4)
+        if (w.type === 'alt') { alt.add(X(o + 0.1), w.y, Z(o + 0.1), w.nx, w.nz, w.w / 1.42, w.h / 1.95, 1, 0xe6e2d8); if (w.shutter !== undefined) shut.add(X(o + 0.08), w.y, Z(o + 0.08), w.nx, w.nz, w.w / 1.42, w.h / 1.95, 1, w.shutter) }
+        else mod.add(X(o + 0.12), w.y, Z(o + 0.12), w.nx, w.nz, w.w, w.h, 1, w.frame)
       }
-      ranges2.set(b, { a: a0, b: frames.length, la, lb: lit.length })
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pil.push({ x: b.x + sx * (b.w / 2), y: b.h / 2, z: b.z + sz * (b.d / 2), rot: 0, sx: 0.8, sy: b.h, sz: 0.8, c: [0.8, 0.77, 0.7] })
+      if (fr) { for (const w of fr.wins) put(w); for (const w of roofWins.get(b) ?? []) put(w) }
+      else {
+        const g0 = windowSlots(b, true), g1 = windowSlots(b, false), nf = Math.max(1, Math.floor((b.h - 0.4) / layoutOf(b).fh))
+        for (let k = 0; k < nf; k++) for (const sl of k === 0 ? g0 : g1) put({ x: sl.x, y: winY(b, k), z: sl.z, nx: sl.nx, nz: sl.nz, w: WIN.gw, h: WIN.gh, type: 'modern', frame: b.c % 2 ? 0xd1cfc4 : 0x2a2c2f })
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) pil.add(b.x + (sx * b.w) / 2, b.h / 2, b.z + (sz * b.d) / 2, 0, 1, 0.8, b.h, 0.8, 0xccc4b2)
+      }
+      at.set(b, a.flatMap((q, i) => [q, lists[i].n]))
     }
-    const mk = (list: Inst[], mat: T.Material) => {
-      const g = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(g, mat, Math.max(1, list.length))
-      im.count = list.length
-      const o = new THREE.Object3D(), col = new THREE.Color()
-      list.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.rot, 0); o.scale.set(q.sx, q.sy, q.sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); col.setRGB(q.c[0], q.c[1], q.c[2]); im.setColorAt(i, col) })
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true
-      im.frustumCulled = false; scene.add(im)
-      return im
+    const box5 = (l: Array<[number, number, number, number, number, number]>) => { const g: FacadeGeo = { pos: [], nor: [], col: [], idx: [] }; for (const [x, y, z, sx, sy, sz] of l) addBox(g, x, y, z, sx, sy, sz, 0xffffff); const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3)); e.setIndex(g.idx); return e }
+    const mk = (l: List, geo: T.BufferGeometry, mat: T.Material) => {
+      const n = l.n, im = new THREE.InstancedMesh(geo, mat, Math.max(1, n)), m = im.instanceMatrix.array as Float32Array, c = new Float32Array(Math.max(1, n) * 3), d = l.d
+      for (let i = 0; i < n; i++) { const q = i * ST, o = i * 16, s0 = d[q + 3], c0 = d[q + 4]; m[o] = c0 * d[q + 5]; m[o + 2] = -s0 * d[q + 5]; m[o + 5] = d[q + 6]; m[o + 8] = s0 * d[q + 7]; m[o + 10] = c0 * d[q + 7]; m[o + 12] = d[q]; m[o + 13] = d[q + 1]; m[o + 14] = d[q + 2]; m[o + 15] = 1; c[i * 3] = d[q + 8]; c[i * 3 + 1] = d[q + 9]; c[i * 3 + 2] = d[q + 10] }
+      im.count = n; im.instanceColor = new THREE.InstancedBufferAttribute(c, 3); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; scene.add(im); return im
     }
-    const dim = night ? 0.6 : 1
-    const frameM = mk(frames, new THREE.MeshStandardMaterial({ roughness: 0.7, color: new THREE.Color(dim, dim, dim) }))
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9db0bd, roughness: 0.05, metalness: 0.9, envMapIntensity: 1.3 })
-    const glassM = mk(glass, glassMat)
-    const sillM = mk(sills, new THREE.MeshStandardMaterial({ roughness: 0.8, color: new THREE.Color(dim, dim, dim) }))
-    const litMat = new THREE.MeshBasicMaterial({ color: 0x000000 })
-    const litM = mk(lit, litMat)
-    litM.userData.noTile = true; frameM.userData.fine = true; sillM.userData.fine = true
-    mk(pil, new THREE.MeshStandardMaterial({ roughness: 0.9, color: new THREE.Color(dim, dim, dim) }))
+    const dim = night ? 0.6 : 1, unit = new THREE.BoxGeometry(1, 1, 1), paint = new THREE.MeshStandardMaterial({ roughness: 0.75, color: new THREE.Color(dim, dim, dim) }), glassMat = new THREE.MeshStandardMaterial({ color: 0x9db0bd, roughness: 0.05, metalness: 0.9, envMapIntensity: 1.3 }), litMat = new THREE.MeshBasicMaterial({ color: 0x000000 })
+    paint.userData.shared = true
+    const ims = [mk(frames, unit, paint), mk(glass, unit, glassMat), mk(lit, unit, litMat),
+      // Altbau: Mittelsprosse, Kämpfer, Gewände, Fensterbank, Verdachung
+      mk(alt, box5([[0, -0.15, 0.03, 0.07, 1.6, 0.05], [0, 0.5, 0.03, 1.42, 0.07, 0.05], [-0.82, 0, 0.02, 0.2, 2.1, 0.08], [0.82, 0, 0.02, 0.2, 2.1, 0.08], [0, -1.07, 0.1, 2, 0.12, 0.24], [0, 1.13, 0.05, 1.86, 0.22, 0.14], [0, 1.28, 0.1, 2.08, 0.09, 0.26]]), paint),
+      // Neubau: Mittelsprosse und schmale Bank (Breite/Höhe je Fenster gestreckt)
+      mk(mod, box5([[0, 0, 0.02, 0.022, 1, 0.05], [0, -0.52, 0.06, 1.04, 0.045, 0.16]]), paint),
+      mk(shut, box5([[-1.13, 0, 0.05, 0.66, 2, 0.06], [1.13, 0, 0.05, 0.66, 2, 0.06]]), paint), mk(pil, unit, paint)]
+    const litM = ims[2]; litM.userData.noTile = true; for (const k of [0, 3, 4, 5]) ims[k].userData.fine = true; for (const k of [3, 4, 5]) ims[k].userData.near = 250
     // Tag/Nacht: Glas dunkelt ab, ein Teil der Fenster leuchtet warm
     nightHooks.push((n) => { const v = 1 - 0.78 * n; glassMat.envMapIntensity = 0.4 + 0.95 * v; litMat.color.setRGB(n, n * 0.85, n * 0.5); litM.visible = n > 0.03 })
     nightHooks[nightHooks.length - 1](night ? 1 : 0)
-    // Haus betreten: Außenfenster dieses Hauses ausblenden (Matrizen auf 0 setzen), beim Verlassen wiederherstellen
-    let hidden: { b: Bld; f: Float32Array; g: Float32Array; s: Float32Array; l: Float32Array } | null = null
-    const slice = (im: T.InstancedMesh, a: number, z: number) => (im.instanceMatrix.array as Float32Array).slice(a * 16, z * 16)
-    const put = (im: T.InstancedMesh, a: number, arr: Float32Array) => { (im.instanceMatrix.array as Float32Array).set(arr, a * 16); im.instanceMatrix.needsUpdate = true }
-    const zero = (im: T.InstancedMesh, a: number, z: number) => { (im.instanceMatrix.array as Float32Array).fill(0, a * 16, z * 16); im.instanceMatrix.needsUpdate = true }
-    type WSl = { f: Float32Array; g: Float32Array; s: Float32Array; l: Float32Array }
-    const winPersist = new Map<Bld, WSl>()
-    setWinHidden = (b, on) => {
-      const r = ranges2.get(b); if (!r) return
-      if (on) {
-        if (winPersist.has(b)) return
-        if (hidden && hidden.b === b) { winPersist.set(b, { f: hidden.f, g: hidden.g, s: hidden.s, l: hidden.l }); return }
-        winPersist.set(b, { f: slice(frameM, r.a, r.b), g: slice(glassM, r.a, r.b), s: slice(sillM, r.a, r.b), l: slice(litM, r.la, r.lb) })
-        zero(frameM, r.a, r.b); zero(glassM, r.a, r.b); zero(sillM, r.a, r.b); zero(litM, r.la, r.lb)
-      } else {
-        const v = winPersist.get(b); if (!v) return
-        winPersist.delete(b)
-        if (!(hidden && hidden.b === b)) { put(frameM, r.a, v.f); put(glassM, r.a, v.g); put(sillM, r.a, v.s); put(litM, r.la, v.l) }
-      }
+    // Häuser ausblenden: `inside` = man steht darin, `gone` = durch eine Villa o. Ä. ersetzt
+    const kept = new Map<Bld, Float32Array[]>(), gone = new Set<Bld>(); let inside: Bld | null = null
+    const apply = (b: Bld) => {
+      const r = at.get(b); if (!r) return
+      const off = gone.has(b) || inside === b
+      if (off && !kept.has(b)) kept.set(b, ims.map((im, i) => { const m = im.instanceMatrix.array as Float32Array, s = m.slice(r[i * 2] * 16, r[i * 2 + 1] * 16); if (s.length) { m.fill(0, r[i * 2] * 16, r[i * 2 + 1] * 16); im.instanceMatrix.needsUpdate = true } return s }))
+      else if (!off && kept.has(b)) { kept.get(b)!.forEach((s, i) => { if (s.length) { (ims[i].instanceMatrix.array as Float32Array).set(s, r[i * 2] * 16); ims[i].instanceMatrix.needsUpdate = true } }); kept.delete(b) }
     }
-    hideOuterWindows = (b) => {
-      if (hidden && hidden.b === b) return
-      if (hidden) { const r = ranges2.get(hidden.b)!; if (!winPersist.has(hidden.b)) { put(frameM, r.a, hidden.f); put(glassM, r.a, hidden.g); put(sillM, r.a, hidden.s); put(litM, r.la, hidden.l) } hidden = null }
-      const r = b ? ranges2.get(b) : undefined
-      if (!b || !r) return
-      const pv = winPersist.get(b)
-      hidden = pv ? { b, ...pv } : { b, f: slice(frameM, r.a, r.b), g: slice(glassM, r.a, r.b), s: slice(sillM, r.a, r.b), l: slice(litM, r.la, r.lb) }
-      zero(frameM, r.a, r.b); zero(glassM, r.a, r.b); zero(sillM, r.a, r.b); zero(litM, r.la, r.lb)
-    }
+    setWinHidden = (b, on) => { if (on) gone.add(b); else gone.delete(b); apply(b) }
+    hideOuterWindows = (b) => { if (inside === b) return; const was = inside; inside = b; if (was) apply(was); if (b) apply(b); if (was) setFacHidden(was, gone.has(was)); if (b) setFacHidden(b, true) }
   }
   const houseDecor = buildHouseDecor(THREE, scene, night, buildings)
-  const shops = buildShops(THREE, scene)
+  const shops = buildShops(THREE, scene, stages)
   baked(THREE, scene, () => {
     armyDecor(THREE, scene, night, buildings)
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
@@ -1375,40 +1389,29 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
   // Gehwege unter jedem Block (hellgrau, leicht erhöht) und Parks
   const walk = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x8d8c88, roughness: 0.95 }), 'concrete', { scale: 3, bump: 0.02, tint: 0.6, snow: true })
   const parkMat = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x4a5f2c, roughness: 1 }), 'grass', { bump: 0.04, tint: 0.75, macro: 0.5, snow: true })
+  const slab = walkSlab(THREE, 0.25, 0.3)
   for (let kx = -CITY.K; kx < CITY.K; kx++) for (let kz = -CITY.K; kz < CITY.K; kz++) {
     const cx = P * kx + P / 2, cz = P * kz + P / 2
     const park = parks.some((p) => p.x === cx && p.z === cz)
     if (inLakeArea(cx, cz)) continue // See statt Gehweg
     if (cx === PARK.cx && cz === PARK.cz) {
       // Parkhaus-Block: Gehweg mit Loch über der Tiefgarage
-      const sh = new THREE.Shape(), q = (x: number, z: number): [number, number] => [x - cx, -(z - cz)]
-      sh.moveTo(...q(cx - 48, cz - 48)); sh.lineTo(...q(cx + 48, cz - 48)); sh.lineTo(...q(cx + 48, cz + 48)); sh.lineTo(...q(cx - 48, cz + 48)); sh.lineTo(...q(cx - 48, cz - 48))
-      const hole = new THREE.Path()
-      hole.moveTo(...q(PARK.x0, PARK.z0)); hole.lineTo(...q(PARK.x0, PARK.z1)); hole.lineTo(...q(PARK.x1, PARK.z1)); hole.lineTo(...q(PARK.x1, PARK.z0)); hole.lineTo(...q(PARK.x0, PARK.z0))
-      sh.holes.push(hole)
-      const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false })
-      eg.rotateX(-Math.PI / 2)
+      const eg = walkSlab(THREE, 0.3, 0.35, [[PARK.x0 - cx, PARK.x1 - cx, PARK.z0 - cz, PARK.z1 - cz]])
       const m = new THREE.Mesh(eg, walk); m.position.set(cx, -0.05, cz); scene.add(m)
       continue
     }
     const gar = GARAGES.find((g) => g.bx === cx && g.bz === cz)
     if (gar) {
       // Garagen-Block: Gehweg mit Loch über der Rampe, sonst sähe man die Einfahrt nicht
-      const sh = new THREE.Shape(), q = (x: number, z: number): [number, number] => [x - cx, -(z - cz)]
-      sh.moveTo(...q(cx - 48, cz - 48)); sh.lineTo(...q(cx + 48, cz - 48)); sh.lineTo(...q(cx + 48, cz + 48)); sh.lineTo(...q(cx - 48, cz + 48)); sh.lineTo(...q(cx - 48, cz - 48))
       const tu = TUNNELS[gar.seg], hw2 = CITY.tw / 2
       const [r0, r1] = tu.r0 !== false ? [tu.a0, tu.a0 + CITY.ramp] : [tu.a1 - CITY.ramp, tu.a1]
       const [hx0, hx1, hz0, hz1] = tu.dir === 'x' ? [r0, r1, tu.c - hw2, tu.c + hw2] : [tu.c - hw2, tu.c + hw2, r0, r1]
-      const hole = new THREE.Path()
-      hole.moveTo(...q(hx0, hz0)); hole.lineTo(...q(hx0, hz1)); hole.lineTo(...q(hx1, hz1)); hole.lineTo(...q(hx1, hz0)); hole.lineTo(...q(hx0, hz0))
-      sh.holes.push(hole)
-      const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false })
-      eg.rotateX(-Math.PI / 2)
+      const eg = walkSlab(THREE, 0.3, 0.35, [[hx0 - cx, hx1 - cx, hz0 - cz, hz1 - cz]])
       const m = new THREE.Mesh(eg, walk); m.position.set(cx, -0.05, cz); scene.add(m)
       continue
     }
-    const m = new THREE.Mesh(new THREE.BoxGeometry(96, 0.3, 96), park ? parkMat : walk)
-    m.position.set(cx, 0.1, cz); scene.add(m)
+    const m = new THREE.Mesh(slab, park ? parkMat : walk)
+    m.position.set(cx, 0, cz); scene.add(m)
   }
   // Wäldchen: viele Bäume (Stamm + Krone) und Büsche, darin ist man versteckt
   const NT = 38, NB = 26, UP = new THREE.Vector3(0, 1, 0)
@@ -1546,7 +1549,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     sign.position.set(x0 + laneW / 2, PARK_TOP + 5, z0 - 0.5); scene.add(sign)
     box(0.5, 5, 0.5, x0 + laneW / 2, PARK_TOP + 2.5, z0 - 0.5, dark)
   })
-  buildOutland(THREE, scene)
+  stages.add(...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) })
 
   // Brücken
   for (const br of BRIDGES) {
@@ -1583,7 +1586,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean)
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx.tick(ms); skiFx.tick(Date.now()); transitFx.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
+  return { showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 
