@@ -57,7 +57,8 @@ describe('Häuser, Ski und Start', () => {
       if (!isHome(b)) continue
       const F = frontOf(b), g = { pos: [] as number[], nor: [] as number[], col: [] as number[], idx: [] as number[] }, extra: typeof F.wins = []; buildFront(b, F, g, extra); tris += g.idx.length / 3; n++
       const top = Math.max(...F.wins.map((w) => w.y + w.h / 2)); expect(b.h - top).toBeLessThan(5.2)
-      for (let i = 0; i < g.pos.length; i += 3) { expect(Math.abs(g.pos[i] - b.x)).toBeLessThan(b.w / 2 + 1.7); expect(Number.isFinite(g.pos[i + 1])).toBe(true) }
+      let out = 0, fin = true; for (let i = 0; i < g.pos.length; i += 3) { out = Math.max(out, Math.abs(g.pos[i] - b.x)); fin &&= Number.isFinite(g.pos[i + 1]) }
+      expect(out).toBeLessThan(b.w / 2 + 1.7); expect(fin).toBe(true)
     }
     expect(n).toBeGreaterThan(50); expect(tris / n).toBeLessThan(9000)
   })
