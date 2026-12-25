@@ -1,5 +1,6 @@
 import type { DataConnection, Peer } from 'peerjs'
 import { Outbox } from './netPace'
+import { PeerRoom } from './peerRoom'
 
 /** Verbindung im Auto-Spiel. Zwei Betriebsarten, umstellbar in der Verwaltung:
  *  - `supabase`: alles läuft wie früher über den Supabase-Kanal.
@@ -17,6 +18,8 @@ export interface NetDeps {
   /** Verbindungen haben sich geändert; `linked`: jemand Neues ist direkt verbunden */
   change: (linked: boolean) => void
   makePeer: (id: string) => Promise<PeerLike>
+  /** Name des Raums: Damit finden sich die Geräte auch ohne Supabase (peerRoom.ts) */
+  room?: string
   now?: () => number; rnd?: () => number; later?: (f: () => void, ms: number) => void
 }
 interface Link { u: string; conn: Conn; open: boolean; last: number; sent: number; at: number; parts: Map<string, string[]> }
@@ -42,7 +45,15 @@ export class RaceNet {
   private wasLive = 0
   /** Nachrichten über Supabase (gesendet und empfangen) seit dem letzten Ablesen */
   private count = 0; private countAt = -1; private rate = 0
-  constructor(private d: NetDeps) {}
+  private room: PeerRoom | null = null
+  private sbDown = 0; private sbBack = 0
+  constructor(private d: NetDeps) { if (d.room) this.room = new PeerRoom({ room: d.room, me: d.me, myId: () => (this.peer?.open ? this.peerId : ''), makePeer: d.makePeer, onMember: (u, p) => this.onHi({ u, p }), now: () => this.now(), rnd: d.rnd ?? Math.random }) }
+  /** Supabase weg: nach 4 s Treffpunkt über die Vermittlung; ist es 15 s stabil zurück, wieder abbauen */
+  private meet(t: number): void {
+    if (!this.room) return
+    if (this.d.sbUp()) { this.sbDown = 0; this.sbBack ||= t; if (this.room.state !== 'aus' && t - this.sbBack > 15000) this.room.stop(); return }
+    this.sbBack = 0; this.sbDown ||= t; if (t - this.sbDown >= 4000) this.room.tick(this.peer)
+  }
   private now(): number { return this.d.now ? this.d.now() : performance.now() }
   private later(f: () => void, ms: number): void { if (this.d.later) this.d.later(f, ms); else window.setTimeout(f, ms) }
   private alive(l: Link | undefined): l is Link { return !!l && l.open && this.now() - l.last < NET.alive }
@@ -52,7 +63,7 @@ export class RaceNet {
   /** Muss Supabase mitsenden? (jemand ist da, aber nicht direkt verbunden) */
   get need(): boolean { if (this.mode === 'supabase') return true; for (const m of this.members.values()) if (this.present(m) && !this.alive(m.link)) return true; return false }
   /** Leute in der Lobby: gesamt und davon direkt verbunden */
-  info(): { mode: NetMode; all: number; direct: number; server: boolean } { let all = 0; for (const m of this.members.values()) if (this.alive(m.link) || this.present(m)) all++; return { mode: this.mode, all, direct: this.live, server: !!this.peer?.open } }
+  info(): { mode: NetMode; all: number; direct: number; server: boolean; /** Treffpunkt ohne Supabase steht */ room: boolean } { let all = 0; for (const m of this.members.values()) if (this.alive(m.link) || this.present(m)) all++; return { mode: this.mode, all, direct: this.live, server: !!this.peer?.open, room: !!this.room?.up } }
 
   /** Geschätzte Last auf dem Spiel-Server je Sekunde: Jede Nachricht zählt beim Senden und einmal je Empfänger, also mal Zahl der Leute */
   load(): number { const t = this.now(); if (this.countAt < 0) { this.countAt = t; this.count = 0 } else if (t - this.countAt > 1500) { let n = 1; for (const m of this.members.values()) if (t - m.sb < NET.sbGone) n++; this.rate = Math.round((this.count * n * 1000) / (t - this.countAt)); this.count = 0; this.countAt = t } return this.rate }
@@ -66,7 +77,7 @@ export class RaceNet {
   /** Seite wird verlassen: abmelden, aber weiterlaufen können, falls der Browser sie wiederherstellt */
   bye(): void { if (this.mode === 'peer' && !this.gone) { this.hi(true); this.lastHi = -1e9 } }
   close(): void { if (this.gone) return; if (this.mode === 'peer') this.hi(true); this.gone = true; this.stop() }
-  private stop(): void { for (const m of this.members.values()) { const l = m.link; m.link = undefined; try { l?.conn.close() } catch { /* egal */ } } const p = this.peer; this.peer = null; this.peerId = ''; try { p?.destroy() } catch { /* egal */ } }
+  private stop(): void { this.room?.stop(); for (const m of this.members.values()) { const l = m.link; m.link = undefined; try { l?.conn.close() } catch { /* egal */ } } const p = this.peer; this.peer = null; this.peerId = ''; try { p?.destroy() } catch { /* egal */ } }
   /** Supabase ist (wieder) verbunden, oder das Gerät war im Standby: gleich melden */
   wake(): void { const t = this.now(); for (const m of this.members.values()) if (m.link?.open) { m.link.last = Math.max(m.link.last, t - NET.alive + 2500); this.raw(m.link, 'i') } if (this.mode === 'peer') { this.lastHi = -1e9; this.tick() } }
 
@@ -169,7 +180,7 @@ export class RaceNet {
     if (this.gone) return
     const t = this.now(), slept = this.lastTick > 0 && t - this.lastTick > 4000; this.lastTick = t
     if (this.mode !== 'peer') { for (const [u, m] of this.members) if (t - m.sb > 60000) this.members.delete(u); return }
-    this.keepPeer(t)
+    this.keepPeer(t); this.meet(t)
     if (t - this.lastHi > NET.hiEvery) this.hi()
     for (const [u, m] of [...this.members]) {
       const l = m.link
@@ -196,7 +207,7 @@ export class RaceNet {
       this.peer = p; this.peerId = id
       p.on('open', () => { if (this.peer !== p) return; this.peerTries = 0; this.hi(); for (const [u, m] of this.members) this.dialDue(u, m); this.changed(false) })
       p.on('connection', ((c: Conn) => { const u = (c.metadata as { u?: unknown } | undefined)?.u; if (this.peer !== p || typeof u !== 'string' || !u || u === this.d.me) { c.close(); return } const m = this.member(u); if (!this.present(m)) m.hi = this.now(); this.setup(c, u, m) }) as (a: never) => void)
-      p.on('error', ((e: { type?: string }) => { if (e?.type === 'unavailable-id' || e?.type === 'invalid-id') p.destroy() }) as (a: never) => void)
+      p.on('error', ((e: { type?: string; message?: string }) => { if (e?.type === 'peer-unavailable') this.room?.missing(String(e.message ?? '')); if (e?.type === 'unavailable-id' || e?.type === 'invalid-id') p.destroy() }) as (a: never) => void)
     }).catch(() => { this.making = false })
   }
 }

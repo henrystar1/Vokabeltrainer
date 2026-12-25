@@ -51,6 +51,30 @@ export const gameDbsLoaded = (): boolean => serverLoaded
 /** Meldet, wenn sich die Liste der Spiel-Datenbanken ändert (dann müssen offene Kanäle neu verbinden). */
 export const onGameDbsChange = (cb: () => void): (() => void) => { listeners.add(cb); return () => { listeners.delete(cb) } }
 
+/** Gesperrte Projekte (Supabase antwortet mit 402 = Kontingent voll oder 540 = pausiert). Das sehen alle Geräte gleich, darum weichen auch alle auf dieselbe nächste Datenbank aus. */
+const locked = new Map<string, number>()
+const keyOf = (d: GameDb) => `${d.url}|${d.key}`
+/** diese Datenbank oder, falls gesperrt, die nächste freie; sind alle gesperrt, bleibt es bei dieser */
+function free(slot: number): number { for (let i = 0; i < list.length; i++) { const k = (slot + i) % list.length; if (!locked.has(keyOf(list[k]))) return k } return slot }
+/** HTTP-Status eines Spiel-Servers (0 = keine Antwort) */
+export async function gameDbStatus(d: GameDb, ms = 4000): Promise<number> {
+  const a = new AbortController(), t = setTimeout(() => a.abort(), ms)
+  try { return (await fetch(`${d.url}/auth/v1/health`, { headers: { apikey: d.key }, signal: a.signal, cache: 'no-store' })).status } catch { return 0 } finally { clearTimeout(t) }
+}
+let checkedAt = 0, checking: Promise<void> | null = null
+/** Nachsehen, welche Spiel-Datenbanken gesperrt sind (höchstens einmal je Minute). Keine Antwort ändert nichts: Das kann am eigenen Netz liegen. */
+export function checkGameDbs(now = false): Promise<void> {
+  if (checking) return checking
+  if (Date.now() - checkedAt < (now ? 5000 : 60000)) return Promise.resolve()
+  checkedAt = Date.now(); const was = JSON.stringify([...locked.keys()].sort()), l = list
+  return (checking = Promise.all(l.map((d) => gameDbStatus(d))).then((r) => {
+    r.forEach((s, i) => { if (s === 402 || s === 540) locked.set(keyOf(l[i]), s); else if (s > 0) locked.delete(keyOf(l[i])) })
+    if (JSON.stringify([...locked.keys()].sort()) !== was) for (const cb of [...listeners]) cb()
+  }).catch(() => undefined).finally(() => { checking = null }))
+}
+/** Ist auch die Ausweich-Datenbank für dieses Spiel gesperrt? */
+export const gameDbBlocked = (key: string): boolean => { const d = list[slotForKey(key)]; return !!d && locked.has(keyOf(d)) }
+
 let current = 0
 /** Welche Datenbank gerade gilt (0, 1, …). Wird bei jeder Meldung vom Server gesetzt. */
 export function setGameSlot(slot: number): boolean {
@@ -59,20 +83,20 @@ export function setGameSlot(slot: number): boolean {
   current = s
   return changed
 }
-export const getGameSlot = () => current
+export const getGameSlot = () => free(current)
 /**
  * Feste Datenbank für ein Spiel (aus der Spiel-ID): alle Mitspielenden landen sicher auf demselben Projekt, auch wenn ihre
  * „aktuelle“ Datenbank (Monatsbudget) gerade verschieden ist. Sonst sehen sie sich gegenseitig nicht.
  */
 export function slotForKey(key: string): number {
   // Offene Lobbys (z. B. 'open-city') immer auf Datenbank 0: die Zahl der Datenbanken kann je Gerät verschieden sein (Cache, eingebaute Liste), dann würde der Hash auseinanderlaufen
-  if (list.length <= 1 || key.startsWith('open-')) return 0
+  if (list.length <= 1 || key.startsWith('open-')) return free(0)
   let h = 2166136261
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) }
-  return (h >>> 0) % list.length
+  return free((h >>> 0) % list.length)
 }
 /** Der Client der gerade geltenden Spiel-Datenbank. */
-export const gameRealtime = (): SupabaseClient => (list.length ? clientFor(list[Math.min(current, list.length - 1)]) : supabase)
+export const gameRealtime = (): SupabaseClient => (list.length ? clientFor(list[getGameSlot()]) : supabase)
 /** Client einer bestimmten Datenbank (zum sauberen Abbauen eines Kanals). */
 export const gameClientFor = (slot: number): SupabaseClient => (list.length ? clientFor(list[Math.max(0, Math.min(slot, list.length - 1))]) : supabase)
 
@@ -93,6 +117,7 @@ export function whenGameDbsReady(): Promise<void> {
         }
         loadedAt = Date.now()
       })
+      .then(() => Promise.race([checkGameDbs(), new Promise<void>((ok) => { setTimeout(ok, 2500) })]))
       .catch(() => { loadedAt = Date.now() - 240_000 /* in einer Minute nochmal versuchen */ })
       .finally(() => { loading = null })
   }

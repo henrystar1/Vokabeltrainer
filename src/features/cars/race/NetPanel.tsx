@@ -9,9 +9,10 @@ export default function NetPanel({ view, busy, onCheck, onRetry, onClose }: { vi
   const ms = (n: number | null): [keyof typeof DOT, string] => (n === null ? ['offen', busy ? 'wird geprüft …' : 'nicht geprüft'] : n < 0 ? ['schlecht', 'nicht erreichbar'] : ['gut', `${n} ms`])
   const rows: Array<[string, keyof typeof DOT, string]> = [
     ['Dein Internet', ...(view.onLine ? ms(p.web) : (['schlecht', 'kein Netz'] as [keyof typeof DOT, string]))],
-    ['Spiel-Server (Supabase)', p.code >= 500 ? 'schlecht' : ms(p.game)[0], p.code >= 500 ? `Fehler ${p.code}` : ms(p.game)[1]],
+    ['Spiel-Server (Supabase)', p.code >= 500 || p.code === 402 ? 'schlecht' : ms(p.game)[0], p.code === 402 ? 'gesperrt (402)' : p.code >= 500 ? `Fehler ${p.code}` : ms(p.game)[1]],
     ['Spiel-Kanal', view.sb ? 'gut' : 'schlecht', view.sb ? (view.ping ? `verbunden, ${view.ping} ms` : 'verbunden') : `getrennt seit ${Math.max(1, Math.round(view.down / 1000))} s`],
     ...(view.mode === 'peer' ? ([['Vermittlung (PeerJS)', view.broker ? 'gut' : ms(p.peer)[0] === 'gut' ? 'offen' : ms(p.peer)[0], view.broker ? 'verbunden' : p.peer === null ? 'nicht verbunden' : p.peer < 0 ? 'nicht erreichbar' : 'erreichbar, verbindet …'], ['Mitspieler direkt', view.all === 0 || view.direct === view.all ? 'gut' : 'offen', view.all ? `${view.direct} von ${view.all}` : 'niemand sonst da']] as Array<[string, keyof typeof DOT, string]>) : []),
+    ...(view.room ? ([['Treffpunkt ohne Server', 'gut', 'steht']] as Array<[string, keyof typeof DOT, string]>) : []),
     ['Supabase meldet', !p.status ? 'offen' : /operational/i.test(p.status) ? 'gut' : 'schlecht', !p.status ? '–' : /all systems operational/i.test(p.status) ? 'keine Störung' : p.status],
   ]
   const copy = () => { void navigator.clipboard.writeText(report(view, APP_UPDATE, navigator.userAgent)).then(() => setCopied('Kopiert!')).catch(() => setCopied('Kopieren ging nicht.')) }

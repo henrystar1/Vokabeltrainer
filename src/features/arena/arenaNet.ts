@@ -9,7 +9,7 @@ export interface ArenaNet { send: (event: string, payload: Record<string, unknow
 const EVENTS = ['p', 's', 'b', 'h', 'k', 'w', 'l', 'j', 'x']
 export function openArena(mode: Mode, me: string, on: (event: string, payload: Record<string, unknown>, from: string) => void): ArenaNet {
   let ch: RealtimeChannel | null = null, dead = false, drop = () => {}
-  const net = new RaceNet({ me, makePeer, sbUp: () => ch?.state === 'joined', sendSb: (event, payload) => { void ch?.send({ type: 'broadcast', event, payload }).catch(() => undefined) }, deliver: (e, p) => { if (typeof p._f === 'string') on(e, p, p._f) }, change: () => undefined })
+  const net = new RaceNet({ me, room: `arena-halle-${mode}`, makePeer, sbUp: () => ch?.state === 'joined', sendSb: (event, payload) => { void ch?.send({ type: 'broadcast', event, payload }).catch(() => undefined) }, deliver: (e, p) => { if (typeof p._f === 'string') on(e, p, p._f) }, change: () => undefined })
   const key = `arena-halle-${mode}`
   void whenGameDbsReady().then(() => {
     if (dead) return

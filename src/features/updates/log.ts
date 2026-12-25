@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 215,
+    title: 'Update 215: Spielen, auch wenn der Spiel-Server gesperrt ist',
+    items: [
+      'Ist der Spiel-Server gesperrt, weil sein Gratis-Kontingent leer ist, nehmen jetzt alle Geräte von selbst den nächsten freien Server.',
+      'Gibt es gar keinen freien Server, findet ihr euch im Peer-Modus trotzdem: Die Geräte treffen sich direkt über PeerJS. Das gilt für Stadt, Parkour und die Paintball-Halle.',
+      '„Verbindung prüfen“ erklärt die Sperre jetzt richtig.',
+      'Admins sehen in der Verwaltung bei jeder Spiel-Datenbank, ob sie antwortet, gesperrt oder pausiert ist.',
+    ],
+  },
+  {
     nr: 214,
     title: 'Update 214: Verbindung prüfen',
     items: [

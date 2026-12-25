@@ -10,7 +10,7 @@ export interface ParkourNetDeps { room: string; me: string; on: (event: string, 
 const EVENTS = ['s', 'b', 'g']
 export function openParkour(d: ParkourNetDeps): ParkourNet {
   let ch: RealtimeChannel | null = null, slot = getGameSlot(), ready = false, dead = false
-  const net = new RaceNet({ me: d.me, makePeer: d.peer ?? makePeer, sbUp: () => ready, sendSb: (event, payload) => { d.count(); void ch?.send({ type: 'broadcast', event, payload })?.catch?.(() => undefined) }, change: () => undefined,
+  const net = new RaceNet({ me: d.me, room: `parkour-${d.room}`, makePeer: d.peer ?? makePeer, sbUp: () => ready, sendSb: (event, payload) => { d.count(); void ch?.send({ type: 'broadcast', event, payload })?.catch?.(() => undefined) }, change: () => undefined,
     deliver: (e, p) => { if (EVENTS.includes(e) && (e === 'b' || typeof p._f !== 'string' || p._f === p.u)) d.on(e, p) } })
   const cut = () => { if (ch) void gameClientFor(slot).removeChannel(ch); ch = null; ready = false }
   const connect = () => {

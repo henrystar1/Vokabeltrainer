@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 215 – Gesperrter Spiel-Server
+- Supabase antwortet mit **402**, wenn das Gratis-Kontingent einer Organisation leer ist (540 = pausiert). Die Sperre gilt für alle Projekte der Organisation bis zum nächsten Abrechnungsmonat.
+- **Ausweichen** (`lib/gameRealtime.ts`): `checkGameDbs` fragt alle Spiel-Datenbanken ab (Start, dann alle 90 s). `slotForKey` und `getGameSlot` überspringen gesperrte. Nur 402 und 540 zählen, weil alle Geräte das gleich sehen. „Keine Antwort“ wechselt nie, sonst landen Leute auf verschiedenen Servern.
+- **Treffpunkt** (`peerRoom.ts`, nur Peer-Modus): Ist Supabase länger als 4 s weg, meldet ein Gerät bei PeerJS die feste Kennung `roomId(room)` an und verteilt die Liste der Leute. Die Leitungen selbst baut weiter `RaceNet`. Geht der Gastgeber, übernimmt ein anderer. Ist Supabase 15 s zurück, wird abgebaut.
+
 ## Update 214 – Verbindungs-Diagnose
 - `netDiag.ts`: `explain` übersetzt die Meldungen von Supabase und Browser, `probe` fragt Website, Spiel-Server, PeerJS und die Supabase-Statusseite einzeln ab, `verdict` fasst zusammen, `NetLog` speichert die letzten 40 Ereignisse im Browser (`vt-net-log`). Fenster: `NetPanel.tsx`.
 - Automatisch geprüft wird nur, wenn die Leitung länger als 4 s weg ist, höchstens alle 45 s.

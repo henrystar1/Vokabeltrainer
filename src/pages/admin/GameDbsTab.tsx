@@ -7,6 +7,7 @@ import { ErrorBox, Notice, Spinner } from '../../components/ui/States'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
 import NetModeCard from './NetModeCard'
+import { gameDbStatus } from '../../lib/gameRealtime'
 import { adminGameDbAdd, adminGameDbDelete, adminGameDbMove, adminGameDbUpdate, adminGameDbsList, parkourUsageGet, type GameDbRow } from '../../services/play'
 
 /** Verwaltung → Spiel-Datenbanken: Supabase-Projekte, über die Parkour in Echtzeit läuft. */
@@ -35,7 +36,7 @@ export default function GameDbsTab() {
       <Card className="space-y-2">
         <p className="text-sm text-slate-300">
           Parkour läuft in Echtzeit über fremde Supabase-Projekte (nur Realtime, ohne Tabellen). Es wird zuerst das oberste genutzt. Ist dessen Monatsbudget voll
-          (Verwaltung → Zahlen → Parkour-Monatsbudget), wechselt das Spiel automatisch zum nächsten. Sind alle voll, ist Parkour bis Monatsende gesperrt.
+          (Verwaltung → Zahlen → Parkour-Monatsbudget), oder ist es von Supabase gesperrt, wechselt das Spiel automatisch zum nächsten. Bei einer Sperre weichen auch die Stadt und die anderen Online-Spiele aus. Achtung: Eine Sperre gilt für alle Projekte derselben Supabase-Organisation. Sind alle voll, ist Parkour bis Monatsende gesperrt.
         </p>
         {usage.data && (
           <p className="text-sm text-slate-400">
@@ -79,6 +80,7 @@ function DbCard({ row, first, last, isCurrent, busy, onSave, onDelete, onMove }:
   const [name, setName] = useState(row.name)
   const [url, setUrl] = useState(row.url)
   const [key, setKey] = useState(row.key)
+  const state = useAsync(() => gameDbStatus({ url: row.url, key: row.key }, 7000), [row.url, row.key]), code = state.data
   const changed = name !== row.name || url !== row.url || key !== row.key
   return (
     <Card className={`space-y-3 ${row.active ? '' : 'opacity-60'}`}>
@@ -90,6 +92,7 @@ function DbCard({ row, first, last, isCurrent, busy, onSave, onDelete, onMove }:
           <button type="button" aria-label="Entfernen" disabled={busy} onClick={onDelete} className="flex h-10 w-10 items-center justify-center rounded-lg text-rose-300 hover:bg-rose-500/10"><Trash2 size={16} /></button>
         </div>
       </div>
+      {code === undefined || code === null ? <p className="text-xs text-slate-500">Prüfe Zustand …</p> : code === 402 ? <Notice tone="info">Gesperrt (402): Das Gratis-Kontingent dieser Supabase-Organisation ist aufgebraucht. Das Spiel nimmt so lange die nächste freie Datenbank.</Notice> : code === 540 ? <Notice tone="info">Pausiert: im Supabase-Dashboard wieder starten.</Notice> : <p className={`text-xs ${code > 0 && code < 500 ? 'text-emerald-300' : 'text-amber-300'}`}>{code === 0 ? 'Keine Antwort' : code < 500 ? 'Antwortet' : `Fehler ${code}`}</p>}
       <Field label="Name"><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Projekt-URL"><TextInput value={url} onChange={(e) => setUrl(e.target.value)} autoCapitalize="off" autoCorrect="off" /></Field>
       <Field label="Publishable Key"><TextInput value={key} onChange={(e) => setKey(e.target.value)} autoCapitalize="off" autoCorrect="off" /></Field>

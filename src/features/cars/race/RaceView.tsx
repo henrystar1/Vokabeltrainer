@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
-import { gameClientFor, gameDbsLoaded, onGameDbsChange, slotForKey, whenGameDbsReady } from '../../../lib/gameRealtime'
+import { checkGameDbs, gameClientFor, gameDbBlocked, gameDbsLoaded, onGameDbsChange, slotForKey, whenGameDbsReady } from '../../../lib/gameRealtime'
 import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type Bot, type Car, type CarStats, type Input } from './physics'
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
@@ -839,13 +839,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const netCheck = () => {
         if (probing || !online) return
         const c = gameClientFor(slotForKey(online.gameId)) as unknown as { supabaseUrl: string; supabaseKey: string }; probing = true; probedAt = performance.now(); setNetBusy(true)
-        void probe({ site: `${window.location.origin}${window.location.pathname}`, game: c.supabaseUrl, key: c.supabaseKey }).then((r) => { netProbe = r; if (dead) return; if (r.game === -1 && r.web !== -1) netLog.add('Prüfung: Spiel-Server nicht erreichbar, Internet geht', true); else if (r.game === -1) netLog.add('Prüfung: kein Internet', true); else if (r.code >= 500) netLog.add(`Prüfung: Spiel-Server meldet Fehler ${r.code}`, true); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }).finally(() => { probing = false; if (!dead) setNetBusy(false) })
+        void probe({ site: `${window.location.origin}${window.location.pathname}`, game: c.supabaseUrl, key: c.supabaseKey }).then((r) => { netProbe = r; if (dead) return; if (r.code === 402 || r.code === 540) { netLog.add(r.code === 402 ? 'Prüfung: Spiel-Server gesperrt, Kontingent aufgebraucht (402)' : 'Prüfung: Spiel-Server pausiert (540)', true); void checkGameDbs(true) } if (r.game === -1 && r.web !== -1) netLog.add('Prüfung: Spiel-Server nicht erreichbar, Internet geht', true); else if (r.game === -1) netLog.add('Prüfung: kein Internet', true); else if (r.code >= 500) netLog.add(`Prüfung: Spiel-Server meldet Fehler ${r.code}`, true); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }).finally(() => { probing = false; if (!dead) setNetBusy(false) })
       }
       /** Empfänger je Nachricht: gleich, ob sie direkt oder über Supabase ankommt */
       const heard = new Map<string, (m: { payload: Record<string, unknown> }) => void>()
       const upd = () => { ready = sb?.state === 'joined' || !!net?.live }
       const net = online ? new RaceNet({
-        me: online.userId, makePeer, sbUp: () => sb?.state === 'joined',
+        me: online.userId, room: `rc-${online.gameId}`, makePeer, sbUp: () => sb?.state === 'joined',
         sendSb: (event, payload) => { void sb?.send({ type: 'broadcast', event, payload }).catch(() => undefined) },
         deliver: (event, payload) => { try { heard.get(event)?.({ payload }) } catch (e) { console.error(e) } },
         change: (linked) => { upd(); if (linked) window.setTimeout(() => { if (!dead) sendSkin() }, 400) },
@@ -981,9 +981,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // Wächter: ist der Kanal nicht mehr „joined“, neu verbinden (z. B. nach WLAN-Wechsel oder iPad-Standby)
       if (online) {
         const lost = () => !dead && !!sb && sb.state !== 'joined' && sb.state !== 'joining'
-        const wd = window.setInterval(() => { if (lost()) retryNet(); const bad = !!downAt && performance.now() - downAt > 4000; if (bad && performance.now() - probedAt > 45000 && !document.hidden) netCheck(); setNetBad(bad && !net?.live ? (netCause?.short ?? 'Verbindung unterbrochen') : null); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }, 2000), back = () => { if (document.hidden) return; net?.wake(); if (lost()) retryNet(true) }
+        const wd = window.setInterval(() => { if (lost()) retryNet(); const bad = !!downAt && performance.now() - downAt > 4000; if (bad && performance.now() - probedAt > 45000 && !document.hidden) netCheck(); { const blocked = gameDbBlocked(online.gameId); if (blocked && downAt) netCause = explain('', '402') } setNetBad(bad && !net?.live && !net?.info().room ? (netCause?.short ?? 'Verbindung unterbrochen') : null); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }, 2000), back = () => { if (document.hidden) return; net?.wake(); if (lost()) retryNet(true) }
         const off = () => { netLog.add('Dein Gerät hat kein Internet mehr', true); netCause = explain('', '', false) }
-        netApi.current = { view: () => { const i = net?.info(); return { sb: sb?.state === 'joined', mode: i?.mode ?? 'supabase', all: i?.all ?? 0, direct: i?.direct ?? 0, broker: !!i?.server, onLine: navigator.onLine, down: downAt ? performance.now() - downAt : 0, cause: netCause, ping: netPing, load: net?.load() ?? 0, events: netLog.events, probe: netProbe } }, check: netCheck, retry: () => { tries = 0; if (!downAt) downAt = performance.now(); connectNet() } }
+        netApi.current = { view: () => { const i = net?.info(); return { sb: sb?.state === 'joined', mode: i?.mode ?? 'supabase', all: i?.all ?? 0, direct: i?.direct ?? 0, broker: !!i?.server, room: !!i?.room, onLine: navigator.onLine, down: downAt ? performance.now() - downAt : 0, cause: netCause, ping: netPing, load: net?.load() ?? 0, events: netLog.events, probe: netProbe } }, check: netCheck, retry: () => { tries = 0; if (!downAt) downAt = performance.now(); connectNet() } }
         document.addEventListener('visibilitychange', back); window.addEventListener('online', back); window.addEventListener('offline', off); cleanups.push(() => { window.removeEventListener('offline', off); netApi.current = null })
         cleanups.push(() => { window.clearInterval(wd); window.clearTimeout(retryAt); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back) })
       }
@@ -993,7 +993,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!gameDbsLoaded() && tries < 4) { window.setTimeout(() => bootNet(tries + 1), 2500); return }
         connectNet()
       })
-      if (online) { bootNet(0); cleanups.push(onGameDbsChange(() => { if (gameClientFor(slotForKey(online.gameId)) !== client) connectNet() })) }
+      if (online) { bootNet(0); const ic = window.setInterval(() => { if (!document.hidden) void checkGameDbs() }, 90000); cleanups.push(() => window.clearInterval(ic)); cleanups.push(onGameDbsChange(() => { if (gameClientFor(slotForKey(online.gameId)) !== client) connectNet() })) }
 
       // Ablauf
       const isFree = isOpen(def)
