@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 202,
+    title: 'Update 202: Spielmodus – die ganze Website steckt in der Stadt',
+    items: [
+      'Neu in den Einstellungen: der Spielmodus. Ist er an, startet beim Öffnen der Website auf diesem Gerät direkt die Stadt im Vollbild.',
+      'Alle Bereiche der Website gibt es jetzt auch in der Stadt: Lernen und Tests in der Schule, den Shop im Laden, die Aktien in der Bank, Duelle und Ranglisten im Fitnessstudio. Das klappt auch ohne Spielmodus.',
+      'Mit dem Handy (Knopf oder Taste Tab) öffnest du jeden Bereich von überall oder lässt dir den Weg zeigen.',
+      'Neu in der Schule: der Boss-Kampf. Besiege Monster mit deinen Vokabeln, mit Serien und Sternen. Tippst du die Antworten, zählt es wie eine normale Lernrunde.',
+      'Neu im Laden: die Boutique. Sieh dir Artikel auf der Bühne an, probiere sie an deinem Namen an und kaufe sie direkt.',
+      'Neues Gebäude neben der Tuner-Box: die Spielhalle mit Arcade-Spielen, Online-Spielen, Parkour und Deathrun.',
+    ],
+  },
+  {
     nr: 201,
     title: 'Update 201: Casino zum Spielen, schwerer Casino-Raub und die Tuner-Box',
     items: [

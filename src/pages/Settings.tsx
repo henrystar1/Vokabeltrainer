@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { matchSubTab } from '../lib/subTabs'
-import { Bell, BookOpen, KeyRound, LogOut, User } from 'lucide-react'
+import { Bell, BookOpen, Gamepad2, KeyRound, LogOut, User } from 'lucide-react'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import { Field, Select, TextInput } from '../components/ui/Field'
@@ -16,6 +16,9 @@ import { useAsync } from '../lib/useAsync'
 import { listLanguages } from '../services/books'
 import { updateDisplayName } from '../services/settings'
 import { useNotify } from '../features/notify/NotifyProvider'
+import { setGameMode, useGameMode } from '../features/world/gameMode'
+import { useInWorld } from '../features/world/inWorld'
+import { useLocks } from '../features/locks/LocksProvider'
 import PushSettings from '../features/push/PushSettings'
 import type { NotifyDm, NotifyOnline } from '../types'
 import { setPanic, usePanic } from '../features/panic/panic'
@@ -40,6 +43,7 @@ export default function Settings() {
   const emojiAvatar = !!cosmetics.avatar_id && !!AVATARS[cosmetics.avatar_id]
   const { settings, update } = useSettings()
   const panic = usePanic()
+  const gameMode = useGameMode(), inWorld = useInWorld(), noGame = useLocks().locked.has('cars')
   const notify = useNotify()
   const languages = useAsync(listLanguages, [])
   const [name, setName] = useState(displayName ?? '')
@@ -48,7 +52,7 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'konto' | 'lernen' | 'hinweise' | 'sicherheit'>((matchSubTab('/einstellungen', params.get('t')) as 'konto' | null) ?? 'konto')
+  const [tab, setTab] = useState<'konto' | 'spiel' | 'lernen' | 'hinweise' | 'sicherheit'>((matchSubTab('/einstellungen', params.get('t')) as 'konto' | null) ?? 'konto')
   const [oldPw, setOldPw] = useState('')
   const [newPw, setNewPw] = useState('')
   const [newPw2, setNewPw2] = useState('')
@@ -116,6 +120,7 @@ export default function Settings() {
 
   const tabs = [
     { id: 'konto', label: 'Konto', icon: User },
+    { id: 'spiel', label: 'Spielmodus', icon: Gamepad2 },
     { id: 'lernen', label: 'Lernen', icon: BookOpen },
     { id: 'hinweise', label: 'Hinweise', icon: Bell },
     { id: 'sicherheit', label: 'Passwort', icon: KeyRound },
@@ -224,6 +229,17 @@ export default function Settings() {
                 </div>
               )}
             </div>
+          </Card>
+        )}
+
+        {tab === 'spiel' && (
+          <Card className="space-y-4">
+            <p className="label-mono">Spielmodus</p>
+            <Toggle label="Spielmodus auf diesem Gerät" checked={gameMode} onChange={setGameMode} />
+            <p className="text-sm text-slate-300">Ist er an, startet beim Öffnen der Website direkt die Stadt im Vollbild. Alles andere findest du darin: Lernen und Tests in der Schule, den Shop im Laden, die Aktien in der Bank, die Spiele in der Spielhalle und den Rest auf dem Handy (Taste Tab).</p>
+            <p className="text-xs text-slate-400">Das gilt nur für dieses Gerät. Die normale Website bleibt erhalten: Auf dem Handy im Spiel gibt es unten „Zur Website“. Auch ohne Spielmodus sind alle Bereiche in der Stadt erreichbar.</p>
+            {noGame && <Notice tone="warn">Der Admin hat das Autospiel gerade gesperrt. Solange öffnet sich die normale Website.</Notice>}
+            {!inWorld && !noGame && <Link to="/spiel" className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 font-bold text-slate-950"><Gamepad2 size={18} /> Jetzt in die Stadt</Link>}
           </Card>
         )}
 

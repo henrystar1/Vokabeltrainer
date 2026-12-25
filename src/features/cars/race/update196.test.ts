@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { update200, update201, ARMY_PROPS, FACTORY, city } from './city'
+import { update200, update201, update202, ARMY_PROPS, FACTORY, city } from './city'
 import { PRODUCTS, STATIONS, STATION_NAME, WORK, newJob, stationNow, tickJob, workJob, yieldOf, type Job } from './factory'
 import { interiorPush } from './interior'
 import { GUARD, guardState, jailTime, newJail, pickLock, tickJail, type Jail } from './jail'
@@ -28,7 +28,7 @@ describe('Ausbruch', () => {
 describe('Fabrik', () => {
   const p = pois().find((q) => q.kind === 'factory')!
   it('steht ganz hinten in der Hausliste, der Park ist weg, alle Bedienstellen sind frei', () => {
-    const l = city().buildings; expect(l[l.length - 1 - ARMY_PROPS.length - update200().length - update201().length]).toBe(p.b); expect(city().parks.some((q) => q.x === FACTORY.cx && q.z === FACTORY.cz)).toBe(false)
+    const l = city().buildings; expect(l[l.length - 1 - ARMY_PROPS.length - update200().length - update201().length - update202().length]).toBe(p.b); expect(city().parks.some((q) => q.x === FACTORY.cx && q.z === FACTORY.cz)).toBe(false)
     expect(p.spots.filter((s) => s.kind === 'fab').map((s) => s.label)).toEqual(STATIONS.map((s) => STATION_NAME[s])); for (const s of p.spots) expect(interiorPush(p.b, s.x, s.z, 0.35), s.label).toBeNull()
     for (const a of p.spots) for (const b of p.spots) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r)
   })

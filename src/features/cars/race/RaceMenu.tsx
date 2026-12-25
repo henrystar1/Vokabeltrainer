@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { buildTrack, customTrackDef, isOpen, TRACKS, type TrackDef } from './track'
 import RaceView, { type RaceCarInfo } from './RaceView'
 import TrackEditor from './TrackEditor'
+import { useInWorld } from '../../world/inWorld'
 import { useAuthOptional } from '../../auth/AuthProvider'
 import { raceTrackDelete, raceTrackList, type RaceTrackRow } from '../../../services/cars'
 
@@ -42,7 +43,7 @@ export function TrackPreview({ id = 0, def, className = '' }: { id?: number; def
 
 /** Einzelspieler: Strecke wählen (feste oder gemalte), Training oder gegen Bots. */
 export default function RaceMenu({ car, assistOk = false, only, onClose }: { car: RaceCarInfo; assistOk?: boolean; /** nur Lobby (startet sofort) oder nur Rennen (Karte und Bots wählen) */ only?: 'lobby' | 'race'; onClose?: () => void }) {
-  const auth = useAuthOptional()
+  const auth = useAuthOptional(), inWorld = useInWorld()
   const isAdmin = auth?.isAdmin ?? false
   const [openLobby, setOpenLobby] = useState(only === 'lobby')
   const [sel, setSel] = useState<{ t: number } | { c: RaceTrackRow }>({ t: 0 })
@@ -68,6 +69,8 @@ export default function RaceMenu({ car, assistOk = false, only, onClose }: { car
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, level, nBots, run?.key])
 
+  // im Fenster der Stadt darf die Stadt nicht ein zweites Mal starten
+  if (openLobby && inWorld) return <div className="space-y-3"><p className="text-sm">Du bist schon in der Stadt. Schließ das Fenster mit ✕, dann geht es weiter.</p>{onClose && <button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-white/10 px-4">Zurück</button>}</div>
   if (openLobby && auth?.user) return <RaceView key="open" trackId={13} laps={1} me={car} assistOk={assistOk} online={{ gameId: 'open-city', userId: auth.user.id, players: [], open: true, name: auth.displayName ?? car.name }} onExit={() => { setOpenLobby(false); onClose?.() }} />
   if (test) return <RaceView key="test" trackId={0} custom={test} laps={1} me={car} assistOk={assistOk} onAgain={() => setTest({ ...test })} onExit={() => setTest(null)} />
   if (run) return <RaceView key={run.key} trackId={'t' in sel ? sel.t : 0} custom={'c' in sel ? def : undefined} laps={laps} me={car} assistOk={assistOk} bots={bots} onAgain={() => setRun({ key: run.key + 1 })} onExit={() => setRun(null)} />
@@ -77,7 +80,7 @@ export default function RaceMenu({ car, assistOk = false, only, onClose }: { car
   const card = (on: boolean) => `w-full rounded-xl border p-2 text-left ${on ? 'border-accent-cyan bg-white/10' : 'border-white/10 hover:bg-white/5'}`
   return (
     <div className="space-y-4">
-      {auth?.user && only !== 'race' && only !== 'lobby' && <button type="button" onClick={() => setOpenLobby(true)} className="min-h-[48px] w-full rounded-xl border border-accent-cyan px-6 text-lg font-semibold text-accent-cyan sm:w-auto">Offene Stadt-Lobby: sofort mitfahren</button>}
+      {auth?.user && !inWorld && only !== 'race' && only !== 'lobby' && <button type="button" onClick={() => setOpenLobby(true)} className="min-h-[48px] w-full rounded-xl border border-accent-cyan px-6 text-lg font-semibold text-accent-cyan sm:w-auto">Offene Stadt-Lobby: sofort mitfahren</button>}
       <div>
         <h3 className="mb-2 font-semibold">Strecke</h3>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

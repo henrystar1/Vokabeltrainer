@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 202 – Spielmodus: die Website in der Stadt
+- **Spielmodus** (`features/world/gameMode.ts`, `vt-game-mode`, nur auf dem Gerät): `StartPage` springt von `/` nach `/spiel` (`GameHome`), außer im Panik-Modus, bei gesperrtem Auto-Spiel oder nach „Zur Website“. Links mit anderer Adresse öffnen weiter die normale Seite.
+- **Seiten**: Alle Routen stehen in `src/pageRoutes.tsx` und werden zweimal benutzt: im normalen Rahmen (`App.tsx`) und in den Fenstern der Stadt (`HubPages`). Neue Seite dort eintragen **und** in `places.ts` einem Ort zuordnen (Test `places.test.ts` schlägt sonst an).
+- **Fenster** (`HubWindow.tsx`): eigener Verlauf über `NestedRouter`, darum beendet kein Link das Spiel. Der Ort (Farben, Reiter) folgt aus der Adresse (`placeOfPath`). Hängt an `<body>`, z-index 55 unter den Dialogen (60); das Spiel geht solange auf 40.
+- **Im Spiel**: Stellen mit Art `hub` und `to` (`shopPlan.ts`, `poi.ts`), Handy mit Tab, Öffnen über `hubAsk`. Solange ein Fenster offen ist, läuft die Stadt mit etwa 9 Bildern je Sekunde ohne Zeichnen weiter. `InWorld` verhindert eine zweite Stadt im Fenster.
+- **Boss-Kampf** (`BossFight.tsx`, Regeln in `boss.ts`): Tippen speichert wie `Learn.tsx` über `submitSession`, Auswählen wie Multiple Choice über `submitChoice`. **Boutique**: nutzt dieselben Shop-Funktionen wie `pages/Shop.tsx`.
+- **Spielhalle** (`ARCADE`, `update202()` in `city.ts`, `arcadeMesh.ts`): neue Häuser weiter nur ganz hinten anhängen.
+
 ## Update 201 – Casino zum Spielen, schwerer Raub, Tuner-Box
 - **Spieltische** (`casinoPlay.ts` 3D, `CasinoGames.tsx` Bedienung): nutzt dieselben Server-Funktionen und Chips wie `features/gambling` (`services/play.ts`). Der Server entscheidet, die Szene zeigt nur das Ergebnis; Guthaben und Text erscheinen erst nach der Vorführung (`dealMs`, `SPIN_MS`, `REEL_MS`). Die Admin-Sperre `gambling` gilt auch hier. `TABLES` muss zu den Möbeln in `shopPlan.ts` passen (Test).
 - **Raub** (`casino.ts`, `casinoGuards.ts`): neue Felder `guards` (Bits), `card`, `open` (Uhrzeit Zeitschloss), `heli`/`heliBy` (Uhrzeit Landung). Übertragen wird nur, wer ausgeschaltet ist; Stellung und Schüsse der Wachen rechnet jeder für sich. `innerWall` hält Kugeln und Blicke an den Innenwänden auf (`shoot.ts`). Streifen starten bei `extra === 'casino'` an `CASINO_COPS`.

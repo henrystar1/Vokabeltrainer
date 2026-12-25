@@ -2,12 +2,13 @@ import { QUESTS } from './quests'
 export interface QuestUi { id: string; title: string; icon: string; text: string; step: number; steps: number; left: number | null; dist: number | null }
 
 /** Auftragsliste von Toni (Taste J oder am Treffpunkt) */
-export function QuestPanel({ active, done, online, onStart, onStop, onClose }: { active: string | null; done: Record<string, number>; online: boolean; onStart: (id: string) => void; onStop: () => void; onClose: () => void }) {
+export function QuestPanel({ active, done, online, onStart, onStop, onClose, onDaily }: { onDaily: () => void; active: string | null; done: Record<string, number>; online: boolean; onStart: (id: string) => void; onStop: () => void; onClose: () => void }) {
   return (
     <div className="absolute inset-0 z-50 grid place-items-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="Aufträge" onClick={onClose}>
       <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-amber-300/40 bg-slate-900/95 p-4 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between"><h2 className="text-lg font-black">Aufträge von Toni</h2><button type="button" onClick={onClose} aria-label="Schließen" className="min-h-[44px] min-w-[44px] rounded-lg bg-white/10 text-lg">✕</button></div>
         <p className="mb-3 text-sm text-slate-300">Erledige einen Auftrag und bekomme Coins. Die gelbe Markierung zeigt dir den Weg.</p>
+        <button type="button" onClick={onDaily} className="mb-3 min-h-[48px] w-full rounded-xl bg-gradient-to-r from-yellow-300 to-orange-500 px-4 text-left font-black text-slate-950">🎯 Tagesquests vom Vokabeltrainer</button>
         <ul className="space-y-2">
           {QUESTS.map((q) => {
             const on = active === q.id, off = !!q.online && !online

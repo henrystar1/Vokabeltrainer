@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { gameClientFor, gameDbsLoaded, onGameDbsChange, slotForKey, whenGameDbsReady } from '../../../lib/gameRealtime'
 import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type Bot, type Car, type CarStats, type Input } from './physics'
@@ -21,7 +21,8 @@ import { pilotSpotNear } from './airportRooms'
 import { lernSpotNear } from './customData'
 import { loadCustomWorld } from './customWorld'
 import { schoolSpotNear } from './schoolRooms'
-import SchoolLearn from './SchoolLearn'
+import type { HubApi } from '../../world/HubWindow'
+import type { PlaceId } from '../../world/places'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
 import ChasePanel, { type ChaseApi, type ChaseUi, type Peer } from './ChasePanel'
 import type { Up } from '../tuning'
@@ -69,6 +70,8 @@ interface Props {
   onFinish?: (ms: number) => void
   onAgain?: () => void
   onExit?: () => void
+  /** Spielmodus: füllt immer die ganze Seite; `open` öffnet ein Fenster (z. B. nach Klick auf einen Hinweis), `leave` geht zur normalen Website */
+  home?: { open: { path: string; n: number } | null; leave: () => void }
 }
 
 export interface AirUi { kmh: number; alt: number; thr: number; climb: number; stall: boolean; gear: boolean; ground: boolean; ship: boolean; auto: boolean }
@@ -191,6 +194,9 @@ import { hillH as hillHeight } from './mountains'
 const COUNT_MS = 4500
 /** Offene Felder: Wartezeit zwischen zwei Reparaturen (ohne Totalschaden) */
 const REPAIR_CD_MS = 12000
+const HubWindow = lazy(() => import('../../world/HubWindow'))
+/** Symbole über den Stellen, an denen sich ein Fenster öffnet */
+const HUB_ICON: Record<string, string> = { '/boerse': '📈', '/boutique': '🛍️', '/duell': '🏆', '/autohaus': '🏎️', '/gambling': '🎰', '/spiele': '👾', '/mehrspieler': '🎲', '/parkour': '🏃', '/deathrun': '💀', '/loot': '🎁' }
 const lsGet = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* ignorieren */ } }
 /** Joystick-Auslenkung → Drehung (Totzone, flache Kurve für feines Zielen) */
@@ -210,7 +216,7 @@ const loadMapCfg = (): MapCfg => {
 /** Eigene Autos nach Höchsttempo, schnellstes zuerst (für N + 1…9). */
 const bestFirst = (l: RaceCarOption[]): RaceCarOption[] => [...l].sort((a, b) => carKmh(b.kind, b.top) - carKmh(a.kind, a.top))
 
-export default function RaceView({ trackId, custom, laps, me, assistOk = false, bots = [], online, onFinish, onAgain, onExit }: Props) {
+export default function RaceView({ trackId, custom, laps, me, assistOk = false, bots = [], online, onFinish, onAgain, onExit, home }: Props) {
   const mount = useRef<HTMLDivElement>(null)
   const mini = useRef<HTMLCanvasElement>(null)
   const cmini = useRef<HTMLCanvasElement>(null)
@@ -364,7 +370,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [fpsVal, setFpsVal] = useState(0)
   const fpsOnRef = useRef(fpsOn)
   useEffect(() => { fpsOnRef.current = fpsOn; try { localStorage.setItem('rc-fps', fpsOn ? '1' : '0') } catch { /* egal */ } }, [fpsOn])
-  const [schoolUi, setSchoolUi] = useState<string | null>(null)
+  /** Offenes Fenster der Stadt (features/world): Startadresse, zählt hoch, damit dieselbe Adresse wieder öffnet */
+  const [hubUi, setHubUi] = useState<{ path: string; n: number } | null>(null), hubOn = useRef(false), hubAsk = useRef<(path: string) => void>(() => undefined), hubDist = useRef<HubApi['dist']>(() => null), hubGo = useRef<HubApi['go']>(() => undefined)
+  hubOn.current = !!hubUi
+  const homeOpen = home?.open
+  useEffect(() => { if (homeOpen) hubAsk.current(homeOpen.path) }, [homeOpen])
+  const hubClose = () => { setHubUi(null); void rcars.reload(); void walletRef.current?.refresh() }
   const planeOffRef = useRef<() => void>(() => undefined)
   const [holePick, setHolePick] = useState<{ open: boolean; list: Array<{ id: string; name: string }> }>({ open: false, list: [] })
   const [ironOk, setIronOk] = useState(false)
@@ -421,7 +432,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const swipeRef = useRef(lsGet('vt-race-swipe', '0') === '1'), [swipeTurn, setSwipeTurn] = useState(swipeRef.current)
   const csStart = useRef<(p: PlanId) => void>(() => undefined)
   const adminRef = useRef(isAdmin)
+  const staffRef = useRef(isAdmin)
   adminRef.current = isAdmin
+  staffRef.current = auth0?.isStaff ?? isAdmin
   /** Spawn-Limit (2, oder 5 nach Lernen im Shop) und Ablaufzeit */
   const perkRef = useRef({ until: 0, speed: 0, jump: 0, armor: 0, hearts: 100 })
   const applyPerks = (p: RacePerks) => { const t = Date.now(); perkRef.current = { until: p.spawn_sec > 0 ? t + p.spawn_sec * 1000 : 0, speed: p.speed_sec > 0 ? t + p.speed_sec * 1000 : 0, jump: p.jump_sec > 0 ? t + p.jump_sec * 1000 : 0, armor: p.armor_sec > 0 ? t + p.armor_sec * 1000 : 0, hearts: p.hearts }; hpCfg.max = p.hearts; setPerksUi(p) }
@@ -466,12 +479,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
     rd.readAsDataURL(file)
   }
   const rootEl = useRef<HTMLDivElement>(null)
-  const [full, setFull] = useState(false)
+  const [fullOn, setFull] = useState(false), full = fullOn || !!home
   /** Vollbild: echtes Vollbild des Browsers, sonst (z. B. iPhone) die ganze Seite füllen */
   const toggleFull = () => {
-    const el = rootEl.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null
+    const el = document.documentElement as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> }) | null
     const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> }
-    if (full) { if (doc.fullscreenElement || doc.webkitFullscreenElement) void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())?.catch?.(() => undefined); setFull(false); return }
+    if (fullOn || doc.fullscreenElement) { if (doc.fullscreenElement || doc.webkitFullscreenElement) void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())?.catch?.(() => undefined); setFull(false); return }
     setFull(true)
     try { void (el?.requestFullscreen?.() ?? el?.webkitRequestFullscreen?.())?.catch?.(() => undefined) } catch { /* nur Seitenfüllung */ }
   }
@@ -527,7 +540,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const flyer = canFly(chaseKind ?? me.kind) && !(def.mode === 'city' && !chaseKind && me.kind === 'supercar' && !supFly)
   const bikeUi = isBike(chaseKind ?? me.kind)
   /** Offene Fenster brauchen den Mauszeiger: gefangene Maus loslassen */
-  const mouseBusy = !!(csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || schoolUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
+  const mouseBusy = !!(csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false)
@@ -696,7 +709,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const own = { color: me.color, up: me.up }
       const eff: { kind: string; color: string; up: typeof me.up; /** Nummer des eigenen Autos (leer = geklaut oder geliehen) */ id: string; /** Unterbodenlicht */ ug: string } = { kind: me.kind, color: me.color, up: me.up, id: me.id ?? '', ug: me.id ? getGlow(me.id) : '' }
       let table: CasinoTable | null = null, tuneOn = false
-      const seated = () => !!table || tuneOn
+      const seated = () => !!table || tuneOn || hubOn.current
       const mkStats = (): CarStats => { const st1 = statsFor(eff.kind, eff.kind === 'quad' && loadoutRef.current.items.includes('turbo') && topNow ? topNow * 1.25 : topNow, eff.up); const st0 = def.mode === 'city' && eff.kind === 'supercar' && !supFlyRef.current ? { ...st1, fly: false } : st1; return accRef.current === 1 ? st0 : { ...st0, acc: st0.acc * accRef.current } }
       let myStats: CarStats = mkStats()
       setTopRef.current = (k: number) => { userTop = k; if (!myRole) { topNow = k; myStats = mkStats() } }
@@ -727,7 +740,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const TAP: Record<string, () => void> = {
         x: () => exitRef.current(), j: () => { if (isCity) setQuestOpen((o) => !o) }, g: () => poiKey.current(), l: () => autoRef.current('land'), p: () => autoRef.current('menu'), z: () => { zoomKey.current = true }, r: () => { resetReq.current = true },
         c: () => { if (foot) egoRef.current(); else toggleRef.current() }, v: () => egoRef.current(), f: () => assistToggleRef.current(), h: () => toggleHide.current(), i: () => ironRef.current(), k: () => suitRef.current(), o: () => holeRef.current(), t: () => ironTpRef.current(),
-        b: () => packUse.current(), m: () => { if (isCity) { inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; setBigMap((o) => !o) } }, u: () => rocketRef.current(), y: () => lockRef.current(), q: () => { punchReq.current = true }, n: () => { if (isCity) spawnRef.current() }, PageUp: () => lookRef.current(0.1), PageDown: () => lookRef.current(-0.1),
+        Tab: () => { if (isCity) hubAsk.current('/handy') }, b: () => packUse.current(), m: () => { if (isCity) { inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; setBigMap((o) => !o) } }, u: () => rocketRef.current(), y: () => lockRef.current(), q: () => { punchReq.current = true }, n: () => { if (isCity) spawnRef.current() }, PageUp: () => lookRef.current(0.1), PageDown: () => lookRef.current(-0.1),
       }
       cleanups.push(bindKeys(window, {
         hold: (k) => {
@@ -744,6 +757,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         set: (f, on) => { if (f === 'down') heliDown.current = on; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
         tap: (k) => {
           if (covered.current) return false
+          if (hubOn.current) return false
           if (seated()) { if (k !== 'x' && k !== 'Escape') return false; gameStop.current(); tuneRef.current.close(); return true }
           if ((foot || carGuns()) && k >= '1' && k <= '9' && performance.now() >= spawnArm.current) { const l = weaponInfoRef.current().list[Number(k) - 1]; if (l) { weaponPickRef.current(l.id); return true } }
           if (foot && k === 'r' && gunNow()) { if (mag.reload(gunNow()!, performance.now())) sfx('reload'); return true }
@@ -1532,7 +1546,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         window.setTimeout(() => { if (dead) return; void raceAtmPay().then((r) => { if (dead) return; if (!r.coins) { if (tries < 3) { payAt = now0() + 21000; questPay(tries + 1) } return } say(`Tonis Lohn: +${r.coins} Coins!`); if (r.koins !== null) walletRef.current?.setBalance(r.koins) }).catch(() => undefined) }, Math.max(tries ? 21000 : 1500, payAt - now0()))
       }
       const tickQuests = (dt: number) => {
-        tickPrison(dt); tickRob(dt); tickFab(dt); tickHehler(dt); tickCasino(dt); tickGold(dt); tickTable(dt); tickTuner(dt); tickZwei(dt); tickOffer(dt); tickCash()
+        tickPrison(dt); tickRob(dt); tickFab(dt); tickHehler(dt); tickCasino(dt); tickGold(dt); tickTable(dt); tickTuner(dt); tickZwei(dt); tickOffer(dt); tickHub(); tickCash()
         const p = foot ?? car, tgt = questTarget(), tp = placeOf('toni'), show = tgt ?? (quest ? null : Math.hypot(tp.x - p.x, tp.z - p.z) < 160 ? tp : null)
         mark.visible = !!show && p.y! < 900
         if (show) { const poi = !!quest && !targetOf(stepOf(quest))?.place, R = poi ? 1.6 : quest ? 4 : 1.3; mark.position.set(show.x, feetY(show.x, show.z, 0) + 0.03, show.z); (mark.userData.cy as import('three').Mesh).scale.set(R, 1.5 + Math.sin(now0() / 320) * 0.2, R); (mark.userData.beam as import('three').Mesh).visible = Math.hypot(show.x - p.x, show.z - p.z) > 25 }
@@ -2091,6 +2105,32 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         zArrow.visible = !!c && !tuneOn && camRef.current !== 1; let deg = 0
         if (c) { const a = Math.atan2(c.x - car.x, c.z - car.z); deg = (-wrapA(a - car.h) * 180) / Math.PI; zArrow.position.set(car.x, carY(car) + 2.25 + Math.sin(now / 380) * 0.08, car.z); zArrow.rotation.y = a }
         const ui = { d: c ? Math.round(dist / (dist < 60 ? 1 : 5)) * (dist < 60 ? 1 : 5) : null, roof: c?.on === 'dach', deg: Math.round(deg / 8) * 8, charge: Math.round(zw.charge * 20) / 20, jump: zw.jump <= 0 }, k = JSON.stringify(ui); if (k !== zKey) { zKey = k; setZweiUi(ui) }
+      }
+      // ── Fenster der Stadt (features/world): Bereiche der Website an ihren Orten oder über das Handy ──
+      const placePos = (id: PlaceId): { x: number; z: number } | null => {
+        const p = foot ?? car, kind = ({ bank: 'bank', laden: 'shop', spielhalle: 'arcade', casino: 'casino', autohaus: 'cars', arena: 'gym', wache: 'police' } as Partial<Record<PlaceId, PoiKind>>)[id]
+        if (id === 'handy') return null; if (id === 'toni') return placeOf('toni'); if (id === 'schule') { const q = PLACES.find((x) => x.name === 'Schule')!; return { x: q.x, z: q.z } }
+        const q = pois().filter((x) => x.kind === kind).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return q ? { x: q.x + q.nx * 3, z: q.z + q.nz * 3 } : null
+      }
+      hubDist.current = (id) => { const q = placePos(id), p = foot ?? car; return q ? Math.round(Math.hypot(q.x - p.x, q.z - p.z)) : null }
+      hubGo.current = (id) => { const q = placePos(id); if (q) navSetRef.current(q) }
+      hubAsk.current = (path) => {
+        if (hubOn.current) { setHubUi((o) => ({ path, n: (o?.n ?? 0) + 1 })); return }
+        if (path === '/verwaltung' && !staffRef.current) { say('Hier dürfen nur Mods und Admins rein.'); return }
+        if (hunted()) { say('Jetzt nicht – häng erst die Polizei ab!'); return }
+        if (table) seatLeave(); if (tuneOn) tuneRef.current.close()
+        inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; if (document.pointerLockElement) document.exitPointerLock()
+        sfx('open'); setHubUi((o) => ({ path, n: (o?.n ?? 0) + 1 }))
+      }
+      // Leuchtende Symbole über den Stellen
+      const hubMarks = isCity ? pois().flatMap((q) => q.spots.filter((x) => x.kind === 'hub' && x.to !== '/verwaltung').map((x) => {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); if (g) { const o = g.createRadialGradient(64, 64, 10, 64, 64, 62); o.addColorStop(0, POI_COLOR[q.kind]); o.addColorStop(0.7, `${POI_COLOR[q.kind]}aa`); o.addColorStop(1, `${POI_COLOR[q.kind]}00`); g.fillStyle = o; g.fillRect(0, 0, 128, 128); g.font = '66px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(HUB_ICON[x.to ?? ''] ?? '📱', 64, 70) }
+        const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); m.scale.setScalar(0.95); m.position.set(x.x, 2.7, x.z); m.visible = false; scene.add(m); return m
+      })) : []
+      cleanups.push(() => { for (const m of hubMarks) scene.remove(m) })
+      const tickHub = () => {
+        const p = foot ?? car, t = performance.now() / 600; hubMarks.forEach((m, i) => { m.visible = Math.hypot(m.position.x - p.x, m.position.z - p.z) < 26; m.position.y = 2.7 + Math.sin(t + i) * 0.09 })
+        if (hubOn.current && foot) foot = { ...foot, inv: Math.max(foot.inv, 1) }
       }
       // ── Casino-Raub als erster Auftrag: kommt kurz nach dem Start von selbst, mit Weg zum Hehler ──
       let offerT = 0, offered = lsGet('vt-race-offer', '') === 'aus'
@@ -5937,9 +5977,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const pt0 = f && footKo <= 0 && !rescue && !gond && isCity ? portSpotNear(f.x, f.z, f.y) : null
         if (pt0) { if (pt0.kind === 'forklift') setForkUi(pt0.ship.id); else setCraneUi(pt0.ship.id); return }
         const sc0 = f && footKo <= 0 && !rescue && !gond && isCity ? schoolSpotNear(f.x, f.z, f.y) : null
-        if (sc0) { setSchoolUi(sc0.name); return }
+        if (sc0) { hubAsk.current('/boss'); return }
         const ln0 = f && footKo <= 0 && !rescue && !gond && isCity ? lernSpotNear(f.x, f.z, f.y) : null
-        if (ln0) { setSchoolUi(ln0.name); return }
+        if (ln0) { hubAsk.current('/boss'); return }
         const ks = f && footKo <= 0 && !rescue && !gond && isCity ? skiSpotNear(f.x, f.z, f.y) : null
         if (ks) { skiAct(ks); return }
         const ts0 = f && footKo <= 0 && !rescue && !gond && isCity ? transitSpotNear(f.x, f.z, f.y, Date.now()) : null
@@ -5960,6 +6000,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (sn.spot.kind === 'climb') climbFence(sn.spot)
         else if (sn.spot.kind === 'pole') slidePole()
         else if (sn.spot.kind === 'rest' || sn.spot.kind === 'kitchen') { if (foot) { foot = { ...foot, hp: hpCfg.max }; myHp = 1 }; say(sn.spot.kind === 'rest' ? 'Du ruhst dich aus – volle Leben.' : 'Du isst etwas – volle Leben.') }
+        else if (sn.spot.kind === 'hub') hubAsk.current(sn.spot.to ?? '/handy')
         else if (sn.spot.kind === 'bag') { if (bagHere()) takeBag() }
         else if (sn.spot.kind === 'atm') atmRob()
         else if (sn.spot.kind === 'cars') spawnRef.current()
@@ -6210,6 +6251,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const loop = () => {
         raf = requestAnimationFrame(loop)
         const now = performance.now()
+        levelAir = isCity // ein Rennen in einem Fenster der Stadt stellt diese Weiche um
+        // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts
+        if (hubOn.current && now - prev < 110) return
         const rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt)
         prev = now
         fpsN++; if (now - fpsT0 >= 500) { if (fpsOnRef.current) setFpsVal(Math.round((fpsN * 1000) / (now - fpsT0))); fpsN = 0; fpsT0 = now }
@@ -6816,7 +6860,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         spaceCamRef.current()
         const camBack = isCity ? liftCamera(THREE, camera) : null
         rs.vis?.begin(camera)
-        renderer.render(scene, camera)
+        if (!hubOn.current) renderer.render(scene, camera)
         rs.vis?.end()
         camBack?.()
 
@@ -6959,7 +7003,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         )
 
   return (
-    <div ref={rootEl} className={`select-none overflow-hidden bg-slate-900 ${gameUi || tunerUi ? 'vt-seated' : ''} ${full ? 'fixed inset-0 z-[70]' : 'relative rounded-2xl'}`} style={{ height: full ? '100dvh' : 'min(72vh, 640px)', touchAction: 'none' }}>
+    <div ref={rootEl} className={`select-none overflow-hidden bg-slate-900 ${gameUi || tunerUi ? 'vt-seated' : ''} ${hubUi ? 'vt-hub' : ''} ${full ? `fixed inset-0 ${hubUi || home ? 'z-[40]' : 'z-[70]'}` : 'relative rounded-2xl'}`} style={{ height: full ? '100dvh' : 'min(72vh, 640px)', touchAction: 'none' }}>
       <div ref={mount} className="absolute inset-0" />
       <button type="button" onClick={toggleFull} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} aria-pressed={full} className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">{full ? '⤢ Vollbild aus' : '⤢ Vollbild'}</button>
       {!ready3d && !loadErr && <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950 text-center text-white" role="status"><div className="w-64 max-w-[80vw]"><p className="text-5xl font-black tabular-nums">{bootPct} %</p><div className="mt-4 h-3 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Fortschritt"><div className="h-full rounded-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div><p className="mt-3 text-sm font-bold">{def.mode === 'city' ? 'Die Stadt wird aufgebaut …' : 'Strecke wird geladen …'}</p></div></div>}
@@ -7048,6 +7092,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {street && <p className="pointer-events-none absolute -top-5 right-0 whitespace-nowrap rounded bg-black/50 px-1.5 text-xs font-bold text-white [text-shadow:0_1px_3px_#000]">{street}</p>}
           <button type="button" onClick={() => setQuestOpen(true)} className="mr-1 rounded-lg bg-amber-500/90 px-2.5 py-1 text-xs font-bold text-slate-950">📋 Aufträge</button>
           <button type="button" onClick={() => setBigMap(true)} className="mr-1 rounded-lg bg-sky-600/80 px-2.5 py-1 text-xs text-white">🗺 Karte (M)</button>
+          <button type="button" onClick={() => hubAsk.current('/handy')} className="mr-1 min-h-[34px] rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 px-3 py-1 text-sm font-black text-slate-950">📱 Handy (Tab)</button>
           <button type="button" onClick={() => setMapPanel((o) => !o)} aria-expanded={mapPanel} className="rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">⚙ Einstellungen</button>
           {mapPanel && (
             <div className="mt-1 max-h-[60vh] w-60 space-y-2 overflow-y-auto rounded-xl bg-slate-900/95 p-3 text-left text-xs text-white" role="group" aria-label="Karten-Einstellungen">
@@ -7167,7 +7212,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </>}
       {def.mode !== 'city' && <LangToggle className="!min-h-[50px] !w-[54px]" />}
       </div></Movable>
-      {questOpen && def.mode === 'city' && <QuestPanel active={questUi?.id ?? null} done={questDone} online={!!online} onStart={(id) => { setQuestOpen(false); questRef.current(id) }} onStop={() => questRef.current(null)} onClose={() => setQuestOpen(false)} />}
+      {questOpen && def.mode === 'city' && <QuestPanel active={questUi?.id ?? null} done={questDone} online={!!online} onStart={(id) => { setQuestOpen(false); questRef.current(id) }} onStop={() => questRef.current(null)} onClose={() => setQuestOpen(false)} onDaily={() => { setQuestOpen(false); hubAsk.current('/quests') }} />}
       {def.mode === 'city' && (questUi || hudEdit) && <Movable id="quest" label="Auftrag" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute left-2 top-[204px] z-20 [@media(max-height:480px)]:top-[172px]">{questUi ? <QuestHud q={questUi} /> : <span className="block h-14 w-56" />}</Movable>}
       <div ref={barEl} className="pointer-events-none absolute left-1/2 top-[58%] [@media(max-height:480px)]:top-[64%] z-30 h-5 w-72 max-w-[80vw] -translate-x-1/2 rounded-full border-2 border-white/70 bg-slate-900/85 opacity-0" aria-hidden><div className="absolute inset-y-0 rounded bg-emerald-400" /><div className="absolute -inset-y-1.5 w-1.5 -translate-x-1/2 rounded bg-white shadow" /></div>
       {fabUi && <div className="pointer-events-none absolute left-1/2 top-24 z-20 w-64 -translate-x-1/2 rounded-xl border border-amber-300/50 bg-black/70 p-2.5 text-center text-white" role="status"><p className="text-xs font-bold text-amber-300">{fabUi.icon} {fabUi.name} · Schritt {fabUi.step} von {fabUi.steps}</p><p className="text-sm font-bold">{fabUi.text}{fabUi.need ? '' : ` · ${fabUi.dist} m`}</p>{fabUi.need > 0 && <p className="text-sm">{'●'.repeat(fabUi.hits)}{'○'.repeat(fabUi.need - fabUi.hits)}</p>}</div>}
@@ -7198,7 +7243,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>}
         {!spaceUi.busy && <button type="button" onClick={() => spaceLeaveRef.current()} className="mt-2 w-full rounded-lg border border-white/30 bg-slate-700 px-2 py-1.5 text-xs font-bold">Aussteigen (X)</button>}
       </div></Movable>}
-      {schoolUi && <SchoolLearn room={schoolUi} onClose={() => setSchoolUi(null)} />}
+      {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} api={{ dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}
+      {home && !ready3d && <button type="button" onClick={home.leave} className="absolute bottom-6 left-1/2 z-50 min-h-[44px] -translate-x-1/2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white">Lieber zur normalen Website</button>}
       {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-48 top-14 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}
       {tankUi && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" />}
       {tankUi && <div ref={gunEl} aria-hidden className="pointer-events-none absolute z-20 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 opacity-0" />}

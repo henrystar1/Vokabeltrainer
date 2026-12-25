@@ -13,7 +13,7 @@ export const SUB_TABS: Record<string, SubTab[]> = {
   '/shop': [
     { id: 'avatar', label: 'Profilbilder' }, { id: 'color', label: 'Namensfarben' }, { id: 'effect', label: 'Effekte' }, { id: 'tag', label: 'Tags' }, { id: 'theme', label: 'Designs' }, { id: 'parkour', label: 'Parkour' },
   ],
-  '/einstellungen': [{ id: 'konto', label: 'Konto' }, { id: 'lernen', label: 'Lernen' }, { id: 'hinweise', label: 'Hinweise' }, { id: 'sicherheit', label: 'Passwort' }],
+  '/einstellungen': [{ id: 'konto', label: 'Konto' }, { id: 'spiel', label: 'Spielmodus' }, { id: 'lernen', label: 'Lernen' }, { id: 'hinweise', label: 'Hinweise' }, { id: 'sicherheit', label: 'Passwort' }],
   '/verwaltung': [
     { id: 'reviews', label: 'Prüfanfragen' }, { id: 'feedback', label: 'Feedback' }, { id: 'online', label: 'Online & Nachrichten' }, { id: 'users', label: 'Benutzer' },
     { id: 'accounts', label: 'Konten anlegen' }, { id: 'modrights', label: 'Standard-Rechte' }, { id: 'rules', label: 'Zahlen' },

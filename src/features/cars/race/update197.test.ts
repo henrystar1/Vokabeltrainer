@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { TANK, makeArmyModel, type TankRig } from './armyMesh'
-import { update200, update201, ARMY, ARMY_PROPS, city } from './city'
+import { update200, update201, update202, ARMY, ARMY_PROPS, city } from './city'
 import { buildingAt } from './interior'
 import { BOARD, aimAt, aimOff, boardAt, boardRoute, obbDist, obbPush, stepAim, walkTime } from './tankCtl'
 
@@ -33,6 +33,6 @@ describe('Militärbasis', () => {
   })
   it('Panzer haben freie Fahrt bis zum Tor, feste Teile hängen hinten an der Hausliste', () => {
     for (const dz of [31, 16, 1]) for (let x = 28; x >= 9; x--) expect(buildingAt(ARMY.cx + x, ARMY.cz + dz)).toBeFalsy(); for (let z = 31; z >= 10; z--) for (const s of [-2.2, 0, 2.2]) expect(buildingAt(ARMY.cx + 11.5 + s, ARMY.cz + z)).toBeFalsy(); for (let z = 14; z >= -50; z--) for (const s of [-2.2, 0, 2.2]) expect(buildingAt(ARMY.cx + 1 + s, ARMY.cz + z)).toBeFalsy()
-    const l = city().buildings.slice(-ARMY_PROPS.length - update200().length - update201().length, -update200().length - update201().length); expect(l.every((b, i) => b.hid && b.x === ARMY_PROPS[i].x)).toBe(true)
+    const l = city().buildings.slice(-ARMY_PROPS.length - update200().length - update201().length - update202().length, -update200().length - update201().length - update202().length); expect(l.every((b, i) => b.hid && b.x === ARMY_PROPS[i].x)).toBe(true)
   })
 })

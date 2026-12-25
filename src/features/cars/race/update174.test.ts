@@ -3,7 +3,6 @@ import { AIRPORT, airportPush } from './airport'
 import { layoutOf, buildingAt } from './interior'
 import { initAirport } from './airportRooms'
 import bigMap from './BigMap.tsx?raw'
-import schoolLearn from './SchoolLearn.tsx?raw'
 import raceView from './RaceView.tsx?raw'
 
 describe('Update 174', () => {
@@ -14,8 +13,8 @@ describe('Update 174', () => {
     const d = layoutOf(b).door
     for (const t of [0.3, 1, 2, 3]) expect(airportPush(d.x + d.nx * t, d.z + d.nz * t)).toBeNull()
   })
-  it('Karte und Schule hängen im Vollbild am Vollbild-Element, Laser wird gesendet', () => {
-    for (const f of [bigMap, schoolLearn]) expect(f).toContain('document.fullscreenElement')
+  it('Vollbild umfasst die ganze Seite, damit Karte und Fenster sichtbar bleiben; Laser wird gesendet', () => {
+    expect(bigMap).toContain('document.body'); expect(raceView).toContain('document.documentElement')
     const rv = raceView
     expect(rv).toContain("event: 'hs'")
     expect(rv).toContain("on('hs', ")

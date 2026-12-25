@@ -34,7 +34,7 @@ export const yardH = (x: number, z: number): number => { let h = 0; for (const q
 export const CASINO_COPS: ReadonlyArray<{ x: number; z: number; h: number }> = [{ x: 60, z: 126, h: Math.PI / 2 }, { x: 300, z: 114, h: -Math.PI / 2 }, { x: 114, z: 30, h: 0 }, { x: 246, z: 330, h: Math.PI }, { x: 10, z: 126, h: Math.PI / 2 }, { x: 350, z: 114, h: -Math.PI / 2 }]
 /** Tuner-Werkstatt (Update 201) direkt gegenüber vom Casino: Halle mit offenem Tor nach Süden, Hebebühne in der Mitte */
 export const TUNER = { cx: 180, cz: 60, garage: { x: 164, z: 78, w: 26, d: 24, h: 6.4, gate: 10, lo: 5.2 }, /** Stellplatz auf der Bühne */ stand: { x: 164, z: 78 }, man: { x: 171.5, z: 81 } }
-export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars' | 'factory' | 'casino'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
@@ -74,6 +74,9 @@ export const ARMY = {
 }
 /** Feste Teile der Basis (Hindernisse für Leute, Autos und Kugeln): Kommandobunker, Panzerhalle, Tanks, Wachhaus, Kisten, Funkmast, Schutzkörbe */
 /** Neue Häuser von Update 200: Casino, dann die Teile der alten Garage und des Schrottplatzes */
+/** Spielhalle (Update 202) neben der Tuner-Box, Tür nach Süden */
+export const ARCADE = { x: 205, z: 78, w: 30, d: 28, h: 6.2 }
+export const update202 = (): Bld[] => [{ ...ARCADE, c: 0, col: 0x241447, door: 0, kind: 'arcade', hid: true, shop: true }]
 /** Neue Häuser von Update 201: die Tuner-Werkstatt (Rückwand, Seiten, Torpfosten, Dach, Werkbank, Reifenregal) */
 export const update201 = (): Bld[] => {
   const g = TUNER.garage, side = (g.w - g.gate) / 2, box = (x: number, z: number, w: number, d: number, h: number, lo?: number): Bld => ({ x, z, w, d, h, c: 0, col: 0x2b2f36, hid: true, ...(lo ? { lo } : {}) })
@@ -188,7 +191,7 @@ export function city(): CityData {
   for (const q of ARMY_PROPS) buildings.push({ x: q.x, z: q.z, w: q.w, d: q.d, h: q.h, c: 0, col: 0x3f4a2f, hid: true })
   // Casino und Hof des Hehlers (Update 200), wieder ganz hinten angehängt
   for (const L of [CASINO, HEHLER, TUNER]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
-  buildings.push(...update200(), ...update201())
+  buildings.push(...update200(), ...update201(), ...update202())
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue
