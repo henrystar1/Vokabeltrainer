@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 211,
+    title: 'Update 211: Freibad, neue Boote und cooles Nachladen',
+    items: [
+      'Es gibt ein Freibad mit Schwimmerbecken, Sprungturm (1, 3 und 5 Meter), großer Rutsche, Planschbecken, Liegewiese und Kiosk. Du findest es auf der Karte unter „Freibad“.',
+      'Alle Boote sind neu gebaut, mit richtigem Rumpf, Sitzen, Steuerstand und Motor. Polizei, SWAT, Armee und Seewache haben jeweils ihr eigenes Boot.',
+      'Jede Waffe hat eine eigene Nachlade-Animation mit passenden Geräuschen: Magazin raus, neues rein, durchladen. Der Revolver klappt auf und wird um den Finger gedreht.',
+      'In der Ego-Sicht bleibt die Waffe ruhig und schwingt beim Umschauen nicht mehr hin und her. Sie ist auch nicht mehr durchsichtig.',
+      'Sitzt du in der Ego-Sicht im Auto, siehst du deine Mitfahrer neben und hinter dir. Als Mitfahrer sitzt du auf deinem eigenen Platz und siehst den Fahrer.',
+    ],
+  },
+  {
     nr: 210,
     title: 'Update 210: Sicher im Haus, SWAT von innen, Wiederholung nach dem Tod',
     items: [

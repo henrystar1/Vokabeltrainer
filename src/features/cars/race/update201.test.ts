@@ -3,7 +3,7 @@ import { CHIEF, GUARDS, HACKS, guardOn, innerWall, lookOf, mergeCasino, newCasin
 import { SPIN_MS, TABLES, dealMs, seatNear } from './casinoPlay'
 import * as THREE from 'three'
 import { CasinoGuards } from './casinoGuards'
-import { CASINO_COPS, TUNER, city, update201, update202, update205, update207 } from './city'
+import { CASINO_COPS, TUNER, city, update201, update202, update205, update207, update211 } from './city'
 import { COINS, goldCoins } from './goldCoins'
 import { buildingAt } from './interior'
 import { inLakeArea } from './lake'
@@ -58,7 +58,7 @@ describe('Spieltische', () => {
 })
 describe('Tuner-Box', () => {
   it('steht ganz hinten in der Liste, man kann hineinfahren, keine Münze steckt in der Wand', () => {
-    const l = city().buildings, n = update201().length; expect(l.slice(-n - (update202().length + update205().length + update207().length), -(update202().length + update205().length + update207().length)).map((b) => [b.x, b.z])).toEqual(update201().map((b) => [b.x, b.z])); expect(city().parks.some((q) => q.x === TUNER.cx && q.z === TUNER.cz)).toBe(false)
+    const l = city().buildings, n = update201().length; expect(l.slice(-n - (update202().length + update205().length + update207().length + update211().length), -(update202().length + update205().length + update207().length + update211().length)).map((b) => [b.x, b.z])).toEqual(update201().map((b) => [b.x, b.z])); expect(city().parks.some((q) => q.x === TUNER.cx && q.z === TUNER.cz)).toBe(false)
     const g = TUNER.garage; for (let z = g.z - 30; z < g.z + 6; z += 0.5) for (const x of [-2, 0, 2]) expect(buildingAt(g.x + x, z)).toBeNull(); expect(buildingAt(g.x, g.z + g.d / 2 - 0.4)).not.toBeNull()
     for (const c of goldCoins()) if (c.on === 'boden') expect(buildingAt(c.x, c.z)).toBeNull()
   })

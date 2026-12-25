@@ -4,6 +4,7 @@ import { armyDecor } from './armyBase'
 import { makeBoatModel } from './boatMesh'
 import { LAKE, isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
+import { BAD, POOLS } from './freibad'
 import { buildPort } from './portMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
@@ -1191,6 +1192,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
       const m = new THREE.Mesh(eg, walk); m.position.set(cx, -0.05, cz); scene.add(m)
       continue
     }
+    if (cx === BAD.cx && cz === BAD.cz) { const m = new THREE.Mesh(walkSlab(THREE, 0.25, 0.3, POOLS.map((q) => [q.u0, q.u1, q.v0, q.v1] as const)), walk); m.position.set(cx, 0, cz); scene.add(m); continue } // Freibad: Löcher für die Becken
     const m = new THREE.Mesh(slab, park ? parkMat : walk)
     m.position.set(cx, 0, cz); scene.add(m)
   }
@@ -1262,7 +1264,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     // Boden mit Löchern über den Rampen (sonst sähe man die Einfahrt nicht)
     const SZ = CITY.half, holes: Array<[number, number, number, number]> = [[LAKE.x0 - 11, LAKE.x1 + 11, LAKE.z0 - 11, LAKE.z1 + 11]]
     for (const tu of TUNNELS) for (const [a0, a1] of [...(tu.r0 !== false ? [[tu.a0, tu.a0 + CITY.ramp]] : []), ...(tu.r1 !== false ? [[tu.a1 - CITY.ramp, tu.a1]] : [])] as Array<[number, number]>) holes.push(tu.dir === 'x' ? [a0, a1, tu.c - hw, tu.c + hw] : [tu.c - hw, tu.c + hw, a0, a1])
-    holes.push([PARK.x0, PARK.x1, PARK.z0, PARK.z1])
+    holes.push([PARK.x0, PARK.x1, PARK.z0, PARK.z1], ...POOLS.map((q): [number, number, number, number] => [BAD.cx + q.u0, BAD.cx + q.u1, BAD.cz + q.v0, BAD.cz + q.v1]))
     ground.geometry.dispose()
     ground.geometry = groundGrid(THREE, SZ, holes); ground.rotation.set(0, 0, 0)
     ;(ground.material as T.MeshStandardMaterial).side = THREE.DoubleSide

@@ -4,7 +4,7 @@ import { Batch } from './gfx/meshKit'
 type THREE = typeof T
 /** Ich-Ansicht im Auto: echter Innenraum um den Kopf herum. Er hängt fest am Auto – dreht man den Kopf, bleiben Lenkrad, Fensterholme und Motorhaube stehen, so sieht man immer, wohin man fährt.
  *  Kopf im Ursprung, vorne −z, rechts +x (Fahrer sitzt links). Nichts liegt näher als 0,36 m (Nahgrenze der Kamera 0,3). */
-export interface Cockpit { root: T.Group; set: (color: string, bike: boolean, sleeve: string) => void; tick: (cam: T.PerspectiveCamera, base: T.Quaternion, steer: number, kmh: number, lights: boolean) => void; hide: () => void }
+export interface Cockpit { root: T.Group; set: (color: string, bike: boolean, sleeve: string) => void; tick: (cam: T.PerspectiveCamera, base: T.Quaternion, steer: number, kmh: number, /** Augenpunkt: wo ich sitze (0 = Fahrer) */ eye?: { x: number; z: number }) => void; hide: () => void }
 const LIFTED = 1 + 2 ** -20
 export function makeCockpit(THREE: THREE, scene: T.Scene): Cockpit {
   const root = new THREE.Group(), carG = new THREE.Group(), bikeG = new THREE.Group(); root.add(carG, bikeG); root.visible = false; root.name = 'Cockpit'; scene.add(root)
@@ -30,6 +30,8 @@ export function makeCockpit(THREE: THREE, scene: T.Scene): Cockpit {
   box(roof, 1.5, 0.04, 1.5, CX, 0.36, 0.28); bar(soft, [-0.36, 0.3, -0.45], [1.12, 0.3, -0.45], 0.07, 0.05); for (const x of [0.02, 0.76]) box(roof, 0.44, 0.02, 0.13, x, 0.31, -0.37, 0, 0.35); box(soft, 0.24, 0.07, 0.03, CX, 0.2, -0.5, 0.25); box(mirror, 0.22, 0.055, 0.01, CX, 0.2, -0.482, 0.25)
   box(seat, 0.5, 0.62, 0.13, 0.76, -0.38, 0.36, 0, 0.16); box(seat, 0.26, 0.17, 0.1, 0.76, 0.02, 0.43, 0, 0.1); box(seat, 0.5, 0.14, 0.52, 0.76, -0.7, 0.06); box(seat, 1.4, 0.6, 0.14, CX, -0.4, 1.2, 0, 0.2); for (const x of [0, 0.76]) box(seat, 0.24, 0.14, 0.09, x, -0.04, 1.27); box(soft, 1.5, 0.04, 0.4, CX, -0.18, 1.5); box(soft, 1.7, 0.03, 2.4, CX, -1, 0.2)
   b.build(carG)
+  // Fahrersitz: nur zu sehen, wenn man selbst woanders sitzt
+  const own = new THREE.Group(), ds = new Batch(THREE); ds.box(seat, 0.5, 0.62, 0.13, 0, -0.38, 0.36, 0, 0.16); ds.box(seat, 0.26, 0.17, 0.1, 0, 0.02, 0.43, 0, 0.1); ds.box(seat, 0.5, 0.14, 0.52, 0, -0.7, 0.06); ds.build(own); carG.add(own)
   // Lenkrad mit Händen
   const wheel = new THREE.Group(), turn = new THREE.Group(), w = new Batch(THREE), hands = new THREE.Group(), hd = new Batch(THREE); wheel.position.set(0, -0.36, -0.56); wheel.rotation.x = -0.42; wheel.add(turn, hands); carG.add(wheel)
   w.geo(new THREE.TorusGeometry(0.185, 0.017, 14, 44), soft, 0, 0, 0); w.geo(new THREE.CylinderGeometry(0.055, 0.06, 0.04, 26), dash, 0, 0, -0.01, 0, Math.PI / 2); for (const a of [0, Math.PI, -Math.PI / 2]) w.box(trim, 0.14, 0.026, 0.012, Math.cos(a) * 0.115, Math.sin(a) * 0.115, -0.006, 0, 0, a)
@@ -42,16 +44,17 @@ export function makeCockpit(THREE: THREE, scene: T.Scene): Cockpit {
   const h = new Batch(THREE); h.cyl(trim, 0.014, 0.014, 0.62, 0, 0, 0, 12, 0, Math.PI / 2); for (const s of [-1, 1]) { h.cyl(soft, 0.021, 0.021, 0.14, s * 0.32, 0, 0, 14, 0, Math.PI / 2); h.geo(new THREE.SphereGeometry(1, 16, 12), skin, s * 0.32, 0.012, 0.014, 0, 0, 0, [0.05, 0.035, 0.036]); h.geo(new THREE.CylinderGeometry(0.036, 0.05, 0.34, 16), sleeve, s * 0.36, -0.09, 0.14, 0, 1.05, s * 0.2); h.cyl(trim, 0.006, 0.006, 0.17, s * 0.24, 0.08, -0.02, 8, 0, -s * 0.5); h.box(soft, 0.12, 0.07, 0.02, s * 0.29, 0.17, -0.02); h.box(mirror, 0.105, 0.055, 0.006, s * 0.29, 0.17, -0.008) } h.cyl(dash, 0.03, 0.035, 0.12, 0, -0.05, -0.02, 14); h.build(bar2); const d2 = face(); d2.scale.setScalar(0.62); d2.position.set(0, 0.06, -0.03); d2.rotation.x = -0.5; bar2.add(d2)
   k.geo(new THREE.CapsuleGeometry(0.14, 0.3, 8, 18), paint, 0, -0.78, -0.42, 0, Math.PI / 2 - 0.15, 0, [1.05, 1, 0.8]); k.build(bikeG)
   root.traverse((o) => { o.frustumCulled = false; o.castShadow = false }); root.userData.noCast = true
-  const inv = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(); let last = ''
+  const inv = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), off = new THREE.Vector3(); let last = ''
   return {
     root, hide: () => { root.visible = false },
     set(color, bike, sl) { const key = `${color}|${bike}|${sl}`; if (key === last) return; last = key; paint.color.set(color); sleeve.color.set(sl); sleeve.emissive.set(sl); carG.visible = !bike; bikeG.visible = bike },
     /** `base` = Blickrichtung ohne Kopfdrehung. Direkt vor dem Zeichnen aufrufen, wenn die Kamera endgültig steht. */
-    tick(cam, base, steer, kmh) {
+    tick(cam, base, steer, kmh, eye) {
+      const guest = !!eye && (eye.x !== 0 || eye.z > 0.5); own.visible = guest; hands.visible = !guest
       turn.rotation.z = -steer * 1.6; hands.rotation.z = Math.max(-0.6, Math.min(0.6, turn.rotation.z)); // die Hände greifen nach, statt sich mitzudrehen
       bar2.rotation.y = -steer * 0.4; paintDial(kmh); root.visible = true
       // Lage = Kamera, aber mit herausgerechneter Kopfdrehung
-      q.copy(cam.quaternion).invert().multiply(base); inv.compose(zero, q, one); root.matrixWorld.multiplyMatrices(cam.matrixWorld, inv); root.matrixWorld.elements[15] = LIFTED
+      q.copy(cam.quaternion).invert().multiply(base); off.set(guest ? -eye!.x : 0, 0, guest ? -eye!.z + 0.06 : 0).applyQuaternion(q); inv.compose(off, q, one); root.matrixWorld.multiplyMatrices(cam.matrixWorld, inv); root.matrixWorld.elements[15] = LIFTED
       for (const c of root.children) c.updateMatrixWorld(true)
     },
   }

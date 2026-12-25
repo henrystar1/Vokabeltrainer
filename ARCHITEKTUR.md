@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 211 – Freibad, Boote, Nachladen, Mitfahrer
+- **Freibad** (`freibad.ts` = Daten und Regeln, `freibadMesh.ts` = Modell): liegt auf dem früheren Park bei 180/420. Zaun und Häuser sind Hausblöcke am Ende der Liste (`update211`), `badTop`/`badPush` sind Türme und Bäume, `inBath` macht die Becken zu Wasser. Boden und Gehweg haben dort Löcher (`POOLS` in `scene.ts`). `tickBad` in `RaceView` steuert Rutsche, Spritzer und Gäste.
+- **Boote** (`boatMesh.ts`): Rumpf aus Querschnitten (`beam`, `sheer`, `chineY`, `keelY`). Gleiche Boote teilen sich die Geometrie.
+- **Nachladen** (`reload.ts`): `reloadPose(kind, p)` liefert Haltung, Magazin, Verschluss und linke Hand, `RELOAD_SOUNDS` die Geräusche. Genutzt von `viewGun.ts` (Ich-Ansicht) und `armUp` (von außen). `makeGunModel(…, true)` trennt Magazin und Verschluss ab.
+- **Ich-Waffe** (`viewGun.ts`): `place` heftet sie erst direkt vor dem Zeichnen an die fertige Kamera, vorher hing sie ein Bild hinterher. Ein Zusatz im Shader drückt die Tiefe zusammen, sonst schneidet die Nahgrenze die Waffe auf.
+- **Mitfahrer** (`cabinMates.ts`): `seating` verteilt die Plätze nach Kennung, ohne eigene Nachricht. Die Figuren hängen am Cockpit.
+
 ## Update 210 – Schusslinien, SWAT-Innenraum, Wiederholung nach dem Tod
 - **Schusslinien** (`shoot.ts`): `shotHit` rechnet den ersten Treffer genau aus (Dach, Decken, Außen- und Innenwände, Parkhaus, Brücken, Gelände). `shotBlocked` nutzt ihn für Polizei, Hubschrauber, Wachen und Spieler. `fireGun` prüft ab der Figur und nicht ab der Kamera und zielt am Berg auf den Punkt, den der Blick trifft.
 - **SWAT-Wagen** (`swatDoors.ts`, `carve.ts`): `carve` schneidet die Türöffnungen in die fertige Karosserie, `swatRig` setzt Türen und Innenraum ein (nur solange eine Tür offen ist). `rearRoute`/`rearAt` sind der Weg durch die Hecktür, im Netz Einstiegsart `h` (`entryNet.ts`).

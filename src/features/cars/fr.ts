@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 211
+  'Rutschen (G)': 'Glisser (G)', 'Eis und Pommes holen (G)': 'Prendre une glace et des frites (G)', 'Der nächste Snack ist gleich fertig.': 'Le prochain en-cas est bientôt prêt.', 'Lecker! Pommes und ein Eis: +40 Leben.': 'Miam ! Des frites et une glace : +40 vie.', 'Platsch! Sprung vom Fünfer!': 'Plouf ! Saut des cinq mètres !', 'Platsch! Sprung vom Dreier!': 'Plouf ! Saut des trois mètres !', 'Freibad': 'Piscine',
   // Update 210
   'Hinten rein in den SWAT-Wagen …': 'On monte à l’arrière du fourgon SWAT …', 'Der Schütze': 'Le tireur', 'Überfahren': 'Écrasé', 'ERWISCHT': 'TOUCHÉ',
   // Update 209

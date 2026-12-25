@@ -1,3 +1,5 @@
+import { BAD, inBath } from './freibad'
+
 /** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
 export const LAKE_CX = (LAKE.x0 + LAKE.x1) / 2
@@ -20,7 +22,7 @@ const BEACH = 15
 export const WATER_Y = -0.22
 /** Meeresspiegel (die Kaimauer ragt darüber hinaus) */
 export const SEA_Y = -0.9
-export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : WATER_Y)
+export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : inBath(x, z) ? BAD.water : WATER_Y)
 
 /** Größter Seeradius (halbe Breite des Seegeländes) */
 export const LAKE_R = (LAKE.x1 - LAKE.x0) / 2
@@ -147,7 +149,7 @@ export function onPier(x: number, z: number): boolean {
 /** Pools der Villen (Weltrechtecke), vom Haus-Modul gepflegt */
 let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
-export const inPool = (x: number, z: number): boolean => pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
+export const inPool = (x: number, z: number): boolean => inBath(x, z) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
 /** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
 export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inSea(x, z) || inPool(x, z)
 

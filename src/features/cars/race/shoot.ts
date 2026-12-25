@@ -34,7 +34,7 @@ export function shotHit(ax: number, ay: number, az: number, bx: number, by: numb
   let k = 1, n: [number, number, number] = [0, 1, 0], ground = false, any = false
   const hit = (t: number, nx: number, ny: number, nz: number, g = false) => { if (t > 1e-4 && t < k) { k = t; n = [nx, ny, nz]; ground = g; any = true } }
   for (const b of along(ax, az, bx, bz)) {
-    const q = cut({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }, ax, az, dx, dz); if (!q || (b.kind === 'army' && b.w >= 80) || b.h < 1) continue
+    const q = cut({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }, ax, az, dx, dz); if (!q || (b.kind === 'army' && b.w >= 80) || b.h < 1 || (b.hid && b.h < 2.3 && Math.min(b.w, b.d) < 0.45)) continue // flache Kisten und Gitterzäune halten nichts auf
     const yAt = (t: number) => ay + dy * t, inside = (t: number) => t >= q.a && t <= q.b
     // Dach bzw. Unterkante einer Durchfahrt
     const slab = (h: number) => { if (Math.abs(dy) > 1e-6) { const t = (h - ay) / dy; if (inside(t)) return t } return -1 }

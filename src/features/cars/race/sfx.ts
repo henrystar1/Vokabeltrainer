@@ -1,5 +1,5 @@
 /** Geräusche ohne Tondateien: kurz gerechnete Klänge (Schuss, Schlag, Bohrer, Glas, Alarm). Der Schalter liegt im Spielmenü. */
-type Snd = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'rocket' | 'empty' | 'reload' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
+type Snd = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, on = (() => { try { return localStorage.getItem('vt-race-sfx') !== '0' } catch { return true } })()
 export const sfxOn = (): boolean => on
 export function setSfx(v: boolean): void { on = v; try { localStorage.setItem('vt-race-sfx', v ? '1' : '0') } catch { /* egal */ } }
@@ -34,6 +34,12 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'rocket') { burst(c, v * 1.1, 0.9, 900, 160); tone(c, v * 0.9, 0.3, 90, 34); burst(c, v * 0.5, 0.7, 3200, 700, 'bandpass', 0.05) }
   else if (k === 'empty') burst(c, v * 0.2, 0.03, 3000, 2000, 'bandpass')
   else if (k === 'reload') { burst(c, v * 0.25, 0.05, 1800, 900, 'bandpass'); burst(c, v * 0.3, 0.06, 2600, 1200, 'bandpass', 0.35) }
+  else if (k === 'magout') { burst(c, v * 0.28, 0.04, 2400, 1500, 'bandpass'); burst(c, v * 0.2, 0.12, 1100, 500, 'bandpass', 0.03) }
+  else if (k === 'magin') { burst(c, v * 0.2, 0.07, 700, 1500, 'bandpass'); burst(c, v * 0.42, 0.045, 1900, 900, 'bandpass', 0.06); tone(c, v * 0.2, 0.05, 240, 120, 'triangle', 0.06) }
+  else if (k === 'rack') { burst(c, v * 0.26, 0.06, 1500, 2600, 'bandpass'); burst(c, v * 0.42, 0.05, 3000, 1300, 'bandpass', 0.11); tone(c, v * 0.18, 0.05, 320, 150, 'triangle', 0.11) }
+  else if (k === 'shell') { burst(c, v * 0.3, 0.035, 2100, 1400, 'bandpass'); burst(c, v * 0.2, 0.04, 1300, 800, 'bandpass', 0.05) }
+  else if (k === 'twirl') { for (let i = 0; i < 3; i++) burst(c, v * 0.1, 0.09, 700, 1900, 'bandpass', i * 0.09) }
+  else if (k === 'splash') { burst(c, v * 0.9, 0.55, 2600, 320); burst(c, v * 0.35, 0.8, 5200, 1400, 'bandpass', 0.06); tone(c, v * 0.35, 0.2, 130, 50) }
   else if (k === 'swing') burst(c, v * 0.16, 0.14, 500, 1700, 'bandpass')
   else if (k === 'punch') { burst(c, v * 0.5, 0.08, 1100, 180); tone(c, v * 0.7, 0.1, 120, 48) }
   else if (k === 'glass') { burst(c, v * 0.6, 0.35, 5000, 7800, 'highpass'); for (let i = 0; i < 6; i++) tone(c, v * 0.14, 0.2, 2200 + Math.random() * 3600, 1800, 'triangle', Math.random() * 0.2) }

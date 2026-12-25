@@ -17,7 +17,7 @@ function waveNormals(THREE: THREE): T.DataTexture {
   return (nTex = t)
 }
 /** Wasser: bewegte Wellen, Himmel spiegelt sich, am Ufer hell und klar, draußen tief und dunkel. Attribut `shore`: 1 = Uferlinie, 0 = tiefes Wasser. */
-export function waterMaterial(THREE: THREE, o: { deep: number; shallow: number; wave: number }): { mat: T.MeshStandardMaterial; tick: (sec: number) => void } {
+export function waterMaterial(THREE: THREE, o: { deep: number; shallow: number; wave: number; /** Deckkraft [tief, flach] */ alpha?: [number, number] }): { mat: T.MeshStandardMaterial; tick: (sec: number) => void } {
   const time = { value: 0 }, mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0.02, transparent: true, envMapIntensity: 1.25 })
   mat.userData.shared = true
   mat.onBeforeCompile = (sh) => {
@@ -32,10 +32,11 @@ export function waterMaterial(THREE: THREE, o: { deep: number; shallow: number; 
         diffuseColor.rgb = mix(uDeep, uShal, sh1);
         float foam = smoothstep(0.80, 0.97, vShore + 0.09 * sin(uTime * 0.9 + (vWp.x + vWp.y) * 0.11) + (w1.x - 0.5) * 0.25) * smoothstep(0.38, 0.62, w2.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), foam * 0.75);
-        diffuseColor.a = mix(0.97, 0.72, sh1);`)
+        diffuseColor.a = mix(${(o.alpha?.[0] ?? 0.97).toFixed(2)}, ${(o.alpha?.[1] ?? 0.72).toFixed(2)}, sh1);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), ax = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz), az = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
           normal = normalize(up + (ax * wvN.x + az * wvN.y) * ${o.wave.toFixed(2)} * mix(1.0, 0.28, far)); }`)
   }
+  mat.customProgramCacheKey = () => `wasser-${o.wave}-${o.alpha ?? ''}`
   return { mat, tick: (s) => { time.value = s % 5000 } }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MODE, city, update207 } from './city'
+import { MODE, city, update207, update211 } from './city'
 import { COP_GAP, stopDist } from './cops'
 import { goldCoins } from './goldCoins'
 import { MASKS, START_FIT, packFit, readFit } from './outfit'
@@ -11,7 +11,7 @@ import { SNIPE, sniperHit, stepSniper } from './sniperHeli'
 const inside = (q: { x0: number; x1: number; z0: number; z1: number }, s: { x: number; z: number }) => s.x > q.x0 && s.x < q.x1 && s.z > q.z0 && s.z < q.z1
 describe('Update 207', () => {
   it('Klamottenladen: letztes Haus, kein Park, keine Münze darin, Stellen frei', () => {
-    const l = city().buildings; expect(l[l.length - 1]).toMatchObject({ x: MODE.x, z: MODE.z, kind: 'clothes' }); expect(update207()).toHaveLength(1); expect(city().parks.some((p) => p.x === MODE.cx && p.z === MODE.cz)).toBe(false)
+    const l = city().buildings; expect(l[l.length - 1 - update211().length]).toMatchObject({ x: MODE.x, z: MODE.z, kind: 'clothes' }); expect(update207()).toHaveLength(1); expect(city().parks.some((p) => p.x === MODE.cx && p.z === MODE.cz)).toBe(false)
     for (const c of goldCoins()) if (c.on !== 'dach') expect(Math.abs(c.x - MODE.x) < MODE.w / 2 + 0.5 && Math.abs(c.z - MODE.z) < MODE.d / 2 + 0.5).toBe(false)
   })
   it('Krankenhaus, Feuerwache und Klamottenladen: Türen und Bedienstellen sind frei', () => {

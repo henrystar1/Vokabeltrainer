@@ -38,6 +38,7 @@ export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = �
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
+import { BAD, badBoxes } from './freibad'
 import { AIRPORT_BUILDINGS, airportClear } from './airport'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
 
@@ -83,6 +84,8 @@ export const update205 = (): Bld[] => [{ x: HALLE.x, z: HALLE.z, w: HALLE.w, d: 
 /** Klamottenladen (Update 207) auf einem ehemaligen Park */
 export const MODE = { cx: -300, cz: -180, x: -300, z: -166, w: 36, d: 28, h: 6.6 }
 export const update207 = (): Bld[] => [{ x: MODE.x, z: MODE.z, w: MODE.w, d: MODE.d, h: MODE.h, c: 0, col: 0xe9dcd6, door: 0, kind: 'clothes', hid: true, shop: true }]
+/** Freibad (Update 211) auf einem ehemaligen Park: Zaun, Kasse, Umkleiden, Kiosk, Drehkreuze (unsichtbar, gezeichnet in freibadMesh.ts) */
+export const update211 = (): Bld[] => badBoxes().map((q) => ({ ...q, c: 0, col: 0xe8e4da, hid: true }))
 /** Neue Häuser von Update 201: die Tuner-Werkstatt (Rückwand, Seiten, Torpfosten, Dach, Werkbank, Reifenregal) */
 export const update201 = (): Bld[] => {
   const g = TUNER.garage, side = (g.w - g.gate) / 2, box = (x: number, z: number, w: number, d: number, h: number, lo?: number): Bld => ({ x, z, w, d, h, c: 0, col: 0x2b2f36, hid: true, ...(lo ? { lo } : {}) })
@@ -196,8 +199,8 @@ export function city(): CityData {
   // Feste Teile der Militärbasis (unsichtbare Hausblöcke, gezeichnet in armyBase.ts); ebenfalls hinten angehängt
   for (const q of ARMY_PROPS) buildings.push({ x: q.x, z: q.z, w: q.w, d: q.d, h: q.h, c: 0, col: 0x3f4a2f, hid: true })
   // Casino und Hof des Hehlers (Update 200), wieder ganz hinten angehängt
-  for (const L of [CASINO, HEHLER, TUNER, HALLE, MODE]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
-  buildings.push(...update200(), ...update201(), ...update202(), ...update205(), ...update207())
+  for (const L of [CASINO, HEHLER, TUNER, HALLE, MODE, BAD]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
+  buildings.push(...update200(), ...update201(), ...update202(), ...update205(), ...update207(), ...update211())
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue

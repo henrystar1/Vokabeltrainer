@@ -1,5 +1,6 @@
 /** Gelände-Zeichnung für Minimap und große Karte: Stadt, See- und Küstenform, Bahnlinien, Berge, Schule, Flughafen, Hof, Startrampe. */
 import { AIRPORT } from './airport'
+import { BAD, POOLS } from './freibad'
 import { HEHLER, TUNER, BRIDGES, CITY, TUNNELS, city } from './city'
 import { codeOff, customPlan } from './customData'
 import { FARM, FARM_NAME } from './farm'
@@ -60,6 +61,7 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: FARM_NAME, x: FARM.x, z: FARM.area.z1 },
   { name: 'Raketenrampe', x: PAD.x, z: PAD.z + PAD.r },
   { name: 'Hehler', x: HEHLER.cx, z: HEHLER.cz + 30 },
+  { name: 'Freibad', x: BAD.cx, z: BAD.cz },
   { name: 'Tuner', x: TUNER.cx, z: TUNER.cz },
 ]
 
@@ -88,6 +90,8 @@ export function paintWorld(g: CanvasRenderingContext2D, k: number): void {
     g.fillStyle = '#f8b84e'; g.fill(m.school)
   }
   g.fillStyle = '#59616d'; g.fill(m.blk); g.fillStyle = '#2f7a3c'; g.fill(m.park); g.fillStyle = '#9aa2ae'; g.fill(m.bld)
+  // Freibad: Wiese mit Becken
+  box(g, { x0: BAD.cx - BAD.half, x1: BAD.cx + BAD.half, z0: BAD.cz - BAD.half, z1: BAD.cz + BAD.half }, '#7fae5a'); for (const p of POOLS) box(g, { x0: BAD.cx + p.u0, x1: BAD.cx + p.u1, z0: BAD.cz + p.v0, z1: BAD.cz + p.v1 }, '#35c0e8')
   g.strokeStyle = '#d9cfa8'; g.lineWidth = 10; g.stroke(m.lake); g.fillStyle = '#3aa0d6'; g.fill(m.lake)
   for (const d of DOCKS) for (const q of dockRects(d)) box(g, q, '#' + d.color.toString(16).padStart(6, '0'))
   // Bahn: heller Strich mit Schwellen
