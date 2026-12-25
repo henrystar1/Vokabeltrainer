@@ -1,4 +1,4 @@
-import { BAD, inBath } from './freibad'
+import { BAD, badDepth, inBath } from './freibad'
 
 /** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
@@ -23,6 +23,14 @@ export const WATER_Y = -0.22
 /** Meeresspiegel (die Kaimauer ragt darüber hinaus) */
 export const SEA_Y = -0.9
 export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : inBath(x, z) ? BAD.water : WATER_Y)
+
+/** Grund unter dem Wasser (Höhe): Becken genau, See und Meer fallen vom Ufer her ab */
+export function waterBed(x: number, z: number): number {
+  const b = badDepth(x, z); if (b > 0) return -b
+  if (inSea(x, z)) return -Math.min(6.5, 1.2 + Math.max(0, x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH)) * 0.12)
+  const dx = x - LAKE_CX, dz = z - LAKE_CZ, q = lakeR(Math.atan2(dz, dx)) - Math.hypot(dx, dz)
+  return q < -20 ? -1.6 : -(q < 1.6 ? 0.3 : q < 7 ? 0.3 + (q - 1.6) * 0.222 : q < 20 ? 1.5 + (q - 7) * 0.115 : 3)
+}
 
 /** Größter Seeradius (halbe Breite des Seegeländes) */
 export const LAKE_R = (LAKE.x1 - LAKE.x0) / 2

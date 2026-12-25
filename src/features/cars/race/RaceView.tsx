@@ -5,7 +5,7 @@ import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type 
 import { TRACKS, buildTrack, curveAhead, isOpen, pointAt, project, trackKey, type TrackDef } from './track'
 import { assistSteer, buildRaceLine } from './line'
 import { createFx } from './fx'
-import { inLake, inLakeArea, inSea, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, SEA_BOATS, seaClamp, waterLevel, isBoat, SWIM_SECONDS, rescueLanding, DOCKS, dockRoot } from './lake'
+import { inLake, inLakeArea, inSea, inWater, isLakeFrozen, setLakeFrozen, lakeFrozenFor, iceSlide, lakeClamp, lakeEject, onPier, boatSlots, SEA_BOATS, seaClamp, waterBed, waterLevel, isBoat, SWIM_SECONDS, rescueLanding, DOCKS, dockRoot } from './lake'
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
@@ -85,7 +85,7 @@ interface Props {
 }
 
 export interface AirUi { kmh: number; alt: number; thr: number; climb: number; stall: boolean; gear: boolean; ground: boolean; ship: boolean; auto: boolean }
-interface Remote { /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragene Kleidung (auch im Auto) */ fit?: string; /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; /** Panzerturm: Drehung und Rohr */ tw?: [number, number]; vx?: number; vz?: number; ug?: string; lean?: LeanRig; zz?: number; gr?: number; /** sitzt am Geschütz des Fahrzeugs `rd` */ gs?: boolean; /** Sterne aus: Polizei-Bots lassen ihn in Ruhe */ ns?: boolean; /** Rückstoß nach einem Panzerschuss */ kickAt?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
+interface Remote { /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragene Kleidung (auch im Auto) */ fit?: string; /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; /** Panzerturm: Drehung und Rohr */ tw?: [number, number]; vx?: number; vz?: number; ug?: string; lean?: LeanRig; zz?: number; gr?: number; /** sitzt am Geschütz des Fahrzeugs `rd` */ gs?: boolean; /** Kunststück, Rutschen oder Tauchen (tricks.ts) */ tk?: number[]; /** Fallhöhe bis zum Eintauchen */ fallY?: number; bomb?: boolean; /** Sterne aus: Polizei-Bots lassen ihn in Ruhe */ ns?: boolean; /** Rückstoß nach einem Panzerschuss */ kickAt?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
 
 import { buildingAt, layoutOf, walkNav } from './interior'
 import { RaceNet, makePeer, peerRate, type NetMode } from './raceNet'
@@ -116,7 +116,10 @@ import { FALCON_BIT } from './falconSuit'
 import { BootMeter, Settle, worldPart, type BootPhase } from './boot'
 import { animatePlane } from './planeMesh'
 import { treePush } from './forest'
-import { BAD, LOUNGERS, POOLS, badSpot, inBath, slideAt, slideK } from './freibad'
+import { BAD, LOUNGERS, POOLS, badSpot, inBad, inBath, onBoard, slideAt, slideStep, waveAt, type SlideId } from './freibad'
+import { makeSplash } from './splash'
+import { airPose, divePose, netPose, newTrick, readPose, slidePose, swimPose, trickEnd, trickPress, trickStep, type Trick, type TrickKey } from './tricks'
+import { EgoBody } from './egoBody'
 import { buildFreibad } from './freibadMesh'
 import { streetRoute } from './route'
 import { playerColor } from './playerColor'
@@ -129,7 +132,7 @@ import { currentFire, douse, flameLevel, parkSpot, type FireInfo } from './fire'
 import { CITY_FOG, setFireLadder } from './scene'
 import { WOBBLE, shake, shotBlocked, shotHit, shotWallT } from './shoot'
 import { COP_GAP, COP_PACE, COP_RUSH, keepGap, rankOf, stopDist } from './cops'
-import { loadCarry, MAX_GUNS, saveCarry, syncCarry, type Carry } from './carry'
+import { gunRoom, loadCarry, saveCarry, syncCarry, type Carry } from './carry'
 import WeaponStash from './WeaponStash'
 import { EntryShow, packEntry, readEntry, type Entry } from './entryNet'
 import { suitReady } from './ironSuit'
@@ -283,7 +286,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [inBush, setInBush] = useState(false)
   const [chaseUi, setChaseUi] = useState<ChaseUi>({})
   const [peers, setPeers] = useState<Peer[]>([])
-  const [swimUi, setSwimUi] = useState({ pct: -1, drown: false })
+  const [swimUi, setSwimUi] = useState({ pct: -1, drown: false, air: -1 })
   const [footUi, setFootUi] = useState({ on: false, hp: HP_MAX, near: '', leave: '', ko: false, n: 0, msg: '', seat: '', ride: false })
   const rcars = useRaceCars()
   const garageRef = useRef<RaceCarOption[]>(rcars.cars)
@@ -411,6 +414,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const kskGrantRef = useRef(false)
   /** Vom Admin eingestellt: keine Sterne, niemand verfolgt einen */
   const noStarRef = useRef(false)
+  /** Blauer Schleier unter Wasser */
+  const wetRef = useRef<HTMLDivElement | null>(null)
   const [kskOk, setKskOk] = useState(false)
   const [kskUi, setKskUi] = useState(false)
   const [bunkerUi, setBunkerUi] = useState<'tune' | 'drone' | 'mission' | 'plane' | null>(null)
@@ -778,6 +783,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (covered.current || seated()) return null
           if (k === 'Shift' && !foot && !ride && isZwei(eff.kind)) return 'run'
           if ((k === ' ' || k === 'Shift') && !foot && !ride && isBike(eff.kind) && eff.kind !== 'ski') return 'wheelie' // Motorrad und Fahrrad: gebremst wird nur mit S
+          if (k === 'q' && foot?.sw && !planeOn && !ironOn) return 'dive'
           if (k === ' ') return foot && !planeOn && !ironOn ? 'jump' : foot ? 'fly' : 'brake'
           if (k === 'r') return (foot && (planeOn || ironOn || holeOn)) || (!foot && eff.kind === 'heli') ? 'down' : null
           if (air && k === 'ArrowUp') return 'fly'
@@ -785,7 +791,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (k === 'f') return (foot && !drv) || driveArmed() || (!foot && (swatArmed() || !!crew()) && ['tank', 'heli', 'swat'].includes(gk())) ? 'shoot' : null
           return HOLD[k] ?? null
         },
-        set: (f, on) => { if (f === 'down') heliDown.current = on; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
+        set: (f, on) => { if (f === 'dive') { diveKey = on; if (on) riseOn = false } else if (f === 'down') heliDown.current = on; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
         tap: (k) => {
           if (covered.current) return false
           if (hubOn.current) return false
@@ -877,7 +883,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const nx = Number(payload.x) || 0, nz = Number(payload.z) || 0, el = (performance.now() - r.seen) / 1000, sp = Math.hypot(nx - r.tx, nz - r.tz) / Math.max(0.02, el), v = Number(payload.v) || 0, h = Number(payload.h) || 0
             if (Math.abs(v) < 0.2) { r.vx = 0; r.vz = 0 } else if (el > 0.03 && el < 1.3 && sp < Math.abs(v) * 1.8 + 3) { r.vx = (nx - r.tx) / el; r.vz = (nz - r.tz) / el } else { r.vx = Math.sin(h) * v; r.vz = Math.cos(h) * v }
           }
-          r.tx = Number(payload.x) || 0; r.tz = Number(payload.z) || 0; r.th = Number(payload.h) || 0; r.v = Number(payload.v) || 0
+          r.tk = readPose(payload.tk); r.tx = Number(payload.x) || 0; r.tz = Number(payload.z) || 0; r.th = Number(payload.h) || 0; r.v = Number(payload.v) || 0
           r.dmg = Number(payload.d) || 0; r.slip = Number(payload.sl) || 0; r.fl = Number(payload.fl) || 0
           { const wasDn = r.dn; r.dn = !!payload.dn; if (r.dn && !wasDn && lastHit.id === r.id && performance.now() - lastHit.t < 8000 && !r.id.startsWith('pb-')) { lastHit.id = ''; killedPlayer(r.name ?? 'Spieler') } } r.dc = String(payload.dc ?? ''); r.od = String(payload.od ?? ''); r.bt = !!payload.bt; if (r.bt && r.mesh && r.wk && !r.mesh.userData.bt) addBaton(THREE, r.mesh)
           r.lw = Array.isArray(payload.lw) && payload.lw.length === 3 && payload.lw.every((v: unknown) => typeof v === 'number' && Number.isFinite(v)) ? (payload.lw as [number, number, number]) : undefined
@@ -2202,42 +2208,83 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let tuneH = 0, tuneT0 = 0, tuneAway = true, tunePrice: number | null = null, paintAt = 0, paintTo = ''
       // ── Freibad (Update 211): Rutsche, Sprünge ins Wasser, Kiosk, Gäste ──
       const badFx = isCity ? buildFreibad(THREE, scene) : null; if (badFx) cleanups.push(() => badFx.dispose())
-      let slide: { t: number } | null = null, badVy = 0, badTopY = 0, badWet = false, snackAt = -1e9
+      let slide: { id: SlideId; m: number; v: number } | null = null, badVy = 0, snackAt = -1e9, wasWet = false, wakeT = 0, hintBad = false
+      const wsp = makeSplash(THREE, scene); cleanups.push(() => wsp.dispose())
+      /** Kunststück in der Luft; `from` = Absprunghöhe */
+      let trick: Trick | null = null, trickFrom = 0, trickKeys = 0
+      /** Tauchen: Q gehalten oder Knopf (Sekunden), Auftauchen per Knopf, Luft in Sekunden */
+      const AIR_S = 32; let diveKey = false, diveT = 0, riseOn = false, airS = AIR_S
+      const daySec = () => (Date.now() / 1000) % 86400
+      const waveHere = (x: number, z: number) => (inBad(x, z) ? waveAt(x, z, daySec()) : 0)
       type Guest = { m: import('three').Group; k: 'schwimmt' | 'liegt' | 'steht'; i: number }
       const guests: Guest[] = badFx ? ([['#e0392f', 'schwimmt'], ['#1f78c8', 'schwimmt'], ['#d8b08a', 'schwimmt'], ['#d8b08a', 'liegt'], ['#35b58a', 'liegt'], ['#e8c39e', 'liegt'], ['#e0392f', 'steht'], ['#f4f4f0', 'steht']] as const).map(([c, k], i) => { const m = rs.makeWalker(c, ['#123a63', '#e0392f', '#ffc62e', '#35b58a'][i % 4], undefined, undefined, 'zivil', 60 + i); scene.add(m); return { m, k, i } }) : []
       cleanups.push(() => { for (const q of guests) scene.remove(q.m) })
-      const splashAt = (x: number, z: number, k: number) => { sfx('splash'); for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.283, q = 0.6 + Math.random() * 2.2 * k; fx.emit('cloud', x + Math.cos(a) * 0.35, 0.15, z + Math.sin(a) * 0.35, Math.cos(a) * q, 2 + Math.random() * 4 * k, Math.sin(a) * q, 0.18 + Math.random() * 0.3) } }
       const badAct = (f: Walker): boolean => {
         const q = slide ? null : badSpot(f.x, f.z, f.y); if (!q) return false
-        if (q.a === 'rutsche') { slide = { t: 0 }; sfx('swing'); return true }
+        if (q.a !== 'kiosk') { slide = { id: q.a, m: 0.4, v: 1.8 }; trick = null; sfx('swing'); return true }
         const now = performance.now(); if (now - snackAt < 30000) { say('Der nächste Snack ist gleich fertig.'); return true }
         snackAt = now; foot = { ...f, hp: Math.min(hpCfg.max, f.hp + 40) }; sfx('pick'); say('Lecker! Pommes und ein Eis: +40 Leben.'); return true
       }
       const tickBad = (dt: number) => {
         if (!badFx) return
-        const p = foot ?? car, d = Math.hypot(p.x - BAD.cx, p.z - BAD.cz), sec = now0() / 1000; badFx.group.visible = d < 420
-        const near = d < 170; for (const q of guests) q.m.visible = near
-        if (d < 420) badFx.tick(sec, Math.max(0, dayN))
+        wsp.tick(dt)
+        const p = foot ?? car, d = Math.hypot(p.x - BAD.cx, p.z - BAD.cz), sec = now0() / 1000; badFx.group.visible = d < 620
+        const near = d < 190; for (const q of guests) q.m.visible = near
+        if (d < 620) badFx.tick(daySec(), Math.max(0, dayN))
         if (near) for (const { m, k, i } of guests) {
           if (k === 'schwimmt') { // Bahnen ziehen, am Rand wenden
-            const b = POOLS[0], L = b.u1 - b.u0 - 3, s = (sec * (1.1 + i * 0.17) + i * 9) % (2 * L), fwd = s < L; m.position.set(BAD.cx + b.u0 + 1.5 + (fwd ? s : 2 * L - s), BAD.water - 0.1, BAD.cz + b.v0 + 2.5 * (i * 2 + (fwd ? 0.35 : 0.65))); m.rotation.y = fwd ? Math.PI / 2 : -Math.PI / 2; poseWalker(m, 0, 0, 0, false); swimPose(m, sec * 3 + i)
-          } else if (k === 'liegt') { const [u, v, r] = LOUNGERS[(i - 3) * 3 + 1]; poseWalker(m, 0, 0, 0, false); m.position.set(BAD.cx + u, 0.42, BAD.cz + v + 0.95); m.rotation.y = r; const inner = m.children[0]; inner.rotation.x = -1.42; inner.position.y = 0.2 }
-          else { poseWalker(m, sec, 0.05, 0, false); if (i === 6) { m.position.set(BAD.cx - 10.6, 0.26 + 1.02, BAD.cz + 10.5); m.rotation.y = -Math.PI / 2; sitOn(m, 2.32) } else { m.position.set(BAD.cx + 25.6, 0.26, BAD.cz - 32); m.rotation.y = 0.5 } }
+            const b = POOLS[0], L = b.u1 - b.u0 - 3, s = (sec * (1.1 + i * 0.17) + i * 9) % (2 * L), fwd = s < L; m.position.set(BAD.cx + b.u0 + 1.5 + (fwd ? s : 2 * L - s), BAD.water - 0.1, BAD.cz + b.v0 + 2.5 * (i * 2 + (fwd ? 0.35 : 0.65))); m.rotation.y = fwd ? Math.PI / 2 : -Math.PI / 2; poseWalker(m, 0, 0, 0, false); swimPose(m, sec * 3 + i, 2)
+          } else if (k === 'liegt') { const [u, v, r] = LOUNGERS[(i - 3) * 3 + 1]; poseWalker(m, 0, 0, 0, false); m.position.set(BAD.cx + u, 0.16, BAD.cz + v + 0.95); m.rotation.y = r; const inner = m.children[0]; inner.rotation.x = -1.42; inner.position.y = 0.2 }
+          else { poseWalker(m, sec, 0.05, 0, false); if (i === 6) { m.position.set(BAD.cx - 29.6, 1.02, BAD.cz - 13.5); m.rotation.y = -Math.PI / 2; sitOn(m, 2.06) } else { m.position.set(BAD.cx + 50, 0, BAD.cz - 59); m.rotation.y = 0.5 } }
         }
         const f = foot as Walker | null
         if (slide) {
           if (!f || rescue || chase || footKo > 0) slide = null
           else {
-            slide.t += dt; const k = slideK(slide.t), q = slideAt(k)
-            if (k >= 1) { slide = null; foot = { ...f, x: q.x + Math.sin(q.h) * 1.1, z: q.z + Math.cos(q.h) * 1.1, y: 0.1, h: q.h, vx: Math.sin(q.h) * 5, vz: Math.cos(q.h) * 5, vy: 0, stun: 0.25 }; splashAt(q.x + Math.sin(q.h) * 1.4, q.z + Math.cos(q.h) * 1.4, 1); badWet = true; return }
-            foot = { ...f, x: q.x, y: q.y, z: q.z, h: q.h, vx: 0, vy: 0, vz: 0, stun: 0.3, inv: 0.3 }; if (Math.random() < dt * 14) fx.emit('cloud', q.x, q.y + 0.1, q.z, 0, 1, 0, 0.14)
+            const n = slideStep(slide.id, slide.m, slide.v, dt), q = slideAt(slide.id, n.m), sx = Math.sin(q.h), cz = Math.cos(q.h); slide = { ...slide, m: n.m, v: n.v }
+            if (n.done) { const v = n.v, k = 0.55 + v * 0.09; slide = null; foot = { ...f, x: q.x + sx * 0.9, z: q.z + cz * 0.9, y: BAD.water - 0.3, h: q.h, vx: sx * v * 0.7, vz: cz * v * 0.7, vy: -1.5, stun: 0.2, sw: true }; sfx('splash'); wsp.hit(q.x + sx * 1.3, BAD.water + 0.02, q.z + cz * 1.3, k, sx * v, cz * v); wsp.bubbles(q.x + sx * 1.6, BAD.water - 0.4, q.z + cz * 1.6, 20, BAD.water); wasWet = true; if (v > 9) say(`Wusch! ${Math.round(v * 3.6)} km/h auf der Rutsche.`); return }
+            foot = { ...f, x: q.x, y: q.y, z: q.z, h: f.h + wrapA(q.h - f.h) * Math.min(1, dt * 14), vx: 0, vy: 0, vz: 0, stun: 0.3, inv: 0.3, sp: n.v }
+            // Wasser spritzt an den Füßen hoch, je schneller, desto mehr
+            if (Math.random() < dt * (8 + n.v * 5)) wsp.spray(q.x + sx * 0.7, q.y + 0.08, q.z + cz * 0.7, sx * n.v * 0.75, 1.2 + n.v * 0.14, cz * n.v * 0.75, 1 + Math.round(n.v / 5))
           }
           return
         }
-        if (!f || d > 70) { badWet = false; badTopY = 0; return }
-        // Sprung vom Turm: je höher, desto mehr spritzt es
-        const wet = !!f.sw && inBath(f.x, f.z); if (wet && !badWet) { const h = badTopY; if (badVy < -3) { splashAt(f.x, f.z, Math.min(1.8, 0.5 + h * 0.28)); if (h > 2.5) say(h > 4.5 ? 'Platsch! Sprung vom Fünfer!' : 'Platsch! Sprung vom Dreier!') } }
-        badTopY = wet || Math.abs(f.vy) < 0.01 ? f.y : Math.max(badTopY, f.y); badVy = f.vy; badWet = wet
+        tickWater(dt, f)
+      }
+      /** Kunststück-Tasten: neu gedrückte Tasten seit dem Absprung */
+      const tickTrick = (dt: number, f: Walker) => {
+        const m = inp.current, bits = (m.gas ? 1 : 0) | (m.brake && !m.jump ? 2 : 0) | (m.left || m.right ? 4 : 0) | (m.jump ? 8 : 0), up = !f.sw && f.y > groundAt(f.x, f.z, f.y, 0) + 0.12
+        const over = inBath(f.x, f.z) || inBath(f.x + Math.sin(f.h) * 1.6, f.z + Math.cos(f.h) * 1.6)
+        if (!trick) {
+          if (up && f.y > 0.9 && over && f.stun <= 0 && !ironOn && !planeOn && !holeOn) { trick = newTrick(f.y - BAD.water, m.gas || joyRef.current.y > 0.3); trickFrom = f.vy > 0 ? f.y - 0.1 : f.y; trickKeys = bits } else return
+        }
+        const neu = bits & ~trickKeys; trickKeys = bits; let q = trick
+        if (neu & 1) q = trickPress(q, 'vor'); if (neu & 2) q = trickPress(q, 'rueck'); if (neu & 4) q = trickPress(q, 'schraube'); if (neu & 8) q = trickPress(q, 'bombe'); if (punchReq.current) { punchReq.current = false; q = trickPress(q, 'koepper') }
+        if (f.sw) {
+          const e = trickEnd(q), h = Math.max(1, Math.round(trickFrom * 2) / 2); trick = null; wsp.hit(f.x, BAD.water + 0.02, f.z, e.splash, Math.sin(f.h) * 2, Math.cos(f.h) * 2); wsp.bubbles(f.x, BAD.water - 0.6, f.z, 26, BAD.water); sfx('splash'); wasWet = true
+          if (e.flat) { sfx('punch'); foot = { ...f, hp: Math.max(5, f.hp - 8), stun: 0.7, vy: -1 }; say(`Autsch, Bauchklatscher aus ${String(h).replace('.', ',')} Metern! 1 Punkt.`) } else if (e.did || h >= 3) say(`${e.name} aus ${String(h).replace('.', ',')} Metern: ${String(e.points).replace('.', ',')} Punkte!`)
+          return
+        }
+        if (!up) { trick = null; if (Math.abs(q.f) > 1) foot = { ...f, stun: 0.8 }; return }
+        trick = trickStep(q, dt, f.y - BAD.water)
+      }
+      const trickGo = (k: TrickKey) => { const f = foot as Walker | null; if (!f || f.sw || slide) return; if (!trick) { if (!trickSpot(f)) return; foot = { ...f, vy: 7.4 * (onBoard(f.x, f.z, f.y) ? 1.4 : 1), y: f.y + 0.05 }; trick = newTrick(f.y - BAD.water, true); trickFrom = f.y; trickKeys = 15; sfx('swing') } trick = trickPress(trick, k) }
+      /** Vorn auf Brett oder Turm: Absprung möglich */
+      const trickSpot = (f: Walker) => f.y > 0.8 && !f.sw && !slide && inBad(f.x, f.z) && f.y <= groundAt(f.x, f.z, f.y, 0) + 0.1 && inBath(f.x + Math.sin(f.h) * 2.4, f.z + Math.cos(f.h) * 2.4)
+      /** Ins Wasser springen, schwimmen, tauchen: Spritzer, Ringe, Luftblasen, Luftvorrat (überall, wo man schwimmen kann) */
+      const tickWater = (dt: number, f0: Walker | null) => {
+        if (!f0) { wasWet = false; trick = null; return }
+        if (inBad(f0.x, f0.z)) { if (!hintBad && f0.y > 2.5 && trickSpot(f0)) { hintBad = true; say('Spring ab und drück in der Luft: W Salto, S Rückwärtssalto, A oder D Schraube, Leertaste Arschbombe, Q Kopfsprung.') } if (f0.vy > 6 && badVy <= 0.01 && onBoard(f0.x, f0.z, f0.y - f0.vy * dt * 2)) foot = f0 = { ...f0, vy: f0.vy * 1.4 }; tickTrick(dt, f0) } else trick = null
+        const f = (foot as Walker | null) ?? f0, wet = !!f.sw, lvl = wet ? waterLevel(f.x, f.z) + 0.02 + waveHere(f.x, f.z) : 0
+        if (wet && !wasWet) { const v = Math.max(-badVy, 0); if (v > 2) { wsp.hit(f.x, lvl, f.z, Math.min(2.6, 0.25 + v * 0.075), Math.sin(f.h) * f.sp * 0.5, Math.cos(f.h) * f.sp * 0.5); wsp.bubbles(f.x, lvl - 0.5, f.z, 16, lvl); sfx('splash') } else wsp.ring(f.x, lvl, f.z, 1.2, 1.2) }
+        wasWet = wet; badVy = f.vy
+        if (diveT > 0) diveT -= dt
+        if (!wet) { airS = Math.min(AIR_S, airS + dt * 14); riseOn = false; diveT = 0; return }
+        wakeT -= dt
+        if (f.dv) {
+          airS -= dt; if (airS < 0 && !riseOn) { riseOn = true; say('Keine Luft mehr – du tauchst auf!') }
+          if (wakeT < 0) { wakeT = 0.22 + Math.random() * 0.3; wsp.bubbles(f.x + Math.sin(f.h) * 0.5, f.y + 0.35, f.z + Math.cos(f.h) * 0.5, 3, lvl) }
+        } else { airS = Math.min(AIR_S, airS + dt * 14); if (airS > 2) riseOn = false; if (wakeT < 0) { wakeT = f.sp > 0.6 ? 0.3 : 0.9; wsp.ring(f.x, lvl, f.z, f.sp > 0.6 ? 0.9 : 0.6, 1.1); if (f.sp > 0.6) { const s = Math.random() < 0.5 ? 1 : -1; wsp.spray(f.x + Math.sin(f.h) * 0.7 + Math.cos(f.h) * s * 0.25, lvl, f.z + Math.cos(f.h) * 0.7 - Math.sin(f.h) * s * 0.25, Math.sin(f.h) * 1.2, 1.6, Math.cos(f.h) * 1.2, 5); wsp.spray(f.x - Math.sin(f.h) * 0.9, lvl, f.z - Math.cos(f.h) * 0.9, 0, 1.5, 0, 4) } } }
       }
       const inTuner = () => !foot && !ride && (car.lvl ?? 0) === 0 && Math.abs(car.x - TUNER.stand.x) < 3.4 && Math.abs(car.z - TUNER.stand.z) < 5 && (car.y ?? 0) < 1.5
       const tuneShow = () => { setTunerUi({ kind: eff.kind, name: eff.id === me.id && me.name !== 'Du' ? me.name : 'Dein Auto', color: paintTo || eff.color, glow: eff.ug, up: eff.up ?? { motor: 0, reifen: 0, bremse: 0 }, price: tunePrice, mine: !!eff.id, glowOk: canGlow(eff.kind) }) }
@@ -3769,7 +3816,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const makeFootMesh = () => {
         if (footMesh) scene.remove(footMesh)
         footMesh = rs.makeWalker(myRole === 'cop' ? '#1d4ed8' : myRole === 'bandit' ? '#111827' : dutyRef.current === 'f' ? '#b91c1c' : (wcRef.current || eff.color), undefined, undefined, skinNow() || undefined, myRole === 'cop' ? 'polizei' : 'zivil')
-        if (batonRef.current || myRole === 'cop') addBaton(THREE, footMesh)
+        if (haveBaton()) addBaton(THREE, footMesh)
         addGear(THREE, footMesh, myMask()); dressMe(footMesh)
         scene.add(footMesh)
       }
@@ -4627,7 +4674,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const r = hoverStep(w, { fwd: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + (Math.abs(joyRef.current.y) > 0.2 ? joyRef.current.y : 0))), turn: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(joyRef.current.x))) * 1.5, lift: up }, dt, { speed: fast ? IRON.boost * (w.y > 150 ? 2.2 : 1.25) : IRON.fly, climb: IRON.climb * (fast && w.y > 150 ? 5 : up < 0 ? Math.min(1.6, 0.35 + (w.y - gy) * 0.08) : 1.25), ceil: SPACE_CEIL })
           hover = r.s; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
         }
-        else { solidNow(w); w = stepWalker(w, { fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && !locked, right: m.right && !locked, side: locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: (m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt); blockCars(false) }
+        else if (trick) w = stepWalker(w, { fwd: trick.go, back: false, left: false, right: false }, dt)
+        else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && !locked, right: m.right && !locked, side: locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2, run: (m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85, jump: m.jump }, dt); blockCars(false) }
         if (!planeOn && !(ironOn || holeOn)) hover = newHover()
         if (!drv && !planeOn) {
           const solid = (q: { x: number; y: number; z: number } | undefined, r: number) => { if (!q || Math.abs(q.y - w!.y) > 2.5) return; const dx = w!.x - q.x, dz = w!.z - q.z, d = Math.hypot(dx, dz); if (d < r && d > 0.01) w = { ...w!, x: q.x + (dx / d) * r, z: q.z + (dz / d) * r } }
@@ -4699,7 +4747,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       /** Geparkte/ausrollende Autos weiterrollen lassen */
       const tickParked = (dt: number) => {
-        if (footMesh && !footMesh.userData.bt && (batonRef.current || myRole === 'cop')) { addBaton(THREE, footMesh); footMesh.userData.gr = -1 }
+        if (footMesh && !!footMesh.userData.bt && !haveBaton() && !(myMask() & 4)) makeFootMesh(); if (footMesh && !footMesh.userData.bt && haveBaton()) { addBaton(THREE, footMesh); footMesh.userData.gr = -1 }
         if (footMesh && (footMesh.userData.gr ?? 0) !== myMask()) addGear(THREE, footMesh, myMask())
         tickBank()
         tickLook(dt)
@@ -5137,21 +5185,22 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         camera.position.set(px + r * Math.cos(el) * Math.sin(az), Math.max(minY, py + r * Math.sin(el)), pz + r * Math.cos(el) * Math.cos(az))
         camera.up.set(0, 1, 0); camera.lookAt(px, py, pz)
       }
+      let eyeUp = 1.62; const egoBody = new EgoBody(THREE); cleanups.push(() => egoBody.dispose())
       const ptrs =new Map<number, { x: number; y: number }>()
       const viewGun = makeViewGun(THREE, scene); cleanups.push(() => viewGun.dispose())
       /** Nachladen: Geräusche passend zur Bewegung */
       let loadWas = 0
       const tickLoad = (now: number) => { const k = gunNow(), p = k ? mag.loading(k, now) : null; if (p === null || !k) { loadWas = 0; return } for (const q of reloadSounds(k, loadWas, p)) sfx(q); loadWas = p }
-      const egoNow = () => (egoOn && !drv) || (zoomOn && gunNow() === 'sniper')
+      const egoNow = () => ((egoOn || slide?.id === 'roehre') && !drv) || (zoomOn && gunNow() === 'sniper')
       egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
       /** Waffe in der Hand: gewählt über die Leiste (1–9) – ohne Wahl die Pistole, sonst Schlagstock, sonst Fäuste. `borrowed` = aus der Kaserne genommen (bis zum nächsten Tod) */
       type Weapon = 'fist' | 'baton' | GunKind
       let sel0: Weapon | 'auto' = 'auto'
       const borrowed = new Set<GunKind>(), mag = new Magazine()
-      const haveBaton = () => batonRef.current || myRole === 'cop'
+      const haveBaton = () => (batonRef.current && !carryRef.current.home) || myRole === 'cop'
       const haveGun = (k: GunKind) => (gearRef.current[k] && carryRef.current.on.includes(k)) || borrowed.has(k)
       /** Hände voll? Geliehene zählen mit */
-      const gunsFull = (k?: GunKind) => (!k || !haveGun(k)) && GUN_ORDER.filter(haveGun).length >= MAX_GUNS
+      const gunsFull = (k?: GunKind) => (!k || !haveGun(k)) && GUN_ORDER.filter(haveGun).length >= gunRoom(carryRef.current)
       const inHand = (): Weapon => { if (gunsOff) return 'fist'; const w = sel0 === 'auto' ? (haveGun('pistol') ? 'pistol' : haveBaton() ? 'baton' : 'fist') : sel0; return w === 'fist' ? 'fist' : w === 'baton' ? (haveBaton() ? 'baton' : 'fist') : haveGun(w) ? w : 'fist' }
       /** Schusswaffe in der Hand (nicht im Anzug, im Flugzeug …) */
       const gunNow = (): GunKind | null => { if (ironOn || holeOn || planeOn) return null; if (kskOn) return 'rifle'; const w = inHand(); return w === 'fist' || w === 'baton' ? null : w }
@@ -5267,7 +5316,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let inGarage: { bld: number } | null = null
       let garageStar = 0, garageAt = 0
 
-      const computeActs = (): Array<{ k: string; label: string }> => [...(canRear() ? [{ k: 'rear:0', label: rearGun ? 'Wieder hinsetzen (G)' : 'Hecktür auf und rausschießen (G)' }] : []), ...(eff.kind === 'quad' && !foot && !ride ? [{ k: 'qauto:0', label: quadAutoOn ? 'Auto-Schuss: AN (tippen = aus)' : 'Auto-Schuss: AUS (tippen = an)' }] : []), ...computeActs0()]
+      const computeActs = (): Array<{ k: string; label: string }> => [...(foot && isCity && !slide && (trick || trickSpot(foot)) ? [{ k: 'trk:vor', label: 'Salto (W)' }, { k: 'trk:rueck', label: 'Rückwärtssalto (S)' }, { k: 'trk:schraube', label: 'Schraube (D)' }, { k: 'trk:bombe', label: 'Arschbombe (Leertaste)' }, { k: 'trk:koepper', label: 'Kopfsprung (Q)' }] : []), ...(foot?.sw && !drown && !ironOn ? [{ k: 'dive:0', label: foot.dv ? 'Auftauchen (Leertaste)' : 'Abtauchen (Q)' }] : []), ...(canRear() ? [{ k: 'rear:0', label: rearGun ? 'Wieder hinsetzen (G)' : 'Hecktür auf und rausschießen (G)' }] : []), ...(eff.kind === 'quad' && !foot && !ride ? [{ k: 'qauto:0', label: quadAutoOn ? 'Auto-Schuss: AN (tippen = aus)' : 'Auto-Schuss: AUS (tippen = an)' }] : []), ...computeActs0()]
       const computeActs0 = (): Array<{ k: string; label: string }> => {
         if (!isCity || rescue || footKo > 0 || inGarage || planeS || camS || ride) return []
         const f = foot as Walker | null
@@ -5580,6 +5629,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (a === 'tune:0') { tuneOpen(); return }
           const [kind, ids] = String(a).split(':'), id = Number(ids), b = houseById(id)
           if (kind === 'rear') { rearToggle(); return }
+          if (kind === 'trk') { trickGo(ids as TrickKey); return }
+          if (kind === 'dive') { if (foot?.dv) { riseOn = true; diveT = 0 } else { diveT = 0.9; riseOn = false } return }
           if (kind === 'qauto') { quadAutoOn = !quadAutoOn; say(quadAutoOn ? 'Quad: Auto-Schuss an.' : 'Quad: Auto-Schuss aus – schieße selbst mit der Schuss-Taste.'); return }
           if (!b) return
           if (kind === 'buy') void raceHouseBuy(id).then((r) => { if (dead) return; walletRef.current?.setBalance(r.koins); const hf = ensureBed(b, []), nh = { bld: id, furn: hf, garage: [], wall: null, style: 'standard' as HouseStyle }; setHouse(nh); saveHouse(nh); refreshHouseWorld(); say('Das Haus gehört jetzt dir – mit einem Bett, in dem du aufwachst. Du kannst es einrichten und hast eine Garage.') }).catch((e) => say(errorMessage(e)))
@@ -5698,7 +5749,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         foot = { ...foot, x: r.x + Math.sin(a) * 3, z: r.z + Math.cos(a) * 3, y: ty, vx: 0, vy: 0, vz: 0 }
         say(`Teleport zu ${r.name}!`)
       }
-      const takeGun = (k: 'rifle' | 'sniper') => { if (gunsFull(k)) { say(`Du trägst schon ${MAX_GUNS} Waffen. Versteck erst eine unter deinem Bett.`); return } borrowed.add(k); pickWeapon(k) }
+      const takeGun = (k: 'rifle' | 'sniper') => { if (gunsFull(k)) { say(`Du trägst schon ${gunRoom(carryRef.current)} Waffen. Versteck erst eine unter deinem Bett.`); return } borrowed.add(k); pickWeapon(k) }
       const weapons = (): Weapon[] => ['fist', ...(haveBaton() ? ['baton' as const] : []), ...GUN_ORDER.filter(haveGun)]
       const weaponName = (w: Weapon) => (w === 'fist' ? 'Fäuste' : w === 'baton' ? 'Schlagstock' : GUNS[w].name)
       weaponInfoRef.current = () => {
@@ -6989,8 +7040,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           { const u = footMesh.userData, busy = now - aimT < 2200 || (aimHold && !!gunNow()) || (gunNow() && (shootKey.current || fireHold)), a = (u.aim as number | undefined) ?? 0, k = Math.min(1, dt * (busy ? 14 : 5)); u.aim = a + ((busy ? 1 : 0) - a) * k; u.aimP = locked && aimHold ? lookPitch : aimUp; u.load = gunNow() ? mag.loading(gunNow()!, now) : null
             if (now - aimT < 2200 && gunNow()) { let da = aimH - foot.h; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; footMesh.rotation.y = foot.h + da * Math.min(1, u.aim as number) } }
           weaponUi()
-          poseWalker(footMesh, foot.ph, foot.sp, footKo <= 0 && !rescue && (gond || trn || alarm || slide) ? 0 : foot.stun, !crawl && !foot.sw && !gond && !trn && !jack && (foot.vy > 1 || (Math.abs(foot.vy) > 0.01 && foot.y > groundAt(foot.x, foot.z, foot.y, foot.lvl ?? 0) + 0.12)), (now - lastPunch) / STRIKE_MS); mountPose(); flyPose(dt, now); if (!(ironOn && hoverOn())) armUp(footMesh); jackPose(dt, now); if (foot.sw && foot.stun <= 0) swimPose(footMesh, foot.ph); if (seat && (seat as { kind: string }).kind === 'sleep') lyingPose(footMesh)
-          if (slide) { sitOn(footMesh, foot.y + 0.02); const in0 = footMesh.children[0]; in0.rotation.x = -0.35 }
+          poseWalker(footMesh, foot.ph, foot.sp, footKo <= 0 && !rescue && (gond || trn || alarm || slide) ? 0 : foot.stun, !crawl && !foot.sw && !gond && !trn && !jack && (foot.vy > 1 || (Math.abs(foot.vy) > 0.01 && foot.y > groundAt(foot.x, foot.z, foot.y, foot.lvl ?? 0) + 0.12)), (now - lastPunch) / STRIKE_MS); mountPose(); flyPose(dt, now); if (!(ironOn && hoverOn())) armUp(footMesh); jackPose(dt, now); if (foot.sw && !foot.dv && foot.stun <= 0) swimPose(footMesh, foot.ph + (foot.sp < 0.5 ? now / 900 : 0), foot.sp); if (seat && (seat as { kind: string }).kind === 'sleep') lyingPose(footMesh)
+          const plain = !ironOn && !planeOn && !holeOn && footKo <= 0 && !rescue
+          if (footMesh.userData.spin) { footMesh.userData.spin = false; const q = footMesh.children[0]; q.position.set(0, q.position.y, 0); q.rotation.y = 0; q.rotation.z = 0; const u = footMesh.userData as Record<string, import('three').Object3D | undefined>; for (const [o, z] of [[u.armL, 0.07], [u.armR, -0.07], [u.legL, 0], [u.legR, 0]] as const) if (o) { o.rotation.y = 0; o.rotation.z = z } }
+          if (plain && slide) { slidePose(footMesh, slideAt(slide.id, slide.m).p); footMesh.userData.spin = true } else if (plain && trick) { airPose(footMesh, trick); footMesh.userData.spin = true }
+          else if (plain && foot.sw && foot.stun <= 0) { if (foot.dv) divePose(footMesh, foot.ph, foot.sp > 0.6 ? lookPitch * 0.9 : 0.25, foot.sp); footMesh.userData.spin = true }
+          if (foot.sw && !foot.dv) footMesh.position.y += waveHere(foot.x, foot.z)
           if (gond && gond.seat !== undefined) { const c = cabinState(Date.now(), gond.k, gond.area), s = cabinSeat(c, gond.seat); footMesh.position.set(s.x, cabinFloorY(c), s.z); footMesh.rotation.y = s.h; if (s.sit) sitOn(footMesh, cabinFloorY(c) + SEAT_Y) } }
         if (footMesh && drv) footMesh.visible = false
         botList.forEach((b, i) => place(botMeshes[i], b.car.x, b.car.z, b.car.h, b.car.v, b.car.steer, b.car.dmg, b.car.slip))
@@ -7004,7 +7059,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : r.id.startsWith('pk-') ? 14000 : 6000) && !r.rd && !(cockOn && r.id === ride) && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
-          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? waterLevel(r.x, r.z) - 0.08 : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { pg.rotation.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)); animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } if (rsw) swimPose(r.mesh, now / 300); if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh); if (r.z > 780 && (r.yy ?? 0) > 1) { const q = cabinOf(r); if (q) { const c = cabinState(Date.now(), q.k, q.area), s = cabinSeat(c, q.seat); r.mesh.position.set(s.x, cabinFloorY(c), s.z); r.mesh.rotation.y = s.h; if (s.sit) sitOn(r.mesh, cabinFloorY(c) + SEAT_Y) } } } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
+          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.3 && !(r.tk && r.tk[0] !== 2) && inWater(r.x, r.z), rdv = rsw && r.tk?.[0] === 2; if (isCity) { const y = r.yy ?? 0; if (r.tk?.[0] === 1) r.fallY = 1.5; else if (!rsw && y > 0.8 && inWater(r.x, r.z)) r.fallY = Math.max(r.fallY ?? 0, y); if (r.tk?.[0] === 0) r.bomb = (r.tk[3] ?? 0) > 0.5; if (rsw && (r.fallY ?? 0) > 0) { const l = waterLevel(r.x, r.z) + 0.02; wsp.hit(r.x, l, r.z, Math.min(3, (0.45 + (r.fallY ?? 0) * 0.13) * (r.bomb ? 1.9 : 1))); wsp.bubbles(r.x, l - 0.5, r.z, 12, l); if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 40) sfx('splash'); r.fallY = 0; r.bomb = false } } r.mesh.position.set(r.x, rdv ? r.yy ?? 0 : rsw ? waterLevel(r.x, r.z) - 0.08 + waveHere(r.x, r.z) : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { pg.rotation.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)); animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } { const ix = r.mesh.children[0]; if (r.mesh.userData.spin) { r.mesh.userData.spin = false; ix.position.x = ix.position.z = 0; ix.rotation.z = 0; const u = r.mesh.userData as Record<string, import('three').Object3D | undefined>; for (const o of [u.armL, u.armR, u.legL, u.legR]) if (o) { o.rotation.y = 0; o.rotation.z = 0 } } if (rsw && !rdv) { swimPose(r.mesh, now / 300, r.v); r.mesh.userData.spin = true } else if (r.tk && !(r.gr && planeKindOf(r.gr))) { netPose(r.mesh, r.tk, now / 300, r.v); r.mesh.userData.spin = true } } if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh); if (r.z > 780 && (r.yy ?? 0) > 1) { const q = cabinOf(r); if (q) { const c = cabinState(Date.now(), q.k, q.area), s = cabinSeat(c, q.seat); r.mesh.position.set(s.x, cabinFloorY(c), s.z); r.mesh.rotation.y = s.h; if (s.sit) sitOn(r.mesh, cabinFloorY(c) + SEAT_Y) } } } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
           if (!r.wk && r.tw && !(r.id === ride && tankOn())) { const u = r.mesh.userData as { ta?: Aim }; u.ta = stepAim(u.ta ?? { y: r.tw[0], p: r.tw[1] }, r.tw[0], r.tw[1], dt, r.kind === 'swat' ? 5 : 2.2, r.kind === 'swat' ? SWAT_GUN : undefined); { const k = Math.max(0, 1 - (performance.now() - (r.kickAt ?? -1e9)) / 385); aimRig(r.mesh)?.aim(u.ta.y, u.ta.p, k * k) } }
           if (online?.open && now - r.seen > 15000) { scene.remove(r.mesh); remotes.delete(r.id) }
           if (r.mesh.visible && !r.wk) carFx(r.kind, r.x, r.z, r.h, r.v, r.slip, r.fl, r.v > 5, dt, isCity && (r.lv ?? 0) === 0 && (r.yy ?? 0) > camGround(r.x, r.z) + 1 ? r.yy ?? 0 : 0)
@@ -7170,10 +7225,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             camera.up.set(Math.cos(hh) * Math.sin(at.roll), Math.cos(at.roll), -Math.sin(hh) * Math.sin(at.roll))
             camera.lookAt(camera.position.x + Math.sin(hh) * 10 * cp, camera.position.y + Math.sin(pp) * 10, camera.position.z + Math.cos(hh) * 10 * cp)
           } else if (ego) {
-            const ey = foot.y + 1.62
+            // Schwimmend liegt das Auge knapp über dem Wasser, getaucht darunter
+            eyeUp += ((foot.sw ? (foot.dv ? 0.3 : 0.42) : 1.62) - eyeUp) * Math.min(1, dt * (foot.sw ? 9 : 14))
+            const ey = foot.y + eyeUp + (foot.sw && !foot.dv ? waveHere(foot.x, foot.z) + Math.sin(foot.ph * 1.5) * 0.02 * Math.min(1, foot.sp) : 0)
             camera.position.set(foot.x + Math.sin(foot.h) * 0.15, ey, foot.z + Math.cos(foot.h) * 0.15)
             const lc = Math.cos(lookPitch)
             camera.lookAt(foot.x + Math.sin(foot.h) * 10 * lc, ey + Math.sin(lookPitch) * 10, foot.z + Math.cos(foot.h) * 10 * lc)
+            // Salto und Rutsche: Der Kopf sitzt an der Figur, beim Salto dreht sich die Welt
+            if ((trick || slide) && footMesh) { const hd = footMesh.children[0]; footMesh.updateWorldMatrix(true, true); hd.localToWorld(camera.position.set(0, 1.63, slide ? 0.1 : 0.07)); if (slide) camera.position.y += 0.16; if (trick) { camera.rotateY(trick.w); camera.rotateX(-trick.f) } camera.updateMatrixWorld() }
           } else if (ironOn && footMesh && !suitReady(footMesh) && !inB) {
             // Anzug-Animation: Kamera VOR der Figur, langsam seitlich schwenkend – man sieht alle Teile
             const t = performance.now() / 1000, ang = foot.h + Math.sin(t * 0.9) * 0.55
@@ -7184,8 +7243,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             // Schulterblick: Kamera hinter der rechten Schulter, die Bildmitte ist das Ziel; weicht Wänden aus
             const hh = foot.h + footOrbit, cp = Math.cos(lookPitch), sp0 = Math.sin(lookPitch), armed = !!gunNow(), dx = Math.sin(hh) * cp, dz = Math.cos(hh) * cp
             aimBack += (((aimHold ? 1.9 : armed ? 3.1 : 3.9) * footZoom) - aimBack) * Math.min(1, dt * 9); aimSide += ((armed || aimHold ? 0.72 : 0.45) - aimSide) * Math.min(1, dt * 9)
-            const py = foot.y + 1.68, lay = inB ? layoutOf(inB) : null, fl = lay ? Math.max(0, Math.min(Math.floor((foot.y + 0.5) / lay.fh), lay.floors - 1)) : 0
-            const okAt = (x: number, y: number, z: number) => (inB && lay && inVault(foot!.x, foot!.z) && foot!.y < 3 ? x > vaultBox!.x0 && x < vaultBox!.x1 && z > vaultBox!.z0 && z < vaultBox!.z1 && y > 0.4 && y < 4.2 : inB && lay ? Math.abs(x - inB.x) < inB.w / 2 - 0.45 && Math.abs(z - inB.z) < inB.d / 2 - 0.45 && y > fl * lay.fh + 0.25 && y < (fl + 1) * lay.fh - 0.25 : y > camGround(x, z) + 0.25 && !((bb) => bb && y < bb.h + 0.2)(buildingAt(x, z)))
+            const py = foot.y + (foot.dv ? 0.75 : foot.sw ? 1.15 : 1.68), lay = inB ? layoutOf(inB) : null, fl = lay ? Math.max(0, Math.min(Math.floor((foot.y + 0.5) / lay.fh), lay.floors - 1)) : 0
+            const okAt = (x: number, y: number, z: number) => (foot!.dv ? inWater(x, z) && y > waterBed(x, z) + 0.35 && (y < waterLevel(x, z) - 0.35 || foot!.y > waterLevel(x, z) - 1.1) : inB && lay && inVault(foot!.x, foot!.z) && foot!.y < 3 ? x > vaultBox!.x0 && x < vaultBox!.x1 && z > vaultBox!.z0 && z < vaultBox!.z1 && y > 0.4 && y < 4.2 : inB && lay ? Math.abs(x - inB.x) < inB.w / 2 - 0.45 && Math.abs(z - inB.z) < inB.d / 2 - 0.45 && y > fl * lay.fh + 0.25 && y < (fl + 1) * lay.fh - 0.25 : y > camGround(x, z) + 0.25 && !((bb) => bb && y < bb.h + 0.2)(buildingAt(x, z)))
             let t = 0.25; const at = (q: number): [number, number, number] => { const s0 = aimSide * Math.min(1, q / 1.2); return [foot!.x - dx * q - Math.cos(hh) * s0, py - sp0 * q, foot!.z - dz * q + Math.sin(hh) * s0] }
             const cas = !!casP && inB === casP.b
             for (let q = 0.4; q <= aimBack + 0.01; q += 0.2) { const o = at(q); if (!okAt(...o) || (cas && (innerWall(foot.x - casP!.b.x, foot.z - casP!.b.z, o[0] - casP!.b.x, o[2] - casP!.b.z) || (foot.z > casP!.b.z + CS.v0 && o[1] > 4.2)))) break; t = q }
@@ -7260,7 +7319,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         chaseLift = isCity && !foot && lastCamEff !== 1 && !camS && !replay && !table && !tuneOn && !rescue ? carLift : null
         const camBack = isCity ? liftCamera(THREE, camera, chaseLift) : null
         tickLoad(now)
-        viewGun.tick(rearGun ? gunNow() : foot && egoOn && !planeOn && !ironOn && !holeOn && !zoomOn && !drv && !seat && !replay && !table && !camS && !crawl && !rescue && footKo <= 0 && !hubOn.current ? gunNow() : null, { now, dt, kickAt: aimT, load: gunNow() ? mag.loading(gunNow()!, now) : null, speed: foot ? foot.sp : 0, sleeve: wcRef.current || '#dc2626' })
+        { // Ich-Ansicht zu Fuß: eigener Körper ohne Kopf, davor Hände oder Waffe
+          const eg = !!foot && egoNow() && !planeOn && !ironOn && !holeOn && !zoomOn && !drv && !seat && !replay && !table && !camS && !crawl && !rescue && footKo <= 0 && !hubOn.current, body = eg && !suitOn && !mount && !gond && !trn && !jack && !board && !rear && !rkFly && rkSeat < 0 && !!footMesh
+          egoBody.set(body ? footMesh : null)
+          if (body && footMesh && foot) { footMesh.visible = true; if (!trick && !slide) { const sk = foot.dv ? 0.68 : foot.sw ? 0.2 + 0.42 * ((footMesh.userData.swimK as number | undefined) ?? 1) : 0.12 - 0.12 * Math.max(0, Math.min(1, -lookPitch / 1.1)); footMesh.position.x -= Math.sin(foot.h) * sk; footMesh.position.z -= Math.cos(foot.h) * sk; if (foot.sw && !foot.dv) footMesh.position.y -= 0.12 } }
+          const g = rearGun ? gunNow() : eg && egoOn && !foot?.sw && !trick && !slide ? gunNow() : null, skM = (footMesh?.userData.mats as { skin?: import('three').MeshStandardMaterial } | undefined)?.skin
+          viewGun.tick(g, { now, dt, kickAt: aimT, load: g ? mag.loading(g, now) : null, speed: foot ? foot.sp : 0, sleeve: wcRef.current || '#dc2626', hands: !eg || !foot || trick || slide || jack || board || rear || mount || gond ? null : foot.sw ? (foot.dv ? 'dive' : 'swim') : inHand() === 'baton' ? 'baton' : gunNow() ? null : 'fist', strike: (now - lastPunch) / STRIKE_MS, blow: (footMesh?.userData.punchKind as number | undefined) ?? 1, ph: foot?.ph ?? 0, skin: skM?.color ? `#${skM.color.getHexString()}` : undefined })
+        }
         rs.vis?.begin(camera)
         viewGun.place(camera)
         if (cockOn && !replay) {
@@ -7268,7 +7333,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (two) mates.clear(); else mates.tick(crewSeats(), placesOf(kd), online?.userId ?? '', car.steer, now / 1000, rearIds())
           cock.set(kd, dr?.color ?? eff.color, two, wcRef.current || '#dc2626'); cock.tick(camera, cockBase, car.steer, Math.round(Math.abs(car.v) * 3.6), rearGun ? rearPlace(rearSlot()) : myPlace(), !ride, rearDoor)
         } else { cock.hide(); mates.clear() }
+        // Unter Wasser: blaugrün, trüb in der Ferne
+        const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
+        if (keep && fog0) { fog0.color.set(bath ? 0x2b93b8 : 0x124a55); fog0.near = 0.4; fog0.far = bath ? 42 : 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
+        if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
         if (!hubOn.current || phoneLive.current) renderer.render(scene, camera)
+        if (keep && fog0) { fog0.near = keep.n; fog0.far = keep.f; fog0.color.setHex(keep.c); scene.background = keep.b; rs.sky.visible = keep.s }
         rs.vis?.end()
         camBack?.()
 
@@ -7290,7 +7360,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           for (const pb of pbots) if (pb.w) outbox.put({ u: `${pb.id}w`, x: pb.w.x, z: pb.w.z, h: pb.w.h, v: pb.w.sp, wk: 1, t: 0, k: 'kleinwagen', c: '#1d4ed8', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(pb.w.y * 10) / 10, pt: 0, n: pb.name, hd: 0 })
           if (now - lastMen > 190) { lastMen = now; for (const pb of pbots) for (const mn of pb.men ?? []) outbox.put({ u: mn.id, x: mn.w.x, z: mn.w.z, h: mn.w.h, v: mn.w.sp, wk: 1, t: 0, k: 'swatman', c: '#0f172a', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(mn.w.y * 10) / 10, pt: 0, n: 'SWAT', hd: 0 }) }
           for (const pb of [...pbots, ...(rescue?.amb ? [rescue.amb] : []), ...(fireBot ? [fireBot.truck] : [])]) if (!pb.carGone) outbox.put({ ...(pb.tur ? { tw: [Math.round(pb.tur.y * 100) / 100, Math.round(pb.tur.p * 100) / 100] } : {}), u: pb.id, x: pb.car.x, z: pb.car.z, h: pb.car.h, v: pb.car.v, t: 0, k: pb.kind, c: pb.color, ro: 'c', f: null, d: 0, sl: Math.round(pb.car.slip * 100) / 100, fl: 0, lv: pb.car.lvl ?? 0, y: Math.round((pb.car.y ?? 0) * 10) / 10, pt: 0, n: pb.name, hd: 0 })
-          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, of: foot && fitRef.current ? packFit(fitRef.current) : undefined, ex: exN, pc: punchN, rd: ride ?? '', gs: gunnerIn() ? 1 : undefined, t: car.total, k: eff.kind, c: eff.color, ug: eff.ug || undefined, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: batonRef.current || myRole === 'cop' ? 1 : 0, gr: myMask(), ns: noStar() ? 1 : undefined, lw: leanOut ?? undefined, tw: tankOn() || swatOn() ? [Math.round(tur.y * 100) / 100, Math.round(tur.p * 100) / 100] : undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' }, sbDue)
+          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, of: foot && fitRef.current ? packFit(fitRef.current) : undefined, ex: exN, pc: punchN, rd: ride ?? '', gs: gunnerIn() ? 1 : undefined, t: car.total, k: eff.kind, c: eff.color, ug: eff.ug || undefined, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: haveBaton() ? 1 : 0, gr: myMask(), ns: noStar() ? 1 : undefined, tk: foot ? (slide ? [1, Math.round(slideAt(slide.id, slide.m).p * 100) / 100] : trick ? [0, trick.f, trick.w, trick.k, trick.d].map((v) => Math.round(v * 100) / 100) : foot.dv ? [2, Math.round(lookPitch * 90) / 100] : undefined) : undefined, lw: leanOut ?? undefined, tw: tankOn() || swatOn() ? [Math.round(tur.y * 100) / 100, Math.round(tur.p * 100) / 100] : undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' }, sbDue)
         }
         if (now - lastHud > 110) {
           lastHud = now
@@ -7322,7 +7392,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const near = vehHint(f) ?? '', leave = leaveHint() ?? ''
             const seat = f ? '' : `${ride ? occupants(ride) : occupants(online?.userId ?? '')}/${seatsOf(ride ? remotes.get(ride)?.kind ?? '' : eff.kind)}`
             const msg = performance.now() < footMsgT ? footMsg : ''
-            { const pct = f && f.sw && !drown ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown; setSwimUi((o) => (o.pct === pct && o.drown === dr ? o : { pct, drown: dr })) }
+            { const pct = f && f.sw && !drown && swimT > 0.5 ? Math.max(0, Math.round((100 * (1 - swimT / SWIM_SECONDS)) / 5) * 5) : -1, dr = !!drown, air = f && f.sw && airS < AIR_S - 0.5 ? Math.max(0, Math.round((20 * airS) / AIR_S) * 5) : -1; setSwimUi((o) => (o.pct === pct && o.drown === dr && o.air === air ? o : { pct, drown: dr, air })) }
             const hp = Math.round(f ? f.hp : Math.max(0, myHp))
             const pn = spotHint(f)
             setPoiUi((o) => (o?.label === pn?.label && o?.kind === pn?.kind ? o : pn))
@@ -7347,7 +7417,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       // Nur in der Entwicklung: Zustand auslesen/setzen (für Browser-Tests); im fertigen Build entfällt der Block
       if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = {
-        renderer, scene, camera, rs, THREE, entries, hunt: () => ({ on: hunted(), cuff: wanted.cuff, search: wanted.searching, garage: safe.garage, sees: copSees() }), chaseNow: (x: string) => startWanted(x, 'Test'), noStar: (v: boolean) => { noStarRef.current = v; setStars(stars) }, addStar, armyBot: (k: 'tank' | 'heli') => pbots.push(mkArmy(k, 0)),
+        renderer, scene, camera, rs, THREE, entries, lookUp: (v: number) => { lookPitch = v }, water: () => ({ dv: foot?.dv, sw: foot?.sw, y: foot?.y, air: airS, trick, slide, live: wsp.live() }), slideGo: (id: SlideId) => { slide = { id, m: 0.4, v: 1.8 } }, trickGo, hunt: () => ({ on: hunted(), cuff: wanted.cuff, search: wanted.searching, garage: safe.garage, sees: copSees() }), chaseNow: (x: string) => startWanted(x, 'Test'), noStar: (v: boolean) => { noStarRef.current = v; setStars(stars) }, addStar, armyBot: (k: 'tank' | 'heli') => pbots.push(mkArmy(k, 0)),
         star: (n: number) => { setStars(n); armyWave() }, cs: () => ({ cs, csVal, csN, crawl: csCrawl, needle: csNeedle, spot: foot ? csSpot(foot) : null }), csAct: () => foot && csAct(foot), csStart: (p: PlanId) => csStart.current(p), guards: () => guards?.men.map((q) => q && { u: q.u, v: q.v, hot: q.hot }), table: () => table, api: () => gameApi.current, pbots: () => pbots.map((q) => ({ x: q.car.x, z: q.car.z, w: q.w && [q.w.x, q.w.z], n: q.men?.length ?? 0 })), csSet: (q: Partial<CasinoJob>) => { if (cs) cs = { ...cs, ...q } }, hot: (v: boolean) => { hotCar = v }, sellCar, canSell, gold, rig: (m: import('three').Object3D) => openRig(THREE, m), convoy: () => ({ heist, pose: cvRoute ? cvPose(0) : null, live: cvLive(), bag: cvBag, cv, n: cvLoops.length }), cvPut, cvHit, crew: () => crew()?.id ?? null, gunner: () => gunnerIn(), rockets, shots, launch: launchRocket, look: (o: number, p: number) => { vOrbit = o; vPitch = p }, net, remotes, wire: () => ch, joined: () => sb?.state,
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
@@ -7570,7 +7640,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {poiUi.kind === 'vault' ? (bankWait > 0 ? `Bank ruht noch ${bankWait > 90 ? `${Math.ceil(bankWait / 60)} Min` : `${bankWait} s`}` : 'TRESOR AUFBOHREN (G) – die Polizei kommt') : poiUi.kind === 'armory' ? 'WAFFENKAMMER AUFBRECHEN (G)' : poiUi.kind === 'steal' ? 'SWAT-WAGEN KLAUEN (G) – 6 Min Polizeijagd' : poiUi.kind === 'dress' ? `${poiUi.label} (G) – an/aus` : poiUi.kind === 'fab' || /\((G|X)\)/.test(poiUi.label) ? poiUi.label : `${poiUi.label} (G)`}
         </button>
       )}
-      {!planeUi && (footUi.on || acts.length > 0) ? acts.map((a) => <button key={a.k} type="button" onClick={() => xRef.current('act', a.k)} className="min-h-[56px] rounded-xl border border-white/40 bg-amber-300 px-5 text-base font-bold text-slate-950">{a.label}</button>) : null}
+      {!planeUi && (footUi.on || acts.length > 0) ? acts.map((a) => <button key={a.k} type="button" onClick={() => xRef.current('act', a.k)} className={`rounded-xl border border-white/40 bg-amber-300 font-bold text-slate-950 ${a.k.startsWith('trk:') ? 'min-h-[40px] px-3 text-xs' : 'min-h-[56px] px-5 text-base'}`}>{a.label}</button>) : null}
       {isAdmin && reviveUi.other && !reviveUi.mine && (
         <button type="button" onClick={() => reviveUi.other && reviveOtherRef.current(reviveUi.other.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-emerald-400 px-4 text-sm font-bold text-slate-950">{reviveUi.other.name} gratis wiederbeleben</button>
       )}
@@ -7612,6 +7682,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         <p className="my-1 text-lg tracking-widest" aria-label={`${jailUi.pins} von ${jailUi.need} Stiften gesetzt`}>{'🔓'.repeat(jailUi.pins)}{'🔒'.repeat(jailUi.need - jailUi.pins)}{jailUi.tool ? ' 🗝️' : ''}</p>
         <p className={`text-xs font-bold ${jailUi.guard === 'schaut' ? 'text-rose-300' : jailUi.guard === 'kommt' ? 'text-amber-200' : 'text-emerald-300'}`}>{jailUi.guard === 'schaut' ? 'Der Wärter schaut – nichts anfassen!' : jailUi.guard === 'kommt' ? 'Schritte … gleich schaut er' : 'Luft ist rein: G drücken, wenn der Zeiger im grünen Feld ist'}</p>
       </div>}
+      <div ref={wetRef} aria-hidden style={{ opacity: 0, background: 'radial-gradient(ellipse at 50% 30%, rgba(120,220,240,.10), rgba(8,70,100,.42) 90%)' }} className="pointer-events-none absolute inset-0 z-0" />
       {mouseLock && (footUi.on || (wheelUi && wheelUi.ammo >= 0)) && !sniperUi && !planeUi && !driveUi && <div ref={xhair} aria-hidden style={{ scale: 'var(--wob, 1)', transition: 'scale .12s' }} className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 opacity-90 [filter:drop-shadow(0_0_1px_#000)]">{wheelUi && wheelUi.ammo >= 0 ? <svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 2v7M15 21v7M2 15h7M21 15h7" stroke="#fff" strokeWidth="2" /><circle cx="15" cy="15" r="1.4" fill="#fff" /></svg> : <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="2.4" fill="#fff" /></svg>}</div>}
       {def.mode === 'city' && finePointer && ready3d && !mouseLock && !mouseSeen && !mouseBusy && <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 mt-24 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1.5 text-center text-sm text-white">Klick ins Bild: Maus steuern · Esc: Maus frei</p>}
       {bigMap && <BigMap data={() => bigDataRef.current()} onPick={(t) => navSetRef.current(t)} onClose={() => setBigMap(false)} />}
@@ -7671,6 +7742,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {ALL_TARGETS.map((t) => <button key={t.id} type="button" onClick={() => autoRef.current(t.id)} className="rounded-lg bg-sky-600 px-2 py-2 text-xs font-bold text-white">{t.name}</button>)}
         </div>}
       </div>}
+      {swimUi.air >= 0 && (
+        <div className="pointer-events-none w-56 text-center text-xs font-bold text-white [text-shadow:0_1px_4px_#000]">
+          <div className="h-3 overflow-hidden rounded-full bg-black/55"><div className={`h-full ${swimUi.air > 30 ? 'bg-cyan-300' : 'bg-rose-500'}`} style={{ width: `${swimUi.air}%` }} /></div>
+          <p className="mt-0.5">Luft {swimUi.air}%</p>
+        </div>
+      )}
       {swimUi.pct >= 0 && (
         <div className="pointer-events-none  w-56 text-center text-xs font-bold text-white [text-shadow:0_1px_4px_#000]">
           <div className="h-3 overflow-hidden rounded-full bg-black/55"><div className={`h-full ${swimUi.pct > 35 ? 'bg-sky-400' : 'bg-rose-500'}`} style={{ width: `${swimUi.pct}%` }} /></div>
@@ -7721,7 +7798,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       )}
       {shopUi === 'clothes' && <Suspense fallback={null}><ClothesShop fit={fitUi} skin={!fitUi && ownSkin()} onWear={(f) => { applyFit(f); setShopUi(null) }} onClose={() => setShopUi(null)} /></Suspense>}
       {shopUi === 'bikes' && <BikeShop coins={wallet?.balance ?? null} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
-      {stashUi && <WeaponStash carry={carryUi} onCarry={applyCarry} place={stashUi.place} onSleep={stashUi.sleep} onClose={() => setStashUi(null)} />}
+      {stashUi && <WeaponStash baton={batonRef.current} carry={carryUi} onCarry={applyCarry} place={stashUi.place} onSleep={stashUi.sleep} onClose={() => setStashUi(null)} />}
       {shopUi === 'weapons' && <WeaponShop onStash={() => { setShopUi(null); setStashUi({ place: 'fach' }) }} isAdmin={isAdmin} coins={wallet?.balance ?? null} owned={gearUi} onOwned={applyGear} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
       {(shopUi === 'shop' || shopUi === 'gym') && <VocabShop kind={shopUi} perks={perksUi} isAdmin={isAdmin} onPerks={applyPerks} packs={packs} onBought={(it) => { if (it === 'heal') addPacks(1) }} onClose={() => setShopUi(null)} />}
       {pick && footUi.on && (
@@ -7823,18 +7900,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   )
 }
 
-/** Schwimm-Haltung: Körper waagerecht im Wasser, Arme kraulen */
 /** Schlafend auf dem Rücken liegen */
 function lyingPose(m: import('three').Group): void {
   const inner = m.children[0] as import('three').Group
   inner.rotation.x = 1.5; inner.position.y = 0.3
-}
-function swimPose(m: import('three').Group, ph: number): void {
-  const u = m.userData as Record<string, import('three').Group>
-  const inner = m.children[0] as import('three').Group
-  inner.rotation.x = 1.25; inner.position.y = 0.05
-  if (u.armL) u.armL.rotation.x = -2.4 + Math.sin(ph * 1.6) * 0.9
-  if (u.armR) u.armR.rotation.x = -2.4 - Math.sin(ph * 1.6) * 0.9
-  if (u.legL) u.legL.rotation.x = Math.sin(ph * 3) * 0.35
-  if (u.legR) u.legR.rotation.x = -Math.sin(ph * 3) * 0.35
 }

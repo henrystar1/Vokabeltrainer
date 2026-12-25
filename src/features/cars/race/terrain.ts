@@ -1,4 +1,5 @@
 import { AIRPORT } from './airport'
+import { BAD } from './freibad'
 import { FARM } from './farm'
 import { PAD } from './space'
 import { SEA, coastX } from './lake'
@@ -27,6 +28,7 @@ function hillMask(x: number, z: number): number {
   let m = sm(rectDist(x, z, -905, 860, -905, 850) / 90)
   m = Math.min(m, sm(rectDist(x, z, a.x0 - 25, a.x1 + 25, a.z0 - 25, a.z1 + 25) / 90), sm(rectDist(x, z, f.x0 - 30, f.x1 + 30, f.z0 - 30, f.z1 + 30) / 70), sm(rectDist(x, z, s.x0 - 15, s.x1 + 15, s.z0 - 15, s.z1 + 15) / 80))
   m = Math.min(m, sm((Math.hypot(x - PAD.x, z - PAD.z) - PAD.r - 14) / 70))
+  m = Math.min(m, sm((rectDist(x, z, BAD.cx - 90, BAD.cx + 90, BAD.cz - 70, BAD.cz + 70) - 21) / 70)) // Freibad
   m = Math.min(m, sm((Math.hypot(x - 90, z - 1400) - 45) / 60)) // Eingang des KSK-Bunkers
   // Fuß der drei großen Berge (mountains.ts): dort übernimmt deren eigenes Gelände
   for (const [mx, mz] of [[-480, 1250], [480, 1250], [0, 1750]]) m = Math.min(m, sm((Math.hypot(x - mx, z - mz) - 350) / 90))

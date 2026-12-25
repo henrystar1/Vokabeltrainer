@@ -91,7 +91,7 @@ export function paintWorld(g: CanvasRenderingContext2D, k: number): void {
   }
   g.fillStyle = '#59616d'; g.fill(m.blk); g.fillStyle = '#2f7a3c'; g.fill(m.park); g.fillStyle = '#9aa2ae'; g.fill(m.bld)
   // Freibad: Wiese mit Becken
-  box(g, { x0: BAD.cx - BAD.half, x1: BAD.cx + BAD.half, z0: BAD.cz - BAD.half, z1: BAD.cz + BAD.half }, '#7fae5a'); for (const p of POOLS) box(g, { x0: BAD.cx + p.u0, x1: BAD.cx + p.u1, z0: BAD.cz + p.v0, z1: BAD.cz + p.v1 }, '#35c0e8')
+  box(g, { x0: BAD.cx - BAD.hu, x1: BAD.cx + BAD.hu, z0: BAD.cz - BAD.hv, z1: BAD.cz + BAD.hv }, '#7fae5a'); for (const p of POOLS) box(g, { x0: BAD.cx + p.u0, x1: BAD.cx + p.u1, z0: BAD.cz + p.v0, z1: BAD.cz + p.v1 }, '#35c0e8')
   g.strokeStyle = '#d9cfa8'; g.lineWidth = 10; g.stroke(m.lake); g.fillStyle = '#3aa0d6'; g.fill(m.lake)
   for (const d of DOCKS) for (const q of dockRects(d)) box(g, q, '#' + d.color.toString(16).padStart(6, '0'))
   // Bahn: heller Strich mit Schwellen

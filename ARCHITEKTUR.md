@@ -1267,6 +1267,16 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 213 – Großes Freibad, Tauchen, Kunststücke, Körper in der Ich-Ansicht
+- **Freibad** (`freibad.ts`, `freibadMesh.ts`): liegt jetzt bei −150/890 außerhalb der Stadt, 179 × 139 m. `terrain.ts` hält die Fläche eben, `outlandMesh.ts` lässt dort das Gelände weg (Raster 20 m, Rechteck muss darauf passen), `forest.ts` hält Bäume fern. Der alte Platz ist wieder ein Park. `badDepth` ist die Beckentiefe, unter 1,05 m watet man (`groundAt`).
+- **Rutschen**: `SLIDES` = Stützpunkte und Form, `slideAt(id, Meter)` der Ort, `slideStep` die Physik. Neue Rutsche: nur ein Eintrag.
+- **Wellenbad**: `waveAt(x, z, Uhrzeit)`, für alle gleich ohne Nachricht. Wird nur gezeichnet, gerechnet wird mit glattem Wasser.
+- **Tauchen** (`foot.ts`): `WalkInput.dive`/`look`, `Walker.dv` = Kopf unter Wasser, `waterBed` in `lake.ts` = Grund. Beim Eintauchen bremst das Wasser den Fall. Unter Wasser setzt `RaceView` Nebel und Schleier nur für das Zeichnen.
+- **Spritzer** (`splash.ts`): feste Vorräte an Tropfen, Ringen, Schaum und Blasen.
+- **Kunststücke** (`tricks.ts`): `trickPress`/`trickStep`/`trickEnd` und die Haltungen (Luft, Schwimmen, Tauchen, Rutschen). Mitspieler bekommen die Haltung im Feld `tk`.
+- **Ich-Ansicht**: `egoBody.ts` zeigt die eigene Figur ohne Kopf und Arme, `viewGun.ts` (`hands`) Fäuste, Schlagstock, Kraul- und Tauchzüge.
+- **Schlagstock ablegen** (`carry.ts`): `home` = liegt unter dem Bett, `gunRoom` = Plätze für Schusswaffen (3 oder 4).
+
 ## Update 212 – Innenräume, SWAT-Hecktür, Kampfjets, keine Sterne
 - **Innenräume** (`cabinSpec.ts` = Maße je Fahrzeug, `cabinBuild.ts` = Modell, `cockpitMesh.ts` = Anzeige): `cabinOf(kind)` liefert Augenhöhe, Sitze und Bauart, `placesOf` die Plätze der Mitfahrer. Ursprung ist das Auge des Fahrers (x rechts, z nach hinten). Neue Fahrzeugart: Eintrag in `cabinSpec.ts`.
 - **SWAT-Hecktür** (`RearCrew` in `swatDoors.ts`): `rearGun` in `RaceView` = ich knie hinten. Übertragen wird das vorhandene Feld `lw` (Zielrichtung), ist das Fahrzeug ein SWAT-Wagen, kniet die Figur statt sich aus dem Fenster zu lehnen.

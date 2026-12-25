@@ -5,6 +5,7 @@ import { SEA_Y, coastX } from './lake'
 import { GRID, PEAKS, mountainRoad, peakGrid } from './peaks'
 import { MOUNTAINS, RING, hillH, outRoads, ringPath } from './mountains'
 import { groundKind } from './skiarea'
+import { BAD } from './freibad'
 import { TERRAIN, noise2, terrainGrid } from './terrain'
 import { bakeStatic } from './gfx/meshKit'
 import { coniferGeometry, crownGeometry, leafMaterial } from './gfx/foliage'
@@ -34,6 +35,7 @@ function buildTerrain(THREE: THREE, scene: T.Scene): void {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * cell, z = z0 + j * cell
     if (x >= -H && x + cell <= H && z >= -H && z + cell <= H) continue
+    if (Math.abs(x + cell / 2 - BAD.cx) < 90 && Math.abs(z + cell / 2 - BAD.cz) < 70) continue // Freibad zeichnet seinen Boden selbst
     if (x >= 820 && z >= -700 && z < 700) continue // Hafen: Kaimauer und Meer
     if (MOUNTAINS.some((m) => Math.max(Math.hypot(x - m.x, z - m.z), Math.hypot(x + cell - m.x, z - m.z), Math.hypot(x - m.x, z + cell - m.z), Math.hypot(x + cell - m.x, z + cell - m.z)) < m.R - 4)) continue
     const a = j * W + i, b = a + 1, c = a + W, d = c + 1

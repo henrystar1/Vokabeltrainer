@@ -5,8 +5,10 @@ import { GUNS, type GunKind } from './guns'
 import { reloadPose } from './reload'
 
 type THREE = typeof T
+/** Leere Hände: Fäuste, Schlagstock, Kraulen, Tauchen */
+export type HandMode = 'fist' | 'baton' | 'swim' | 'dive'
 /** Ich-Ansicht: Waffe mit Händen vor der Kamera */
-export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; speed: number; sleeve: string }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
+export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; speed: number; sleeve: string; /** ohne Waffe: was die Hände tun; Schlag 0–1 und Art (0 links, 1 rechts, 2 Haken, 3 Tritt, 4 Schlagstock), Bewegungsphase, Hautfarbe */ hands?: HandMode | null; strike?: number; blow?: number; ph?: number; skin?: string }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
 const LIFTED = 1 + 2 ** -20
 export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
   const root = new THREE.Group(); root.visible = false; root.name = 'Ich-Waffe'; root.userData.noCast = true; root.matrixAutoUpdate = false; scene.add(root)
@@ -20,7 +22,38 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
   const fore = new THREE.CylinderGeometry(0.031, 0.044, 1, 18).rotateX(Math.PI / 2).translate(0, 0, -0.5), cuff = new THREE.CylinderGeometry(0.036, 0.036, 0.03, 18).rotateX(Math.PI / 2)
   let kind: GunKind | null = null, gun: T.Group | null = null, bob = 0, out = 0
   const arms = [-1, 1].map((s) => { const h = new THREE.Mesh(fist, skin), a = new THREE.Mesh(fore, sleeve), c = new THREE.Mesh(cuff, sleeve); return { s, h, a, c, elbow: new THREE.Vector3(s < 0 ? -0.13 : 0.3, s < 0 ? -0.27 : -0.36, s < 0 ? -0.36 : -0.24) } })
-  const all = new THREE.Group(); root.add(all); for (const a of arms) all.add(a.h, a.a, a.c)
+  // flache Hand fürs Schwimmen, Schlagstock
+  const palm = mergeGeometries([new THREE.SphereGeometry(1, 16, 12).scale(0.042, 0.016, 0.048), ...[-1.5, -0.5, 0.5, 1.5].map((i) => cap(0.0098, 0.058).rotateX(Math.PI / 2).translate(i * 0.0205, 0, 0.07 - Math.abs(i) * 0.006)), cap(0.0105, 0.036).rotateX(Math.PI / 2).rotateY(0.7).translate(0.05, 0, 0.012)].map((g) => { const q = g.toNonIndexed(); q.deleteAttribute('uv'); return q }))!
+  const stickM = near(new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.45 })), stick = new THREE.Group(); { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0165, 0.56, 16).translate(0, 0.2, 0), stickM), knob = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 14, 10).translate(0, 0.48, 0), stickM), ringA = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 8, 18).rotateX(Math.PI / 2).translate(0, 0.056, 0), stickM); stick.add(rod, knob, ringA) }
+  const all = new THREE.Group(); root.add(all); for (const a of arms) all.add(a.h, a.a, a.c); all.add(stick); const el = new THREE.Vector3(), gx = new THREE.Vector3(), rest = [0, 1].map(() => new THREE.Vector3(0, -0.5, 0.3)); let mode: HandMode | null = null, sway = 0
+  root.traverse((o) => { o.frustumCulled = false; o.castShadow = false })
+  const fore0 = (a: (typeof arms)[number], elbow: T.Vector3) => { v.copy(a.h.position).sub(elbow); const l = v.length() || 1; a.a.position.copy(a.h.position).addScaledVector(v, -0.028 / l); a.a.scale.set(1, 1, l); a.a.quaternion.setFromUnitVectors(fwd, v.normalize()); a.c.position.copy(a.a.position); a.c.quaternion.copy(a.a.quaternion) }
+  /** Leere Hände */
+  const hands = (o: Parameters<ViewGun['tick']>[1], m: HandMode) => {
+    if (gun) gun.visible = false; if (mode !== m) { if (!mode) for (const r of rest) r.y = -0.5; mode = m }
+    bob += o.dt * Math.min(8, o.speed) * 1.5; sway += o.dt; all.position.set(0, 0, 0); all.rotation.set(0, 0, 0); stick.visible = m === 'baton'
+    const w = Math.min(1, o.speed / 5), p = o.strike ?? 9, on = p > 0 && p < 1, k = o.blow ?? 1, ez = (a: number, b: number) => { const q = Math.max(0, Math.min(1, (p - a) / (b - a))); return q * q * (3 - 2 * q) }, fade = on ? ez(0, 0.12) * (1 - ez(0.8, 1)) : 0, wind = on ? ez(0, 0.18) * (1 - ez(0.18, 0.34)) : 0, hit = on ? ez(0.18, 0.36) * (1 - ez(0.5, 0.95)) : 0
+    arms.forEach((a, i) => {
+      const s = a.s, wet = m === 'swim' || m === 'dive'; a.h.geometry = wet ? palm : fist; e.set(0, 0, 0)
+      if (m === 'swim') {
+        // Kraulen: Hand greift vorn ins Wasser, zieht unter dem Körper durch und schwingt über Wasser zurück; im Stand paddeln
+        const g = Math.min(1, o.speed / 1.2), q = (o.ph ?? 0) * 1.5 + (s > 0 ? 0 : Math.PI), c = Math.cos(q), sn = Math.sin(q)
+        at.set(s * (0.17 + 0.07 * Math.max(0, -sn)), -0.2 - 0.17 * sn, 0.47 + 0.27 * c).lerp(gx.set(s * (0.3 + 0.09 * Math.sin(sway * 2.4)), -0.27, 0.5 + 0.05 * Math.cos(sway * 2.4)), 1 - g); e.set((0.25 + 0.7 * Math.max(0, sn)) * g, -s * 0.15, s * (0.3 * g + (1 - g) * (0.35 * Math.cos(sway * 2.4)))); el.set(s * 0.3, -0.34 + 0.2 * Math.max(0, -sn) * g, 0.02)
+      } else if (m === 'dive') {
+        const c = ((o.ph ?? 0) * 0.55) % 1, u = c < 0.4 ? c / 0.4 : 1 - (c - 0.4) / 0.6, q = u * u * (3 - 2 * u) * Math.min(1, o.speed / 1), idle = 1 - Math.min(1, o.speed); at.set(s * (0.06 + q * 0.36 + idle * 0.2), -0.1 - q * 0.12 - idle * 0.08, 0.72 - q * 0.4 - idle * 0.18 + Math.sin(sway * 1.8 + s) * 0.02 * idle); e.set(0.1, s * q * 0.8, s * (0.1 + q * 1.1)); el.set(s * 0.3, -0.32, 0.05)
+      } else {
+        // locker neben dem Körper, beim Laufen schwingen sie; beim Schlag geht es in die Deckung
+        const run = Math.sin(bob + (s > 0 ? 0 : Math.PI)); at.set(s * (0.215 - 0.02 * w), -0.222 + Math.sin(sway * 1.7) * 0.004 + run * 0.022 * w, 0.44 + run * 0.055 * w); if (m === 'baton' && s < 0) at.set(-0.2, -0.2 + run * 0.012 * w, 0.42)
+        e.set(0.12, -s * 0.18, s * 1.15); gx.set(s * 0.125, -0.135, 0.4)
+        const main = k === 4 ? s < 0 : k === 0 ? s > 0 : s < 0
+        if (fade > 0) { if (main && k !== 3) gx.set(s * (0.13 - 0.11 * hit) + s * 0.05 * wind, -0.135 - 0.04 * wind + (k === 2 ? 0.1 * hit - 0.08 * wind : k === 4 ? 0.13 * wind - 0.09 * hit : 0.05 * hit), 0.4 - 0.1 * wind + (k === 2 ? 0.2 : k === 4 ? 0.22 : 0.36) * hit); at.lerp(gx, fade); e.z = s * (1.15 + 0.35 * hit * (main ? 1 : 0)); e.y = -s * 0.1; if (k === 2 && main) e.x = -0.7 * hit }
+        if (m === 'baton' && s < 0) { e.z = -0.15; e.x = 0.25 - 0.55 * wind + 1.25 * hit }
+        el.set(s * 0.29, -0.44, 0.1)
+      }
+      const r = rest[i]; r.lerp(at, Math.min(1, o.dt * (wet ? 22 : 30))); a.h.position.copy(r); a.h.quaternion.setFromEuler(e); if (s < 0 && wet) a.h.scale.set(-1, 1, 1); else a.h.scale.set(1, 1, 1); fore0(a, el)
+      if (m === 'baton' && s < 0) { stick.position.copy(a.h.position); stick.quaternion.copy(a.h.quaternion); stick.rotateX(0.35) }
+    })
+  }
   const fwd = new THREE.Vector3(0, 0, 1), at = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), turn = new THREE.Matrix4().makeRotationY(Math.PI), m4 = new THREE.Matrix4(), cam4 = new THREE.Matrix4()
   const build = (k: GunKind) => {
     if (gun) all.remove(gun); gun = makeGunModel(THREE, k, true); gun.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) m.material = own(m.material as T.Material) })
@@ -28,7 +61,8 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
   }
   return {
     tick(k, o) {
-      root.visible = !!k; if (!k) { kind = null; return }
+      root.visible = !!k || !!o.hands; if (o.skin) skin.color.set(o.skin); sleeve.color.set(o.sleeve); if (!k) { kind = null; if (o.hands) hands(o, o.hands); else mode = null; return }
+      if (mode) { mode = null; stick.visible = false; for (const a of arms) { a.h.geometry = fist; a.h.scale.set(1, 1, 1) } if (gun) gun.visible = true } stick.visible = false
       if (k !== kind) { kind = k; build(k) }
       sleeve.color.set(o.sleeve)
       const G = GUNS[k], q = reloadPose(k, o.load), env = o.load === null ? 0 : Math.max(0, Math.min(1, o.load / 0.12, (1 - o.load) / 0.12)), r = env * env * (3 - 2 * env), age = (o.now - o.kickAt) / 1000, kick = age < 0.4 ? Math.exp(-age * 12) * G.kick : 0
@@ -49,7 +83,7 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
       cam4.copy(cam.matrixWorld).multiply(turn); root.matrix.copy(cam4); root.matrixWorld.copy(cam4); root.matrixWorld.elements[15] = LIFTED
       for (const c of root.children) c.updateMatrixWorld(true)
     },
-    muzzle(o) { if (!gun || !root.visible) return null; const m = (gun.userData.info as { muz: [number, number] }).muz; m4.copy(gun.matrix).premultiply(all.matrix).premultiply(root.matrix); return o.set(0, m[1], m[0]).applyMatrix4(m4) },
-    dispose() { scene.remove(root); for (const m of mats.values()) m.dispose(); sleeve.dispose(); skin.dispose(); flashM.dispose() },
+    muzzle(o) { if (!gun || !gun.visible || !root.visible) return null; const m = (gun.userData.info as { muz: [number, number] }).muz; m4.copy(gun.matrix).premultiply(all.matrix).premultiply(root.matrix); return o.set(0, m[1], m[0]).applyMatrix4(m4) },
+    dispose() { scene.remove(root); for (const m of mats.values()) m.dispose(); sleeve.dispose(); skin.dispose(); stickM.dispose(); flashM.dispose() },
   }
 }

@@ -4,6 +4,11 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 213
+  'Salto (W)': 'Salto avant (W)', 'Rückwärtssalto (S)': 'Salto arrière (S)', 'Schraube (D)': 'Vrille (D)', 'Arschbombe (Leertaste)': 'Bombe (Espace)', 'Kopfsprung (Q)': 'Plongeon (Q)', 'Abtauchen (Q)': 'Plonger (Q)', 'Auftauchen (Leertaste)': 'Remonter (Espace)',
+  'Kurvenrutsche (G)': 'Toboggan à virages (G)', 'Schwarzes Loch (G)': 'Trou noir (G)', 'Wellenrutsche (G)': 'Toboggan à vagues (G)', 'Freifall (G)': 'Chute libre (G)', 'Adler-Rutsche (G)': "Toboggan de l'aigle (G)",
+  'Keine Luft mehr – du tauchst auf!': "Plus d'air – tu remontes !", 'Ohne Schlagstock kannst du 4 Waffen tragen.': 'Sans matraque, tu peux porter 4 armes.', 'Leg erst eine Waffe weg, dann passt der Schlagstock wieder an den Gürtel.': "Pose d'abord une arme, puis la matraque reprendra sa place.",
+  'Spring ab und drück in der Luft: W Salto, S Rückwärtssalto, A oder D Schraube, Leertaste Arschbombe, Q Kopfsprung.': "Saute et appuie en l'air : W salto avant, S salto arrière, A ou D vrille, Espace bombe, Q plongeon.",
   // Update 212
   'Hecktür auf und rausschießen (G)': 'Ouvrir la porte arrière et tirer (G)', 'Wieder hinsetzen (G)': 'Se rasseoir (G)', 'Du setzt dich wieder auf die Bank.': 'Tu te rassieds sur le banc.', 'An der Hecktür knien schon zwei.': 'Deux personnes sont déjà à genoux à la porte arrière.',
   'Du brauchst eine Schusswaffe. Die gibt es im Waffenladen.': "Il te faut une arme à feu. Tu en trouves à l'armurerie.", 'Hecktüren auf! Umschauen und schießen wie zu Fuß, R lädt nach, G setzt dich wieder hin.': "Portes arrière ouvertes ! Regarde et tire comme à pied, R recharge, G pour te rasseoir.",

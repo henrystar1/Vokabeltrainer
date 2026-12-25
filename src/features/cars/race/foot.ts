@@ -2,14 +2,14 @@ import { BUNKER, bunkerClamp } from './bunker'
 import { bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { climbK, gradient, hillH } from './mountains'
 import { treePush } from './forest'
-import { badPush, badTop } from './freibad'
+import { badDepth, badPush, badTop, inBad } from './freibad'
 import { stationPush, stationTop } from './skiarea'
 import { customPush, customTop } from './customData'
 import { portPush, portTop } from './port'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
-import { dockPush, inWater, onIce, waterLevel } from './lake'
+import { dockPush, inWater, onIce, waterBed, waterLevel } from './lake'
 import { SPACE_Y, spacePush, spaceTop } from './space'
 import { carPush, carTop } from './carSolid'
 
@@ -34,8 +34,10 @@ export interface Walker {
   lvl?: number
   /** schwimmt im See */
   sw?: boolean
+  /** getaucht: Kopf unter Wasser */
+  dv?: boolean
 }
-export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number }
+export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number; /** im Wasser: −1 abtauchen, +1 auftauchen */ dive?: number; /** Blick hoch/runter (rad): unter Wasser schwimmt man dorthin, wohin man schaut */ look?: number }
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
@@ -59,7 +61,7 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
-  const g0 = groundAt0(x, z, y, lvl)
+  const g0 = lvl === 0 && inBad(x, z) ? -badDepth(x, z) : groundAt0(x, z, y, lvl)
   return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), transitTop(x, z, y), spaceTop(x, z, y), carTop(x, z, y)) : g0
 }
 function groundAt0(x: number, z: number, y: number, lvl: number): number {
@@ -156,14 +158,24 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     const into = -(vx * bn + vz * bm)
     if (into > 0) { vx += bn * into; vz += bm * into }
   }
-  const swimNow = lvl === 0 && w.y < 0.7 && inWater(x, z)
+  // Unter Wasser kommt man nicht durch die Beckenwand oder ins Ufer
+  if (lvl === 0 && w.sw && w.y < waterLevel(w.x, w.z) - 0.55 && !inWater(x, z)) { if (inWater(x, w.z)) z = w.z; else if (inWater(w.x, z)) x = w.x; else { x = w.x; z = w.z } vx = 0; vz = 0 }
+  const swimNow = lvl === 0 && inWater(x, z) && w.y < (w.sw || !inBad(x, z) ? 0.7 : Math.min(0.7, waterLevel(x, z) + 0.05 + Math.max(0, -w.vy * dt)))
   const g = swimNow ? waterLevel(x, z) - 0.12 : groundAt(x, z, w.y, lvl)
   let y = w.y, vy = w.vy
-  if (swimNow) { vy = 0; y = y + (g - y) * Math.min(1, dt * 6) }
+  let dv = false
+  if (swimNow) {
+    // Eintauchen: Wasser bremst den Fall, danach treibt man auf. Abtauchen und Schwimmen in Blickrichtung drücken nach unten.
+    const bed = Math.min(waterBed(x, z) + 0.3, g), want = stunned ? 0 : inp.dive ?? 0, deep = y < g - 0.45, up = deep && !stunned && inp.fwd ? Math.sin(inp.look ?? 0) * base * 1.1 : 0
+    const go = want < 0 ? -2.2 : want > 0 ? 2.6 : deep ? up || (inp.dive === undefined || inp.look === undefined ? 1.6 : 0.5) : Math.min(2.4, (g - y) * 6)
+    vy += (go - vy) * Math.min(1, dt * (vy < -3 ? 4.4 : 5)); y += vy * dt
+    if (y < bed) { y = bed; vy = Math.max(0, vy) } if (y > g && want >= 0 && w.y <= g + 0.01) { y = g; vy = 0 } else if (y > g + 0.35) y = g + 0.35
+    dv = y < g - 0.45
+  }
   else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
   if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
   const speed = Math.hypot(Math.sin(h) * sp - Math.cos(h) * sd + vx, Math.cos(h) * sp + Math.sin(h) * sd + vz)
-  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow }
+  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow, dv }
 }
 
 /** Auto-Daten für die Treffer-Prüfung (Hitbox: Länge/Breite, Tempo in m/s). */

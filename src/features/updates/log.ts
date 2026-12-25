@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 213,
+    title: 'Update 213: Riesiges Freibad, Tauchen, Sprünge und Körper in der Ego-Sicht',
+    items: [
+      'Das Freibad ist umgezogen und viel größer: Es liegt jetzt am Stadtrand hinter der Ringstraße, mit 50-Meter-Becken, Springerbecken, Wellenbad, Spaßbecken und Rutschenbecken.',
+      'Fünf Rutschen vom Rutschenturm: Freifall aus 14 Metern, Adler-Rutsche, dunkle Röhre „Schwarzes Loch“, Wellenrutsche und Kurvenrutsche. Je steiler, desto schneller wirst du.',
+      'Du kannst tauchen, im Freibad, im See und im Meer: Q taucht ab, Leertaste taucht auf, geschwommen wird in Blickrichtung. Achte auf deine Luft.',
+      'Wer ins Wasser springt oder rutscht, taucht richtig ein, und es spritzt mit Tropfen, Ringen, Schaum und Luftblasen.',
+      'Sprungturm mit 1, 3, 5, 7,5 und 10 Metern. In der Luft: W Salto, S Rückwärtssalto, A oder D Schraube, Leertaste Arschbombe, Q Kopfsprung. Es gibt Punkte, und wer quer aufkommt, macht einen Bauchklatscher.',
+      'In der Ego-Sicht siehst du deine Hände, auch mit Fäusten und Schlagstock, und deinen Körper, wenn du nach unten schaust. Beim Schwimmen kraulen deine Arme.',
+      'Den Schlagstock kannst du unter dem Bett oder im Schließfach lassen. Dann trägst du vier statt drei Waffen.',
+    ],
+  },
+  {
     nr: 212,
     title: 'Update 212: Eigene Innenräume, SWAT-Hecktür und neue Kampfjets',
     items: [

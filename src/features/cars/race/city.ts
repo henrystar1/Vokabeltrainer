@@ -38,7 +38,7 @@ export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = �
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
-import { BAD, badBoxes } from './freibad'
+import { badBoxes, inBad } from './freibad'
 import { AIRPORT_BUILDINGS, airportClear } from './airport'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
 
@@ -199,7 +199,7 @@ export function city(): CityData {
   // Feste Teile der Militärbasis (unsichtbare Hausblöcke, gezeichnet in armyBase.ts); ebenfalls hinten angehängt
   for (const q of ARMY_PROPS) buildings.push({ x: q.x, z: q.z, w: q.w, d: q.d, h: q.h, c: 0, col: 0x3f4a2f, hid: true })
   // Casino und Hof des Hehlers (Update 200), wieder ganz hinten angehängt
-  for (const L of [CASINO, HEHLER, TUNER, HALLE, MODE, BAD]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
+  for (const L of [CASINO, HEHLER, TUNER, HALLE, MODE]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
   buildings.push(...update200(), ...update201(), ...update202(), ...update205(), ...update207(), ...update211())
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
@@ -226,7 +226,7 @@ export function city(): CityData {
 
 /** Dachhöhe des Hauses an diesem Punkt (0 = kein Haus): darauf kann man mit dem Flugmodus landen und fahren. */
 export function roofH(x: number, z: number): number {
-  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z) && !airportClear(x, z)) return 0
+  if ((Math.abs(x) > CITY.half || Math.abs(z) > CITY.half) && !inSchoolArea(x, z) && !airportClear(x, z) && !inBad(x, z, 3)) return 0
   const c = city()
   const list = c.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
   if (!list) return 0
@@ -249,7 +249,7 @@ export function cityPush(x: number, z: number): { nx: number; nz: number; depth:
   if (z > o.z1) return { nx: 0, nz: -1, depth: z - o.z1 }
   if (z < -o.zs) return { nx: 0, nz: 1, depth: -o.zs - z }
   // Keine Stadtmauer mehr: aus der Stadt kommt man überall hinaus zur Rennstrecke
-  if (Math.max(Math.abs(x), Math.abs(z)) > H + 2 && !inSchoolArea(x, z) && !airportClear(x, z)) return null
+  if (Math.max(Math.abs(x), Math.abs(z)) > H + 2 && !inSchoolArea(x, z) && !airportClear(x, z) && !inBad(x, z, 3)) return null
   const c = city()
   const list = c.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
   if (!list) return null
