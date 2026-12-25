@@ -22,3 +22,8 @@ export function shotWallT(ax: number, ay: number, az: number, bx: number, by: nu
   return Infinity
 }
 export const shotBlocked = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean => shotWallT(ax, ay, az, bx, by, bz) < Math.hypot(bx - ax, by - ay, bz - az) - 1.5
+
+/** Wie stark verwackelt man beim Schießen zu Fuß? 0 = steht ruhig, 1 = springt */
+export const shake = (w: { sp: number; air?: boolean; vy?: number }): number => (w.air || Math.abs(w.vy ?? 0) > 1.2 ? 1 : w.sp > 5 ? 0.75 : w.sp > 0.8 ? 0.4 : 0)
+/** zusätzliche Streuung (rad) bei vollem Verwackeln */
+export const WOBBLE = 0.085

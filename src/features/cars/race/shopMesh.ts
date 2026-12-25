@@ -12,6 +12,7 @@ import { buildBicycle } from './bicycleMesh'
 import { buildFactoryFx, drawFactoryFix, type FabMats, type FactoryFx } from './factoryMesh'
 import { drawCasinoFix } from './casinoMesh'
 import { drawArcadeFix } from './arcadeMesh'
+import { drawModeFix } from './modeMesh'
 import { drawHallFix, hallDecor } from './hallMesh'
 import type { StationId } from './factory'
 
@@ -68,6 +69,7 @@ const LOOK: Partial<Record<PoiKind, { wall: number; trim: number; sign: string; 
   factory: { wall: 0x7b8790, trim: 0xe08a1e, sign: '#1a2733', fg: '#ffd24a', floor: 0x8f9498, text: 'FABRIK', sub: 'Pressen · Schweißen · Lackieren', surf: 'concrete' },
   arcade: { wall: 0x241447, trim: 0xd946ef, sign: '#0d0620', fg: '#5ff2ff', floor: 0x1d1738, text: 'SPIELHALLE', sub: 'Arcade · Online · Parkour', surf: 'plaster' },
   paintball: { wall: 0x4a566e, trim: 0xf97316, sign: '#0c111b', fg: '#ffffff', floor: 0x3a404c, text: 'PAINTBALL & LASERTAG', sub: 'Leihgeräte · Teams · Turniere', surf: 'concrete' },
+  clothes: { wall: 0xe9dcd6, trim: 0xc2506a, sign: '#2a1620', fg: '#ffd7df', floor: 0xb9a48f, text: 'KLAMOTTENLADEN', sub: 'Mode · Schuhe · Helme · Masken', surf: 'plaster' },
   casino: { wall: 0x4a1024, trim: 0xd9a520, sign: '#1c060d', fg: '#ffd873', floor: 0x5b1a2a, text: 'CASINO', sub: 'Glück · Karten · Show', surf: 'plaster' },
 }
 
@@ -114,6 +116,7 @@ export function buildShops(THREE: THREE, scene: T.Scene, stages: Stages): ShopFx
       case 'terminal': case 'steelrack': case 'press': case 'weldcell': case 'paintbooth': case 'shipping': case 'line': drawFactoryFix(THREE, b, f.k, FIX[f.k], fabM); break
       case 'cab': case 'hockey': case 'kiosk': drawArcadeFix(THREE, b, f.k, FIX[f.k], n, { M, dark, chrome, lamp: lampM }); break
       case 'bunker': case 'neonwall': case 'markerwall': case 'barrier': case 'arch': drawHallFix(THREE, b, f.k, FIX[f.k], n, { M, dark, chrome, lamp: lampM, sign: (a, w2, h2, bg, fg) => text(a, '', w2, h2, bg, fg, true) }); break
+      case 'rail': case 'shoewall': case 'model': case 'cabin': case 'spiegel': case 'tisch': drawModeFix(THREE, b, f.k, FIX[f.k], n, { M, dark, chrome, lamp: lampM }); break
       case 'slot': case 'roulette': case 'cardtable': case 'bar': case 'barwall': drawCasinoFix(THREE, b, f.k, FIX[f.k], n, { M, dark, chrome, gold, lamp: lampM, glass }); break
       case 'gondola': box(M(0x4c4f54, 0.6), 0, h / 2, 0, w, h, 0.5); box(M(0x4c4f54, 0.6), 0, 0.09, 0, w, 0.18, d); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(steel, 0, 0.42 + i * 0.4, s * 0.42, w, 0.025, 0.36); for (let i = 0; i < 2; i++) { const x = (i - 0.5) * w * 0.5; face(goodsM[(n + i) % 4], x, h / 2 + 0.09, -0.5, w / 2, h - 0.18); face(goodsM[(n + i + 2) % 4], x, h / 2 + 0.09, 0.5, w / 2, h - 0.18, true) } box(M(LOOK[kind]!.trim, 0.5), 0, h + 0.06, 0, w, 0.12, 0.54); for (const s of [-1, 1]) { box(white, s * (w / 2 + 0.02), h / 2, 0, 0.04, h, d); face(goodsM[(n + 3) % 4], s * w * 0.499, 0, 0, 0.01, 0.01) } break
       case 'fridge': box(M(0x35383c, 0.5), 0, h / 2, 0.06, w, h, d - 0.12); face(coldM[n % 2], 0, h / 2 + 0.05, -d / 2 + 0.1, w - 0.14, h - 0.42); for (const s of [-1, 1]) { b.box(glass, w / 2 - 0.05, h - 0.34, 0.03, s * w * 0.25, h / 2 + 0.05, -d / 2 + 0.02); tube(chrome, s * 0.08, h / 2, -d / 2 - 0.03, 0.014, 0.8, 'y') } box(lampM, 0, h - 0.13, -d / 2 + 0.05, w - 0.2, 0.06, 0.05); box(dark, 0, 0.09, -d / 2 + 0.08, w, 0.18, 0.05); break

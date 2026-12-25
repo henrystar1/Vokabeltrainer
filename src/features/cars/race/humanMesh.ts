@@ -95,7 +95,7 @@ export function makeHuman(THREE: THREE, look: HumanLook): T.Group {
   const put = (p: PartName, to: T.Object3D) => { for (const [s, geo] of k[p]) to.add(new THREE.Mesh(geo, mats[s])) }
   const joint = (to: T.Object3D, x: number, y: number) => { const j = new THREE.Group(); j.position.set(x, y, 0); to.add(j); return j }
   put('torso', g); put('head', g)
-  const u: Record<string, unknown> = { human: true }
+  const u: Record<string, unknown> = { human: true, mats }
   for (const [n, s] of [['L', 1], ['R', -1]] as const) {
     const leg = joint(g, s * 0.095, HIP), knee = joint(leg, 0, -KNEE); put('legU', leg); put('legF', knee); u[`leg${n}`] = leg; u[`knee${n}`] = knee
     const arm = joint(g, s * 0.215, SHOULDER), el = joint(arm, 0, -ELBOW); arm.rotation.z = s * 0.07; put('armU', arm); put('armF', el); u[`arm${n}`] = arm; u[`elbow${n}`] = el

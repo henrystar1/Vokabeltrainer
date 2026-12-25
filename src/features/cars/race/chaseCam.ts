@@ -1,7 +1,7 @@
-import { city, tunnelClamp, tunnelD } from './city'
-import { PARK, inParkXZ, parkSurfaces } from './parkhaus'
+import { city } from './city'
+import { PARK, inParkXZ } from './parkhaus'
 
-/** Verfolgerkamera der Stadt: weicht Häusern aus, statt aufs Dach zu springen, und bleibt in Tunnel und Parkhaus hinter dem Auto. */
+/** Verfolgerkamera der Stadt: weicht Häusern aus, statt aufs Dach zu springen. */
 type P3 = { x: number; y: number; z: number }
 /** Steckt der Punkt in einem Haus? Durchfahrten (`lo`) sind darunter frei. */
 export function inHouse(x: number, y: number, z: number, m = 0.35): boolean {
@@ -23,20 +23,5 @@ export function freeBack(a: P3, b: P3): number {
 }
 /** Kürzung über die Zeit: sofort heran, langsam wieder zurück (kein Pumpen) */
 export const easeBack = (now: number, want: number, dt: number): number => (want < now ? now + (want - now) * Math.min(1, dt * 15) : Math.min(want, now + dt * 0.9))
-/** Übergang zwischen freier Kamera (0) und Röhren-Kamera (1) */
-export const easeTube = (k: number, on: boolean, dt: number): number => Math.max(0, Math.min(1, k + (on ? 1 : -1) * dt * 1.7))
 /** Ist man mit dem Auto in einer Röhre oder unter dem Dach des Parkhauses? */
 export const enclosed = (c: { x: number; z: number; y?: number; lvl?: number }): boolean => (c.lvl ?? 0) === -1 || ((c.lvl ?? 0) === 0 && inParkXZ(c.x, c.z) && (c.y ?? 0) < PARK.floorH * PARK.floors - 0.8)
-/** Kameraplatz in Röhre oder Parkhaus: nah hinter dem Auto, zwischen den Wänden und unter der Decke. `y` = gezeichnete Höhe des Autos. */
-export function tubeCam(c: { x: number; z: number }, y: number, h: number): P3 {
-  let x = c.x - Math.sin(h) * 6.2, z = c.z - Math.cos(h) * 6.2
-  if (inParkXZ(c.x, c.z)) {
-    x = Math.max(PARK.x0 + 0.8, Math.min(PARK.x1 - 0.8, x)); z = Math.max(Math.abs(y) < 1.5 ? -1e9 : PARK.z0 + 0.8, // unten ist die Südseite offen (Einfahrt)
-       Math.min(PARK.z1 - 0.8, z))
-    let ceil = Infinity, floor = -Infinity; for (const [px, pz] of [[c.x, c.z], [x, z]]) for (const s of parkSurfaces(px, pz)) if (s > y + 1.4) ceil = Math.min(ceil, s)
-    for (const s of parkSurfaces(x, z)) if (s <= y + 1.4) floor = Math.max(floor, s)
-    return { x, y: Math.max(floor + 0.8, Math.min(y + 2.3, ceil - 0.5)), z }
-  }
-  const q = tunnelClamp(x, z); if (q) { x = q.x; z = q.z }
-  return { x, y: Math.max(y + 2.2, -tunnelD(x, z) + 1.4), z }
-}

@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 207,
+    title: 'Update 207: Scharfschützen, Wiederholung und Klamottenladen',
+    items: [
+      'Ab 5 Sternen verfolgt dich ein Scharfschütze im Hubschrauber, ab 8 Sternen sind es zwei. Ein roter Strahl zeigt, dass er zielt. Er trifft dich auch im Auto. Bleib in Bewegung oder hinter Häusern.',
+      'Wirst du gefasst, siehst du zuerst eine kurze Wiederholung. War es der Scharfschütze, fliegst du der Kugel in Zeitlupe hinterher. Du kannst sie überspringen.',
+      'Neuer Klamottenladen: Oberteil, Hose, Schuhe, Helm und Maske in jeder Farbe, alles gratis. Mitspieler sehen deine Kleidung auch.',
+      'Krankenwagen und Feuerwehrauto sehen neu aus. Krankenhaus und Feuerwache sind außen und innen neu gebaut.',
+      'Bist du zu Fuß, überfährt dich die Polizei nicht mehr. Sie bremst, steigt aus und schießt.',
+      'Im Auto bleibt das Cockpit in der Ego-Sicht fest, nur dein Kopf dreht sich. So siehst du immer, wohin du fährst.',
+      'In Tunneln und im Parkhaus schaltet das Bild wieder ins Cockpit.',
+      'Beim Laufen und Springen schießt du ungenauer. Bleib stehen, um genau zu treffen.',
+    ],
+  },
+  {
     nr: 206,
     title: 'Update 206: Ruhige Kamera, keine unsichtbaren Autos',
     items: [

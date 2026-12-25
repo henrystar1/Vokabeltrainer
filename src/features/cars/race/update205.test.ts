@@ -7,8 +7,8 @@ import { POI_COLOR, pois } from './poi'
 import { GUN_ORDER } from './guns'
 
 describe('Update 205', () => {
-  it('die Halle steht ganz hinten in der Liste, frei von Münzen und Parks', () => {
-    const l = city().buildings; expect([l[l.length - 1].x, l[l.length - 1].z, l[l.length - 1].kind]).toEqual([HALLE.x, HALLE.z, 'paintball']); expect(update205()).toHaveLength(1); expect(city().parks.some((p) => p.x === HALLE.cx && p.z === HALLE.cz)).toBe(false)
+  it('die Halle steht vor dem Klamottenladen hinten in der Liste, frei von Münzen und Parks', () => {
+    const l = city().buildings; expect([l[l.length - 2].x, l[l.length - 2].z, l[l.length - 2].kind]).toEqual([HALLE.x, HALLE.z, 'paintball']); expect(update205()).toHaveLength(1); expect(city().parks.some((p) => p.x === HALLE.cx && p.z === HALLE.cz)).toBe(false)
     for (const c of goldCoins()) if (c.on !== 'dach') expect(Math.abs(c.x - HALLE.x) < HALLE.w / 2 + 0.5 && Math.abs(c.z - HALLE.z) < HALLE.d / 2 + 0.5).toBe(false)
   })
   it('beide Spiele haben eine Stelle in der Halle, und dort steht nichts im Weg', () => {

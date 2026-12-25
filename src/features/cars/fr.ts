@@ -4,6 +4,15 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 207
+  'Klamotten aussuchen (G)': 'Choisir des vêtements (G)', 'Klamotten aussuchen': 'Choisir des vêtements', 'Klamottenladen': 'Magasin de vêtements', 'Alles ist gratis. Mitspieler sehen deine Kleidung auch.': 'Tout est gratuit. Les autres joueurs voient aussi tes vêtements.', 'Du trägst gerade deinen eigenen Skin. Mit „Anziehen“ siehst du stattdessen diese Kleidung.': 'Tu portes ton propre skin. Avec « Enfiler », tu verras ces vêtements à la place.',
+  'Anziehen': 'Enfiler', 'Ausziehen': 'Enlever', 'Oberteil': 'Haut', 'Hose': 'Pantalon', 'Schuhe': 'Chaussures',
+  'Maske': 'Masque', 'Ohne': 'Sans', 'Shirt': 'T-shirt', 'Kapuzenpulli': 'Sweat à capuche', 'Lederjacke': 'Veste en cuir',
+  'Trainingsjacke': 'Veste de sport', 'Motorradhelm': 'Casque de moto', 'Fahrradhelm': 'Casque de vélo', 'Kappe': 'Casquette', 'Strickmütze': 'Bonnet',
+  'Sturmhaube': 'Cagoule', 'Halstuch': 'Foulard', 'Gasmaske': 'Masque à gaz', 'Fuchsmaske': 'Masque de renard', 'Totenkopf': 'Tête de mort',
+  'Deine Figur, ziehen zum Drehen': 'Ton personnage, glisse pour tourner', '🎯 Scharfschütze zielt auf dich!': '🎯 Un sniper te vise !', 'Achtung: Ein Scharfschütze im Hubschrauber sucht dich! Bleib in Bewegung oder hinter Häusern.': 'Attention : un sniper en hélico te cherche ! Reste en mouvement ou derrière les maisons.', 'Knapp daneben! Der Scharfschütze lädt nach.': 'Raté de peu ! Le sniper recharge.', 'Der Scharfschütze trifft dich durch die Scheibe!': 'Le sniper te touche à travers la vitre !',
+  'Wiederholung': 'Ralenti', 'Überspringen': 'Passer', 'Scharfschütze': 'Sniper', 'Die Kugel': 'La balle', 'Treffer': 'Touché',
+  'Festgenommen': 'Arrêté', 'GEFASST': 'ARRÊTÉ',
   // Update 205
   'WAFFENKAMMER AUFBRECHEN (G)': 'FORCER L’ARMURERIE (G)', 'Paintball spielen (G)': 'Jouer au paintball (G)', 'Lasertag spielen (G)': 'Jouer au laser game (G)', 'Eigene Akte löschen (Sterne weg) (G)': 'Effacer son dossier (étoiles) (G)', '🗂️ Akte löschen': '🗂️ Effacer le dossier',
   'In deiner Akte steht gerade nichts.': 'Ton dossier est vide.', 'Deine Akte ist leer.': 'Ton dossier est vide maintenant.', 'Du löschst deine Akte – bleib am Rechner stehen!': 'Tu effaces ton dossier : reste devant l’ordinateur !', 'Abgebrochen – die Akte ist noch da.': 'Annulé : le dossier est toujours là.',

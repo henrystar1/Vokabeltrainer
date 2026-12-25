@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 207 – Scharfschützen, Wiederholung, Klamottenladen, Rettung
+- **Scharfschütze** (`sniperHeli.ts` = Regeln, `policeHeli.ts` = Modell): `sniperWave` ruft ab `SNIPE.from` Sternen einen, ab `SNIPE.two` zwei Hubschrauber (`pb.sn`). `sniperAI` kreist, zielt mit Laser (`snLaser`) und schießt. Häuser und Tempo schützen.
+- **Wiederholung** (`replay.ts` = Aufnahme und Drehbuch, `replayMesh.ts` = Bild): `rec` nimmt die letzten Sekunden dauernd auf, `goJail` startet `replayGo`. Eigene Puppen, der echte Spielstand läuft dahinter weiter.
+- **Kleidung** (`outfit.ts`, `outfitMesh.ts`, `ClothesShop.tsx`): nur auf dem Gerät (`vt-outfit-<user>`), im Netz als Feld `of`. Laden `MODE`/`update207()` ganz hinten in `city().buildings`, Modelle in `modeMesh.ts`.
+- **Cockpit** (`cockpitMesh.ts`): 3D-Innenraum fest am Auto (`cockBase` = Blick ohne Kopfdrehung). In Röhre und Parkhaus gilt absichtlich immer die Cockpit-Sicht, `tubeCam` aus 206 ist wieder weg.
+- **Polizei** (`stopDist` in `cops.ts`): Wagen bremsen vor Fußgängern, unter 30 m steigen die Beamten aus. Polizeiautos machen zu Fuß keinen Schaden mehr.
+- **Waffen** (`shake`/`WOBBLE` in `shoot.ts`): Streuung nach Tempo und Sprung, das Fadenkreuz wächst mit.
+- **Rettung**: Fahrzeuge in `rescueCar.ts`, Grundriss von Krankenhaus und Feuerwache in `rescuePlan.ts`, Modelle in `rescueMesh.ts`.
+
 ## Update 206 – Fahrkamera und Sichtbarkeit der Autos
 - **Kamera** (`chaseCam.ts`): `freeBack` kürzt den Abstand, wenn ein Haus dazwischen steht. `camFloor` in `RaceView` zählt Dächer nur, wenn das Auto selbst so hoch ist (`camGround` dafür nicht benutzen, sonst springt die Kamera an Hausecken aufs Dach). In Röhre und Parkhaus gilt `tubeCam`, `easeTube` blendet weich über; kein automatisches Cockpit mehr.
 - `vOrbit` bleibt zwischen −π und π. Mausbewegungen über 500 Pixel in einer Meldung gelten als Fehler des Browsers.

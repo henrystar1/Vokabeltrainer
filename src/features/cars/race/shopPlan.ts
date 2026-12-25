@@ -1,7 +1,7 @@
 import type { PoiKind, SpotKind } from './poi'
 
 /** Einrichtungspläne der Läden, der Bank und des Juweliers (kanonisch: u quer, v Tiefe, Tür bei u = −W+10, v = −D). Aus demselben Plan entstehen Hindernisse, Bedienstellen, Beute und die Modelle (shopMesh.ts). */
-export type FixKind = 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk' | 'terminal' | 'steelrack' | 'press' | 'weldcell' | 'paintbooth' | 'shipping' | 'line' | 'slot' | 'roulette' | 'cardtable' | 'bar' | 'barwall' | 'kiosk' | 'cab' | 'hockey' | 'bunker' | 'neonwall' | 'markerwall' | 'barrier' | 'arch'
+export type FixKind = 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk' | 'terminal' | 'steelrack' | 'press' | 'weldcell' | 'paintbooth' | 'shipping' | 'line' | 'slot' | 'roulette' | 'cardtable' | 'bar' | 'barwall' | 'kiosk' | 'cab' | 'hockey' | 'bunker' | 'neonwall' | 'markerwall' | 'barrier' | 'arch' | 'rail' | 'shoewall' | 'model' | 'cabin' | 'spiegel' | 'tisch'
 /** Grundfläche (Breite, Tiefe) und Höhe; Vorderseite zeigt bei turn 0 zur Tür (−v) */
 export const FIX: Record<FixKind, readonly [number, number, number]> = {
   gondola: [7, 1.2, 1.9], fridge: [2.4, 0.9, 2.3], fruit: [2.6, 1.6, 1.1], checkout: [1.5, 3.4, 1.1], freezer: [2.6, 1.3, 1], carts: [0.9, 3.4, 1.1],
@@ -11,6 +11,7 @@ export const FIX: Record<FixKind, readonly [number, number, number]> = {
   terminal: [2, 1, 1.9], steelrack: [7, 1.4, 3.4], press: [4.4, 3.2, 5.6], weldcell: [5.4, 4, 3.2], paintbooth: [6, 5, 3.8], shipping: [4.4, 4.2, 1.2], line: [60, 4.2, 1],
   slot: [0.9, 0.9, 2], roulette: [3.6, 1.8, 1], cardtable: [2.8, 1.7, 0.95], bar: [9, 1.3, 1.15], barwall: [9, 0.6, 3], cab: [0.95, 1, 2], kiosk: [1.1, 0.5, 2.1], hockey: [2.4, 1.3, 0.9],
   bunker: [3, 1.6, 2], neonwall: [6, 0.6, 3.2], markerwall: [6, 0.7, 3], barrier: [6, 0.4, 1.1], arch: [7, 1, 5],
+  rail: [2.6, 0.8, 1.7], shoewall: [5, 0.6, 2.9], model: [0.9, 0.9, 2], cabin: [1.6, 1.5, 2.5], spiegel: [1.4, 0.4, 2.4], tisch: [2.4, 1.3, 0.9],
 }
 export interface Fix { k: FixKind; u: number; v: number; /** Vierteldrehungen: 1 = schaut nach −u, −1 = nach +u, 2 = nach +v */ t: number; /** Variante */ n: number }
 export type LootKind = 'diamant' | 'krone' | 'kette' | 'ring' | 'uhr' | 'gold' | 'geld'
@@ -20,7 +21,7 @@ export interface PlanLoot { u: number; v: number; y: number; kind: LootKind; gla
 export interface PlanSpot { u: number; v: number; r: number; kind: SpotKind; label: string; to?: string }
 export interface Plan { fix: Fix[]; spots: PlanSpot[]; loot: PlanLoot[] }
 /** Ladengröße (Breite, Tiefe, Höhe): eigener flacher Bau statt eines Wohnblocks */
-export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8], cars: [56, 32, 7.2], factory: [72, 44, 9.5], casino: [56, 40, 8.5], arcade: [30, 28, 6.2], paintball: [70, 50, 9.5] }
+export const SHOP_SIZE: Partial<Record<PoiKind, readonly [number, number, number]>> = { shop: [36, 28, 6.4], gym: [38, 32, 7], bikes: [42, 44, 10.8], weapons: [28, 23, 5.8], jewel: [31, 21, 5.8], cars: [56, 32, 7.2], factory: [72, 44, 9.5], casino: [56, 40, 8.5], arcade: [30, 28, 6.2], paintball: [70, 50, 9.5], clothes: [36, 28, 6.6] }
 
 export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
   const fix: Fix[] = [], spots: PlanSpot[] = [], loot: PlanLoot[] = []
@@ -99,6 +100,11 @@ export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
     for (const u of [-31.5, -25, -9, -3.4]) f('barrier', u, -4, 0, 0); for (const u of [3.4, 9, 25, 31.5]) f('barrier', u, -4, 0, 1)
     for (const [u, v, t, n] of [[-28, 3, 0, 0], [-21, 7, 1, 1], [-13, 2.5, 0, 2], [-6, 7, 1, 0], [-28, 13, 1, 1], [-17, 14, 0, 2], [-7, 16, 0, 1], [-24, 20.5, 0, 0], [-12, 21, 1, 1]] as const) f('bunker', u, v, t, n)
     for (const [u, v, t, n] of [[9, 3, 0, 0], [24, 3, 0, 1], [31, 9, 1, 2], [18, 9, 1, 0], [7, 11, 1, 1], [25, 15, 0, 2], [13, 17, 0, 0], [29, 21, 0, 1], [6, 20, 1, 2]] as const) f('neonwall', u, v, t, n)
+  } else if (kind === 'clothes') {
+    // Klamottenladen: Schaufensterpuppen vorn, Kleiderständer in der Mitte, Schuhwand rechts, Umkleiden und Spiegel hinten
+    for (let i = 0; i < 6; i++) f('model', -3 + i * 3.6, -D + 2.2, 0, i); for (const v of [-4.2, -0.6, 3]) for (const u of [-5.5, -1.8, 5.4, 9.1]) f('rail', u, v)
+    f('tisch', 1.8, -2.4); f('tisch', 1.8, 1.4); f('shoewall', W - 0.8, -5, 1); f('shoewall', W - 0.8, 0.6, 1); f('shoewall', -W + 0.8, 2.6, -1); for (let i = 0; i < 4; i++) f('cabin', -9 + i * 1.9, D - 1.3); f('spiegel', 0.4, D - 0.9); f('spiegel', 2.2, D - 0.9); f('sofa', 1.3, D - 4.4, 2); f('reception', 10, D - 4); f('plant', W - 1.4, -D + 1.6); f('plant', -W + 1.4, D - 1.4)
+    s(10, D - 6, 2.6, 'clothes', 'Klamotten aussuchen'); s(0.4, D - 2.6, 2.2, 'clothes', 'Klamotten aussuchen'); s(-6, D - 3, 2.6, 'clothes', 'Klamotten aussuchen')
   } else if (kind === 'bank') {
     for (let i = 0; i < 5; i++) f('teller', -12 + i * 6.05, -D + 11.6)
     for (const u of [-12, -5.95, 0.1]) s(u, -D + 9.4, 2.4, 'hub', 'Bankschalter: Aktien', '/boerse')

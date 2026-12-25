@@ -16,3 +16,6 @@ export function keepGap<T extends P>(w: T, others: readonly P[], tg: P | null, m
   const s = Math.min(1, max / l), x = w.x + dx * s, z = w.z + dz * s
   return free(x, z) ? { ...w, x, z } : free(x, w.z) ? { ...w, x } : free(w.x, z) ? { ...w, z } : w
 }
+
+/** So weit vor einem Fußgänger muss ein Streifenwagen bei Tempo v (m/s) bremsen: Bremsweg plus Abstand zum Aussteigen */
+export const stopDist = (v: number): number => 11 + v * 0.35 + (v * v) / 22

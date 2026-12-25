@@ -697,3 +697,6 @@ body {
 .arena-hit { animation: arena-hit .28s ease-out both; } @keyframes arena-hit { from { opacity: 1; transform: translate(-50%, -52%) scale(1.5); } to { opacity: 0; transform: translate(-50%, -52%) scale(.9); } }
 .arena-count { animation: arena-count .9s ease-out both; } @keyframes arena-count { from { opacity: 0; transform: scale(1.7); } 35% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .arena-hurt, .arena-hit, .arena-count { animation-duration: .01s; } }
+/* Wiederholung nach der Festnahme: nur Bild und Balken */
+.vt-replay > *:not(:first-child):not(.vt-replay-ui) { visibility: hidden !important; }
+.vt-stamp { transform: translate(-50%, 0) rotate(-8deg); animation: vt-stamp .35s cubic-bezier(.2,1.6,.4,1) both; } @keyframes vt-stamp { from { opacity: 0; transform: translate(-50%, 0) rotate(-8deg) scale(2.4); } }
