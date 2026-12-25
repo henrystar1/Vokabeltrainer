@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 206 – Fahrkamera und Sichtbarkeit der Autos
+- **Kamera** (`chaseCam.ts`): `freeBack` kürzt den Abstand, wenn ein Haus dazwischen steht. `camFloor` in `RaceView` zählt Dächer nur, wenn das Auto selbst so hoch ist (`camGround` dafür nicht benutzen, sonst springt die Kamera an Hausecken aufs Dach). In Röhre und Parkhaus gilt `tubeCam`, `easeTube` blendet weich über; kein automatisches Cockpit mehr.
+- `vOrbit` bleibt zwischen −π und π. Mausbewegungen über 500 Pixel in einer Meldung gelten als Fehler des Browsers.
+- **Sichtbarkeit** (`gfx/visible.ts`): bewegliche Teile werden in jedem Bild einzeln gegen die Häuser geprüft statt über die Blöcke. Fahrzeuge (`userData.wheels`/`body`) zählen immer als Ganzes, auch wenn sie noch im Ursprung stehen.
+- **Netz**: geparkte Autos (`pk-`) bleiben 14 s ohne Meldung sichtbar und fest. `npcSeen` verhindert, dass wartender Verkehr im Bild entfernt wird.
+
 ## Update 205 – Paintball und Lasertag, Polizei, Waffen verstauen
 - **Halle in der Stadt**: `HALLE`/`update205()` ganz hinten in `city().buildings`, Laden-Plan `paintball`, Modelle in `hallMesh.ts`. Ort `halle` in `places.ts` mit `/paintball` und `/lasertag` (nur in `HubPages`, nicht auf der normalen Website). `gunsOff` sperrt dort echte Waffen.
 - **Spiel** (`features/arena`): `arena.ts` = Regeln, Karten, Bots (rein, getestet). `match.ts` = laufende Runde mit Abgleich. `arenaMesh.ts` = 3D, `ArenaGame.tsx` = Umkleide, Steuerung und Anzeige, `arenaNet.ts` = Verbindung über `RaceNet` (folgt der Einstellung Supabase/PeerJS).

@@ -57,13 +57,15 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
     o.traverse((c) => { const q = c as T.InstancedMesh; if (!q.isMesh) return; if (!q.frustumCulled) { free = true; return } if (q.isInstancedMesh) { if (!q.boundingSphere) q.computeBoundingSphere(); sph.copy(q.boundingSphere!) } else { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); sph.copy(q.geometry.boundingSphere!) } if (sph.radius >= 0) { sph.applyMatrix4(q.matrixWorld); box.union(sph.getBoundingBox(new THREE.Box3())) } })
     if (free || box.isEmpty()) return null
     box.getBoundingSphere(sph)
-    const fixed = atZero(o); o.getWorldPosition(v)
+    const fixed = atZero(o) && !isCar(o); o.getWorldPosition(v)
     // bewegliche Teile: etwas Luft für Türen, Rotoren, Arme
     return fixed ? { o, r: (m.isInstancedMesh || m.isMesh ? sph.radius : sph.radius + 1), x: sph.center.x, y: sph.center.y, z: sph.center.z, fixed, seen: true, slot: nextSlot++ % SLOTS } : { o, r: sph.radius * 1.15 + v.distanceTo(sph.center) + 0.5, x: 0, y: 0, z: 0, fixed, seen: true, slot: 0 }
   }
+  /** Fahrzeug: gehört immer als Ganzes zusammen, auch wenn es beim Zählen noch im Ursprung steht */
+  const isCar = (o: T.Object3D) => !!o.userData.wheels || !!o.userData.body
   const collect = (o: T.Object3D, depth: number) => {
     if (skip.has(o) || (o as T.Light).isLight || (o as T.Camera).isCamera) { loose.push(o); return }
-    if (!(o as T.Mesh).isMesh && o.children.length && atZero(o) && depth < 4) { groups.push(o); for (const c of o.children) collect(c, depth + 1); return }
+    if (!(o as T.Mesh).isMesh && o.children.length && atZero(o) && !isCar(o) && depth < 4) { groups.push(o); for (const c of o.children) collect(c, depth + 1); return }
     let u = units.get(o); if (u === undefined) { u = measure(o); units.set(o, u) }
     if (u && u.r < (o.userData.lod ? 400 : 170)) list.push(u); else loose.push(o)
   }
@@ -107,6 +109,12 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
               u.seen = ok
             }
             if (!u.seen) { hide(o); continue }
+          } else if (street && !u.fixed && u.r < 13) {
+            // bewegliche Teile einzeln und in jedem Bild prüfen: Mitte und beide Seiten; im Tunnel (unter den Häusern hindurch) nie ausblenden
+            if (y > -0.5 && uy > -0.5) {
+              const l = cityLift(ux, uz, uy) + uy + Math.min(2.4, u.r * 0.6), sx = ((uz - z) / d) * u.r * 0.7, sz = ((x - ux) / d) * u.r * 0.7
+              if (occ.blocked(x, y, z, ux, l, uz) && occ.blocked(x, y, z, ux + sx, l, uz + sz) && occ.blocked(x, y, z, ux - sx, l, uz - sz)) { hide(o); continue }
+            }
           } else if (street && u.r < 95) {
             const c = cellOf(ux, uz), top = uy + u.r * (u.fixed ? 0.6 : 0.7)
             if (top > c.top) c.top = Math.min(80, top)
@@ -120,7 +128,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()
       for (const o of groups) if (o.parent && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix) }
       // neue Teile, die noch nicht in der Liste stehen (immer prüfen: wird gleichzeitig eins entfernt, bleibt die Anzahl gleich)
-      for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || atZero(o)) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
+      for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || (atZero(o) && !isCar(o))) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
       stats.hidden = hidden.length
     },
     end() { for (const o of hidden) o.visible = true; hidden.length = 0 },

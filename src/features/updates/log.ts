@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 206,
+    title: 'Update 206: Ruhige Kamera, keine unsichtbaren Autos',
+    items: [
+      'Die Kamera springt beim Fahren nicht mehr aufs Dach, wenn hinter dir ein Haus steht. Sie rückt stattdessen näher heran.',
+      'In Tunneln und im Parkhaus siehst du dein Auto jetzt von außen. Vorher sprang das Bild dort ins Cockpit und das eigene Auto war weg.',
+      'Nach dem Umschauen dreht die Kamera auf dem kurzen Weg zurück, und ein Abprallen reißt das Bild nicht mehr herum.',
+      'Geparkte Autos von Mitspielern verschwinden nicht mehr, wenn die Verbindung kurz stockt.',
+      'Autos im Verkehr lösen sich nicht mehr vor deinen Augen auf, und hinter Hausecken tauchen sie sofort auf.',
+    ],
+  },
+  {
     nr: 205,
     title: 'Update 205: Paintball und Lasertag, fairere Polizei, neue Wache',
     items: [

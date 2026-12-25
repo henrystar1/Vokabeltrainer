@@ -9,6 +9,7 @@ import { inLake, inLakeArea, inSea, inWater, isLakeFrozen, setLakeFrozen, lakeFr
 import { canFly, carKmh, flyHeight, flyRoll, crashDmgOn, isArmored, isBike, kindDims, seatsOf, shotTough } from '../stats'
 import { useRaceCars, type RaceCarOption } from './useRaceCars'
 import { PARK, PARK_TOP, parkSurfaces, inParkXZ } from './parkhaus'
+import { easeBack, easeTube, enclosed, freeBack, tubeCam } from './chaseCam'
 import { BRIDGES, ARMY, CASINO, CASINO_COPS, HEHLER, TUNER, CITY, FIRE, GARAGES, HOSPITAL, POLICE, yardH, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { driveToward, entryPoint, exitPoint, nodePos, planNext, type TDir, type TNode } from './traffic'
 import { hillH, hillSlope } from './mountains'
@@ -858,7 +859,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.tw = Array.isArray(payload.tw) && payload.tw.length === 2 && payload.tw.every((v: unknown) => typeof v === 'number' && Number.isFinite(v)) ? (payload.tw as [number, number]) : undefined
           r.gr = Number(payload.gr) || 0; if (r.mesh && r.wk && (r.mesh.userData.gr ?? 0) !== r.gr) addGear(THREE, r.mesh, r.gr)
           r.total = Number(payload.t) || 0; r.ft = typeof payload.f === 'number' ? payload.f : null; r.seen = performance.now()
-          if (typeof payload.k === 'string' && (payload.k !== r.kind || payload.c !== r.color || (r.mesh && r.mesh.userData.ro !== r.ro))) {
+          if (typeof payload.k === 'string' && (payload.k !== r.kind || String(payload.c || '#94a3b8') !== r.color || (r.mesh && r.mesh.userData.ro !== r.ro))) {
             r.kind = payload.k; r.color = String(payload.c || '#94a3b8')
             if (r.mesh) { scene.remove(r.mesh); r.mesh = undefined }
           }
@@ -946,7 +947,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let finishedMs: number | null = null
       let lastLap = 0, lapStart = 0, bestLap = Number(localStorage.getItem(lapKey(trackKey(def)))) || 0
       let raceBest = 0, usedAssist = false
-      let camH = car.h
+      let camH = car.h, /** wie weit die Kamera hinten hängt (1 = ganz) */ camPull = 1, camTube = 0
       let camY = 0
       let lastSend = 0, lastSb = 0, lastHud = 0, netDue = false, sbDue = false, sentKey = '', sentAt = { x: 0, z: 0, h: 0, y: 0 }
       let lastRepair = -REPAIR_CD_MS
@@ -1160,6 +1161,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         npcs.push({ car: { ...startCar(track, 0), x: a.x, z: a.z, h, v: 6, y: 0, lvl: 0 }, st: statsFor(kind, 110), mesh, node: n1, dir, wp: [entryPoint(n1, dir, P, C.lane)], vmax: C.v[0] + Math.random() * (C.v[1] - C.v[0]), wait: 0, cls, steer: 0, kind, color, goal: rndGoal() })
       }
       const removeNpc = (n: Npc) => { scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
+      const npcV = new THREE.Vector3()
+      /** Steht das Auto gerade im Bild und nah genug, dass man es bemerkt? */
+      const npcSeen = (n: Npc) => { if (Math.hypot(n.car.x - camera.position.x, n.car.z - camera.position.z) > 160) return false; npcV.set(n.car.x, 1, n.car.z).project(camera); return npcV.z < 1 && Math.abs(npcV.x) < 1.15 && Math.abs(npcV.y) < 1.3 }
       const tickNpcs = (dt: number) => {
         if (!isCity) return
         const me = foot ?? car
@@ -1182,7 +1186,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           n.car = { ...n.car, x: r.x, z: r.z, h: r.h, v, hit: Math.max(0, n.car.hit - dt * 2) }
           if (r.reached) n.wp.shift()
           n.wait = v < 0.3 ? n.wait + dt : 0
-          if (n.wait > 14 && !n.stop) removeNpc(n)
+          if (n.wait > 14 && !n.stop && !npcSeen(n)) removeNpc(n) // nie vor den Augen verschwinden lassen
         }
       }
       cleanups.push(() => { for (const n of npcs) scene.remove(n.mesh) })
@@ -4869,7 +4873,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       camResetRef.current = () => { vOrbit = 0; vPitch = 0; vZoom = 1; footOrbit = 0; footZoom = 1; lookPitch = 0 }
       const vCustom = () => vOrbit !== 0 || vPitch !== 0 || vZoom !== 1
       const vDrag = (dx: number, dy: number) => {
-        vOrbit = (vOrbit - dx * 0.006) % (Math.PI * 2)
+        vOrbit = wrapA(vOrbit - dx * 0.006) // kurzer Weg zurück nach vorn, nie einmal ganz herum
         vPitch = Math.max(-1.3, Math.min(1.45, vPitch - dy * 0.005))
       }
       /** Kamera um den Punkt (px,py,pz) drehen/neigen/zoomen, ausgehend von der aktuellen Kameraposition */
@@ -5597,6 +5601,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const onLockFail = () => { if (!document.pointerLockElement) setMouseLock(false) }
       const onMouseLook = (e: MouseEvent) => {
         if (!locked) return
+        // Manche Browser melden bei gefangener Maus einzelne Riesen-Sprünge: verwerfen
+        if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return
         const k = mouseSpeedRef.current * (zoomOn ? 0.3 : aimHold ? 0.6 : 1), dx = Math.max(-160, Math.min(160, e.movementX)) * k, dy = Math.max(-160, Math.min(160, e.movementY)) * k
         lookT = performance.now()
         const f = foot as Walker | null
@@ -6549,7 +6555,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if (c2) p.car = c2
           }
           for (const r of remotes.values()) {
-            if (r.wk || r.rd || now - r.seen > 3000 || r.fl > 0 || (r.lv ?? 0) !== (car.lvl ?? 0) || Math.abs((r.yy ?? 0) - (car.y ?? 0)) > 2) continue
+            if (r.wk || r.rd || (r.hd && !adminRef.current && r.ro !== 'b') || now - r.seen > (r.id.startsWith('pk-') ? 14000 : 3000) || r.fl > 0 || (r.lv ?? 0) !== (car.lvl ?? 0) || Math.abs((r.yy ?? 0) - (car.y ?? 0)) > 2) continue
             if (tank && r.kind !== 'tank') continue
             const age = Math.min(0.25, (now - r.seen) / 1000), rd = kindDims(r.kind)
             const sc = now - (hitAt.get(r) ?? -1e9) < 250 ? 0 : 1
@@ -6691,7 +6697,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const ag = Math.min(0.5, (now - r.seen) / 1000 + 0.05); r.x += (r.tx + (r.vx ?? 0) * ag - r.x) * k; r.z += (r.tz + (r.vz ?? 0) * ag - r.z) * k
           let dh = r.th - r.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
           r.h += dh * k
-          r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : 5000) && !r.rd && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
+          r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : r.id.startsWith('pk-') ? 14000 : 6000) && !r.rd && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
           if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? -0.3 : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { pg.rotation.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)); animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } if (rsw) swimPose(r.mesh, now / 300); if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
@@ -6703,11 +6709,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 
         // Kamera: Verfolger von hinten oder Cockpit (Blick aus dem Fenster)
         const sp = Math.max(0, car.v)
-        const camRoll = flyRoll(car.fly)
-        // im Tunnel automatisch Ego-Ansicht (Cockpit), danach wieder die gewählte Ansicht
-        // Im Tunnel und im Parkhaus (unter dem Dach) automatisch Cockpit
-        const inGarage = isCity && !foot && ((car.lvl ?? 0) === -1 || ((car.lvl ?? 0) === 0 && inParkXZ(car.x, car.z, 1) && (car.y ?? 0) < PARK.floorH * PARK.floors - 0.8))
-        const camEff: 0 | 1 | 2 = inGarage ? 1 : camRef.current
+        const camRoll = camRef.current === 1 ? flyRoll(car.fly) : 0 // von außen dreht sich nur das Auto, nicht das ganze Bild
+        /** Boden unter der Kamera; Dächer zählen nur, wenn das Auto selbst so hoch ist (sonst spränge die Kamera an jeder Hausecke aufs Dach) */
+        const camFloor = (x: number, z: number): number => { const r = roofH(x, z); return r > 0 && r <= carY(car) + 1.5 ? camGround(x, z) : levelAir ? hillH(x, z) : 0 }
+        // Im Tunnel und im Parkhaus (unter dem Dach) bleibt die Kamera nah hinter dem Auto
+        const tube = isCity && !foot && camRef.current !== 1 && enclosed(car)
+        const camEff: 0 | 1 | 2 = tube ? 0 : camRef.current
         if (camEff !== lastCamEff) { lastCamEff = camEff; setCamMode(camEff) }
         if (camEff === 1) {
           myMesh.visible = false
@@ -6723,27 +6730,25 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } else if (camEff === 2) {
           // Von unten: tief hinter dem Auto, so sieht man bei einem Flug den Wagenboden und die Wolken der Düsen
           myMesh.visible = true
-          let dh = car.h - camH; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
-          camH += dh * Math.min(1, dt * 4.5)
+          camH = wrapA(camH + Math.max(-3.6 * dt, Math.min(3.6 * dt, wrapA(car.h - camH) * Math.min(1, dt * 4.5)))) // höchstens gut 200° je Sekunde: ein Abpraller reißt das Bild nicht herum
           const back = Math.min(30, 11 + sp * 0.03)
           const cxx = car.x - Math.sin(camH) * back, czz = car.z - Math.cos(camH) * back
-          camera.position.set(cxx, isCity ? Math.max(0.8 + camGround(cxx, czz), carY(car) - 5) : 0.8, czz)
+          camera.position.set(cxx, isCity ? Math.max(0.8 + camFloor(cxx, czz), carY(car) - 5) : 0.8, czz)
           camera.lookAt(car.x, carY(car) + 1.3, car.z)
           if (camRoll) camera.rotateZ(-camRoll)
           camera.fov += ((68 + Math.min(14, sp * 0.15)) - camera.fov) * Math.min(1, dt * 3)
         } else {
           myMesh.visible = true
-          let dh = car.h - camH; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
-          camH += dh * Math.min(1, dt * 4.5)
+          camH = wrapA(camH + Math.max(-3.6 * dt, Math.min(3.6 * dt, wrapA(car.h - camH) * Math.min(1, dt * 4.5)))) // höchstens gut 200° je Sekunde: ein Abpraller reißt das Bild nicht herum
           const back = Math.min(40, 9.5 + sp * 0.06), up = Math.min(12, 4.3 + sp * 0.018)
           // Kamera hängt hinten oben über dem Auto und folgt Berg, Dach und Flughöhe; nie unter dem Gelände
           const cxx = car.x - Math.sin(camH) * back, czz = car.z - Math.cos(camH) * back
           if (isCity) {
-            const wantY = Math.max(carY(car) + up, camGround(cxx, czz) + 2)
-            camY = camY === 0 || car.lvl === -1 ? wantY : camY + (wantY - camY) * Math.min(1, dt * 6)
+            const wantY = Math.max(carY(car) + up, camFloor(cxx, czz) + 2)
+            camY = camY === 0 ? wantY : camY + (wantY - camY) * Math.min(1, dt * 6)
             const under = (car.lvl ?? 0) === 0 && carY(car) < 2 ? BRIDGES.reduce((m, b) => (Math.abs(czz - b.bz) < CITY.bw + 5 ? Math.min(m, bridgeH(cxx, b.bz)) : m), 99) : 99 // unter Brücken taucht die Kamera mit durch
             if (under < 90 && under > 3) camY = Math.min(camY, under - 1.6)
-            camera.position.set(cxx, Math.max(under < 90 && under > 3 ? Math.min(camY, under - 1.6) : camY, camGround(cxx, czz) + 1.5), czz)
+            camera.position.set(cxx, Math.max(under < 90 && under > 3 ? Math.min(camY, under - 1.6) : camY, camFloor(cxx, czz) + 1.5), czz)
             // in der Garage des Hehlers bleibt die Kamera drinnen, sonst sähe man nur das Schild von außen
             { const G = HEHLER.garage, z0 = G.z - G.d / 2; if (Math.abs(car.x - G.x) < 8 && car.z > z0 + 3 && car.z < z0 + G.d && carY(car) < 3) camera.position.set(Math.max(G.x - 7.6, Math.min(G.x + 7.6, camera.position.x)), Math.min(4.1, camera.position.y), Math.max(z0 + 1.3, Math.min(z0 + G.d - 1.4, camera.position.z))) }
             camera.lookAt(car.x + Math.sin(camH) * 22, carY(car) + 1.4, car.z + Math.cos(camH) * 22)
@@ -6756,23 +6761,40 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (camRoll) camera.rotateZ(-camRoll)
           camera.fov += ((62 + Math.min(18, sp * 0.22)) - camera.fov) * Math.min(1, dt * 3)
         }
-        if (gunView() && (camEff !== 1 || ride)) {
+        if (gunView() && !tube && (camEff !== 1 || ride)) {
           // Panzer: Kamera schwebt hinter dem Turm, die Bildmitte ist das Ziel; dreht die Wanne, bleibt der Blick stehen
           vOrbit = wrapA(vOrbit - wrapA(camH - tankCamH)); tankCamH = camH
           const yaw = camH + vOrbit, pt = Math.max(heliGun() ? -1.1 : -0.5, Math.min(0.4, -vPitch)), cp = Math.cos(pt), bk = (aimHold ? 7 : 11.5) * vZoom, dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp, px = car.x - dx * bk, pz = car.z - dz * bk
-          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + 5 - Math.sin(pt) * bk, camGround(px, pz) + 0.8), pz); camera.lookAt(px + dx * 30, camera.position.y + (Math.sin(pt) - 0.06) * 30, pz + dz * 30)
+          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + 5 - Math.sin(pt) * bk, camFloor(px, pz) + 0.8), pz); camera.lookAt(px + dx * 30, camera.position.y + (Math.sin(pt) - 0.06) * 30, pz + dz * 30)
           camera.fov += ((aimHold ? 34 : 62) - camera.fov) * Math.min(1, dt * 7)
-        } else if (locked && driveArmed() && camEff !== 1) {
+        } else if (locked && driveArmed() && camEff !== 1 && !tube) {
           // bewaffnet im Auto: Kamera über dem Dach, die Bildmitte ist das Ziel – man kann in jede Richtung schauen und schießen
           const yaw = camH + vOrbit, pt = Math.max(-0.75, Math.min(0.6, -vPitch)), cp = Math.cos(pt), bk = (aimHold ? 4.6 : 7) * vZoom, dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp, px = car.x - dx * bk, pz = car.z - dz * bk
-          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + 2.7 - Math.sin(pt) * bk, camGround(px, pz) + 0.6), pz); camera.lookAt(px + dx * 30, camera.position.y + Math.sin(pt) * 30, pz + dz * 30)
+          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + 2.7 - Math.sin(pt) * bk, camFloor(px, pz) + 0.6), pz); camera.lookAt(px + dx * 30, camera.position.y + Math.sin(pt) * 30, pz + dz * 30)
           if (aimHold) camera.fov += (46 - camera.fov) * Math.min(1, dt * 8)
         } else if (!foot && !ride) {
           if (camEff === 1) {
             // Cockpit: Kopf drehen (seitlich/hoch/runter, auch nach hinten) und per Zoom das Sichtfeld ändern
             if (vOrbit !== 0 || vPitch !== 0) { camera.rotateY(vOrbit); camera.rotateX(-vPitch) }
             camera.fov = Math.max(20, Math.min(110, camera.fov * vZoom))
-          } else vCamRef.current(car.x, carY(car) + 1.4, car.z, isCity ? camGround(camera.position.x, camera.position.z) + 0.5 : 0.3)
+          } else vCamRef.current(car.x, carY(car) + 1.4, car.z, isCity ? camFloor(camera.position.x, camera.position.z) + 0.5 : 0.3)
+        }
+        // Haus zwischen Auto und Kamera: Kamera rückt heran und behält ihre Blickrichtung
+        if (isCity && !foot && camEff !== 1 && !tube && carY(car) < 300) {
+          const a = { x: car.x, y: carY(car) + 1.7, z: car.z }, c = camera.position; camPull = easeBack(camPull, freeBack(a, c), dt)
+          if (camPull < 0.995) camera.position.set(a.x + (c.x - a.x) * camPull, a.y + (c.y - a.y) * camPull, a.z + (c.z - a.z) * camPull)
+        } else if (!tube) camPull = 1
+        camTube = foot || camEff === 1 ? 0 : easeTube(camTube, tube, dt)
+        if (camTube > 0 && !tube) { const t = tubeCam(car, carY(car), camH); if (Math.hypot(t.x - car.x, t.z - car.z) > 14) camTube = 0 } // versetzt worden (z. B. ins Krankenhaus)
+        if (camTube > 0) {
+          // Einfahrt und Ausfahrt: weich zwischen freier und naher Kamera überblenden
+          const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), t = tubeCam(car, carY(car), camH), k = camTube * camTube * (3 - 2 * camTube)
+          camera.position.set(t.x, t.y, t.z); camera.lookAt(car.x + Math.sin(camH) * 14, carY(car) + 1.1, car.z + Math.cos(camH) * 14)
+          if (vCustom()) {
+            vCamRef.current(car.x, carY(car) + 1.4, car.z, -99); const c = camera.position, q = inParkXZ(car.x, car.z) ? { x: Math.max(PARK.x0 + 0.8, Math.min(PARK.x1 - 0.8, c.x)), z: Math.max(PARK.z0 + 0.8, Math.min(PARK.z1 - 0.8, c.z)) } : tunnelClamp(c.x, c.z) ?? c
+            if (tube) c.set(q.x, Math.max(carY(car) + 0.7, Math.min(carY(car) + 3, c.y)), q.z)
+          }
+          camera.position.lerpVectors(p0, camera.position, k); const q1 = camera.quaternion.clone(); camera.quaternion.slerpQuaternions(q0, q1, k)
         }
         if (isCity && !foot && !ride && wreck <= 0) {
           // Leben im Auto: Schaden am Auto und Feuer kosten Leben
