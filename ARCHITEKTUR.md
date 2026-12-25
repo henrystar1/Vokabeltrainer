@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 200 – Jubiläum: Münzen, Casino-Raub, Hehler, Beute nach Wert
+- **Migration 0138 muss ausgeführt werden.** Ohne sie laufen die alten Belohnungen weiter (`PGRST202` → Rückfall in `services/cars.ts`), Münzen bleiben auf dem Gerät, und das Jubiläums-Auto fehlt.
+- **Beute** (`lootValue.ts`): Werte je Stück, Obergrenzen wie in der Migration. `lootV` = Wert der Bankbeute, `lootPay` zahlt über `race_loot_pay` (`konvoi`, `hehler`, `casino`), `tickCash` füllt die Anzeige `cashUi`.
+- **Hehler** (`HEHLER` in `city.ts`, `hehlerMesh.ts`): `hotCar` + in der Garage (`canSell`) → `sellCar`. Dort steht auch der Plantisch fürs Casino.
+- **Casino** (`casino.ts` Regeln und Grundriss, `casinoMesh.ts` Modell, `CasinoPanel.tsx`): Stand `CasinoJob` wird als Ereignis `cs` abgeglichen und wächst nur (`mergeCasino`). Laser folgen der Uhrzeit (`laserSpan`), also für alle gleich. Ausgezahlt wird jedem seine eigene Beute beim Abliefern im Hof des Hehlers.
+- **Münzen** (`goldCoins.ts`): feste Liste, gespeichert wird die Nummer – **Reihenfolge nie ändern**. Neue Häuser nicht auf eine Münze setzen (Test in `update200.test.ts`).
+- **Auto** (`buildZwei` in `scene.ts`): Arten `zweihundert` und `zweigold` (nur zu gewinnen); `userData.wingDoor` lässt die Tür nach oben schwenken.
+- **Shop** (`features/shop/shopView.ts`): eine Liste je Art mit Filter und Sortierung.
+
 ## Update 199 – Schütze und Geldtransporter
 - **Schütze**: Wer bei einem Mitspieler in Panzer oder Kampfhubschrauber mitfährt (`ride`), beansprucht den Sitz mit dem Feld `gs`; bei Gleichstand gewinnt die kleinere Kennung (`gunnerOf`). `gunnerIn()` = Art des Fahrzeugs, das ich bediene, `gk()` = Geschützart, `crew()` = mein Schütze, wenn ich fahre. Der Schütze sendet `tw`, der Fahrer übernimmt es und gibt es an alle weiter. Geschosse des eigenen Schützen treffen den Fahrer nicht (`mate`).
 - **Geldtransporter** (`convoy.ts`, `convoyMesh.ts`): Runde und Ort folgen aus der Uhrzeit (`slotOf`, `distAt`, `poseOn`). Übertragen (`kv`) wird nur der Stand `Heist`; `merge` ist reihenfolgeunabhängig. Bezahlt wird je Tasche über `robPay` nach der Flucht (Jagd-Art `konvoi`). Schaden läuft über `convoyTargets`/`convoyBlast`.

@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 200,
+    title: 'Update 200: Jubiläums-Auto, 200 goldene Münzen und der große Casino-Raub',
+    items: [
+      'Geschenk für alle: das Jubiläums-Auto „Zweihundert“ mit Flügeltüren, Leuchtkante und goldener Spur. Hol es dir gratis im Showroom.',
+      'In der Offenen Stadt sind 200 goldene Münzen versteckt, auch auf Dächern. Bei 50 gibt es 500 Coins, bei 100 gibt es 1000 Coins und bei 200 gibt es 3000 Coins und den Tag „Goldjäger“.',
+      'Die ersten 10, die alle Münzen finden, bekommen das goldene Auto. Kaufen kann man es nicht.',
+      'Der große Casino-Raub für 1 bis 4 Spieler: Plane beim Hehler, geh leise durch die Lüftung oder laut durch die Personaltür, weich den Lasern aus, knack den Tresor und flieh mit dem Hubschrauber. Bis zu 3000 Coins für jeden.',
+      'Neu ist der Hehler Rudi mit seiner alten Garage: Fahr ein geklautes Auto hinein und verkauf es für 100 bis 600 Coins, je nach Auto und Schaden.',
+      'Bankraub gibt jetzt bis zu 2500 Coins, je nachdem, was du mitnimmst. Jede Tasche aus dem Geldtransporter bringt 250 Coins.',
+      'Beim Klauen siehst du immer, wie viele Coins deine Beute gerade wert ist.',
+      'Der Shop ist aufgeräumt: Limitierte Artikel stehen zwischen den anderen, und du kannst filtern und sortieren.',
+    ],
+  },
+  {
     nr: 199,
     title: 'Offene Stadt: Zu zweit im Panzer und Überfall auf den Geldtransporter',
     items: [

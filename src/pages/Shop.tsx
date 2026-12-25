@@ -15,6 +15,7 @@ import ItemEditor from '../components/shop/ItemEditor'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useWallet } from '../features/koins/WalletProvider'
 import { AVATARS, KIND_LABEL } from '../features/shop/catalog'
+import { FILTERS, U100_IDS, shopView, type ShopFilter, type ShopSort } from '../features/shop/shopView'
 import { refreshCustomItems, useCustomVersion } from '../features/shop/custom'
 import { errorMessage } from '../lib/errors'
 import { useAsync } from '../lib/useAsync'
@@ -53,10 +54,9 @@ export default function Shop() {
   const [message, setMessage] = useState<string | null>(null)
   const name = displayName ?? 'Du'
 
-  const U100_IDS = ['tag_u100', 'theme_u100_gold', 'theme_u100']
-  const items = useMemo(() => (shop.data ?? []).filter((i) => i.kind === kind && !U100_IDS.includes(i.id) && i.limited == null), [shop.data, kind])
-  const limitedItems = (shop.data ?? []).filter((i) => i.limited != null && !U100_IDS.includes(i.id))
-  const u100Items = (shop.data ?? []).filter((i) => U100_IDS.includes(i.id))
+  const [filter, setFilter] = useState<ShopFilter>('alle')
+  const [sort, setSort] = useState<ShopSort>('shop')
+  const items = useMemo(() => shopView((shop.data ?? []).filter((i) => i.kind === kind), filter, sort, wallet.balance), [shop.data, kind, filter, sort, wallet.balance])
 
   async function act(fn: () => Promise<void>, ok?: string) {
     setBusy(true)
@@ -83,6 +83,9 @@ export default function Shop() {
 
   function renderItem(item: ShopItem) {
               const affordable = wallet.balance >= item.price
+              // Jubiläums-Artikel (Update 100): gratis, aber teils nur für die Schnellsten
+              const u = U100_IDS.includes(item.id) ? u100.data?.find((q) => q.item_id === item.id) : undefined, gift = U100_IDS.includes(item.id)
+              const lim = gift ? u?.limited ?? null : item.limited ?? null, taken = gift ? u?.taken ?? 0 : item.taken ?? 0, gone = lim != null && taken >= lim && !item.owned
               const isDefaultTheme = item.kind === 'theme' && item.id === 'theme_space'
               const equipped = item.equipped || (isDefaultTheme && !themeId)
               return (
@@ -95,7 +98,8 @@ export default function Shop() {
                     {item.kind === 'avatar' && AVATARS[item.id] && <span className="text-lg">{AVATARS[item.id]}</span>}
                     {item.active === false && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-slate-400">Nicht mehr im Shop</span>}
                     {item.plus_only && <span className="tag tag-plus !text-[10px]">PLUS</span>}
-                    {item.limited != null && <span className="rounded-full border border-amber-300/40 px-2 py-0.5 text-[10px] text-amber-200">{(item.taken ?? 0) >= item.limited ? 'Vergriffen' : `Noch ${item.limited - (item.taken ?? 0)} von ${item.limited}`}</span>}
+                    {lim != null && <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${gone ? 'border-white/15 text-slate-400' : 'border-amber-300/40 text-amber-200'}`}>{taken >= lim ? (gift ? 'Vergeben' : 'Vergriffen') : `Noch ${lim - taken} von ${lim}`}</span>}
+                    {gift && lim == null && <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-slate-300">Update 100 · gratis</span>}
                     {item.required_role && <span className="tag tag-admin">{item.required_role === 'admin' ? 'Nur Admin' : 'Nur Mods'}</span>}
                     {isAdmin && item.custom && (
                       <button type="button" aria-label="Artikel bearbeiten" title="Bearbeiten" onClick={() => setEditing(item)} className="flex min-h-[36px] w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white">
@@ -115,7 +119,8 @@ export default function Shop() {
                       <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(item.price) })} className="self-start text-xs text-accent-cyan hover:underline">Preis ändern</button>
                     )
                   )}
-                  {item.price > 0 && item.kind !== 'theme' && <p className="-mt-1 text-xs text-slate-500">{item.price >= 4000 ? 'Sehr selten' : item.price >= 1000 ? 'Selten' : ''}</p>}
+                  {gone && !gift && <p className="-mt-1 text-xs text-slate-500">Gibt es nur noch im Handel.</p>}
+                  {item.price > 0 && !item.claim_only && !gift && item.kind !== 'theme' && <p className="-mt-1 text-xs text-slate-500">{item.price >= 4000 ? 'Sehr selten' : item.price >= 1000 ? 'Selten' : ''}</p>}
                   {equipped ? (
                     <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent-cyan/10 text-sm text-accent-cyan">
                       <Check size={16} /> Ausgewählt
@@ -124,14 +129,22 @@ export default function Shop() {
                     <Button variant="secondary" disabled={busy} onClick={() => void act(() => equipItem(item.id), 'Ausgewählt.')}>
                       Verwenden
                     </Button>
+                  ) : gift ? (
+                    <Button disabled={busy || gone} onClick={() => void act(async () => {
+                      const r = await u100Claim(item.id)
+                      if (r === 'gone') throw new Error('Zu spät – alle sind schon vergeben.')
+                      await equipItem(item.id)
+                    }, 'Geholt und ausgewählt! 🎉')}>{gone ? 'Leider zu spät' : 'Gratis holen'}</Button>
+                  ) : item.claim_only ? (
+                    <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white/5 px-3 text-center text-sm text-slate-300"><Lock size={16} /> {item.id === 'tag_u200' ? 'Finde alle 200 goldenen Münzen in der Offenen Stadt' : 'Nur zu gewinnen'}</span>
                   ) : item.plus_only ? (
                     <Button variant="secondary" onClick={plus.openDialog}><Lock size={16} /> Mit Plus freischalten</Button>
                   ) : (
-                    <Button disabled={busy || !affordable || (item.limited != null && (item.taken ?? 0) >= item.limited)} onClick={() => setConfirm(item)}>
+                    <Button disabled={busy || !affordable || gone} onClick={() => setConfirm(item)}>
                       <CoinIcon size={16} /> {item.price.toLocaleString('de-DE')} Coins
                     </Button>
                   )}
-                  {!item.owned && !item.plus_only && !affordable && <p className="text-xs text-slate-500">Dir fehlen {item.price - wallet.balance} Coins.</p>}
+                  {!item.owned && !item.plus_only && !gift && !item.claim_only && !affordable && <p className="text-xs text-slate-500">Dir fehlen {item.price - wallet.balance} Coins.</p>}
                 </Card>
               )
   }
@@ -188,48 +201,24 @@ export default function Shop() {
 
       {!parkourTab && !tradeTab && shop.data && (
         <>
-          {limitedItems.filter((i) => i.kind === kind).length > 0 && (
-            <div className="mb-6 rounded-2xl border border-fuchsia-300/25 bg-gradient-to-br from-fuchsia-400/10 via-transparent to-cyan-400/10 p-4">
-              <h2 className="mb-1 text-lg font-bold text-fuchsia-200">💎 Limitiert – nur 4 Stück</h2>
-              <p className="mb-3 text-sm text-slate-400">Wenn sie weg sind, gibt es sie nur noch im Handel zwischen Spielern.</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{limitedItems.filter((i) => i.kind === kind).map(renderItem)}</div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Filter" className="flex flex-wrap gap-1.5">
+              {FILTERS.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
+                  className={`min-h-[40px] rounded-full border px-3.5 text-sm transition ${filter === f.id ? 'border-accent-cyan/60 bg-accent-cyan/15 text-accent-cyan' : 'border-white/10 text-slate-300 hover:text-white'}`}>
+                  {f.label}
+                </button>
+              ))}
             </div>
-          )}
-          {u100Items.length > 0 && !parkourTab && (
-            <div className="mb-6 rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-400/10 via-transparent to-pink-500/10 p-4">
-              <h2 className="mb-1 text-lg font-bold text-amber-200">🎈 Update 100 – Jubiläum</h2>
-              <p className="mb-3 text-sm text-slate-400">Zum 100. Update: zwei Artikel nur für die ersten 10 (die Schnellsten, gratis) und ein Design für alle.</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {u100Items.map((item) => {
-                  const st = u100.data?.find((s) => s.item_id === item.id)
-                  const left = st?.limited != null ? Math.max(0, st.limited - st.taken) : null
-                  const gone = left === 0 && !item.owned
-                  const equipped = item.equipped
-                  return (
-                    <Card key={item.id} className="flex flex-col gap-3">
-                      <div className="flex min-h-[64px] items-center justify-center"><Preview item={item} name={name} cosmetics={cosmetics} /></div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium">{item.name}</span>
-                        {left != null && <span className="rounded-full border border-amber-300/40 px-2 py-0.5 text-[10px] text-amber-200">{gone ? 'Vergeben' : `Noch ${left} von ${st?.limited}`}</span>}
-                        {left == null && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-slate-300">Für alle · gratis</span>}
-                      </div>
-                      {equipped ? (
-                        <span className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent-cyan/10 text-sm text-accent-cyan"><Check size={16} /> Ausgewählt</span>
-                      ) : item.owned ? (
-                        <Button variant="secondary" disabled={busy} onClick={() => void act(() => equipItem(item.id), 'Ausgewählt.')}>Verwenden</Button>
-                      ) : (
-                        <Button disabled={busy || gone} onClick={() => void act(async () => {
-                          const r = await u100Claim(item.id)
-                          if (r === 'gone') throw new Error('Zu spät – alle 10 sind schon vergeben.')
-                          await equipItem(item.id)
-                        }, 'Geholt und ausgewählt! 🎉')}>{gone ? 'Leider zu spät' : 'Gratis holen'}</Button>
-                      )}
-                    </Card>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+            <label className="ml-auto flex items-center gap-2 text-sm text-slate-400">Sortieren
+              <select value={sort} onChange={(e) => setSort(e.target.value as ShopSort)} className="min-h-[40px] rounded-lg border border-white/10 bg-space-900/70 px-2 text-slate-100">
+                <option value="shop">Empfohlen</option>
+                <option value="auf">Preis: günstig zuerst</option>
+                <option value="ab">Preis: teuer zuerst</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+          </div>
           {equippedIn(kind) && kind !== 'theme' && (
             <div className="mb-3">
               <Button variant="ghost" disabled={busy} onClick={() => void act(() => unequipItem(kind), 'Abgelegt.')}>
@@ -240,6 +229,7 @@ export default function Shop() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map(renderItem)}
           </div>
+          {items.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Hier gibt es mit diesem Filter gerade nichts.</p>}
         </>
       )}
 

@@ -101,6 +101,7 @@ export const TAGS: Record<string, { label: string; className: string }> = {
   tag_plus: { label: '+', className: 'tag-plus' },
   // Update 100 (begrenzt: die ersten 10)
   tag_u100: { label: '100', className: 'tag-u100' },
+  tag_u200: { label: 'Goldjäger', className: 'tag-u100' },
   // Limitiert (je 4 Stück)
   tag_ltd_phoenix: { label: 'PHÖNIX', className: 'tag-phoenix' },
   tag_ltd_glitch: { label: 'GL1TCH', className: 'tag-glitch' },

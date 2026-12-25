@@ -598,3 +598,8 @@ body {
 @keyframes tp-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-34px) scale(1.08); } 100% { transform: translateY(0); } }
 @keyframes tp-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .tp-obs.now, .tp-runner.hop > .tp-ring { animation: none; } }
+
+/* Beute-Anzeige im Spiel: die Zahl hüpft kurz, wenn sie steigt */
+@keyframes cash-pop { 0% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.cash-pop { animation: cash-pop .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cash-pop { animation: none; } }

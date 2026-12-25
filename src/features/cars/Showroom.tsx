@@ -306,9 +306,9 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
         )
       })()}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-300">{cur.owned ? <span className="text-emerald-300">In deiner Garage{cur.special ? ' (Admin-Auto)' : ''}</span> : <>Preis: <b>{cur.price.toLocaleString('de-DE')} Coins</b></>}</p>
-        {cur.owned && !cur.special && <button type="button" disabled={busy !== null} onClick={() => void sell()} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold disabled:opacity-40 ${sellArm === cur.id ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-white/20 text-slate-200 hover:bg-white/10'}`}>{busy === 'sell' ? '…' : sellArm === cur.id ? 'Ja, verkaufen' : `Verkaufen · ca. ${Math.floor(cur.price / 2).toLocaleString('de-DE')} Coins`}</button>}
-        {!cur.owned && <button type="button" disabled={busy !== null} onClick={() => void buy()} className="min-h-[44px] rounded-lg bg-accent-cyan px-6 font-bold text-slate-950 disabled:opacity-40">{busy === 'buy' ? '…' : `Kaufen · ${cur.price.toLocaleString('de-DE')} Coins`}</button>}
+        <p className="text-sm text-slate-300">{cur.owned ? <span className="text-emerald-300">In deiner Garage{cur.special ? ' (Admin-Auto)' : ''}</span> : <>{cur.price === 0 ? <b className="text-amber-300">Geschenk zum 200. Update – gratis</b> : <>Preis: <b>{cur.price.toLocaleString('de-DE')} Coins</b></>}</>}</p>
+        {cur.owned && !cur.special && !cur.kind.startsWith('zwei') && <button type="button" disabled={busy !== null} onClick={() => void sell()} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold disabled:opacity-40 ${sellArm === cur.id ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-white/20 text-slate-200 hover:bg-white/10'}`}>{busy === 'sell' ? '…' : sellArm === cur.id ? 'Ja, verkaufen' : `Verkaufen · ca. ${Math.floor(cur.price / 2).toLocaleString('de-DE')} Coins`}</button>}
+        {!cur.owned && <button type="button" disabled={busy !== null} onClick={() => void buy()} className="min-h-[44px] rounded-lg bg-accent-cyan px-6 font-bold text-slate-950 disabled:opacity-40">{busy === 'buy' ? '…' : cur.price === 0 ? 'Gratis holen' : `Kaufen · ${cur.price.toLocaleString('de-DE')} Coins`}</button>}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">

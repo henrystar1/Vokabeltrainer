@@ -59,7 +59,16 @@ export const racePerkAnswer = (kind: 'shop' | 'gym') => rpc<RacePerks>('race_per
 /** Bank: Sekunden bis zum nächsten möglichen Raub, Raub starten/mitmachen, Beute (1000 Coins, geteilt) abholen */
 export const raceBankStatus = () => rpc<number>('race_bank_status')
 export const raceBankClaim = () => rpc<number>('race_bank_claim')
-export const raceBankPay = () => rpc<{ coins: number; koins: number | null }>('race_bank_pay')
+/** Fehlt die neue Datenbankfunktion noch (Migration 0138 nicht ausgeführt)? */
+const missing = (e: unknown) => (e as { code?: string } | null)?.code === 'PGRST202'
+/** Beute aus der Bank: bis 2500 Coins je nach Wert, geteilt durch die Räuber (Server deckelt) */
+export const raceBankPay = (amount: number) => rpc<{ coins: number; koins: number | null }>('race_bank_pay', { p_amount: Math.round(amount) }).catch((e) => { if (missing(e)) return rpc<{ coins: number; koins: number | null }>('race_bank_pay'); throw e })
+export type LootPay = { coins: number; koins: number | null; /** Sekunden bis zur nächsten Auszahlung */ wait: number; /** Tagesgrenze erreicht */ full: boolean }
+/** Beute von Geldtransporter, Hehler und Casino; null = Migration 0138 fehlt noch */
+export const raceLootPay = (kind: 'konvoi' | 'hehler' | 'casino', amount: number) => rpc<LootPay>('race_loot_pay', { p_kind: kind, p_amount: Math.round(amount) }).catch((e) => { if (missing(e)) return null; throw e })
+/** Goldene Münzen (Update 200) */
+export const raceGoldGet = () => rpc<{ got: number[]; cars_left: number }>('race_gold_get')
+export const raceGoldTake = (ids: number[]) => rpc<{ n: number; goal: number; coins: number; koins: number | null; car: boolean }>('race_gold_take', { p_ids: ids })
 /** Raub vorbei (entkommen oder erwischt): ab jetzt ruht die Bank nur noch 2 Minuten */
 export const raceBankEnd = () => rpc<number>('race_bank_end')
 export const raceRevivePay = () => rpc<number>('race_revive_pay')

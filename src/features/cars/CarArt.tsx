@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** Selbst gezeichnete Auto-Bilder (SVG, eigene Entwürfe ohne Marken). */
-export const CAR_KINDS = ['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen', 'roadster', 'supercar', 'swat', 'chopper', 'crossbike', 'sportbike', 'hyperbike', 'hardtail', 'rennrad', 'gravel', 'fully'] as const
+export const CAR_KINDS = ['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen', 'roadster', 'supercar', 'zweihundert', 'zweigold', 'swat', 'chopper', 'crossbike', 'sportbike', 'hyperbike', 'hardtail', 'rennrad', 'gravel', 'fully'] as const
 export type CarKind = (typeof CAR_KINDS)[number]
 
 interface Shape {
@@ -46,6 +46,8 @@ const SHAPES: Record<Exclude<CarKind, 'chopper' | 'crossbike' | 'sportbike' | 'h
   </> },
   roadster: { body: 'M6 76 L6 64 Q10 58 34 56 L70 48 Q78 45 90 46 L112 46 Q122 46 130 52 L160 57 Q192 59 195 67 L195 76 Z', glass: ['M92 41 L108 41 L114 47 L92 47 Z'], wheels: [46, 156], r: 14, extra: () => <><path d="M104 40 Q112 34 122 38" fill="none" stroke="#e2e8f0" strokeWidth="2.5" /><rect x="6" y="52" width="22" height="3" rx="1.5" fill="#0f172a" /><path d="M20 70 L10 80 L28 76 Z" fill="#60e6ff" opacity=".9" /><path d="M60 66 L150 66" stroke="#0f172a" strokeOpacity=".4" strokeWidth="2" /></> },
   supercar: { body: 'M5 76 L5 62 Q8 56 26 54 L50 44 Q60 36 76 33 L104 33 Q122 33 134 44 L150 52 Q178 55 190 60 Q196 64 196 76 Z', glass: ['M70 40 Q78 36 92 36 L106 36 Q118 36 126 44 L72 46 Z'], wheels: [46, 154], r: 15, extra: () => <><rect x="4" y="50" width="26" height="4" rx="2" fill="#7f1d1d" /><circle cx="176" cy="58" r="6" fill="#fff7c2" stroke="#e2e8f0" strokeWidth="2" /><rect x="4" y="60" width="9" height="3" fill="#ff1a1a" /><path d="M120 52 L186 58" stroke="#fff" strokeOpacity=".6" strokeWidth="2.4" /><rect x="60" y="68" width="76" height="3" rx="1.5" fill="#0f172a" opacity=".6" /></> },
+  zweihundert: { body: 'M4 76 L4 60 Q8 55 28 53 L56 43 Q68 35 84 33 L104 33 Q120 34 134 45 L156 55 Q184 59 196 67 L197 76 Z', glass: ['M74 41 Q82 36 94 36 L104 36 Q116 37 125 45 L76 47 Z'], wheels: [44, 157], r: 15.5, extra: () => <><path d="M20 60 L92 52 L188 62" fill="none" stroke="#fbbf24" strokeWidth="2" /><rect x="4" y="44" width="30" height="3.5" rx="1.5" fill="#0f172a" /><rect x="10" y="46" width="3" height="9" fill="#0f172a" /><text x="104" y="70" textAnchor="middle" fontSize="15" fontStyle="italic" fontWeight="900" fill="#fbbf24">200</text><rect x="62" y="77" width="78" height="2.5" rx="1" fill="#fbbf24" /></> },
+  zweigold: { body: 'M4 76 L4 60 Q8 55 28 53 L56 43 Q68 35 84 33 L104 33 Q120 34 134 45 L156 55 Q184 59 196 67 L197 76 Z', glass: ['M74 41 Q82 36 94 36 L104 36 Q116 37 125 45 L76 47 Z'], wheels: [44, 157], r: 15.5, extra: () => <><path d="M20 60 L92 52 L188 62" fill="none" stroke="#111827" strokeWidth="2" /><rect x="4" y="44" width="30" height="3.5" rx="1.5" fill="#0f172a" /><rect x="10" y="46" width="3" height="9" fill="#0f172a" /><text x="104" y="70" textAnchor="middle" fontSize="15" fontStyle="italic" fontWeight="900" fill="#111827">200</text><rect x="62" y="77" width="78" height="2.5" rx="1" fill="#fbbf24" /></> },
 }
 
 /** Motorräder haben eigene Zeichnung (zwei Räder, Fahrer). */

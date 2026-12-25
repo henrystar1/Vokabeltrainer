@@ -24,7 +24,11 @@ export const BRIDGES: ReadonlyArray<{ bz: number; bx0: number; bx1: number }> = 
 export const DEALER = { cx: 60, cz: -180 }
 /** Fabrik: Block am Ostrand, nahe am Hafen */
 export const FACTORY = { cx: 660, cz: 180 }
-export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars' | 'factory'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
+/** Casino (Update 200): Haus vorn an der Straße, dahinter der Hof mit Landeplatz und Lüftungsgitter */
+export const CASINO = { cx: 180, cz: 180, pad: { x: 194, z: 206 } }
+/** Hof des Hehlers: alte Garage (Tor nach Süden, breit genug zum Reinfahren) und Platz zum Landen */
+export const HEHLER = { cx: 420, cz: -300, garage: { x: 404, z: -290, w: 18, d: 20, h: 5.6, gate: 8, lo: 4.8 }, /** Stellplatz fürs Auto */ stand: { x: 404, z: -292 }, /** Rudi */ man: { x: 410.4, z: -286.2 }, /** Tisch mit dem Plan */ table: { x: 397.6, z: -283 }, land: { x: 436, z: -312 } }
+export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = −z): dort ist das Haus um YARD eingerückt, der Garten liegt davor */ yd?: number; x: number; z: number; w: number; d: number; h: number; /** Unterkante (Sturz über einer Garageneinfahrt): darunter kann man durchfahren */ lo?: number; /** Farbvariante 0–5 */ c: number; /** feste Wandfarbe (Polizei) */ col?: number; /** Tür-Seite erzwingen (0 Süd, 1 West, 2 Nord, 3 Ost) */ door?: 0 | 1 | 2 | 3; /** Sonderhaus */ kind?: 'police' | 'hospital' | 'bank' | 'weapons' | 'army' | 'fire' | 'school' | 'airport' | 'jewel' | 'cars' | 'factory' | 'casino'; /** Ladenbau mit eigenem Modell (shopMesh.ts) */ shop?: boolean; /** nicht als Kasten zeichnen (eigenes Modell), aber solide */ hid?: boolean }
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
@@ -63,6 +67,18 @@ export const ARMY = {
   patrol: [{ x: AX - 36, z: AZ - 36 }, { x: AX + 36, z: AZ - 36 }, { x: AX + 36, z: AZ + 8 }, { x: AX - 36, z: AZ + 8 }, { x: AX, z: AZ - 10 }],
 }
 /** Feste Teile der Basis (Hindernisse für Leute, Autos und Kugeln): Kommandobunker, Panzerhalle, Tanks, Wachhaus, Kisten, Funkmast, Schutzkörbe */
+/** Neue Häuser von Update 200: Casino, dann die Teile der alten Garage und des Schrottplatzes */
+export const update200 = (): Bld[] => {
+  const g = HEHLER.garage, side = (g.w - g.gate) / 2, box = (x: number, z: number, w: number, d: number, h: number, lo?: number): Bld => ({ x, z, w, d, h, c: 0, col: 0x6b5a4a, hid: true, ...(lo ? { lo } : {}) })
+  return [
+    { x: CASINO.cx, z: CASINO.cz - 19, w: 56, d: 40, h: 8.5, c: 0, col: 0x4a1024, door: 0, kind: 'casino', hid: true, shop: true },
+    box(g.x, g.z + g.d / 2 - 0.5, g.w, 1, g.h), box(g.x - g.w / 2 + 0.5, g.z, 1, g.d, g.h), box(g.x + g.w / 2 - 0.5, g.z, 1, g.d, g.h),
+    box(g.x - (g.gate + side) / 2, g.z - g.d / 2 + 0.5, side, 1, g.h), box(g.x + (g.gate + side) / 2, g.z - g.d / 2 + 0.5, side, 1, g.h), box(g.x, g.z, g.w, g.d, g.h, g.lo),
+    box(HEHLER.table.x, HEHLER.table.z, 3.2, 1.6, 0.95), box(g.x + 5.6, g.z + 8, 4.6, 1.2, 1.1),
+    // Hof: Container, zwei Schrottautos, Reifenstapel
+    box(448, -282, 3, 12, 2.8), box(424, -272, 4.6, 2, 1.3), box(433, -270, 2, 4.6, 1.5), box(389, -304, 2.6, 2.6, 1.6),
+  ]
+}
 export const ARMY_PROPS: ReadonlyArray<{ x: number; z: number; w: number; d: number; h: number; look?: 'korb' }> = [
   { x: AX - 34, z: AZ - 24, w: 14.6, d: 9.2, h: 3.8 }, { x: AX + 40, z: AZ + 16, w: 0.6, d: 44, h: 5.6 }, { x: AX + 29.7, z: AZ - 6, w: 20.6, d: 0.6, h: 5.6 }, { x: AX + 29.7, z: AZ + 38, w: 20.6, d: 0.6, h: 5.6 },
   { x: AX + 14, z: AZ + 37.5, w: 4.6, d: 4.6, h: 5.6 }, { x: AX + 24, z: AZ - 30, w: 4.6, d: 4.6, h: 5.6 }, { x: AX + 11.5, z: AZ - 41, w: 4, d: 4, h: 3.3 }, { x: AX + 36.8, z: AZ - 12.3, w: 3.2, d: 2.8, h: 1.3 }, { x: AX + 37.5, z: AZ - 20, w: 5, d: 2.4, h: 2.4 },
@@ -155,6 +171,9 @@ export function city(): CityData {
   buildings.push({ x: FACTORY.cx, z: FACTORY.cz + 18, w: 72, d: 44, h: 9.5, c: 0, col: 0x8a9096, door: 0, kind: 'factory', hid: true, shop: true })
   // Feste Teile der Militärbasis (unsichtbare Hausblöcke, gezeichnet in armyBase.ts); ebenfalls hinten angehängt
   for (const q of ARMY_PROPS) buildings.push({ x: q.x, z: q.z, w: q.w, d: q.d, h: q.h, c: 0, col: 0x3f4a2f, hid: true })
+  // Casino und Hof des Hehlers (Update 200), wieder ganz hinten angehängt
+  for (const L of [CASINO, HEHLER]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
+  buildings.push(...update200())
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue

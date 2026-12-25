@@ -124,7 +124,10 @@ function cutRig(THREE: THREE, mesh: T.Object3D, src: DoorSrc): DoorRig | null {
   mk(k.body, m.shell, add); mk(k.glass, m.sky, add); mk(k.inside, m.panel, add); mk(k.seats, m.seat, add)
   mk(k.leafPaint, src.body.material as T.Material, leaf); mk(k.leafDark, m.panel, leaf); mk(k.leafGlass, m.glass, leaf); mk(k.leafChrome, cm.chrome, leaf)
   leaf.position.set(w, 0, zf); add.add(leaf); mesh.add(add)
-  return { dims: { w, zf, zb, seat: seatOf(s, k.span) }, set: (o) => { leaf.rotation.y = -1.18 * o }, drop: () => { for (const q of old) if (q) q.o.geometry = q.g; mesh.remove(add); if (mesh.userData.doorRig) mesh.userData.doorRig = undefined } }
+  // Flügeltür: dreht sich um die Dachkante nach oben statt nach vorn; die Zahl auf der Tür fährt mit
+  const wing = !!mesh.userData.wingDoor, px = s.wid * 0.3, py = s.belt + s.cabH, badge = wing ? mesh.children.find((q) => q.userData.badge === 1) : undefined; if (badge) leaf.attach(badge)
+  const up = (o: number) => { const a = 1.25 * o, c = Math.cos(a), q = Math.sin(a), dx = w - px, dy = -py; leaf.rotation.z = a; leaf.position.set(px + dx * c - dy * q, py + dx * q + dy * c, zf) }
+  return { dims: { w, zf, zb, seat: seatOf(s, k.span) }, set: (o) => { if (wing) up(o); else leaf.rotation.y = -1.18 * o }, drop: () => { if (badge) { up(0); mesh.attach(badge) } for (const q of old) if (q) q.o.geometry = q.g; mesh.remove(add); if (mesh.userData.doorRig) mesh.userData.doorRig = undefined } }
 }
 /** Selbst gebaute Autos bestehen aus freien Teilen: Türblatt in Wagenfarbe mit Rahmen vor der Karosserie, dahinter der dunkle Einstieg */
 function panelRig(THREE: THREE, mesh: T.Object3D): DoorRig {

@@ -2,7 +2,7 @@ import type * as T from 'three'
 type THREE = typeof import('three')
 
 /** Partikel (Wolken, Feuer, Rauch) und Reifenspuren; ein gemeinsamer Vorrat, damit auch bei vielen Autos nichts ruckelt. */
-export type FxKind = 'cloud' | 'fire' | 'smoke'
+export type FxKind = 'cloud' | 'fire' | 'smoke' | 'gold'
 interface P { s: T.Sprite; life: number; max: number; vx: number; vy: number; vz: number; s0: number; s1: number; kind: FxKind; on: boolean }
 
 export interface Fx {
@@ -26,6 +26,7 @@ function blob(THREE: THREE, stops: Array<[number, string]>): T.CanvasTexture {
 export function createFx(THREE: THREE, scene: T.Scene): Fx {
   const texCloud = blob(THREE, [[0, 'rgba(255,255,255,0.95)'], [0.55, 'rgba(235,242,250,0.55)'], [1, 'rgba(235,242,250,0)']])
   const texFire = blob(THREE, [[0, 'rgba(255,255,230,1)'], [0.3, 'rgba(255,196,60,0.95)'], [0.7, 'rgba(255,80,10,0.55)'], [1, 'rgba(255,40,0,0)']])
+  const texGold = blob(THREE, [[0, 'rgba(255,250,215,1)'], [0.35, 'rgba(255,205,80,0.9)'], [0.75, 'rgba(230,150,20,0.35)'], [1, 'rgba(220,140,10,0)']])
   const texSmoke = blob(THREE, [[0, 'rgba(70,70,76,0.8)'], [0.6, 'rgba(60,60,66,0.4)'], [1, 'rgba(60,60,66,0)']])
   const pool: P[] = Array.from({ length: 300 }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCloud, transparent: true, depthWrite: false, opacity: 0 }))
@@ -37,10 +38,10 @@ export function createFx(THREE: THREE, scene: T.Scene): Fx {
     const p = pool[next]; next = (next + 1) % pool.length
     const m = p.s.material as T.SpriteMaterial
     p.kind = kind; p.on = true; p.vx = vx; p.vy = vy; p.vz = vz
-    p.max = p.life = kind === 'cloud' ? 1.5 + Math.random() * 0.6 : kind === 'fire' ? 0.16 + Math.random() * 0.1 : 0.6 + Math.random() * 0.4
-    p.s0 = size * (kind === 'cloud' ? 0.6 : 1); p.s1 = size * (kind === 'cloud' ? 3.2 : kind === 'fire' ? 0.3 : 2.4)
-    m.map = kind === 'cloud' ? texCloud : kind === 'fire' ? texFire : texSmoke
-    m.blending = kind === 'fire' ? THREE.AdditiveBlending : THREE.NormalBlending
+    p.max = p.life = kind === 'cloud' ? 1.5 + Math.random() * 0.6 : kind === 'fire' ? 0.16 + Math.random() * 0.1 : kind === 'gold' ? 0.5 + Math.random() * 0.5 : 0.6 + Math.random() * 0.4
+    p.s0 = size * (kind === 'cloud' ? 0.6 : 1); p.s1 = size * (kind === 'cloud' ? 3.2 : kind === 'fire' ? 0.3 : kind === 'gold' ? 0.2 : 2.4)
+    m.map = kind === 'cloud' ? texCloud : kind === 'fire' ? texFire : kind === 'gold' ? texGold : texSmoke
+    m.blending = kind === 'fire' || kind === 'gold' ? THREE.AdditiveBlending : THREE.NormalBlending
     m.rotation = Math.random() * 6.28; m.needsUpdate = true
     p.s.position.set(x, y, z); p.s.visible = true
   }
@@ -71,13 +72,13 @@ export function createFx(THREE: THREE, scene: T.Scene): Fx {
       } else if (p.kind === 'smoke') p.vy += dt * 1.2
       const sz = p.s0 + (p.s1 - p.s0) * k
       p.s.scale.set(sz, sz, 1)
-      ;(p.s.material as T.SpriteMaterial).opacity = p.kind === 'fire' ? 1 - k * k : p.kind === 'cloud' ? 0.9 * (1 - k) * Math.min(1, k * 8) : 0.6 * (1 - k)
+      ;(p.s.material as T.SpriteMaterial).opacity = p.kind === 'fire' || p.kind === 'gold' ? 1 - k * k : p.kind === 'cloud' ? 0.9 * (1 - k) * Math.min(1, k * 8) : 0.6 * (1 - k)
     }
   }
   const dispose = () => {
     for (const p of pool) { scene.remove(p.s); (p.s.material as T.SpriteMaterial).dispose() }
     scene.remove(skidMesh); geo.dispose(); (skidMesh.material as T.Material).dispose()
-    texCloud.dispose(); texFire.dispose(); texSmoke.dispose()
+    texCloud.dispose(); texFire.dispose(); texGold.dispose(); texSmoke.dispose()
   }
   return { emit, skid, update, dispose }
 }

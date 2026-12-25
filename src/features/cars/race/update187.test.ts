@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import sql from '../../../../supabase/migrations/0136_race_rocket.sql?raw'
 import { buildingAt, interiorPush } from './interior'
-import { ARMY_PROPS, city } from './city'
+import { update200, ARMY_PROPS, city } from './city'
 import { GEAR, gearFromList, gearMask } from './gear'
 import { GUNS, GUN_ORDER, Magazine, falloff, gunOfMask } from './guns'
 import { Occlusion } from './gfx/visible'
@@ -40,14 +40,14 @@ describe('Waffen', () => {
 describe('Läden, Tresor, Juwelier', () => {
   it('Läden sind flache Ladenbauten, der Juwelier hat genug Beute, Haus-Nummern bleiben gleich', () => {
     for (const p of pois()) if (['shop', 'gym', 'bikes', 'weapons', 'jewel'].includes(p.kind)) { expect(p.b.shop).toBe(true); expect(p.b.h).toBeLessThan(12); expect(p.fix!.length).toBeGreaterThan(8) }
-    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 3 - ARMY_PROPS.length]).toBe(j.b)
+    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 3 - ARMY_PROPS.length - update200().length]).toBe(j.b)
   })
   it('Bedienstellen und Beute sind erreichbar – der Tresor erst, wenn die Tür offen ist', () => {
     for (const p of pois()) {
       if (!p.fix) continue
       const reach = (x: number, z: number, r: number) => { let q = { x: p.x + p.nx * 2.4, z: p.z + p.nz * 2.4 }; for (let i = 0; i < 400; i++) { if (Math.hypot(q.x - x, q.z - z) < r) return true; const n = hallStep(p.b, q, { x, z }); if (!n) return false; const d = Math.hypot(n.x - q.x, n.z - q.z); if (d < 0.01) return false; q = { x: q.x + ((n.x - q.x) / d) * Math.min(d, 0.5), z: q.z + ((n.z - q.z) / d) * Math.min(d, 0.5) }; if (interiorPush(p.b, q.x, q.z, 0) && buildingAt(q.x, q.z) === p.b) { /* knapp an der Kante */ } } return false }
       for (const s of p.spots) if ((s.fl ?? 0) === 0 && buildingAt(s.x, s.z) === p.b) expect(reach(s.x, s.z, s.r), `${p.id} ${s.label}`).toBe(true)
-      if (p.gate) { const l = p.loot![0], h = p.gate.h; expect(reach(l.x, l.z, 1.9)).toBe(false); p.gate.h = 0; for (const q of p.loot!) expect(reach(q.x, q.z, 1.9), q.id).toBe(true); p.gate.h = h }
+      if (p.gate) { const l = p.loot![0], h = p.gate.h; expect(reach(l.x, l.z, 1.9)).toBe(false); p.gate.h = 0; const h2 = p.gate2?.h; if (p.gate2) p.gate2.h = 0; for (const q of p.loot!) expect(reach(q.x, q.z, 1.9), q.id).toBe(true); p.gate.h = h; if (p.gate2) p.gate2.h = h2! }
       else for (const q of p.loot ?? []) expect(reach(q.x, q.z, 1.9), q.id).toBe(true)
     }
   })

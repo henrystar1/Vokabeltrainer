@@ -1,6 +1,6 @@
 /** Gelände-Zeichnung für Minimap und große Karte: Stadt, See- und Küstenform, Bahnlinien, Berge, Schule, Flughafen, Hof, Startrampe. */
 import { AIRPORT } from './airport'
-import { BRIDGES, CITY, TUNNELS, city } from './city'
+import { HEHLER, BRIDGES, CITY, TUNNELS, city } from './city'
 import { codeOff, customPlan } from './customData'
 import { FARM, FARM_NAME } from './farm'
 import { DOCKS, LAKE_CX, LAKE_CZ, coastX, dockRects, inLakeArea, lakeR } from './lake'
@@ -59,6 +59,7 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: 'Flughafen', x: (AIRPORT.area.x0 + AIRPORT.area.x1) / 2, z: AIRPORT.area.z1 },
   { name: FARM_NAME, x: FARM.x, z: FARM.area.z1 },
   { name: 'Raketenrampe', x: PAD.x, z: PAD.z + PAD.r },
+  { name: 'Hehler', x: HEHLER.cx, z: HEHLER.cz + 30 },
 ]
 
 /** Zeichnet die Welt in Weltkoordinaten (x, z); `k` = Bildpunkte je Meter, für Strichstärken */

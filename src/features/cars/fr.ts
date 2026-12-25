@@ -4,6 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 200
+  'Casino-Raub planen (G)': 'Préparer le casse du casino (G)', 'Casino-Raub abblasen (G)': 'Annuler le casse du casino (G)', 'Zurück durch die Lüftung (G)': 'Ressortir par la ventilation (G)', 'Sprengladung anbringen (G)': 'Poser l’explosif (G)', 'Personaltür öffnen (G)': 'Ouvrir la porte du personnel (G)', 'Tresorschloss knacken (G)': 'Forcer la serrure du coffre (G)', 'Mehr kannst du nicht tragen (G)': 'Tu ne peux pas porter plus (G)',
+  '🎰 Der große Casino-Raub': '🎰 Le grand casse du casino', 'Leise durch die Lüftung': 'En silence par la ventilation', 'Laut durch die Personaltür': 'En force par la porte du personnel', 
+  'Drin! Pass auf die Laser auf: Lauf los, wenn der Weg frei ist.': 'Tu y es ! Attention aux lasers : fonce quand la voie est libre.', 'Laser berührt – Alarm!': 'Laser touché – alarme !', 'Alarm im Casino! Die Polizei ist unterwegs.': 'Alarme au casino ! La police arrive.', 'Drück G, wenn der Zeiger im grünen Feld ist.': 'Appuie sur G quand l’aiguille est dans la zone verte.', 'Der Plan steht! Ab zum Casino.': 'Le plan est prêt ! En route pour le casino.', 'Mehr kannst du nicht tragen. Ab zum Hubschrauber!': 'Tu ne peux pas porter plus. Vite, à l’hélicoptère !',
   // Update 199
   'Als Schütze einsteigen (X)': 'Monter comme tireur (X)', 'Schütze': 'Tireur', 'Dein Schütze schießt – du fährst.': 'Ton tireur tire – toi, tu conduis.', 'Zwei Taschen – hau ab! (G)': 'Deux sacs – file ! (G)',
   'Du bist der Schütze! Schau dich um, der Turm folgt dir. Klick, F oder FEUER schießt.': 'Tu es le tireur ! Regarde autour de toi, la tourelle te suit. Clic, F ou FEU pour tirer.', 'Du bist der Schütze! Ziel mit dem Fadenkreuz. Klick, F oder FEUER schießt.': 'Tu es le tireur ! Vise avec le réticule. Clic, F ou FEU pour tirer.',
@@ -429,6 +433,8 @@ export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^Iron Man von (.+) nehmen$/, (_, n) => `Retirer Iron Man à ${n}`],
   [/^(.+) Iron Man geben$/, (_, n) => `Donner Iron Man à ${n}`],
   [/^Farbe (.+)$/, (_, c) => `Couleur ${c}`],
+  [/^An den Hehler verkaufen: (\d+) Coins \(G\)$/, (_, n) => `Vendre au receleur : ${n} pièces (G)`],
+  [/^Goldene Münze (\d+) von 200 · noch (\d+) bis zur nächsten Belohnung$/, (_, n, m) => `Pièce d’or ${n} sur 200 · encore ${m} avant la prochaine récompense`],
   [/^Geldtasche nehmen \(noch (\d)\) \(G\)$/, (_, n) => `Prendre un sac (reste ${n}) (G)`],
   [/^Meine Garage \((\d+)\)$/, (_, n) => `Mon garage (${n})`],
 ]
