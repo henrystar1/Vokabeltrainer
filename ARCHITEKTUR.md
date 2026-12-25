@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 209 – Feste Autos, Scharfschütze, Sterne für Streifen
+- **Stehende Autos** (`carSolid.ts`): `solidNow` in `RaceView` meldet vor jedem Schritt der eigenen Figur die stehenden Autos in der Nähe. `foot.ts` fragt `carTop` (Boden) und `carPush` (Wand). Das Höhenraster kommt einmal je Fahrzeugart aus dem Modell. Für Polizisten und Passanten sind Autos nicht im Weg (`blockCars(false)`), sie fänden sonst nicht herum. Zweiräder, Boote, Panzer und Hubschrauber zählen nicht.
+- **Scharfschütze**: `SNIPE.foot` tötet immer, im Auto folgt `explode` und nach 1,5 s die Festnahme (`snipedAt`).
+- **Streifen**: `shotPatrol` (ein Stern beim ersten Treffer, zwei beim Zerstören). `pbShot` zählt den Schaden durch eigene Schüsse, `blowPbot(…, true)` gibt immer einen Stern.
+- **Wiederholung**: keine neuen Lampen in der Szene (sonst übersetzt three alle Materialien neu), `pickCast` begrenzt die Figuren, gebaut wird eine je Bild.
+
 ## Update 208 – SWAT-Geschütz, Kamera auf den Wellen, Parkour-Grafik und PeerJS
 - **SWAT-Geschütz** (`swatGun.ts` = Regeln, Modell in `policeCar.ts`, `userData.swatRig`): `swatOn()` nutzt die Zielkamera des Panzers, `swatLook` sucht das Ziel in der Bildmitte, `tickTurret` dreht und feuert. Im Netz läuft der Winkel wie beim Panzer im Feld `tw`. Bots: `swatTruckFire` mit `botRate`.
 - **Kamera** (`gfx/lift.ts`): `liftCamera(…, chase)` hebt die Verfolgerkamera um die Straßenwelle unter dem **Auto** (`carLift`). Vorher zählte die Stelle unter der Kamera und deren Höhe, dadurch hüpfte das Auto im Bild. `duckUnder` senkt die Kamera schon vor Brücken. Gewackelt wird nur bei echtem Aufprall (`easeShake`).

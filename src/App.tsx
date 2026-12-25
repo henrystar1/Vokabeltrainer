@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { APP_UPDATE } from './version'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import VersionTag from './components/ui/VersionTag'
 import AppShell from './components/layout/AppShell'
@@ -40,7 +41,7 @@ export default function App() {
       <Route path="passwort-vergessen" element={<ForgotPassword />} />
       <Route path="passwort-neu" element={<ResetPassword />} />
       <Route element={<RequireAuth />}>
-        <Route path="spiel" element={<Suspense fallback={<Spinner />}><GameHome /></Suspense>} />
+        <Route path="spiel" element={<Suspense fallback={<Spinner label={`Lädt … Update ${APP_UPDATE}`} />}><GameHome /></Suspense>} />
         <Route element={<AppShell />}>
           {pageRoutes(<StartPage />)}
         </Route>

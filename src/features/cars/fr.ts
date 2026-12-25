@@ -4,13 +4,15 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 209
+  'Der Scharfschütze hat dich durch die Scheibe erwischt!': 'Le sniper t’a touché à travers la vitre !', 'Der Scharfschütze trifft deine Panzerung!': 'Le sniper touche ton blindage !', 'Du hast auf eine Streife geschossen! Sie ist hinter dir her.': 'Tu as tiré sur une patrouille ! Elle est à tes trousses.', 'Streifenwagen zerstört! Die Polizei jagt dich.': 'Voiture de police détruite ! La police te poursuit.', 'Streifenwagen zerstört!': 'Voiture de police détruite !',
   // Update 207
   'Klamotten aussuchen (G)': 'Choisir des vêtements (G)', 'Klamotten aussuchen': 'Choisir des vêtements', 'Klamottenladen': 'Magasin de vêtements', 'Alles ist gratis. Mitspieler sehen deine Kleidung auch.': 'Tout est gratuit. Les autres joueurs voient aussi tes vêtements.', 'Du trägst gerade deinen eigenen Skin. Mit „Anziehen“ siehst du stattdessen diese Kleidung.': 'Tu portes ton propre skin. Avec « Enfiler », tu verras ces vêtements à la place.',
   'Anziehen': 'Enfiler', 'Ausziehen': 'Enlever', 'Oberteil': 'Haut', 'Hose': 'Pantalon', 'Schuhe': 'Chaussures',
   'Maske': 'Masque', 'Ohne': 'Sans', 'Shirt': 'T-shirt', 'Kapuzenpulli': 'Sweat à capuche', 'Lederjacke': 'Veste en cuir',
   'Trainingsjacke': 'Veste de sport', 'Motorradhelm': 'Casque de moto', 'Fahrradhelm': 'Casque de vélo', 'Kappe': 'Casquette', 'Strickmütze': 'Bonnet',
   'Sturmhaube': 'Cagoule', 'Halstuch': 'Foulard', 'Gasmaske': 'Masque à gaz', 'Fuchsmaske': 'Masque de renard', 'Totenkopf': 'Tête de mort',
-  'Deine Figur, ziehen zum Drehen': 'Ton personnage, glisse pour tourner', '🎯 Scharfschütze zielt auf dich!': '🎯 Un sniper te vise !', 'Achtung: Ein Scharfschütze im Hubschrauber sucht dich! Bleib in Bewegung oder hinter Häusern.': 'Attention : un sniper en hélico te cherche ! Reste en mouvement ou derrière les maisons.', 'Knapp daneben! Der Scharfschütze lädt nach.': 'Raté de peu ! Le sniper recharge.', 'Der Scharfschütze trifft dich durch die Scheibe!': 'Le sniper te touche à travers la vitre !',
+  'Deine Figur, ziehen zum Drehen': 'Ton personnage, glisse pour tourner', '🎯 Scharfschütze zielt auf dich!': '🎯 Un sniper te vise !', 'Achtung: Ein Scharfschütze im Hubschrauber sucht dich! Bleib in Bewegung oder hinter Häusern.': 'Attention : un sniper en hélico te cherche ! Reste en mouvement ou derrière les maisons.', 'Knapp daneben! Der Scharfschütze lädt nach.': 'Raté de peu ! Le sniper recharge.',
   'Wiederholung': 'Ralenti', 'Überspringen': 'Passer', 'Scharfschütze': 'Sniper', 'Die Kugel': 'La balle', 'Treffer': 'Touché',
   'Festgenommen': 'Arrêté', 'GEFASST': 'ARRÊTÉ',
   // Update 205

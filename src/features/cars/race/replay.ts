@@ -2,7 +2,7 @@
 export interface Actor { id: string; k: 'cop' | 'swat' | 'auto' | 'heli'; kind: string; color: string; x: number; y: number; z: number; h: number; v: number }
 export interface Shot { /** wer schoss */ by: string; sniper: boolean; x: number; y: number; z: number; tx: number; ty: number; tz: number; t: number; /** getroffen, also Kamera folgen */ hit: boolean }
 export interface Snap { t: number; me: { x: number; y: number; z: number; h: number; v: number; foot: boolean; ph: number; gun: string }; acts: Actor[] }
-export const REC_S = 5, REC_STEP = 0.05
+export const REC_S = 7, REC_STEP = 0.05
 const lerpA = (a: number, b: number, k: number): number => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k }
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k
 export class Recorder {
@@ -25,8 +25,13 @@ export class Tape {
     const go = <P extends { x: number; y: number; z: number; h: number; v: number }>(p: P, q: P | undefined): P => (!q || Math.hypot(q.x - p.x, q.z - p.z) > 8 ? p : { ...p, x: mix(p.x, q.x, k), y: mix(p.y, q.y, k), z: mix(p.z, q.z, k), h: lerpA(p.h, q.h, k), v: mix(p.v, q.v, k) })
     return { t, me: a.me.foot === b.me.foot ? { ...go(a.me, b.me), ph: mix(a.me.ph, b.me.ph, k) } : a.me, acts: a.acts.map((p) => go(p, b.acts.find((q) => q.id === p.id))) }
   }
-  /** Der Scharfschützen-Treffer, der es beendet hat (höchstens 3 s vor Schluss) */
-  sniper(): Shot | null { return [...this.shots].reverse().find((s) => s.sniper && s.hit && this.t1 - s.t < 3) ?? null }
+  /** Der Scharfschützen-Treffer, der es beendet hat (höchstens 5 s vor Schluss: im Auto kommt erst noch die Explosion) */
+  sniper(): Shot | null { return [...this.shots].reverse().find((s) => s.sniper && s.hit && this.t1 - s.t < 5) ?? null }
+}
+/** Wer spielt in der Wiederholung mit? Der Schütze immer, dazu die nächsten: höchstens 3 zu Fuß und 2 Fahrzeuge */
+export function pickCast(acts: Actor[], at: { x: number; z: number }, by?: string): Actor[] {
+  const d = (a: Actor) => Math.hypot(a.x - at.x, a.z - at.z), l = acts.filter((a) => a.id !== by && d(a) < 70).sort((a, b) => d(a) - d(b)), foot = (a: Actor) => a.k === 'cop' || a.k === 'swat'
+  return [...acts.filter((a) => a.id === by), ...l.filter(foot).slice(0, 3), ...l.filter((a) => a.k === 'auto').slice(0, 2)]
 }
 export type Part = 'schuetze' | 'kugel' | 'treffer' | 'lauf' | 'fest'
 export interface Step { part: Part; /** Dauer (s) */ d: number; title: string }

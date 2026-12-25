@@ -6,7 +6,7 @@ import { sfx } from './sfx'
 import type { GunKind } from './guns'
 import { aimShooter } from './policeHeli'
 import { poseWalker } from './walkerMesh'
-import { runTime, script, type Shot, type Step, type Tape } from './replay'
+import { pickCast, runTime, script, type Actor, type Shot, type Step, type Tape } from './replay'
 
 type THREE = typeof T
 export interface ReplayDeps { car: (kind: string, color: string, siren: boolean) => T.Group; me: () => T.Group; cop: () => T.Group; swat: () => T.Group; floor: (x: number, z: number) => number; myCar: { kind: string; color: string } }
@@ -17,16 +17,19 @@ export function startReplay(THREE: THREE, scene: T.Scene, tape: Tape, dep: Repla
   const shot = tape.sniper(), steps = script(!!shot), root: T.Object3D[] = [], add = <O extends T.Object3D>(o: O): O => { scene.add(o); root.push(o); return o }
   const end = tape.at(tape.t1), hitT = shot ? shot.t : tape.t1, atHit = tape.at(hitT), focus = { x: atHit.me.x, y: atHit.me.y, z: atHit.me.z, h: atHit.me.h }
   const me = add(dep.me()), myCar = tape.snaps.some((s) => !s.me.foot) ? add(dep.car(dep.myCar.kind, dep.myCar.color, false)) : null, puppets = new Map<string, T.Group>()
-  const near = (a: { x: number; z: number }) => Math.hypot(a.x - focus.x, a.z - focus.z) < 130
-  for (const s of tape.snaps) for (const a of s.acts) if (!puppets.has(a.id) && (near(a) || a.id === shot?.by) && puppets.size < 14) puppets.set(a.id, add(a.k === 'cop' ? dep.cop() : a.k === 'swat' ? dep.swat() : dep.car(a.kind, a.color, a.k === 'auto')))
+  // Nur die nächsten Figuren, und jede in einem eigenen Bild gebaut: alles auf einmal ruckelte beim Start
+  const cast = pickCast(atHit.acts.length ? atHit.acts : end.acts, focus, shot?.by), guards: T.Group[] = [], build: Array<() => void> = []
+  const make = (a: Actor) => { const o = add(a.k === 'cop' ? dep.cop() : a.k === 'swat' ? dep.swat() : dep.car(a.kind, a.color, false)); o.visible = false; puppets.set(a.id, o) }
+  for (const a of cast) if (a.id === shot?.by) make(a); else build.push(() => make(a))
   // Zwei Beamte für die Festnahme
-  const guards = [add(dep.cop()), add(dep.cop())]; for (const g of guards) g.visible = false
+  for (let n = 0; n < 2; n++) build.push(() => { const g = add(dep.cop()); g.visible = false; guards.push(g) })
   // Kugel: Messinghülse mit Spur
   const bullet = new THREE.Group(), b = new Batch(THREE), brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.95, roughness: 0.22, emissive: 0x5a3c08, emissiveIntensity: 0.6 })
   b.geo(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 20), brass, 0, 0, 0, 0, Math.PI / 2); b.geo(new THREE.SphereGeometry(0.03, 20, 12), brass, 0, 0, 0.055, 0, 0, 0, [1, 1, 2.6]); b.build(bullet)
-  const trailM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }), rings: T.Mesh[] = []; for (let i = 0; i < 9; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05 + i * 0.022, 0.006, 6, 22), trailM); r.position.z = -0.12 - i * 0.24; bullet.add(r); rings.push(r) }
+  const trailM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }), rings: T.Mesh[] = []; for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05 + i * 0.04, 0.007, 5, 18), trailM); r.position.z = -0.12 - i * 0.42; bullet.add(r); rings.push(r) }
   const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.026, 3.4, 10).rotateX(-Math.PI / 2).translate(0, 0, -1.8), trailM); bullet.add(tail); bullet.visible = false; add(bullet)
-  const flash = add(new THREE.PointLight(0xffd9a0, 0, 14))
+  // Mündungsfeuer als leuchtende Kugel: eine neue Lampe würde alle Materialien neu übersetzen (langer Hänger)
+  const flashM = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), flash = add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), flashM)); flash.visible = false
   let i = 0, u = 0, side = 0, first = true, gun = ''
   const v = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3()
   const world = (t: number) => {
@@ -42,17 +45,18 @@ export function startReplay(THREE: THREE, scene: T.Scene, tape: Tape, dep: Repla
   const place = (cam: T.PerspectiveCamera, x: number, y: number, z: number, an: number, d: number, up: number, look: number) => { const p0 = { x, y: y + 1.2, z }, w = { x: x + Math.sin(an) * d, y: y + up, z: z + Math.cos(an) * d }, k = freeBack(p0, w); cam.position.set(p0.x + (w.x - p0.x) * k, Math.max(dep.floor(w.x, w.z) + 0.4, p0.y + (w.y - p0.y) * k), p0.z + (w.z - p0.z) * k); cam.up.set(0, 1, 0); cam.lookAt(x, y + look, z) }
   const enter = (s: Step, sh: Shot | null) => {
     if (s.part === 'lauf') side = orbit(end.me.x, end.me.y, end.me.z, 7, 2.6, end.me.h + 2.3)
-    if (s.part === 'kugel' && sh) { sfx('sniper'); flash.position.set(sh.x, sh.y, sh.z); flash.intensity = 60 }
+    if (s.part === 'kugel' && sh) { sfx('sniper'); flash.position.set(sh.x, sh.y, sh.z); flash.visible = true; flashM.opacity = 0.9 }
     if (s.part === 'treffer') { sfx('punch'); side = orbit(focus.x, focus.y, focus.z, 4.4, 1.8, sh ? Math.atan2(sh.x - focus.x, sh.z - focus.z) + 0.9 : 0); world(hitT) }
     if (s.part === 'fest') { sfx('siren'); const m = end.me; focus.x = m.x; focus.y = Math.max(m.y, dep.floor(m.x, m.z) * (m.y > 0.5 ? 1 : 0)); focus.z = m.z; world(tape.t1); side = orbit(m.x, focus.y, m.z, 5, 1.9, m.h + 0.5); if (myCar && !end.me.foot) { myCar.visible = true; me.position.set(m.x + Math.cos(m.h) * 2.3, focus.y, m.z - Math.sin(m.h) * 2.3); focus.x = me.position.x; focus.z = me.position.z } else me.position.set(m.x, focus.y, m.z); me.visible = true; me.rotation.y = m.h; const gm = me.userData.gunMesh as T.Object3D | undefined; if (gm) gm.visible = false; me.userData.gunned = false; for (const [id, p] of puppets) if (id.endsWith('w') && Math.hypot(p.position.x - focus.x, p.position.z - focus.z) < 3) p.visible = false }
   }
   return {
     focus,
     tick(dt, cam) {
+      if (dt > 0) build.shift()?.()
       if (first) { first = false; enter(steps[0], shot) }
       u += dt; while (i < steps.length && u >= steps[i].d) { u -= steps[i].d; i++; if (i < steps.length) enter(steps[i], shot) }
       if (i >= steps.length) return null
-      const s = steps[i], k = u / s.d; flash.intensity *= Math.exp(-dt * 9); let fov = 50
+      const s = steps[i], k = u / s.d; flashM.opacity *= Math.exp(-dt * 12); if (flashM.opacity < 0.02) flash.visible = false; let fov = 50
       if (s.part === 'lauf') { const q = world(runTime(u, s.d, tape.t1)).me; focus.x = q.x; focus.y = q.y; focus.z = q.z; place(cam, q.x, q.y, q.z, side + k * 0.7, q.foot ? 6.4 : 9, q.foot ? 2.4 : 3.4, 1); fov = 52 - k * 10 }
       else if (s.part === 'schuetze' && shot) {
         // neben dem Schützen: Lauf im Vordergrund, dahinter das Ziel
@@ -61,12 +65,11 @@ export function startReplay(THREE: THREE, scene: T.Scene, tape: Tape, dep: Repla
         // erst von außen auf Schütze und Tür, dann über seine Schulter zum Ziel
         if (k < 0.55) { cam.position.set(cx + a.x * 4.4 + v.x * (2.6 - k * 1.6), gy + 0.1, cz + a.z * 4.4 + v.z * (2.6 - k * 1.6)); cam.lookAt(gx, gy - 0.35, gz); fov = 40 - k * 12 }
         else { cam.position.set(cx + v.x * 0.42 - a.x * 0.35, gy + 0.3, cz + v.z * 0.42 - a.z * 0.35); cam.lookAt(shot.tx, shot.ty, shot.tz); fov = 40 - (k - 0.55) * 30 }
-         Object.assign(focus, { x: gx, z: gz })
       } else if (s.part === 'kugel' && shot) {
         world(hitT); a.set(shot.x, shot.y, shot.z); c.set(shot.tx, shot.ty, shot.tz); const e = k < 0.2 ? k * 0.6 : 0.12 + ((k - 0.2) / 0.8) ** 1.5 * 0.88
         bullet.visible = true; bullet.position.lerpVectors(a, c, Math.min(0.995, e)); bullet.lookAt(c); rings.forEach((r, n) => { r.rotation.z = u * 9 + n; r.scale.setScalar(1 + Math.sin(u * 14 - n) * 0.12) })
         v.copy(c).sub(a).normalize(); const sx = -v.z, sz = v.x, dl = a.distanceTo(c) * (1 - e), bk = Math.min(1.7, 0.9 + dl * 0.05)
-        cam.position.set(bullet.position.x - v.x * bk + sx * 0.42, bullet.position.y - v.y * bk + 0.26, bullet.position.z - v.z * bk + sz * 0.42); cam.up.set(0, 1, 0); cam.lookAt(bullet.position.x + v.x * 5, bullet.position.y + v.y * 5, bullet.position.z + v.z * 5); fov = 54; Object.assign(focus, { x: bullet.position.x, z: bullet.position.z })
+        cam.position.set(bullet.position.x - v.x * bk + sx * 0.42, bullet.position.y - v.y * bk + 0.26, bullet.position.z - v.z * bk + sz * 0.42); cam.up.set(0, 1, 0); cam.lookAt(bullet.position.x + v.x * 5, bullet.position.y + v.y * 5, bullet.position.z + v.z * 5); fov = 54
       } else if (s.part === 'treffer') {
         bullet.visible = false; const m = atHit.me, sl = 1 - (1 - k) ** 2; Object.assign(focus, { x: m.x, y: m.y, z: m.z })
         if (m.foot) { me.position.set(m.x - Math.sin(m.h) * sl * 0.7, m.y, m.z - Math.cos(m.h) * sl * 0.7); poseWalker(me, m.ph, 0, Math.min(1, k * 1.4) * 0.33, false) } else if (myCar) { myCar.position.set(m.x, m.y, m.z); myCar.rotation.z = Math.sin(k * 22) * 0.03 * (1 - k) }
@@ -83,6 +86,6 @@ export function startReplay(THREE: THREE, scene: T.Scene, tape: Tape, dep: Repla
       cam.fov = fov; cam.updateProjectionMatrix()
       return { title: s.title, stamp: s.part === 'fest' && u > 0.7, slow: s.part === 'kugel' || (s.part === 'lauf' && u > s.d - 1.5) }
     },
-    stop() { for (const o of root) scene.remove(o); trailM.dispose(); brass.dispose() },
+    stop() { for (const o of root) scene.remove(o); trailM.dispose(); brass.dispose(); flashM.dispose() },
   }
 }

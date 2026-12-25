@@ -11,6 +11,7 @@ import { NotifyProvider } from '../notify/NotifyProvider'
 import { usePanic } from '../panic/panic'
 import { PlusProvider } from '../plus/PlusProvider'
 import ProgressWatcher from '../progress/ProgressWatcher'
+import { APP_UPDATE } from '../../version'
 import { enterGame, leaveGame } from './gameMode'
 import NestedRouter from './NestedRouter'
 
@@ -45,7 +46,7 @@ export default function GameHome() {
       <ChatProvider><NotifyProvider><PlusProvider>
         <Links open={(path) => setHub((o) => ({ path, n: (o?.n ?? 0) + 1 }))} />
         {car ? <RaceView key="spielmodus" trackId={13} laps={1} me={car} assistOk={rc.assistOk && car.id === 'supercar'} home={{ open: hub, leave }} online={{ gameId: 'open-city', userId: user.id, players: [], open: true, name: displayName ?? car.name }} />
-          : <div className="fixed inset-0 grid place-items-center bg-slate-950 text-white"><p className="text-lg font-bold">Deine Stadt wird geladen …</p></div>}
+          : <div className="fixed inset-0 grid place-items-center bg-slate-950 text-white"><div className="text-center"><p className="text-lg font-bold">Deine Stadt wird geladen …</p><p className="mt-4 font-mono text-xs text-slate-400">Update {APP_UPDATE}</p></div></div>}
         <LiveInviteWatcher /><ProgressWatcher />
       </PlusProvider></NotifyProvider></ChatProvider>
     </NestedRouter>

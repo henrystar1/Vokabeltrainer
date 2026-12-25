@@ -27,12 +27,12 @@ describe('Update 207', () => {
   it('Scharfschütze: erst zielen, dann schießen; Deckung bricht ab, Tempo hilft', () => {
     const s = { aim: 0, cd: 0, lock: 0 }; let t = 0; while (!stepSniper(s, true, 0.05)) t += 0.05; expect(t).toBeGreaterThan(SNIPE.aimS); expect(t).toBeLessThan(SNIPE.aimS + 0.6); expect(s.cd).toBe(SNIPE.cd)
     const c = { aim: 0.9, cd: 0, lock: 0 }; for (let i = 0; i < 60; i++) expect(stepSniper(c, false, 0.05)).toBeNull(); expect(c.aim).toBe(0)
-    expect(sniperHit(0, true)).toBeGreaterThan(sniperHit(7, true)); expect(sniperHit(30, false)).toBeLessThan(sniperHit(5, false)); expect(SNIPE.foot).toBeLessThan(100)
+    expect(sniperHit(0, true)).toBeGreaterThan(sniperHit(7, true)); expect(sniperHit(30, false)).toBeLessThan(sniperHit(5, false)); expect(SNIPE.foot).toBeGreaterThan(400) // seit 209 reicht ein Treffer
   })
   it('Wiederholung: nimmt die letzten Sekunden auf, findet den tödlichen Schuss, mischt Bilder', () => {
     const r = new Recorder(), a = (x: number): Actor => ({ id: 'h', k: 'heli', kind: 'heli', color: '#fff', x, y: 40, z: 0, h: 0, v: 5 }); expect(r.tape()).toBeNull()
     for (let i = 0; i <= 200; i++) r.tick(i * 0.05, () => ({ me: { x: i * 0.1, y: 0, z: 0, h: 0, v: 2, foot: true, ph: i, gun: '' }, acts: [a(i)] }))
-    r.shot({ by: 'h', sniper: true, x: 0, y: 40, z: 0, tx: 20, ty: 1, tz: 0, t: 9.5, hit: true }); const t = r.tape()!; expect(t.t1 - t.t0).toBeLessThanOrEqual(5.06); expect(t.sniper()?.by).toBe('h'); const m = t.at(8.025); expect(m.me.x).toBeCloseTo(16.05, 1); expect(m.acts[0].x).toBeCloseTo(160.5, 0)
+    r.shot({ by: 'h', sniper: true, x: 0, y: 40, z: 0, tx: 20, ty: 1, tz: 0, t: 9.5, hit: true }); const t = r.tape()!; expect(t.t1 - t.t0).toBeLessThanOrEqual(7.06); expect(t.sniper()?.by).toBe('h'); const m = t.at(8.025); expect(m.me.x).toBeCloseTo(16.05, 1); expect(m.acts[0].x).toBeCloseTo(160.5, 0)
     expect(script(true).map((s) => s.part)).toEqual(['schuetze', 'kugel', 'treffer', 'fest']); expect(script(false)[0].part).toBe('lauf'); expect(runTime(3.6, 3.6, 10)).toBeCloseTo(10); expect(runTime(0, 3.6, 10)).toBeLessThan(8); r.clear(); expect(r.tape()).toBeNull()
   })
   it('Polizei bremst rechtzeitig, Waffe wackelt beim Laufen und Springen', () => {

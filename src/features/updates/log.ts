@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 209,
+    title: 'Update 209: Auf Autos klettern, tödlicher Scharfschütze',
+    items: [
+      'Stehende Autos sind jetzt fest. Du läufst nicht mehr hindurch, sondern kannst draufspringen und auf Haube und Dach herumlaufen.',
+      'Ein Treffer vom Scharfschützen reicht, zu Fuß und durch die Scheibe. Nur gepanzerte Fahrzeuge halten mehr aus.',
+      'Schießt du auf eine Streife, bekommst du sofort einen Stern und sie jagt dich. Zerstörst du einen Streifenwagen, gibt es noch mehr Sterne.',
+      'Die Wiederholung nach der Festnahme startet schneller und ruckelt weniger.',
+      'Beim Laden der Stadt siehst du immer, welches Update läuft.',
+    ],
+  },
+  {
     nr: 208,
     title: 'Update 208: SWAT-Geschütz, ruhige Kamera, schöneres Parkour',
     items: [
