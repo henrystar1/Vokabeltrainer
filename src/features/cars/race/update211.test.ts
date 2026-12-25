@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { CABIN, seating } from './cabinMates'
+import { placesOf } from './cabinSpec'
+import { seating } from './cabinMates'
 import { city, update211 } from './city'
 import { newWalker, pushAt, stepWalker } from './foot'
 import { BAD, DECKS, LOUNGERS, POOLS, SLIDE_S, badSpot, badTop, inBath, slideAt, slideK } from './freibad'
@@ -51,6 +52,6 @@ describe('Update 211', () => {
   })
   it('Mitfahrer: alle sehen dieselbe Sitzordnung, jeder hat seinen Platz', () => {
     const a = seating('tom', ['zoe', 'max', 'eva']); expect(a).toEqual(seating('tom', ['eva', 'zoe', 'max'])); expect(a[0]).toEqual({ id: 'tom', seat: 0 }); expect(new Set(a.map((q) => q.seat)).size).toBe(4)
-    expect(seating('tom', Array.from({ length: 9 }, (_, i) => `p${i}`))).toHaveLength(CABIN.length)
+    expect(new Set(placesOf('limousine').map((q) => `${q.x}|${q.z}`)).size).toBeGreaterThanOrEqual(4)
   })
 })

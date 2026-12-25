@@ -39,7 +39,7 @@ export class EntryShow {
   constructor(private c: EntryCtx) {}
   add(e: Entry): void {
     this.stop(e.u); if (e.m === 'x') return
-    const at = this.c.find(e), mesh = at ?? this.c.car(e.k, e.c); if (!at) { mesh.position.set(e.x, this.c.ground(e.x, e.z, e.y), e.z); mesh.rotation.y = e.h; this.c.scene.add(mesh) }
+    const at = this.c.find(e), mesh = at ?? this.c.car(e.k, e.c); if (!at) { mesh.position.set(e.x, this.c.ground(e.x, e.z, e.y) + ((mesh.userData.leg as number | undefined) ?? 0), e.z); mesh.rotation.y = e.h; this.c.scene.add(mesh) }
     let drv: T.Group | null = null; if (e.e) { drv = this.c.driver(e.m === 'b'); drv.visible = false; this.c.scene.add(drv) }
     const rig = e.m === 'b' ? null : this.c.rig(mesh, e.m === 'h')
     this.runs.set(e.u, { e, t: e.o, mesh, own: !at, drv, rig, d: rig?.dims ?? { w: e.b / 2, zf: 0.5, zb: -0.35, seat: { x: 0, y: 0.8, z: -0.15, top: 9 } }, ph: 0, snd: 0, end: 0 })

@@ -73,9 +73,11 @@ export const raceGoldTake = (ids: number[]) => rpc<{ n: number; goal: number; co
 export const raceBankEnd = () => rpc<number>('race_bank_end')
 export const raceRevivePay = () => rpc<number>('race_revive_pay')
 export const raceGearList = () => rpc<string[]>('race_gear_list')
-export const raceMyRoles = () => rpc<{ ksk: boolean; iron: boolean }>('race_my_roles')
-export const adminRaceRolesGet = (user: string) => rpc<{ ksk: boolean; iron: boolean }>('admin_race_roles_get', { p_user: user })
+export const raceMyRoles = () => rpc<{ ksk: boolean; iron: boolean; /** erst mit 0139 */ nostar?: boolean }>('race_my_roles')
+export const adminRaceRolesGet = (user: string) => rpc<{ ksk: boolean; iron: boolean; /** erst mit 0139 */ nostar?: boolean }>('admin_race_roles_get', { p_user: user })
 export const adminRaceRolesSet = (user: string, ksk: boolean, iron: boolean) => rpc<void>('admin_race_roles_set', { p_user: user, p_ksk: ksk, p_iron: iron })
+/** Sterne für eine Person ausschalten (SQL-Datei 0139) */
+export const adminRaceNostarSet = (user: string, on: boolean) => rpc<void>('admin_race_nostar_set', { p_user: user, p_on: on })
 export const raceKskGet = () => rpc<unknown>('race_ksk_get')
 export const raceKskSet = (color: string, weapon: string) => rpc<unknown>('race_ksk_set', { p_color: color, p_weapon: weapon })
 export const raceKskBuy = (item: string) => rpc<{ item: string; koins: number }>('race_ksk_buy', { p_item: item })

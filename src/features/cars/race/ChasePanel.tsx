@@ -7,7 +7,7 @@ export interface ChaseUi {
   incoming?: { id: string; fn: string; role: 'bandit' | 'cop'; bots: number }
   /** Ich habe zugesagt und warte auf den Start */
   waiting?: boolean
-  active?: { role: 'bandit' | 'cop'; t0: number; banditName: string; bots: number; /** Banditen insgesamt / schon gefangen */ total?: number; got?: number; caught?: boolean; /** Fahndung nach einer Straftat: Fortschritt beim Verstecken, gesehen, Festnahme 0–1, Beute */ hunt?: { p: number; seen: boolean; cuff: number; loot: number; need: number; /** noch am Tatort */ alarm?: boolean } }
+  active?: { role: 'bandit' | 'cop'; t0: number; banditName: string; bots: number; /** Banditen insgesamt / schon gefangen */ total?: number; got?: number; caught?: boolean; /** Fahndung nach einer Straftat: Fortschritt beim Verstecken, gesehen, Festnahme 0–1, Beute */ hunt?: { p: number; seen: boolean; cuff: number; loot: number; need: number; /** noch am Tatort */ alarm?: boolean; /** Sterne aus: niemand verfolgt einen */ calm?: boolean } }
   over?: { win: 'police' | 'bandit'; mine: boolean; /** Fahndung statt verabredeter Jagd */ solo?: boolean; /** Coins für diese Jagd (undefined = wird noch berechnet) */ coins?: number; capped?: boolean }
 }
 export interface ChaseApi {
@@ -52,7 +52,7 @@ export default function ChasePanel({ ui, peers, open, onClose, api, meName, myId
       {ui.waiting && !ui.active && <p className="absolute inset-x-2 top-2 z-40 mx-auto max-w-xs rounded-xl bg-slate-900/90 px-3 py-2 text-center text-sm text-white">Zugesagt – warte auf den Start …</p>}
       {ui.active?.hunt && (
         <div className={`pointer-events-none absolute inset-x-2 top-2 z-30 mx-auto max-w-xs rounded-xl px-3 py-2 text-center text-sm font-semibold text-white ${ui.active.hunt.seen ? 'bg-rose-700/85' : 'bg-sky-800/85'}`} role="status">
-          {ui.active.hunt.cuff > 0.1 ? '🚨 Du wirst festgenommen – beweg dich!' : ui.active.hunt.seen ? (ui.active.hunt.alarm ? '🚨 Alarm! Die Polizei ist unterwegs' : '👁 Die Polizei sieht dich – häng sie ab!') : '🫥 Außer Sicht – bleib versteckt'}
+          {ui.active.hunt.calm ? '😎 Niemand verfolgt dich – nimm die Beute und geh' : ui.active.hunt.cuff > 0.1 ? '🚨 Du wirst festgenommen – beweg dich!' : ui.active.hunt.seen ? (ui.active.hunt.alarm ? '🚨 Alarm! Die Polizei ist unterwegs' : '👁 Die Polizei sieht dich – häng sie ab!') : '🫥 Außer Sicht – bleib versteckt'}
           {ui.active.hunt.need > 0 && <span className="ml-2 text-xs font-normal">Beute {ui.active.hunt.loot}/{ui.active.hunt.need}</span>}
           <span className="mt-1 block h-2 overflow-hidden rounded-full bg-black/40" aria-hidden><span className={`block h-full ${ui.active.hunt.cuff > 0.1 ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.round((ui.active.hunt.cuff > 0.1 ? ui.active.hunt.cuff : ui.active.hunt.p) * 100)}%` }} /></span>
         </div>

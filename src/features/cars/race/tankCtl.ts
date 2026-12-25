@@ -28,10 +28,10 @@ export function obbPush(b: Obb, x: number, z: number, r: number): { x: number; z
 }
 
 /** Einsteigen in Armee-Fahrzeuge. Alle Wege laufen außen herum zur Einstiegsstelle, dann hinauf und hinein; Zeiten in Sekunden ab der Einstiegsstelle. */
-export type BoardKind = 'tank' | 'heli' | 'armycar'
-export const isBoardKind = (k: string | undefined): k is BoardKind => k === 'tank' || k === 'heli' || k === 'armycar'
+export type BoardKind = 'tank' | 'heli' | 'armycar' | 'jet'
+export const isBoardKind = (k: string | undefined): k is BoardKind => k === 'tank' || k === 'heli' || k === 'armycar' || k === 'jet'
 /** Außenmaße (halb) und Einstiegsstelle neben dem Fahrzeug */
-export const HULL: Record<BoardKind, { hw: number; hl: number; at: [number, number] }> = { tank: { hw: 1.85, hl: 3.65, at: [2.35, -0.3] }, heli: { hw: 1.25, hl: 2.9, at: [1.55, 1.75] }, armycar: { hw: 1.15, hl: 2.4, at: [1.75, -0.55] } }
+export const HULL: Record<BoardKind, { hw: number; hl: number; at: [number, number] }> = { tank: { hw: 1.85, hl: 3.65, at: [2.35, -0.3] }, heli: { hw: 1.25, hl: 2.9, at: [1.55, 1.75] }, armycar: { hw: 1.15, hl: 2.4, at: [1.75, -0.55] }, jet: { hw: 1.3, hl: 7.2, at: [1.85, 2.75] } }
 /** Panzer: hochklettern, zur Luke, Luke auf, (Fahrer herauswerfen,) hinein, Luke zu */
 export const BOARD = { up: 0.6, top: 1.0, open: 1.35, out: 2.2, sink: 0.6, shut: 0.25 }
 type P2 = [number, number]
@@ -43,7 +43,7 @@ export function boardRoute(kind: BoardKind, from: { x: number; z: number }, side
   out.push([at[0] * side, at[1]]); return out
 }
 const segs = (r: P2[]) => r.slice(1).map((p, i) => Math.hypot(p[0] - r[i][0], p[1] - r[i][1]))
-export const walkTime = (r: P2[]): number => Math.max(0.2, Math.min(1.5, segs(r).reduce((a, b) => a + b, 0) / 5.4))
+export const walkTime = (r: P2[]): number => { const l = segs(r).reduce((a, b) => a + b, 0); return Math.max(0.2, Math.min(l > 10 ? 2.4 : 1.5, l / 5.4)) }
 /** Seite, auf der man einsteigt: die nächste */
 export const boardSide = (from: { x: number }): 1 | -1 => (from.x >= 0 ? 1 : -1)
 
@@ -51,11 +51,13 @@ export interface BoardPose { x: number; y: number; z: number; h: number; climb: 
 const E = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k) }
 const REST = { climb: 0, walk: false, sink: 0, hatch: 0, sit: 0, sc: 1, out: -1, spool: 0, done: false }
 /** Hubschrauber und Waffenauto: [Zeit, x (nach außen), y, z] – dazwischen weich */
-const PATH: Record<'heli' | 'armycar', Array<[number, number, number, number]>> = {
+const PATH: Record<'heli' | 'armycar' | 'jet', Array<[number, number, number, number]>> = {
   heli: [[0, 1.55, 0, 1.75], [0.45, 1.0, 0.8, 1.5], [0.95, 0.62, 1.75, 1.05], [1.4, 0, 2.3, 0.85], [1.95, 0, 1.2, 0.25]],
   armycar: [[0, 1.75, 0, -0.55], [0.4, 1.75, 0, -0.55], [0.72, 1.3, 0.45, 0], [1.2, 0.48, 0.38, 0.1]],
+  // Haube auf und Leiter raus, Sprosse für Sprosse hoch, über den Rand, in den Schleudersitz
+  jet: [[0, 1.85, 0, 2.75], [0.55, 1.5, 0, 2.75], [1.55, 1.02, 1.75, 2.75], [2.05, 0, 2.25, 2.6], [2.65, 0, 1.36, 2.3]],
 }
-const OPEN: Record<'heli' | 'armycar', [number, number, number, number]> = { heli: [0, 0.6, 1.85, 2.45], armycar: [0, 0.4, 1.15, 1.45] }
+const OPEN: Record<'heli' | 'armycar' | 'jet', [number, number, number, number]> = { heli: [0, 0.6, 1.85, 2.45], armycar: [0, 0.4, 1.15, 1.45], jet: [0, 0.7, 2.6, 3.3] }
 export function boardAt(kind: BoardKind, t: number, route: P2[], side: 1 | -1, turY = 0, enemy = false): BoardPose {
   const w = walkTime(route)
   if (t < w) { const l = segs(route); let d = (t / w) * l.reduce((a, b) => a + b, 0), i = 0; while (i < l.length - 1 && d > l[i]) d -= l[i++]; const a = route[i], b = route[i + 1], k = l[i] ? Math.min(1, d / l[i]) : 1; return { ...REST, x: a[0] + (b[0] - a[0]) * k, y: 0, z: a[1] + (b[1] - a[1]) * k, h: Math.atan2(b[0] - a[0], b[1] - a[1]), walk: true } }
@@ -63,7 +65,7 @@ export function boardAt(kind: BoardKind, t: number, route: P2[], side: 1 | -1, t
   if (kind !== 'tank') {
     const P = PATH[kind], n = P.length - 1, o = OPEN[kind]; let i = 0; while (i < n - 1 && t > P[i + 1][0]) i++
     const a = P[i], b = P[i + 1], k = E(a[0], b[0], t), sit = E(P[n - 1][0], P[n][0], t), up = b[2] > a[2]
-    return { ...REST, x: (a[1] + (b[1] - a[1]) * k) * side, y: a[2] + (b[2] - a[2]) * k + (kind === 'heli' && i === 2 ? Math.sin(k * Math.PI) * 0.18 : 0), z: a[3] + (b[3] - a[3]) * k, h: -side * (Math.PI / 2) * (1 - E(P[n - 1][0] - 0.25, P[n][0] - 0.1, t)), climb: up && kind === 'heli' ? Math.sin(k * Math.PI) : 0, sit, sc: kind === 'armycar' ? 1 - 0.16 * E(0.4, 1.0, t) : 1, sink: sit, hatch: E(o[0], o[1], t) - E(o[2], o[3], t), spool: E(P[n - 1][0], o[3] + 0.3, t), done: t >= o[3] + (kind === 'heli' ? 0.3 : 0.05) }
+    return { ...REST, x: (a[1] + (b[1] - a[1]) * k) * side, y: a[2] + (b[2] - a[2]) * k + (kind !== 'armycar' && i === n - 2 ? Math.sin(k * Math.PI) * 0.18 : 0), z: a[3] + (b[3] - a[3]) * k, h: -side * (Math.PI / 2) * (1 - E(P[n - 1][0] - 0.25, P[n][0] - 0.1, t)), climb: up && kind !== 'armycar' ? Math.sin(k * Math.PI) : 0, sit, sc: kind === 'armycar' ? 1 - 0.16 * E(0.4, 1.0, t) : 1, sink: sit, hatch: E(o[0], o[1], t) - E(o[2], o[3], t), spool: E(P[n - 1][0], o[3] + 0.3, t), done: t >= o[3] + (kind === 'armycar' ? 0.05 : 0.3) }
   }
   // Luke dreht mit dem Turm mit
   const hx = TANK.hatch.x, hz = TANK.hatch.z - TANK.tz, lx = Math.cos(turY) * hx + Math.sin(turY) * hz, lz = TANK.tz - Math.sin(turY) * hx + Math.cos(turY) * hz
@@ -75,7 +77,7 @@ export function boardAt(kind: BoardKind, t: number, route: P2[], side: 1 | -1, t
 }
 /** Figur an ihre Stelle am Fahrzeug setzen und klettern lassen */
 export function poseBoard(m: T.Group, tank: T.Object3D, p: BoardPose, ph: number): void {
-  const h = tank.rotation.y, c = Math.cos(h), s = Math.sin(h); m.position.set(tank.position.x + c * p.x + s * p.z, tank.position.y + p.y, tank.position.z - s * p.x + c * p.z); m.rotation.y = h + p.h
+  const h = tank.rotation.y, c = Math.cos(h), s = Math.sin(h); m.position.set(tank.position.x + c * p.x + s * p.z, tank.position.y - ((tank.userData.leg as number | undefined) ?? 0) + p.y, tank.position.z - s * p.x + c * p.z); m.rotation.y = h + p.h
   m.scale.setScalar(p.sc); poseWalker(m, ph, p.walk ? 5 : 0, 0, false); const u = m.userData as Record<string, T.Group>, w = Math.sin(ph * 1.6)
   if (p.climb > 0 && u.armL) { u.armL.rotation.x = -2.1 - w * 0.6 * p.climb; u.armR.rotation.x = -2.1 + w * 0.6 * p.climb; u.legL.rotation.x = -0.7 + w * 0.6 * p.climb; u.legR.rotation.x = -0.7 - w * 0.6 * p.climb; if (u.kneeL) u.kneeL.rotation.x = u.kneeR.rotation.x = 1.1 }
   else if (p.sit > 0 && u.armL) {

@@ -117,7 +117,7 @@ export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => voi
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 10, 6), mat(0xe5e7eb)); pole.position.set(560, 5, 1900); root.add(pole)
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })); sock.rotation.z = -Math.PI / 2; sock.position.set(562.4, 9.5, 1900); root.add(sock)
   // ── geparkte Kampfjets (Nase zur Bahn) ──
-  for (const s of AIRPORT.jetSlots) { const j = makeAircraft(THREE, 'jet'); j.position.set(s.x, 1.85, s.z); j.rotation.y = Math.PI; root.add(j) }
+  AIRPORT.jetSlots.forEach((s, i) => { const j = makeAircraft(THREE, 'jet'); j.position.set(s.x, 1.85, s.z); j.rotation.y = Math.PI; j.name = `Kampfjet ${i}`; root.add(j) })
   for (const q of AIRPORT_SW) { const j = makeAircraft(THREE, q.kind); j.position.set(q.x, q.kind === 'tie' ? 3.2 : 1.6, q.z); j.rotation.y = Math.PI; root.add(j) }
   return { dispose: () => { scene.remove(root) } }
 }

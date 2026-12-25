@@ -4,6 +4,11 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 212
+  'Hecktür auf und rausschießen (G)': 'Ouvrir la porte arrière et tirer (G)', 'Wieder hinsetzen (G)': 'Se rasseoir (G)', 'Du setzt dich wieder auf die Bank.': 'Tu te rassieds sur le banc.', 'An der Hecktür knien schon zwei.': 'Deux personnes sont déjà à genoux à la porte arrière.',
+  'Du brauchst eine Schusswaffe. Die gibt es im Waffenladen.': "Il te faut une arme à feu. Tu en trouves à l'armurerie.", 'Hecktüren auf! Umschauen und schießen wie zu Fuß, R lädt nach, G setzt dich wieder hin.': "Portes arrière ouvertes ! Regarde et tire comme à pied, R recharge, G pour te rasseoir.",
+  'Für dich sind die Sterne aus: Die Polizei verfolgt dich nicht.': 'Les étoiles sont désactivées pour toi : la police ne te poursuit pas.', 'Die Sterne sind für dich wieder an.': 'Les étoiles sont de nouveau actives pour toi.',
+  'Alarm! Dich verfolgt aber niemand – pack alles ein und geh.': "Alarme ! Mais personne ne te poursuit – prends tout et pars.", '😎 Niemand verfolgt dich – nimm die Beute und geh': '😎 Personne ne te poursuit – prends le butin et pars',
   // Update 211
   'Rutschen (G)': 'Glisser (G)', 'Eis und Pommes holen (G)': 'Prendre une glace et des frites (G)', 'Der nächste Snack ist gleich fertig.': 'Le prochain en-cas est bientôt prêt.', 'Lecker! Pommes und ein Eis: +40 Leben.': 'Miam ! Des frites et une glace : +40 vie.', 'Platsch! Sprung vom Fünfer!': 'Plouf ! Saut des cinq mètres !', 'Platsch! Sprung vom Dreier!': 'Plouf ! Saut des trois mètres !', 'Freibad': 'Piscine',
   // Update 210

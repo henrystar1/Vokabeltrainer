@@ -28,33 +28,63 @@ function gearLeg(THREE: THREE, len: number, r: number, twin: boolean, mats: { st
   b.build(g); return g
 }
 
-/** Kampfjet (eigener Entwurf): Länge 14 m, Nase bei +z, Rumpfmitte bei y = 0, Räder bei y = −1,75. userData: gear (Beine), burner (Nachbrenner). */
+/** Flache Kanten statt weicher Rundung (Tarnkappen-Look) */
+const facet = (g: T.BufferGeometry): T.BufferGeometry => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f }
+/** Kampfjet „Nachtfalke“ (eigener Entwurf): kantiger Rumpf, Vorflügel, gepfeilte Tragflächen, schräge Leitwerke, goldene Haube.
+ *  Länge 14 m, Nase bei +z, Rumpfmitte bei y = 0, Räder bei y = −1,75. userData: gear, burner, lights, leg, pilot und open(k, Seite) für Haube und Leiter. */
 export function makeJet(THREE: THREE): T.Group {
-  const g = new THREE.Group(), b = new Batch(THREE)
-  const grey = new THREE.MeshStandardMaterial({ color: 0x7f8a93, roughness: 0.48, metalness: 0.35 }), dark = new THREE.MeshStandardMaterial({ color: 0x4d565e, roughness: 0.55, metalness: 0.35 }), black = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.7 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0x8f9499, roughness: 0.3, metalness: 0.9 }), burnt = new THREE.MeshStandardMaterial({ color: 0x3a332e, roughness: 0.42, metalness: 0.85 }), glass = new THREE.MeshPhysicalMaterial({ color: 0x3b3320, roughness: 0.03, metalness: 0.6, transparent: true, opacity: 0.72, clearcoat: 1 }), tyre = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.9 })
-  b.geo(fuselage(THREE, [[-5.6, 1.15, 0.5, 0], [-4.5, 1.25, 0.6, 0], [-2.5, 1.2, 0.68, 0], [-0.5, 1.1, 0.72, 0], [1.2, 0.88, 0.74, 0.02], [2.6, 0.66, 0.7, 0.02], [4.2, 0.52, 0.56, -0.02], [5.6, 0.36, 0.38, -0.06], [6.8, 0.17, 0.18, -0.1], [7.4, 0.02, 0.02, -0.12]], 32, 2.5), grey)
-  b.geo(fuselage(THREE, [[6.3, 0.255, 0.27, -0.09], [6.9, 0.15, 0.16, -0.1], [7.42, 0.02, 0.02, -0.12]]), dark); b.cyl(steel, 0.02, 0.012, 1.1, 0, -0.12, 7.9, 8, Math.PI / 2)
-  // Rücken und Kabinenrahmen
-  b.geo(fuselage(THREE, [[-4.6, 0.1, 0.05, 0.55], [-2.4, 0.42, 0.3, 0.62], [0, 0.45, 0.42, 0.62], [1.35, 0.42, 0.46, 0.6], [1.5, 0.36, 0.3, 0.6]]), grey)
+  const g = new THREE.Group(), b = new Batch(THREE), std = (color: number, roughness: number, metalness: number, o: T.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o })
+  const skin = std(0x343b44, 0.42, 0.55), panel = std(0x20252c, 0.5, 0.5), edge = std(0x5b6672, 0.4, 0.6), black = std(0x0b0d10, 0.8, 0.1), accent = std(0xff6a1a, 0.4, 0.2, { emissive: 0xff4a08, emissiveIntensity: 0.12 }), cyan = std(0x67e8f9, 0.3, 0.1, { emissive: 0x22d3ee, emissiveIntensity: 1.6 })
+  const steel = std(0x8f9499, 0.3, 0.9), burnt = std(0x4a3b32, 0.35, 0.9), tyre = std(0x17181b, 0.9, 0), hot = std(0x2a0f06, 0.6, 0.2, { emissive: 0xff5a14, emissiveIntensity: 0.15 }), glass = new THREE.MeshPhysicalMaterial({ color: 0xb9812a, roughness: 0.04, metalness: 0.75, transparent: true, opacity: 0.55, clearcoat: 1, side: THREE.DoubleSide })
+  const hull = (rings: ReadonlyArray<readonly [number, number, number, number]>, m: T.Material, x = 0) => b.geo(facet(fuselage(THREE, rings, 16, 1.5)), m, x)
+  // Rumpf mit scharfer Seitenkante, vorn schmal, in der Mitte breit; oben offen gelassen wird nichts: Die Wanne sitzt im Rücken
+  hull([[-5.7, 1.35, 0.4, 0.02], [-4.2, 1.62, 0.62, 0], [-1.6, 1.72, 0.76, 0], [0.6, 1.5, 0.78, 0], [1.6, 1.12, 0.72, 0], [2.4, 0.92, 0.6, -0.08], [3.9, 0.8, 0.5, -0.12], [5.2, 0.6, 0.4, -0.12], [6.5, 0.32, 0.22, -0.16], [7.5, 0.02, 0.02, -0.2]], skin)
+  hull([[6.35, 0.37, 0.26, -0.155], [6.9, 0.22, 0.16, -0.175], [7.55, 0.02, 0.02, -0.2]], panel)
+  // Rücken hinter dem Cockpit, läuft flach nach hinten aus
+  hull([[-5.0, 0.12, 0.05, 0.42], [-3, 0.5, 0.24, 0.6], [-0.6, 0.62, 0.46, 0.66], [1.2, 0.56, 0.56, 0.62], [1.55, 0.5, 0.5, 0.6]], skin)
+  b.box(accent, 0.07, 0.03, 2.6, 0, 1.1, -0.4, 0, 0.03); b.box(panel, 0.5, 0.05, 1.1, 0, 0.93, -2.1, 0, -0.1)
   for (const s of [-1, 1]) {
-    // Lufteinlässe, Vorflügel-Kante, Tragflächen, Höhen- und Seitenleitwerk
-    b.box(grey, 0.62, 0.74, 3.4, s * 1.08, -0.18, 0.4); b.box(black, 0.5, 0.6, 0.06, s * 1.08, -0.18, 2.11)
-    b.geo(wing(THREE, [s * 0.6, 0.1, 3.3, 3.4, 0.08], [s * 1.35, 0.1, 0.9, 1.2, 0.05]), grey)
-    b.geo(wing(THREE, [s * 1.1, 0.02, 1.0, 4.6, 0.15], [s * 5.0, -0.06, -2.05, 1.35, 0.05]), grey); b.box(dark, 0.09, 0.09, 2.6, s * 5.05, -0.06, -2.4)
-    b.box(dark, 2.2, 0.03, 0.5, s * 2.6, -0.02, -3.32, s * 0.03)
-    b.geo(wing(THREE, [s * 1.2, -0.05, -4.1, 2.1, 0.08], [s * 3.1, -0.1, -5.25, 0.95, 0.03]), grey)
-    const fin = wing(THREE, [0, 0, 0, 2.5, 0.09], [2.35, 0, -1.55, 1.05, 0.03]); fin.rotateZ(Math.PI / 2 - 0.0); b.geo(fin, grey, s * 1.02, 0.4, -3.2, 0, 0, -s * 0.3)
-    // Triebwerksdüsen mit Lamellen
-    b.cyl(burnt, 0.5, 0.58, 1.1, s * 0.58, 0, -6.0, 20, Math.PI / 2); b.cyl(black, 0.4, 0.4, 0.1, s * 0.58, 0, -6.52, 20, Math.PI / 2)
-    // Lenkflugkörper mit Leitflossen
-    for (const x of [2.5, 3.8]) { b.cyl(steel, 0.075, 0.075, 2.4, s * x, -0.42, -1.4, 10, Math.PI / 2); b.cyl(dark, 0.075, 0.01, 0.35, s * x, -0.42, -0.03, 10, Math.PI / 2); b.box(grey, 0.05, 0.3, 0.9, s * x, -0.2, -1.5); for (const r of [0.78, -0.78]) b.box(dark, 0.42, 0.02, 0.26, s * x, -0.42, -2.45, 0, 0, r) }
+    // Cockpitrand
+    b.box(panel, 0.07, 0.16, 2.6, s * 0.47, 0.47, 2.75, s * -0.06, 0.09)
+    // schräge Lufteinlässe mit Leuchtkante
+    const duct = new THREE.CylinderGeometry(0.62, 0.72, 3.6, 4, 1).rotateY(Math.PI / 4).rotateX(Math.PI / 2); b.geo(facet(duct), panel, s * 1.28, -0.16, 0.15, 0, 0, s * 0.32, [1, 0.86, 1])
+    b.box(black, 0.74, 0.62, 0.05, s * 1.28, -0.16, 1.96, 0, 0, s * 0.32); b.box(edge, 0.9, 0.06, 0.16, s * 1.2, 0.27, 2.0, 0, 0, s * 0.32)
+    // Vorflügel, Tragflächen mit heller Vorderkante, Spitzen in Orange
+    b.geo(facet(wing(THREE, [s * 0.7, 0.12, 3.5, 1.5, 0.07], [s * 2.35, 0.24, 2.15, 0.5, 0.03])), edge)
+    b.geo(facet(wing(THREE, [s * 1.35, 0.02, 1.7, 5.7, 0.17], [s * 4.75, -0.1, -2.5, 1.35, 0.05])), skin); b.geo(facet(wing(THREE, [s * 1.4, 0.05, 1.82, 0.32, 0.1], [s * 4.75, -0.08, -2.42, 0.2, 0.05])), edge)
+    b.geo(facet(wing(THREE, [s * 4.3, -0.075, -1.93, 2.0, 0.07], [s * 5.08, -0.12, -3.1, 0.85, 0.03])), accent)
+    b.box(panel, 1.7, 0.03, 0.6, s * 2.5, -0.02, -3.75, s * 0.06); b.box(cyan, 0.05, 0.035, 1.5, s * 1.5, 0.3, 0.3, s * -0.08)
+    // Kreis-Zeichen auf der Fläche: zwei eigene Winkel
+    for (const k of [0, 0.42]) for (const e of [-1, 1]) b.box(edge, 0.55, 0.012, 0.11, s * 3.1 + e * 0.19, 0.125 - k * 0.03, -1.7 - k, e * 0.7)
+    // breite, nach außen gekippte Leitwerke
+    const fin = wing(THREE, [0, 0, 0, 2.7, 0.1], [2.15, 0, -1.7, 1.05, 0.03]); fin.rotateZ(Math.PI / 2); b.geo(facet(fin), skin, s * 1.28, 0.32, -2.9, 0, 0, -s * 0.55)
+    const tip = wing(THREE, [1.72, 0, -1.36, 1.38, 0.05], [2.18, 0, -1.72, 1.06, 0.035]); tip.rotateZ(Math.PI / 2); b.geo(facet(tip), accent, s * 1.28, 0.32, -2.9, 0, 0, -s * 0.55)
+    b.geo(facet(wing(THREE, [s * 1.4, -0.08, -4.2, 1.9, 0.07], [s * 3.0, -0.2, -5.35, 0.85, 0.03])), panel)
+    // Düsen: Lamellenkranz, gezackter Rand, glühender Kern
+    b.cyl(burnt, 0.52, 0.62, 1.0, s * 0.66, 0.02, -6.05, 14, Math.PI / 2); b.cyl(hot, 0.42, 0.42, 0.06, s * 0.66, 0.02, -6.55, 14, Math.PI / 2)
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; b.geo(new THREE.ConeGeometry(0.13, 0.42, 3).rotateX(-Math.PI / 2), i % 2 ? steel : burnt, s * 0.66 + Math.cos(a) * 0.5, 0.02 + Math.sin(a) * 0.5, -6.7) }
+    // Lenkflugkörper unter den Flächen
+    for (const x of [2.45, 3.55]) { b.cyl(edge, 0.085, 0.085, 2.3, s * x, -0.42, -1.5, 8, Math.PI / 2); b.cyl(accent, 0.085, 0.01, 0.4, s * x, -0.42, -0.15, 8, Math.PI / 2); b.box(panel, 0.06, 0.32, 0.9, s * x, -0.2, -1.6); for (const r of [0.78, -0.78]) b.box(panel, 0.46, 0.02, 0.3, s * x, -0.42, -2.5, 0, 0, r) }
   }
+  // Cockpit: Schleudersitz, Konsole mit drei Schirmen, Blickfeldanzeige, Knüppel
+  b.box(black, 0.86, 0.04, 2.3, 0, 0.36, 2.75); b.box(panel, 0.46, 0.14, 0.5, 0, 0.42, 2.3); b.box(panel, 0.48, 0.8, 0.14, 0, 0.8, 2.0, 0, -0.18); b.box(black, 0.34, 0.24, 0.16, 0, 1.12, 1.96, 0, -0.18); for (const s of [-1, 1]) { b.box(accent, 0.05, 0.62, 0.03, s * 0.12, 0.82, 2.09, 0, -0.18); b.box(edge, 0.05, 0.86, 0.05, s * 0.2, 0.86, 1.9, 0, -0.18) }
+  b.box(black, 0.8, 0.3, 0.34, 0, 0.52, 3.34); for (const x of [-0.25, 0, 0.25]) b.box(cyan, 0.2, 0.15, 0.02, x, 0.58, 3.16, 0, -0.2); b.box(edge, 0.03, 0.2, 0.03, 0, 0.5, 2.72)
   b.build(g)
-  const cp = new THREE.Mesh(fuselage(THREE, [[1.25, 0.36, 0.3, 0.66], [1.9, 0.4, 0.52, 0.66], [2.8, 0.36, 0.5, 0.6], [3.7, 0.24, 0.26, 0.46], [4.2, 0.05, 0.04, 0.38]]), glass); g.add(cp)
-  const seat = new Batch(THREE); seat.box(black, 0.42, 0.75, 0.16, 0, 0.72, 1.95, 0, -0.2); seat.geo(new THREE.SphereGeometry(0.15, 14, 10), steel, 0, 1.0, 2.15); seat.box(black, 0.45, 0.2, 0.3, 0, 0.62, 3.1); seat.build(g)
-  finishPlane(THREE, g, [[0, 3.6, 1.6, 0.24, true], [-1.15, -1.3, 1.6, 0.36, false], [1.15, -1.3, 1.6, 0.36, false]], -0.15, { steel, tyre }, [[-0.58, 0, -6.6, 0.4], [0.58, 0, -6.6, 0.4]])
-  g.userData.lights = lights(THREE, g, 5.08, -2.6, -0.06)
+  // Pilot (nur im Flug): Helm mit Visier und Schultern
+  const pilot = new THREE.Group(), pb = new Batch(THREE); pb.box(panel, 0.44, 0.42, 0.26, 0, 0.72, 2.24); pb.geo(new THREE.SphereGeometry(0.16, 16, 12), edge, 0, 1.06, 2.28); pb.geo(new THREE.SphereGeometry(0.135, 14, 10), glass, 0, 1.05, 2.335); pb.box(accent, 0.05, 0.02, 0.28, 0, 1.215, 2.28); pb.build(pilot); pilot.visible = false; g.add(pilot); g.userData.pilot = pilot
+  // Haube: klappt hinten auf
+  const hood = new THREE.Group(), hb = new Batch(THREE), HY = 0.6, HZ = 1.5
+  hb.geo(fuselage(THREE, [[0, 0.49, 0.62, 0], [0.55, 0.5, 0.7, 0], [1.2, 0.46, 0.64, -0.03], [1.9, 0.36, 0.42, -0.08], [2.65, 0.1, 0.06, -0.2]], 20), glass)
+  for (const [z, r] of [[0.02, 0.62], [1.2, 0.62]] as const) hb.geo(new THREE.TorusGeometry(r, 0.035, 6, 16, Math.PI), panel, 0, z ? -0.03 : 0, z, 0, 0, 0, [z ? 0.76 : 0.8, z ? 1.04 : 1.02, 1])
+  hb.build(hood); hood.position.set(0, HY, HZ); g.add(hood)
+  // Einstiegsleiter: fährt seitlich aus dem Rumpf
+  const lad = new THREE.Group(), lb = new Batch(THREE); for (const z of [-0.2, 0.2]) lb.box(steel, 0.05, 2.15, 0.05, 0, -1.07, z); for (let i = 0; i < 6; i++) lb.box(accent, 0.07, 0.045, 0.4, 0, -0.18 - i * 0.36, 0); lb.build(lad); lad.visible = false; g.add(lad)
+  g.userData.open = (k: number, side: 1 | -1 = 1) => {
+    hood.rotation.x = -0.95 * k; lad.visible = k > 0.03; lad.position.set(side * 0.86, 0.36, 2.75); lad.rotation.z = side * 0.17; lad.scale.set(1, Math.max(0.05, Math.min(1, k * 1.6)), 1)
+  }
+  g.userData.leg = 1.75; g.userData.hot = hot
+  finishPlane(THREE, g, [[0, 4.0, 1.6, 0.24, true], [-1.25, -1.5, 1.6, 0.36, false], [1.25, -1.5, 1.6, 0.36, false]], -0.15, { steel, tyre }, [[-0.66, 0.02, -6.6, 0.44], [0.66, 0.02, -6.6, 0.44]])
+  g.userData.lights = lights(THREE, g, 5.05, -3.4, -0.1)
   return g
 }
 
@@ -99,5 +129,7 @@ export function animatePlane(g: T.Object3D, gear: number, thr: number, t: number
   const legs = g.userData.gear as T.Group[] | undefined, bu = g.userData.burner as T.Mesh[] | undefined, li = g.userData.lights as T.Mesh[] | undefined
   legs?.forEach((l) => { l.rotation.x = (1 - gear) * -1.75; l.visible = gear > 0.04 })
   bu?.forEach((m, i) => { const k = Math.max(0, thr - 0.35) / 0.65; m.visible = k > 0.02; m.scale.set(1, 1, k * (0.85 + 0.15 * Math.sin(t * 60 + i * 2))); (m.material as T.MeshBasicMaterial).opacity = 0.35 + 0.4 * k })
+  const pi = g.userData.pilot as T.Object3D | undefined; if (pi) pi.visible = true
+  const ho = g.userData.hot as T.MeshStandardMaterial | undefined; if (ho) ho.emissiveIntensity = 0.3 + thr * 1.4
   if (li) li[2].visible = t % 1.2 < 0.08
 }

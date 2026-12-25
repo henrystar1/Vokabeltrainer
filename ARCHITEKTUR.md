@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 212 – Innenräume, SWAT-Hecktür, Kampfjets, keine Sterne
+- **Innenräume** (`cabinSpec.ts` = Maße je Fahrzeug, `cabinBuild.ts` = Modell, `cockpitMesh.ts` = Anzeige): `cabinOf(kind)` liefert Augenhöhe, Sitze und Bauart, `placesOf` die Plätze der Mitfahrer. Ursprung ist das Auge des Fahrers (x rechts, z nach hinten). Neue Fahrzeugart: Eintrag in `cabinSpec.ts`.
+- **SWAT-Hecktür** (`RearCrew` in `swatDoors.ts`): `rearGun` in `RaceView` = ich knie hinten. Übertragen wird das vorhandene Feld `lw` (Zielrichtung), ist das Fahrzeug ein SWAT-Wagen, kniet die Figur statt sich aus dem Fenster zu lehnen.
+- **Kampfjet** (`makeJet` in `planeMesh.ts`): `userData.open(k, Seite)` öffnet Haube und Leiter, `userData.leg` ist die Höhe über dem Boden. Einsteigen läuft über `boardAt('jet', …)` in `tankCtl.ts`, danach steht der Jet wie bisher auf der Bahn.
+- **Keine Sterne**: Spalte `race_roles.nostar`, Schalter in `RaceRolesSection.tsx`. Im Spiel `noStar()`: Fahndungen ohne Raub starten nicht, Raubzüge laufen ohne Polizei und enden, sobald man 62 m weg ist (Bank frühestens nach 44 s, weil der Server erst nach 40 s zahlt). Bei gemeinsamen Raubzügen meldet das Feld `ns` den anderen, dass ihre Polizei-Bots diese Person auslassen. Wachen auf dem Gelände (Casino, Kaserne) wehren sich weiterhin.
+- **Migration 0139 muss ausgeführt werden.** Ohne sie bleibt der Schalter gesperrt, alles andere läuft.
+
 ## Update 211 – Freibad, Boote, Nachladen, Mitfahrer
 - **Freibad** (`freibad.ts` = Daten und Regeln, `freibadMesh.ts` = Modell): liegt auf dem früheren Park bei 180/420. Zaun und Häuser sind Hausblöcke am Ende der Liste (`update211`), `badTop`/`badPush` sind Türme und Bäume, `inBath` macht die Becken zu Wasser. Boden und Gehweg haben dort Löcher (`POOLS` in `scene.ts`). `tickBad` in `RaceView` steuert Rutsche, Spritzer und Gäste.
 - **Boote** (`boatMesh.ts`): Rumpf aus Querschnitten (`beam`, `sheer`, `chineY`, `keelY`). Gleiche Boote teilen sich die Geometrie.

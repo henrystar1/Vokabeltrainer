@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 212,
+    title: 'Update 212: Eigene Innenräume, SWAT-Hecktür und neue Kampfjets',
+    items: [
+      'Jedes Fahrzeug hat in der Ego-Sicht seinen eigenen Innenraum mit passender Größe: Im Laster sitzt du hoch, im Sportwagen tief, im Bus hast du ein großes Lenkrad.',
+      'Im SWAT-Wagen sitzen die Mitfahrer hinten auf den Bänken. Es ist derselbe Raum, den du beim Einsteigen siehst.',
+      'Mitfahrer im SWAT-Wagen öffnen mit G die Hecktüren, knien sich hin und schießen hinten raus. Zwei Leute haben nebeneinander Platz, die anderen sehen euch dabei.',
+      'Die Kampfjets sehen ganz neu aus: dunkler, kantiger Rumpf, goldene Haube und glühende Düsen. Beim Einsteigen klappt die Haube auf und du kletterst über die Leiter ins Cockpit.',
+      'Admins können bei einer Person die Sterne ausschalten. Dann verfolgt die Polizei sie nicht, und sie kann trotzdem mit ausrauben und bekommt ihre Beute.',
+    ],
+  },
+  {
     nr: 211,
     title: 'Update 211: Freibad, neue Boote und cooles Nachladen',
     items: [

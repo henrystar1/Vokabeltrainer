@@ -2,6 +2,7 @@ import type * as T from 'three'
 import type { DoorDims, DoorRig } from './carDoor'
 import { carve, type Hole } from './carve'
 import { Batch } from './gfx/meshKit'
+import { armUp } from './gunMesh'
 import { sitOn } from './jack'
 import { poseWalker } from './walkerMesh'
 
@@ -20,11 +21,13 @@ const M = (THREE: THREE) => {
   return (mats = { wall: s(0x59636f, 0.8, 0.15, 0.4, THREE.BackSide), floor: s(0x2a2e34, 0.95), dark: s(0x15181d, 0.7), seat: s(0x20262f, 0.9), steel: s(0x9aa4ae, 0.35, 0.7, 0.2), plate: s(0x2f3948, 0.45, 0.55, 0.05), pane: new THREE.MeshStandardMaterial({ color: 0x0d2333, roughness: 0.03, metalness: 0.85 }), red: s(0xc62828, 0.6), blue: s(0x1746b8, 0.4), yel: s(0xe9d32a, 0.6), lamp: new THREE.MeshBasicMaterial({ color: 0xfff4dc }), screen: new THREE.MeshBasicMaterial({ color: 0x49c6ff }) })
 }
 let room: T.Group | null = null
+/** Scheiben, durch die man von innen hinausschaut: Front, Fahrerhaus, Schießscharten */
+const VIEW: Hole[] = [{ x0: -0.98, x1: -0.03, y0: 1.72, y1: 2.38, z0: 1.8, z1: 2.1 }, { x0: 0.03, x1: 0.98, y0: 1.72, y1: 2.38, z0: 1.8, z1: 2.1 }, ...[-1, 1].flatMap((s): Hole[] => [[0.45, 1.5], [-1.05, -0.5], [-1.95, -1.4], [-2.85, -2.3]].map(([z0, z1], i) => ({ x0: s > 0 ? 0.9 : -1.3, x1: s > 0 ? 1.3 : -0.9, y0: i ? 1.98 : 1.76, y1: i ? 2.24 : 2.36, z0, z1 })))]
 /** Innenraum: zwei Bänke mit Gurten, Waffenhalter, Funkpult, Kisten, Lampen; vorn zwei Sitze mit Lenkrad */
-function interior(THREE: THREE): T.Group {
-  if (room) return room.clone()
+function interior(THREE: THREE, ego = false): T.Group {
+  if (room && !ego) return room.clone()
   const m = M(THREE), b = new Batch(THREE), g = new THREE.Group(), zb = -HL + 0.1, zf = 1.95
-  b.geo(carve(THREE, new THREE.BoxGeometry(IN * 2, TOP - FLOOR, zf - zb).translate(0, (TOP + FLOOR) / 2, (zf + zb) / 2), [REAR, { ...FRONT, y0: FLOOR + 0.01, x0: 0.9 }]), m.wall)
+  b.geo(carve(THREE, new THREE.BoxGeometry(IN * 2, TOP - FLOOR, zf - zb).translate(0, (TOP + FLOOR) / 2, (zf + zb) / 2), ego ? [REAR, ...VIEW] : [REAR, { ...FRONT, y0: FLOOR + 0.01, x0: 0.9 }]), m.wall)
   b.box(m.floor, IN * 2, 0.02, zf - zb, 0, FLOOR + 0.01, (zf + zb) / 2); for (let i = 0; i < 9; i++) b.box(m.dark, 0.9, 0.012, 0.03, 0, FLOOR + 0.026, zb + 0.3 + i * 0.32); b.box(m.yel, 1.7, 0.02, 0.07, 0, FLOOR + 0.03, zb + 0.05)
   for (const s of [-1, 1]) {
     // Bank mit Lehne; darunter verschwinden die Radkästen
@@ -41,8 +44,26 @@ function interior(THREE: THREE): T.Group {
   b.box(m.dark, 0.7, 0.5, 0.1, 0, FLOOR + 1.42, 0.25); b.box(m.screen, 0.28, 0.18, 0.012, -0.17, FLOOR + 1.46, 0.195); b.box(m.screen, 0.2, 0.12, 0.012, 0.2, FLOOR + 1.49, 0.195); for (let i = 0; i < 5; i++) b.box(i % 2 ? m.red : m.steel, 0.03, 0.03, 0.012, 0.11 + i * 0.05, FLOOR + 1.32, 0.195)
   b.box(m.plate, 0.44, 0.26, 0.34, 0.02, FLOOR + 0.14, -0.05); b.box(m.red, 0.26, 0.2, 0.12, -0.96, TOP - 0.2, -0.75); b.box(m.lamp, 0.012, 0.11, 0.035, -0.82, TOP - 0.2, -0.75); b.box(m.lamp, 0.012, 0.035, 0.11, -0.82, TOP - 0.2, -0.75)
   // Armaturenbrett, Lenkrad
-  b.box(m.dark, IN * 2, 0.42, 0.45, 0, FLOOR + 0.72, 1.72); b.box(m.screen, 0.34, 0.13, 0.012, 0.55, FLOOR + 0.98, 1.5, 0, -0.35); b.box(m.screen, 0.26, 0.16, 0.012, 0, FLOOR + 0.98, 1.5, 0, -0.35); b.geo(new THREE.TorusGeometry(0.2, 0.02, 10, 26).rotateX(-0.5), m.dark, 0.55, FLOOR + 0.86, 1.28); b.cyl(m.dark, 0.03, 0.03, 0.3, 0.55, FLOOR + 0.8, 1.4, 10, Math.PI / 2 - 0.5)
-  b.build(g); room = g; return g.clone()
+  b.box(m.dark, IN * 2, 0.42, 0.45, 0, FLOOR + 0.72, 1.72); b.box(ego ? m.dark : m.screen, 0.34, 0.13, 0.012, 0.55, FLOOR + 0.98, 1.5, 0, -0.35); b.box(ego ? m.dark : m.screen, 0.26, 0.16, 0.012, 0, FLOOR + 0.98, 1.5, 0, -0.35); b.geo(new THREE.TorusGeometry(0.2, 0.02, 10, 26).rotateX(-0.5), m.dark, 0.55, FLOOR + 0.86, 1.28); b.cyl(m.dark, 0.03, 0.03, 0.3, 0.55, FLOOR + 0.8, 1.4, 10, Math.PI / 2 - 0.5)
+  b.build(g); if (ego) return g; room = g; return g.clone()
+}
+/** Rahmen und zwei Türflügel am Heck */
+function rearLeaves(THREE: THREE, b: Batch, to: T.Group): Array<{ g: T.Group; s: number }> {
+  const m = M(THREE), out: Array<{ g: T.Group; s: number }> = []
+    // Rahmen um die Öffnung, zwei Türflügel mit Fenster, Griff und Scharnieren
+    for (const s of [-1, 1]) b.box(m.dark, 0.05, 1.56, 0.24, s * 0.92, 1.48, -HL + 0.08); b.box(m.dark, 1.88, 0.05, 0.24, 0, 2.26, -HL + 0.08); b.box(m.steel, 1.84, 0.04, 0.2, 0, FLOOR, -HL + 0.06); b.box(m.dark, 1.3, 0.05, 0.3, 0, 0.42, -HL - 0.22)
+    for (const s of [-1, 1]) {
+      const l = new THREE.Group(), q = new Batch(THREE); l.position.set(s * 0.92, 0, -HL - 0.03); const x = -s * 0.46
+      q.box(m.plate, 0.9, 1.5, 0.08, x, 1.49, 0); q.box(m.pane, 0.42, 0.24, 0.1, x, 1.96, 0); q.box(m.dark, 0.78, 0.62, 0.03, x, 1.2, 0.05); q.box(m.steel, 0.05, 0.4, 0.05, -s * 0.8, 1.5, -0.06); q.box(m.steel, 0.3, 0.04, 0.04, x, 1.55, 0.07); for (const y of [1.0, 2.0]) q.cyl(m.steel, 0.04, 0.04, 0.16, 0, y, -0.03, 10); q.build(l); to.add(l); out.push({ g: l, s })
+    }
+  return out
+}
+/** Innenraum für die Ich-Ansicht (Autosystem): derselbe wie beim Einsteigen, mit Scheiben nach draußen und Hecktüren, die aufgehen */
+export function swatCabin(THREE: THREE): { group: T.Group; set: (k: number) => void } {
+  const g = interior(THREE, true), m = M(THREE), b = new Batch(THREE), l = rearLeaves(THREE, b, g)
+  b.box(m.dark, 0.1, 0.72, 0.07, 0, 2.05, 1.96); b.box(m.dark, 2.2, 0.06, 0.09, 0, 2.4, 1.95); b.box(m.dark, 2.2, 0.05, 0.1, 0, 1.7, 1.95)
+  for (const s of [-1, 1]) { b.box(m.dark, 0.08, 0.76, 0.1, s * 1.02, 2.05, 1.94); b.box(m.dark, 0.1, 0.05, 1.08, s * 1.08, 1.74, 0.97); b.box(m.plate, 0.08, 0.7, 1.05, s * 1.06, 1.3, 0.95); b.box(m.steel, 0.05, 0.04, 0.18, s * 1.0, 1.5, 0.7); for (const [z0, z1] of [[-1.05, -0.5], [-1.95, -1.4], [-2.85, -2.3]]) { for (const y of [1.965, 2.255]) b.box(m.dark, 0.08, 0.035, z1 - z0 + 0.07, s * 1.07, y, (z0 + z1) / 2); for (const z of [z0, z1]) b.box(m.dark, 0.08, 0.3, 0.035, s * 1.07, 2.11, z) } }
+  b.build(g); const set = (k: number) => { for (const q of l) q.g.rotation.y = -q.s * 1.95 * k }; set(0); return { group: g, set }
 }
 export function swatRig(THREE: THREE, mesh: T.Object3D, back: boolean): DoorRig {
   ;(mesh.userData.doorRig as DoorRig | undefined)?.drop()
@@ -56,12 +77,7 @@ export function swatRig(THREE: THREE, mesh: T.Object3D, back: boolean): DoorRig 
   add.add(interior(THREE))
   const leaves: Array<{ g: T.Group; s: number }> = [], b = new Batch(THREE)
   if (back) {
-    // Rahmen um die Öffnung, zwei Türflügel mit Fenster, Griff und Scharnieren
-    for (const s of [-1, 1]) b.box(m.dark, 0.05, 1.56, 0.24, s * 0.92, 1.48, -HL + 0.08); b.box(m.dark, 1.88, 0.05, 0.24, 0, 2.26, -HL + 0.08); b.box(m.steel, 1.84, 0.04, 0.2, 0, FLOOR, -HL + 0.06); b.box(m.dark, 1.3, 0.05, 0.3, 0, 0.42, -HL - 0.22)
-    for (const s of [-1, 1]) {
-      const l = new THREE.Group(), q = new Batch(THREE); l.position.set(s * 0.92, 0, -HL - 0.03); const x = -s * 0.46
-      q.box(m.plate, 0.9, 1.5, 0.08, x, 1.49, 0); q.box(m.pane, 0.42, 0.24, 0.1, x, 1.96, 0); q.box(m.dark, 0.78, 0.62, 0.03, x, 1.2, 0.05); q.box(m.steel, 0.05, 0.4, 0.05, -s * 0.8, 1.5, -0.06); q.box(m.steel, 0.3, 0.04, 0.04, x, 1.55, 0.07); for (const y of [1.0, 2.0]) q.cyl(m.steel, 0.04, 0.04, 0.16, 0, y, -0.03, 10); q.build(l); add.add(l); leaves.push({ g: l, s })
-    }
+    leaves.push(...rearLeaves(THREE, b, add))
   } else {
     const zf = FRONT.z1, zm = (FRONT.z0 + FRONT.z1) / 2; b.box(m.dark, 0.2, 0.05, 1.04, 1.17, FRONT.y0 + 0.02, zm); b.box(m.dark, 0.2, 0.05, 1.04, 1.14, FRONT.y1 - 0.02, zm); for (const z of [FRONT.z0, zf]) b.box(m.dark, 0.2, 1.72, 0.04, 1.16, 1.49, z)
     const l = new THREE.Group(), q = new Batch(THREE); l.position.set(1.27, 0, zf)
@@ -101,4 +117,34 @@ export function poseRear(m: T.Group, car: T.Object3D, p: RearPose, ph: number, g
   const h = car.rotation.y, c = Math.cos(h), s = Math.sin(h), sc = p.y > 0.1 ? 0.93 : 1; m.scale.setScalar(sc)
   m.position.set(car.position.x + c * p.x + s * p.z, p.y > 0.02 ? car.position.y + p.y : ground, car.position.z - s * p.x + c * p.z); m.rotation.y = h + p.h; poseWalker(m, ph, p.walk ? (p.y > 0 ? 2.6 : 5) : 0, 0, false)
   if (p.sit > 0) sitOn(m, car.position.y + FLOOR + 0.5, p.sit)
+}
+
+// — Aus der offenen Hecktür schießen: zwei Plätze nebeneinander, kniend, Blick nach hinten —
+/** Standort im Autosystem: Knie auf dem Boden kurz vor der Kante */
+export const REAR_POST = { x: 0.42, z: -HL + 0.55, floor: FLOOR, eye: 1.16 }
+/** Kniende Schützen an der Hecktür: hängen am Wagen (von außen) oder am Innenraum (Ich-Ansicht), die Türen bleiben so lange offen */
+export class RearCrew {
+  private men = new Map<string, { m: T.Group; key: string }>(); private rigs = new Map<T.Object3D, { rig: DoorRig; k: number; use: boolean }>()
+  constructor(private THREE: THREE) {}
+  begin(): void { for (const r of this.rigs.values()) r.use = false; this.seen.clear() }
+  private seen = new Set<string>()
+  /** `inside`: Innenraum-Gruppe mit Fahreraugpunkt [links, hoch, vorn], sonst null. `yaw` = Zielrichtung relativ zum Wagen, `make` baut die Figur mit Waffe */
+  put(id: string, car: T.Object3D | null, inside: { root: T.Object3D; side: number; eye: number; fwd: number } | null, slot: number, yaw: number, pitch: number, key: string, make: () => T.Group): void {
+    let q = this.men.get(id); if (!q || q.key !== key) { q?.m.parent?.remove(q.m); this.men.set(id, (q = { m: make(), key })) } this.seen.add(id)
+    const to = inside?.root ?? car; if (!to) return; const m = q.m, x = slot ? -REAR_POST.x : REAR_POST.x; if (m.parent !== to) { to.add(m); m.traverse((o) => { o.frustumCulled = !inside }) }
+    if (inside) { m.position.set(inside.side - x, REAR_POST.floor - inside.eye, inside.fwd - REAR_POST.z); m.rotation.y = Math.PI + yaw } else { m.position.set(x, REAR_POST.floor, REAR_POST.z); m.rotation.y = yaw }
+    m.scale.setScalar(0.9); kneel(m, pitch); if (car) this.open(car)
+  }
+  open(car: T.Object3D): void { let r = this.rigs.get(car); if (!r || car.userData.doorRig !== r.rig) { if (car.userData.doorRig) return; this.rigs.set(car, (r = { rig: swatRig(this.THREE, car, true), k: r?.k ?? 0, use: true })) } r.use = true }
+  end(dt: number): void {
+    for (const [id, q] of [...this.men]) if (!this.seen.has(id)) { q.m.parent?.remove(q.m); this.men.delete(id) }
+    for (const [car, r] of [...this.rigs]) { r.k = Math.max(0, Math.min(1, r.k + (r.use ? dt * 3 : -dt * 2.4))); if (car.userData.doorRig !== r.rig) { this.rigs.delete(car); continue } r.rig.set(r.k * r.k * (3 - 2 * r.k)); if (r.k <= 0) { r.rig.drop(); this.rigs.delete(car) } }
+  }
+  drop(): void { this.begin(); for (const q of this.men.values()) q.m.parent?.remove(q.m); this.men.clear(); for (const r of this.rigs.values()) r.rig.drop(); this.rigs.clear() }
+}
+/** Auf einem Knie, Waffe im Anschlag */
+function kneel(m: T.Group, pitch: number): void {
+  poseWalker(m, 0, 0, 0, false); const u = m.userData as Record<string, T.Group | undefined>, inner = m.children[0]; inner.position.y = -0.43
+  if (u.legL) u.legL.rotation.x = -1.45; if (u.kneeL) u.kneeL.rotation.x = 1.5; if (u.legR) u.legR.rotation.x = 0.1; if (u.kneeR) u.kneeR.rotation.x = 1.62
+  m.userData.aim = 1; m.userData.aimP = pitch; m.userData.load = null; armUp(m)
 }
