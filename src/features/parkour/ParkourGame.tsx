@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ArrowUp, Eye, Skull } from 'lucide-react'
 import { Joystick } from '../games/joystick'
 import { useFocusMode } from '../koins/focusMode'
 import { useAuth } from '../auth/AuthProvider'
-import { gameClientFor, gameRealtime, getGameSlot, setGameSlot, whenGameDbsReady } from '../../lib/gameRealtime'
+import { setGameSlot, whenGameDbsReady } from '../../lib/gameRealtime'
+import { ParkourArt, worldOf } from './art'
+import { openParkour } from './parkourNet'
 import { parkourJumpsList, parkourLearnOffList, parkourShopGet, parkourUsageAdd, parkourUsageGet, teamDeathrunFinish, teamParkourFinish, type TeamPerson, type TeamState } from '../../services/play'
 import { LOOKS } from './lookFx'
 import type { HoleAnim, Look } from './lookTypes'
@@ -49,7 +50,7 @@ const hash = (n: number) => {
 }
 const finite = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null)
 
-/** Joystick-Parkour für bis zu 5: alle laufen durch dieselben Level, Positionen laufen über Supabase Realtime. */
+/** Joystick-Parkour für bis zu 5: alle laufen durch dieselben Level, Positionen laufen über Supabase Realtime oder direkt (PeerJS), siehe parkourNet.ts. */
 export default function ParkourGame({ st, startLevel = 0 }: { st: TeamState; startLevel?: number }) {
   const perks = useRunPerks()
   if (!perks.ready) return <p className="py-10 text-center text-sm text-slate-400">Lade …</p>
@@ -88,7 +89,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
   // Lernen: Speedup-Angebote (Rand) und Vokabeln beim Levelwechsel
   const msgCount = useRef(0) // Realtime-Nachrichten (gesendet + empfangen) seit der letzten Meldung ans Tageslimit
   const blockedRef = useRef(false)
-  const netApi = useRef<{ stop: () => void; reconnect: () => void } | null>(null)
+  const netApi = useRef<{ stop: () => void; reconnect: () => void; free: () => boolean } | null>(null)
   const jumpsRef = useRef(2) // Sprünge insgesamt (Admin-Einstellung)
   const [limitHit, setLimitHit] = useState(false)
   const learnBusy = useRef(false)
@@ -128,17 +129,17 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
   }, [st.me])
   // Tageslimit: Nachrichten melden; ist es erreicht, wird die Verbindung getrennt und das Spiel gesperrt.
   useEffect(() => {
-    let alive = true
+    let alive = true, first = true, again = 0
     const block = () => { if (blockedRef.current) return; blockedRef.current = true; netApi.current?.stop(); if (alive) setLimitHit(true) }
     const flush = () => {
       const n = msgCount.current
       msgCount.current = 0
       const p = n > 0 ? parkourUsageAdd(n) : parkourUsageGet()
-      p.then((u) => { if (u.blocked) block(); else if (setGameSlot(u.slot ?? 0)) netApi.current?.reconnect() }).catch(() => { msgCount.current += n }) // bei Fehler (z. B. Migration fehlt) nicht sperren
+      p.then((u) => { if (u.blocked) { if (netApi.current?.free()) return; if (first) { first = false; again = window.setTimeout(flush, 5000) } else block() } else if (setGameSlot(u.slot ?? 0)) netApi.current?.reconnect() }).catch(() => { msgCount.current += n }) // bei Fehler (z. B. Migration fehlt) nicht sperren
     }
     flush()
     const t = window.setInterval(flush, 15_000)
-    return () => { alive = false; window.clearInterval(t); const n = msgCount.current; msgCount.current = 0; if (n > 0) void parkourUsageAdd(n).catch(() => undefined) }
+    return () => { alive = false; window.clearInterval(t); window.clearTimeout(again); const n = msgCount.current; msgCount.current = 0; if (n > 0) void parkourUsageAdd(n).catch(() => undefined) }
   }, [])
   const [hud, setHud] = useState({ level: 0, deaths: 0, ms: 0, linked: false, done: false, over: false, jet: false })
 
@@ -327,8 +328,6 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     }
 
     // ---- Verbindung: bei Fehlern und Funkstille neu aufbauen ----
-    let ch: RealtimeChannel | null = null
-    let ready = false
     let lastSend = 0
     let lastSig = ''
     let lastRx = performance.now()
@@ -341,7 +340,6 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     let lastBotSend = 0
 
     function onState(payload: unknown) {
-      msgCount.current++
       const p = payload as Partial<Remote> & { hl?: number; rv?: number; u?: string; n?: number; sid?: string; bf?: number; lk?: { n?: string; c?: string | null; h?: string | null; f?: string | null }; kd?: string; ev?: string }
       const uid = p.u
       const x = finite(p.x, -100, 200000)
@@ -402,7 +400,6 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     }
 
     function onBots(payload: unknown) {
-      msgCount.current++
       const p = payload as { sid?: string; l?: number[][] }
       if (!p || !Array.isArray(p.l)) return
       lastRx = performance.now()
@@ -426,7 +423,6 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     let lastGhost = 0
     let lastGhostSig = ''
     function onGhost(payload: unknown) {
-      msgCount.current++
       const p = payload as { u?: string; x?: number; y?: number; face?: number; lv?: number; n?: string } | null
       if (!p || typeof p.u !== 'string' || p.u === st.me) return
       const x = finite(p.x, -100, 200000), y = finite(p.y, -100000, 1200)
@@ -437,39 +433,31 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       ghosts.set(p.u, { x, y, dx: snap ? x : prev!.dx, dy: snap ? y : prev!.dy, face: p.face === -1 ? -1 : 1, lv: lvG, name: String(p.n ?? '').slice(0, 24), seen: performance.now() })
     }
     function sendGhost(now: number) {
-      if (!ready || !isSpec) return
+      if (!pnet.ready() || !isSpec) return
       const x = Math.round(me.x), y = Math.round(me.y)
       const sig = `${x}|${y}|${me.face}|${lv}`
       if (now - lastGhost < 200 || (sig === lastGhostSig && now - lastGhost < 700)) return
       lastGhost = now; lastGhostSig = sig
-      msgCount.current++; void ch?.send({ type: 'broadcast', event: 'g', payload: { u: st.me, x, y, face: me.face, lv, n: nameRef.current ?? 'Zuschauer' } })?.catch?.(() => undefined)
+      pnet.send('g', { u: st.me, x, y, face: me.face, lv, n: nameRef.current ?? 'Zuschauer' })
     }
 
-    let chSlot = getGameSlot() // Datenbank, auf der `ch` gerade läuft
+    const pnet = openParkour({
+      room: st.id, me: st.me, count: () => { msgCount.current++ },
+      on: (e, p) => { if (disposed) return; if (e === 's') onState(p); else if (e === 'b') onBots(p); else onGhost(p) },
+      up: () => { attempt = 0; netNote = ''; lastSend = 0; lastSig = ''; lastRx = performance.now() }, down: () => scheduleReconnect(),
+    })
     function connect() {
       if (disposed || blockedRef.current) return
       lastConnect = performance.now()
-      if (ch) void gameClientFor(chSlot).removeChannel(ch)
-      ready = false
-      chSlot = getGameSlot()
-      const c = gameRealtime().channel(`parkour-${st.id}`, { config: { broadcast: { self: false } } })
-      ch = c
-      c.on('broadcast', { event: 's' }, ({ payload }) => onState(payload))
-        .on('broadcast', { event: 'b' }, ({ payload }) => onBots(payload))
-        .on('broadcast', { event: 'g' }, ({ payload }) => onGhost(payload))
-        .subscribe((s) => {
-          if (c !== ch || disposed) return
-          if (s === 'SUBSCRIBED') { ready = true; attempt = 0; netNote = ''; lastSend = 0; lastSig = ''; lastRx = performance.now() }
-          else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') { ready = false; scheduleReconnect() }
-        })
+      pnet.connect()
     }
     function scheduleReconnect() {
       if (disposed || retryT !== undefined) return
-      netNote = 'Verbindung wird neu aufgebaut …'
+      if (!pnet.direct()) netNote = 'Verbindung wird neu aufgebaut …'
       const delay = Math.min(8000, 700 * 2 ** Math.min(attempt++, 4))
       retryT = window.setTimeout(() => { retryT = undefined; connect() }, delay)
     }
-    netApi.current = { reconnect: () => { attempt = 0; if (retryT !== undefined) { window.clearTimeout(retryT); retryT = undefined } connect() }, stop: () => { if (ch) void gameClientFor(chSlot).removeChannel(ch); ch = null; ready = false; if (retryT !== undefined) { window.clearTimeout(retryT); retryT = undefined } } }
+    netApi.current = { free: pnet.free, reconnect: () => { attempt = 0; if (retryT !== undefined) { window.clearTimeout(retryT); retryT = undefined } connect() }, stop: () => { pnet.stop(); if (retryT !== undefined) { window.clearTimeout(retryT); retryT = undefined } } }
     void whenGameDbsReady().then(() => { if (!disposed) connect() })
 
     function report(levels: number) {
@@ -508,7 +496,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       const s = spawnAt(levelOf(lv), slot, null)
       Object.assign(me, newBody(s.x, s.y))
       for (const r of remotes.values()) r.ex = false
-      fxField.clear()
+      fxField.clear(); art.clear()
       cam = 0; camY = 0
     }
 
@@ -540,7 +528,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       if (n < 0) return
       lv = n
       cam = 0; camY = 0
-      fxField.clear()
+      fxField.clear(); art.clear()
       follow.current = { uid: null, to: null }
       setFollowUi(null)
       const L = levelOf(n)
@@ -641,16 +629,16 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     }
 
     function send(now: number) {
-      if (!ready || (isSpec && !hideSend) || quiet) return
+      if (!pnet.ready() || (isSpec && !hideSend) || quiet) return
       if (hideSend) { lastSend = 0; lastSig = '' } // einmal "ausgeblendet" melden, dann still
       const level = levelOf(lv)
       const x = Math.round(me.x * 10) / 10, y = Math.round(me.y * 10) / 10
       const sig = `${x}|${y}|${me.face}|${lv}|${cp}|${deadT > 0 ? 1 : 0}|${me.ground ? 1 : 0}|${ghostOn ? 1 : 0}|${hearts}|${healSeq}|${reviveSeq}|${deaths}|${finished && (dr || vs > 0) ? 1 : 0}|${buffCode()}`
       // Wer stillsteht, meldet sich nur ein paarmal pro Sekunde (spart Nachrichten bei vielen Spielenden)
-      if (now - lastSend < SEND_MS || (sig === lastSig && now - lastSend < 600)) return
+      if (now - lastSend < (pnet.direct() ? 45 : SEND_MS) || (sig === lastSig && now - lastSend < 600)) return
       lastSend = now
       lastSig = sig
-      msgCount.current++; void ch?.send({ type: 'broadcast', event: 's', payload: { u: st.me, sid, n: ++seq, x, y, face: me.face, lv, cp, dead: deadT > 0, ex: inExit(level, me), dc: spec ? 0 : deaths, g: me.ground, lh: hashLevel(level), gh: ghostOn, hp: hearts, ...(healSeq > 0 ? { hl: healSeq } : {}), ...(reviveSeq > 0 ? { rv: reviveSeq } : {}), el: (finished && (dr || vs > 0)) || isSpec || forceEl, bf: buffCode(), ...(perksRef.current.look ? { kd: perksRef.current.look } : {}), ...(guestLook ? { lk: { n: guestLook.name, c: guestLook.pk_color, h: guestLook.pk_hat, f: guestLook.pk_fx } } : {}), ...(pendingEv ? { ev: pendingEv } : {}) } })?.catch?.(() => undefined)
+      pnet.send('s', { u: st.me, sid, n: ++seq, x, y, face: me.face, lv, cp, dead: deadT > 0, ex: inExit(level, me), dc: spec ? 0 : deaths, g: me.ground, lh: hashLevel(level), gh: ghostOn, hp: hearts, ...(healSeq > 0 ? { hl: healSeq } : {}), ...(reviveSeq > 0 ? { rv: reviveSeq } : {}), el: (finished && (dr || vs > 0)) || isSpec || forceEl, bf: buffCode(), ...(perksRef.current.look ? { kd: perksRef.current.look } : {}), ...(guestLook ? { lk: { n: guestLook.name, c: guestLook.pk_color, h: guestLook.pk_hat, f: guestLook.pk_fx } } : {}), ...(pendingEv ? { ev: pendingEv } : {}) })
       pendingEv = null
       hideSend = false
     }
@@ -666,10 +654,10 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
     }
 
     function sendBots(now: number) {
-      if (!bots || !ready || now - lastBotSend < 170) return
+      if (!bots || !pnet.ready() || now - lastBotSend < (pnet.direct() ? 70 : 170)) return
       lastBotSend = now
       const l = bots.map((b) => [b.i, Math.round(b.body.x * 10) / 10, Math.round(b.body.y * 10) / 10, b.body.face, b.lv, group ? bgh : b.hearts, (group ? bgOut : b.out) ? 1 : 0, b.deadT > 0 ? 1 : 0])
-      msgCount.current++; void ch?.send({ type: 'broadcast', event: 'b', payload: { sid, l } })?.catch?.(() => undefined)
+      pnet.send('b', { sid, l })
     }
 
     // Angebot am Bildschirmrand: kommt regelmäßig, läuft ab, Tippen = eine Vokabel beantworten
@@ -892,6 +880,8 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       } else exitHold = 0
     }
 
+    const art = new ParkourArt(dpr)
+    let artT = 0
     function render(now: number) {
       const level = levelOf(lv)
       const mt = mates(now)
@@ -906,88 +896,14 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       camY += (wantY - camY) * 0.15
       if (Math.abs(wantY - camY) < 0.5) camY = wantY
       const cy = Math.round(camY)
-      const sky = -cy * 0.25 // Hintergrund wandert beim Steigen langsam nach unten
-      // Himmel
-      const g = ctx!.createLinearGradient(0, 0, 0, VIEW_H)
-      g.addColorStop(0, '#0b1030'); g.addColorStop(0.6, '#1d2a66'); g.addColorStop(1, '#3b2b7a')
-      ctx!.fillStyle = g
-      ctx!.fillRect(0, 0, VIEW_W, VIEW_H)
-      for (let k = 0; k < 50; k++) {
-        const sx = ((hash(k) * VIEW_W * 2 - cx * 0.12) % VIEW_W + VIEW_W) % VIEW_W
-        ctx!.fillStyle = `rgba(255,255,255,${0.2 + 0.5 * Math.abs(Math.sin(t * 1.4 + k))})`
-        ctx!.fillRect(sx, (hash(k + 50) * VIEW_H * 0.6 + sky * 0.5) % VIEW_H, 1.5, 1.5)
-      }
-      ctx!.fillStyle = 'rgba(120,100,220,0.18)'
-      for (let k = 0; k < 7; k++) {
-        const hx = k * 190 - ((cx * 0.3) % 190) - 40
-        ctx!.beginPath(); ctx!.moveTo(hx, VIEW_H - 64 + sky); ctx!.lineTo(hx + 95, VIEW_H - 64 - 90 - hash(k + Math.floor(cx / 570)) * 70 + sky); ctx!.lineTo(hx + 190, VIEW_H - 64 + sky); ctx!.fill()
-      }
+      art.background(ctx!, lv, cx, cy, t)
       ctx!.save()
       ctx!.translate(-cx, -cy)
       const x0 = Math.max(0, Math.floor(cx / TILE)), x1 = Math.min(level.cols - 1, Math.floor((cx + VIEW_W) / TILE))
-      const chColor: Record<string, string> = { a: '#22d3ee', b: '#e879f9', c: '#fbbf24' }
-      for (let ty = Math.min(0, Math.floor(cy / TILE)); ty < ROWS; ty++) {
-        for (let tx = x0; tx <= x1; tx++) {
-          const c = tileAt(level, tx, ty)
-          const px = tx * TILE, py = ty * TILE
-          if (c === '#') {
-            ctx!.fillStyle = '#2a2f55'; ctx!.fillRect(px, py, TILE, TILE)
-            ctx!.fillStyle = 'rgba(255,255,255,0.05)'; ctx!.fillRect(px, py, TILE, 2)
-            ctx!.fillStyle = 'rgba(0,0,0,0.25)'; ctx!.fillRect(px + 1, py + TILE - 2, TILE - 2, 2)
-            if (tileAt(level, tx, ty - 1) !== '#') { ctx!.fillStyle = '#34d399'; ctx!.fillRect(px, py, TILE, 6); ctx!.fillStyle = '#6ee7b7'; ctx!.fillRect(px, py, TILE, 2) }
-          } else if (c === '^') {
-            ctx!.fillStyle = '#fb7185'
-            for (let s = 0; s < 2; s++) { ctx!.beginPath(); ctx!.moveTo(px + s * 16 + 1, py + TILE); ctx!.lineTo(px + s * 16 + 8, py + 12); ctx!.lineTo(px + s * 16 + 15, py + TILE); ctx!.fill() }
-          } else if (c === 'a' || c === 'b' || c === 'c') {
-            const on = !!pressed[c]
-            ctx!.fillStyle = chColor[c]; ctx!.globalAlpha = on ? 1 : 0.7
-            ctx!.fillRect(px + 2, py + (on ? 29 : 26), TILE - 4, on ? 3 : 6)
-            ctx!.globalAlpha = on ? 0.5 : 0.18
-            ctx!.fillRect(px + 2, py + 8, TILE - 4, 18)
-            ctx!.globalAlpha = 1
-          } else if (c >= 'A' && c <= 'C') {
-            const col = chColor[c.toLowerCase()]
-            const open = !!pressed[c.toLowerCase()]
-            ctx!.fillStyle = col
-            if (open) { ctx!.globalAlpha = 0.12; ctx!.fillRect(px + 10, py, 12, TILE); ctx!.globalAlpha = 0.35; ctx!.fillRect(px + 14, py, 4, TILE) }
-            else { ctx!.globalAlpha = 0.9; ctx!.fillRect(px + 6, py, 20, TILE); ctx!.globalAlpha = 0.35; ctx!.fillStyle = '#fff'; ctx!.fillRect(px + 9, py, 3, TILE) }
-            ctx!.globalAlpha = 1
-          } else if (c >= 'x' && c <= 'z') {
-            const key = String.fromCharCode(c.charCodeAt(0) - 23)
-            const on = !!pressed[key]
-            ctx!.fillStyle = chColor[key]
-            ctx!.globalAlpha = on ? 0.95 : 0.2
-            ctx!.fillRect(px, py, TILE, on ? 10 : 4)
-            ctx!.globalAlpha = 1
-          } else if (c === 'J') {
-            const bounce = Math.sin(t * 6) * 1.5
-            ctx!.fillStyle = '#475569'; ctx!.fillRect(px + 3, py + 28, TILE - 6, 4)
-            ctx!.strokeStyle = '#cbd5e1'; ctx!.lineWidth = 2
-            ctx!.beginPath()
-            for (let k = 0; k < 4; k++) { const yy = py + 28 - k * 4; ctx!.moveTo(px + 8, yy); ctx!.lineTo(px + TILE - 8, yy - 2) }
-            ctx!.stroke()
-            ctx!.fillStyle = '#f97316'; ctx!.fillRect(px + 2, py + 11 + bounce, TILE - 4, 5)
-            ctx!.fillStyle = '#fdba74'; ctx!.fillRect(px + 2, py + 11 + bounce, TILE - 4, 2)
-            ctx!.fillStyle = '#fff'; ctx!.globalAlpha = 0.8
-            ctx!.beginPath(); ctx!.moveTo(px + 16, py + 1 + bounce); ctx!.lineTo(px + 22, py + 8 + bounce); ctx!.lineTo(px + 10, py + 8 + bounce); ctx!.fill()
-            ctx!.globalAlpha = 1
-          } else if (c === 'k') {
-            const on = cp === tx
-            ctx!.fillStyle = '#94a3b8'; ctx!.fillRect(px + 14, py - 22, 3, 54)
-            ctx!.fillStyle = on ? '#4ade80' : '#64748b'
-            ctx!.beginPath(); ctx!.moveTo(px + 17, py - 22); ctx!.lineTo(px + 36, py - 14); ctx!.lineTo(px + 17, py - 6); ctx!.fill()
-          }
-        }
-      }
-      // Ausgang
-      const e = level.exit
-      const ex = e.x * TILE, ey = e.y * TILE, ew = e.w * TILE, eh = e.h * TILE
-      const pg = ctx!.createRadialGradient(ex + ew / 2, ey + eh / 2, 6, ex + ew / 2, ey + eh / 2, ew)
-      pg.addColorStop(0, 'rgba(255,255,255,0.9)'); pg.addColorStop(0.4, 'rgba(251,191,36,0.55)'); pg.addColorStop(1, 'rgba(168,85,247,0)')
-      ctx!.fillStyle = pg
-      ctx!.fillRect(ex - 10, ey - 10, ew + 20, eh + 20)
-      ctx!.strokeStyle = `rgba(253,224,71,${0.6 + 0.4 * Math.sin(t * 4)})`; ctx!.lineWidth = 3
-      ctx!.strokeRect(ex + 2, ey + 2, ew - 4, eh - 4)
+      art.pit(ctx!, lv, cx, t)
+      // eine Spalte mehr nach links: Fahnen und Lichter ragen über ihre Kachel hinaus
+      for (let ty = Math.min(0, Math.floor(cy / TILE)); ty < ROWS; ty++) for (let tx = Math.max(0, x0 - 1); tx <= x1; tx++) { const c = tileAt(level, tx, ty); if (c !== '.') art.tile(ctx!, level, lv, c, tx, ty, t, pressed, cp) }
+      art.exit(ctx!, level.exit, t)
       // Spieler
       const drawP = (x: number, y: number, face: 1 | -1, uid: string, name: string, dead: boolean, self: boolean, ghost = false, bf = 0, bot = false, team = -1, skill = 0, adm: Look | null = null) => {
         const look = lookOf(uid)
@@ -1007,23 +923,16 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
           LOOKS[adm].body(ctx!, x, y, face, t)
           if (team >= 0 && !dead) { ctx!.strokeStyle = team === 0 ? '#f87171' : '#60a5fa'; ctx!.lineWidth = 3; ctx!.beginPath(); ctx!.roundRect(x - 3, y - 3, PW + 6, PH + 6, 10); ctx!.stroke() }
         } else {
-          ctx!.fillStyle = color
-          ctx!.shadowColor = color; ctx!.shadowBlur = self ? 12 : 8
-          ctx!.beginPath(); ctx!.roundRect(x, y, PW, PH, 7); ctx!.fill()
-          ctx!.shadowBlur = 0
-          if (bot && skill > 0) botTexture(ctx!, x, y, PW, PH, skill)
+          const mo = art.pose(uid, x, y, t, dead, color, worldOf(lv).dust)
+          art.figure(ctx!, x, y, face, color, mo, t, { self, dead, skin: bot && skill > 0 ? (a, b, w, h) => botTexture(ctx!, a, b, w, h, skill) : undefined })
           if (team >= 0 && !dead) { ctx!.strokeStyle = team === 0 ? '#f87171' : '#60a5fa'; ctx!.lineWidth = 3; ctx!.beginPath(); ctx!.roundRect(x - 3, y - 3, PW + 6, PH + 6, 10); ctx!.stroke() }
           if (bf === 1 && !dead) { ctx!.strokeStyle = '#a78bfa'; ctx!.lineWidth = 2; ctx!.beginPath(); ctx!.roundRect(x - 2, y - 2, PW + 4, PH + 4, 9); ctx!.stroke() }
-          ctx!.fillStyle = '#fff'
-          ctx!.fillRect(x + (face > 0 ? 11 : 3), y + 7, 7, 7)
-          ctx!.fillStyle = '#0f172a'
-          ctx!.fillRect(x + (face > 0 ? 15 : 4), y + 9, 3, 4)
         }
         ctx!.textAlign = 'center'
         if (hat) { ctx!.font = '20px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; ctx!.fillStyle = '#fff'; ctx!.fillText(hat.emoji, x + PW / 2, y + 4) }
         ctx!.font = '600 11px system-ui, sans-serif'; ctx!.fillStyle = 'rgba(255,255,255,0.9)'
         if (adm && !isSpec) LOOKS[adm].label(ctx!, x + PW / 2, y - (hat ? 20 : 8), self ? (nameRef.current ?? 'Admin') : name, t)
-        else ctx!.fillText(self ? (isSpec ? 'Zuschauer' : 'Du') : name.slice(0, 10), x + PW / 2, y - (hat ? 20 : 6))
+        else { const l = self ? (isSpec ? 'Zuschauer' : 'Du') : name.slice(0, 10), ly = y - (hat ? 20 : 6); ctx!.lineWidth = 3; ctx!.lineJoin = 'round'; ctx!.strokeStyle = 'rgba(5,8,30,0.7)'; ctx!.strokeText(l, x + PW / 2, ly); ctx!.fillText(l, x + PW / 2, ly) }
         ctx!.restore()
       }
       const nameOf = (uid: string) => members().find((p) => p.user_id === uid)?.name ?? lookOf(uid)?.name ?? '?'
@@ -1060,7 +969,9 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       }
       for (const b of bviews) drawP(b.dx, b.dy, b.face, 'bot' + b.i, BOT_NAMES[b.i % BOT_NAMES.length], b.dead, false, false, 0, true, botTeam(b.i), botSkills[b.i] ?? 2)
       if (animLock <= 0 && appearT <= 0) drawP(me.x, me.y, me.face, st.me, 'Du', deadT > 0, true, ghostOn || isSpec, buffCode(), false, isSpec ? -1 : vs > 0 ? myTeam : -1, 0, isSpec ? null : perksRef.current.look)
+      art.bitsDraw(ctx!, Math.max(0, Math.min(0.05, t - artT))); artT = t
       ctx!.restore()
+      art.frame(ctx!)
       // Pfeile am Bildrand für Mitspielende außerhalb des Bildes
       for (const [uid, r] of remotes) {
         if (r.lv !== lv || now - r.seen >= STALE_MS || r.el) continue
@@ -1080,7 +991,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
         ctx!.restore()
       }
       // Anzeige
-      ctx!.fillStyle = 'rgba(2,6,23,0.55)'
+      { const hg = ctx!.createLinearGradient(0, 0, 0, 30); hg.addColorStop(0, 'rgba(2,6,23,0.85)'); hg.addColorStop(1, 'rgba(2,6,23,0.45)'); ctx!.fillStyle = hg }
       ctx!.fillRect(0, 0, VIEW_W, 26)
       ctx!.font = '600 12px system-ui, sans-serif'; ctx!.textAlign = 'left'; ctx!.fillStyle = '#e2e8f0'
       const secs = Math.floor((now - startPerf) / 1000)
@@ -1150,7 +1061,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       }
       if (titleT > 0 && !isSpec) {
         ctx!.globalAlpha = Math.min(1, titleT)
-        ctx!.fillStyle = 'rgba(2,6,23,0.7)'; ctx!.fillRect(40, 130, VIEW_W - 80, 110)
+        ctx!.fillStyle = 'rgba(2,6,23,0.72)'; ctx!.beginPath(); ctx!.roundRect(40, 130, VIEW_W - 80, 110, 16); ctx!.fill(); ctx!.strokeStyle = worldOf(lv).top[0]; ctx!.lineWidth = 2; ctx!.stroke()
         ctx!.fillStyle = '#fff'; ctx!.font = '700 22px system-ui, sans-serif'; ctx!.fillText(`Level ${level.name}`, VIEW_W / 2, 168)
         ctx!.font = '500 13px system-ui, sans-serif'; ctx!.fillStyle = '#cbd5e1'
         const words = level.hint.split(' '); let line = ''; let yy = 192
@@ -1210,7 +1121,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       {
         const someone = [...remotes.values()].some((r) => !r.el && now - r.seen < 60000)
         if (members().length > 1 && someone && now - lastRx > 6000 && now - lastConnect > 6000 && document.visibilityState === 'visible') { netNote = 'Verbindung wird neu aufgebaut …'; connect() }
-        else if (netNote && ready && now - lastRx < 3000) netNote = ''
+        else if (netNote && pnet.ready() && now - lastRx < 3000) netNote = ''
       }
       render(now)
       if (now - lastHud > 400) {
@@ -1284,7 +1195,7 @@ function ParkourGameInner({ st, startLevel = 0, perks }: { st: TeamState; startL
       window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', hiddenFn)
       document.removeEventListener('selectstart', noSelect)
-      if (ch) void gameClientFor(chSlot).removeChannel(ch)
+      pnet.close()
     }
   }, [st.id, st.is_host, st.me]) // eslint-disable-line react-hooks/exhaustive-deps
 

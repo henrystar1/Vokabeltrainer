@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 208,
+    title: 'Update 208: SWAT-Geschütz, ruhige Kamera, schöneres Parkour',
+    items: [
+      'Das Geschütz oben auf dem SWAT-Wagen dreht sich jetzt rundum und zielt dorthin, wohin du schaust. Halte die Maustaste, F oder „FEUER“ für Dauerfeuer. Der Kreis zeigt, wo die Schüsse landen.',
+      'Auch die Geschütze der SWAT-Wagen der Polizei drehen sich mit. Schnelle Autos treffen sie seltener.',
+      'Die Kamera hüpft beim Geradeausfahren nicht mehr hoch und runter, weder auf den Straßenhügeln noch unter Brücken.',
+      'Parkour sieht viel besser aus: sechs Welten mit Bergen, Stadt, Wald, Eis, Vulkan und Weltraum. Die Figuren haben Beine, Arme und Augen, dazu gibt es Staub und Funken.',
+      'Parkour läuft jetzt auch über PeerJS, wenn das in der Verwaltung eingestellt ist. Dann läuft es flüssiger und zählt nicht aufs Tageslimit.',
+    ],
+  },
+  {
     nr: 207,
     title: 'Update 207: Scharfschützen, Wiederholung und Klamottenladen',
     items: [

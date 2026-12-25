@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { buildCarParts, carMaterials, section, type CarShape } from './carMesh'
 import { Batch } from './gfx/meshKit'
+import { SWAT_GUN, type GunRig } from './swatGun'
 
 type THREE = typeof T
 /** Streifenwagen: kräftige Limousine mit blau-gelbem Muster, Rammschutz, Suchscheinwerfer und Lichtbalken (eigener Entwurf). */
@@ -83,8 +84,16 @@ export function swatParts(THREE: THREE, g: T.Group, b0: { len: number; wid: numb
   b.box(black, 1.5, 0.03, 0.7, 0, belt + 0.03, L - 0.75); for (let i = 0; i < 6; i++) b.box(bolt, 1.3, 0.02, 0.03, 0, belt + 0.055, L - 1.02 + i * 0.11)
   // Heck: zweiflüglige Panzertür, Ersatzrad, Leiter
   b.box(arm2, 1.9, 1.35, 0.08, 0, clr + 1.12, -L - 0.03); b.box(black, 0.03, 1.35, 0.1, 0, clr + 1.12, -L - 0.035); for (const s of [-1, 1]) { b.box(pane, 0.42, 0.24, 0.05, s * 0.5, clr + 1.5, -L - 0.07); b.box(bolt, 0.05, 0.4, 0.05, s * 0.12, clr + 1.05, -L - 0.09); for (const y of [0.7, 1.5]) b.cyl(bolt, 0.04, 0.04, 0.16, s * 0.95, clr + y, -L - 0.07, 10) } b.box(black, 1.7, 0.08, 0.35, 0, clr + 0.12, -L - 0.16)
-  // Kuppel mit Schutzschild und Zwillingsgeschütz, Arbeitslicht vorn
-  const tz = b0.cabZ - 1.15, ty = top + 0.2; b.cyl(arm2, 0.62, 0.55, 0.16, 0, ty + 0.06, tz, 26); b.cyl(black, 0.36, 0.36, 0.06, 0, ty + 0.16, tz, 22); for (const [x, z, r, w] of [[0, 0.5, 0, 0.74], [-0.46, 0.2, 0.95, 0.52], [0.46, 0.2, -0.95, 0.52]] as const) b.box(arm, w, 0.46, 0.05, x, ty + 0.34, tz + z, -r, -0.12); b.box(pane, 0.3, 0.12, 0.03, 0, ty + 0.47, tz + 0.53, 0, -0.12); b.box(black, 0.2, 0.16, 0.6, 0, ty + 0.28, tz + 0.55); for (const x of [-0.055, 0.055]) { b.cyl(black, 0.032, 0.032, 1.05, x, ty + 0.3, tz + 1.2, 12, Math.PI / 2); b.cyl(bolt, 0.047, 0.047, 0.16, x, ty + 0.3, tz + 1.72, 12, Math.PI / 2) }
+  // Drehbare Kuppel: Drehkranz fest auf dem Dach, darauf Turm mit Schutzschild, Munitionskästen, Scheinwerfer und Zwillingsgeschütz (Winkel in swatGun.ts)
+  const tz = SWAT_GUN.z, ty = top + 0.2; b.cyl(bolt, 0.74, 0.78, 0.07, 0, ty, tz, 30); b.cyl(black, 0.68, 0.7, 0.05, 0, ty + 0.05, tz, 30)
+  const tower = new THREE.Group(), gun = new THREE.Group(), slide = new THREE.Group(), q = new Batch(THREE), k = new Batch(THREE); tower.position.set(0, ty, tz); gun.position.set(0, SWAT_GUN.y - ty, 0); tower.add(gun); gun.add(slide); g.add(tower)
+  q.cyl(arm2, 0.6, 0.66, 0.16, 0, 0.14, 0, 28); q.cyl(black, 0.34, 0.34, 0.05, 0, 0.23, -0.12, 22); for (let i = 0; i < 12; i++) { const a = i * 0.5236; q.cyl(bolt, 0.022, 0.022, 0.03, Math.sin(a) * 0.55, 0.23, Math.cos(a) * 0.55, 8) }
+  for (const s of [-1, 1]) { q.box(arm, 0.42, 0.56, 0.05, s * 0.4, 0.47, 0.42, s * 0.25, -0.1); q.box(arm, 0.05, 0.5, 0.62, s * 0.62, 0.44, 0.1, 0, 0, -s * 0.1); q.box(pane, 0.24, 0.13, 0.02, s * 0.4, 0.6, 0.445, s * 0.25, -0.1); q.box(arm2, 0.09, 0.34, 0.16, s * 0.15, 0.36, 0, 0, 0); q.box(m.yel, 0.05, 0.05, 0.52, s * 0.655, 0.24, 0.1) }
+  q.box(arm2, 0.3, 0.3, 0.42, 0.36, 0.36, -0.22); q.box(bolt, 0.26, 0.03, 0.38, 0.36, 0.52, -0.22); q.cyl(black, 0.1, 0.12, 0.16, -0.5, 0.82, 0.3, 18, Math.PI / 2); q.cyl(m.glow, 0.085, 0.085, 0.01, -0.5, 0.82, 0.385, 18, Math.PI / 2); q.build(tower)
+  k.box(black, 0.24, 0.2, 0.72, 0, 0, 0.12); k.box(arm2, 0.28, 0.08, 0.5, 0, 0.13, 0.08); k.box(bolt, 0.1, 0.05, 0.34, 0.17, 0.02, 0)
+  for (const x of [-0.075, 0.075]) { k.cyl(black, 0.034, 0.034, 1.2, x, 0, 1.08, 14, Math.PI / 2); k.cyl(arm2, 0.05, 0.05, 0.6, x, 0, 0.8, 14, Math.PI / 2); for (let i = 0; i < 5; i++) k.cyl(black, 0.054, 0.054, 0.03, x, 0, 0.58 + i * 0.11, 14, Math.PI / 2); k.cyl(bolt, 0.05, 0.044, 0.18, x, 0, 1.74, 14, Math.PI / 2) } k.build(slide)
+  const muzzle = new THREE.Object3D(); muzzle.position.z = SWAT_GUN.muzzle; gun.add(muzzle)
+  g.userData.swatRig = { muzzle, aim: (y, p, r = 0) => { tower.rotation.y = y; gun.rotation.x = -p; slide.position.z = -0.09 * r } } satisfies GunRig
   b.box(black, 1.7, 0.09, 0.12, 0, top + 0.13, b0.cabZ + b0.cabLen / 2 - 0.42); for (let i = 0; i < 8; i++) b.box(m.glow, 0.16, 0.055, 0.02, -0.72 + i * 0.205, top + 0.13, b0.cabZ + b0.cabLen / 2 - 0.35)
   b.cyl(black, 0.012, 0.018, 1.3, -W + 0.35, top + 0.75, -L + 0.6, 6, -0.08); b.box(arm2, 0.8, 0.22, 0.7, 0.25, top + 0.28, -L + 0.75); b.build(g)
   for (const [txt, w, h, x, y, z, ry] of [['SWAT', 1.1, 0.3, 0, clr + 0.78, -L - 0.075, Math.PI], ['SWAT', 0.95, 0.24, 0, clr + 0.93, L + 0.03, 0]] as const) { const t = label(THREE, txt, w, h); t.rotation.y = ry; t.position.set(x, y, z); g.add(t) }

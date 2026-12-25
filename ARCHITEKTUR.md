@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 208 – SWAT-Geschütz, Kamera auf den Wellen, Parkour-Grafik und PeerJS
+- **SWAT-Geschütz** (`swatGun.ts` = Regeln, Modell in `policeCar.ts`, `userData.swatRig`): `swatOn()` nutzt die Zielkamera des Panzers, `swatLook` sucht das Ziel in der Bildmitte, `tickTurret` dreht und feuert. Im Netz läuft der Winkel wie beim Panzer im Feld `tw`. Bots: `swatTruckFire` mit `botRate`.
+- **Kamera** (`gfx/lift.ts`): `liftCamera(…, chase)` hebt die Verfolgerkamera um die Straßenwelle unter dem **Auto** (`carLift`). Vorher zählte die Stelle unter der Kamera und deren Höhe, dadurch hüpfte das Auto im Bild. `duckUnder` senkt die Kamera schon vor Brücken. Gewackelt wird nur bei echtem Aufprall (`easeShake`).
+- **Parkour-Grafik** (`features/parkour/art.ts`): `WORLDS` wechseln je Level. Himmel, Ebenen und Blöcke liegen auf eigenen kleinen Leinwänden. Rein optisch, die Trefferflächen bleiben gleich.
+- **Parkour-Verbindung** (`parkourNet.ts`): `RaceNet` wie in der Stadt, gleicher Schalter `race_net`. Aufs Tageslimit zählen nur Nachrichten über Supabase; sind alle direkt verbunden, sperrt es nicht.
+
 ## Update 207 – Scharfschützen, Wiederholung, Klamottenladen, Rettung
 - **Scharfschütze** (`sniperHeli.ts` = Regeln, `policeHeli.ts` = Modell): `sniperWave` ruft ab `SNIPE.from` Sternen einen, ab `SNIPE.two` zwei Hubschrauber (`pb.sn`). `sniperAI` kreist, zielt mit Laser (`snLaser`) und schießt. Häuser und Tempo schützen.
 - **Wiederholung** (`replay.ts` = Aufnahme und Drehbuch, `replayMesh.ts` = Bild): `rec` nimmt die letzten Sekunden dauernd auf, `goJail` startet `replayGo`. Eigene Puppen, der echte Spielstand läuft dahinter weiter.

@@ -25,3 +25,8 @@ export function freeBack(a: P3, b: P3): number {
 export const easeBack = (now: number, want: number, dt: number): number => (want < now ? now + (want - now) * Math.min(1, dt * 15) : Math.min(want, now + dt * 0.9))
 /** Ist man mit dem Auto in einer Röhre oder unter dem Dach des Parkhauses? */
 export const enclosed = (c: { x: number; z: number; y?: number; lvl?: number }): boolean => (c.lvl ?? 0) === -1 || ((c.lvl ?? 0) === 0 && inParkXZ(c.x, c.z) && (c.y ?? 0) < PARK.floorH * PARK.floors - 0.8)
+/** Höchste Kamerahöhe vor und unter einer Brücke (Fahrbahn auf Höhe `deck`): `gap` = Meter bis zur Kante (≤ 0 = darunter). Sinkt über 40 m weich ab, damit das Bild nicht springt; 99 = frei. */
+export function duckUnder(gap: number, deck: number): number {
+  if (deck <= 3 || gap >= 40) return 99
+  const t = Math.max(0, gap) / 40; return deck - 1.6 + t * t * 5
+}

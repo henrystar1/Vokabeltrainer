@@ -16,7 +16,7 @@ import { HELI_POL, aimShooter } from './policeHeli'
 import { loadFit, packFit, readFit, saveFit, type Fit } from './outfit'
 import { dressFit } from './outfitMesh'
 import { makeCockpit } from './cockpitMesh'
-import { easeBack, enclosed, freeBack } from './chaseCam'
+import { duckUnder, easeBack, enclosed, freeBack } from './chaseCam'
 import { BRIDGES, ARMY, CASINO, CASINO_COPS, HEHLER, TUNER, CITY, FIRE, GARAGES, HOSPITAL, POLICE, yardH, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { driveToward, entryPoint, exitPoint, nodePos, planNext, type TDir, type TNode } from './traffic'
 import { hillH, hillSlope } from './mountains'
@@ -188,6 +188,7 @@ import { makeAlienMesh, makeUfoMesh, poseAlien } from './alienMesh'
 import { autoStep, type Auto } from './autopilot'
 import { getShipHouses, SHIP_CLIMB, shipInVoid, SHIP_CEIL, SHIP_KIND, SHIP_PRICE, SHIP_SPEED, setShipHouses, shipPad, ALL_TARGETS, BRIDGE, SPACE_Y, FLIGHT, PLANETS, RESEARCH, ROCKET, burnsOnFoot, nearSuitLocker, SEATS, SPACE_CEIL, gravityAt, researchTask, type ResearchTask, nearCabin, nearPad, planetAt, researchInfo, researchNear, researchPos, rocketPose, targetById, type Target } from './space'
 import { poseWalker } from './walkerMesh'
+import { SWAT_GUN, aimRig, easeLift, easeShake, gunAim, gunDir, gunPivot, pickTarget } from './swatGun'
 import { addBaton, makeMedic, makeSwatMan } from './swatMan'
 import { CAR_LEN, LINES, carPose, roofY, stationSpot, trainAt, trainBoxes, transitSpotNear, type TransitSpot } from './transit'
 import { AREAS, SKI, axisOf, cabinFloorY, cabinWalkIn, cabinState, dockedCabin, skiSpotNear, stationPos, stationPush, type SkiSpot, type SkiStation } from './skiarea'
@@ -1078,15 +1079,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       /** SWAT-Wagen schießt (Geschütz) auf ein Auto vor sich, wenn es ungefähr in Fahrtrichtung liegt und frei zu sehen ist */
       function swatTruckFire(pb: PBot, tg: { id: string; x: number; z: number; y?: number }, dt: number) {
-        pb.fcd = (pb.fcd ?? 0) - dt
-        if (pb.fcd > 0) return
-        const dx = tg.x - pb.car.x, dz = tg.z - pb.car.z, d = Math.hypot(dx, dz)
-        if (d > 90 || d < 4) return
-        let da = Math.atan2(dx, dz) - pb.car.h; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2
-        if (Math.abs(da) > 0.12 || !clearLine(pb.car.x, pb.car.z, tg.x, tg.z) || Math.abs((tg.y ?? 0) - (pb.car.y ?? 0)) > 8 || shotBlocked(pb.car.x, (pb.car.y ?? 0) + 1.5, pb.car.z, tg.x, (tg.y ?? 0) + 1, tg.z)) return
-        pb.fcd = 0.6
-        const hx = Math.sin(pb.car.h), hz = Math.cos(pb.car.h)
-        tracer(pb.car.x + hx * 3.6, (pb.car.y ?? 0) + 2.1, pb.car.z + hz * 3.6, tg.x, (tg.y ?? 0) + 1, tg.z)
+        // Der Turm dreht mit begrenztem Tempo mit; geschossen wird erst, wenn die Rohre auf das Auto zeigen. Schnelle Autos trifft er seltener.
+        const c = { x: pb.car.x, y: pb.car.y ?? 0, z: pb.car.z, h: pb.car.h }, at = { x: tg.x, y: (tg.y ?? 0) + 1, z: tg.z }, want = gunAim(c, at), d = Math.hypot(tg.x - c.x, tg.z - c.z)
+        pb.tur = stepAim(pb.tur ?? { y: 0, p: 0 }, d < 120 ? want.y : 0, d < 120 ? want.p : 0, dt, SWAT_GUN.botRate, SWAT_GUN); pb.fcd = (pb.fcd ?? 0) - dt
+        if (pb.fcd > 0 || d > 75 || d < 4 || aimOff(pb.tur, want) > 0.1) return
+        const o = gunPivot(c), u = gunDir(c.h, pb.tur)
+        if (Math.abs(at.y - 1 - c.y) > 8 || shotBlocked(o.x, o.y, o.z, at.x, at.y, at.z)) return
+        const sp = tg.id === online?.userId ? Math.abs(car.v) : Math.abs(remotes.get(tg.id)?.v ?? 0), hit = Math.random() < (sp > 30 ? 0.45 : sp > 15 ? 0.65 : 0.9), off = hit ? 0 : (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2)
+        pb.fcd = 0.75
+        tracer(o.x + u.x * SWAT_GUN.muzzle, o.y + u.y * SWAT_GUN.muzzle, o.z + u.z * SWAT_GUN.muzzle, at.x + u.z * off, at.y, at.z - u.x * off)
+        if (!hit) return
         if (tg.id === online?.userId) hurtByShot(8, false)
         else if (ready) void ch?.send({ type: 'broadcast', event: 'sd', payload: { to: tg.id, d: 8, k: 'c' } }).catch(() => undefined)
       }
@@ -4908,13 +4910,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       // Zielpunkt: letzte Mausposition / Fingertipp auf dem Bild, als Richtung vom Geschütz aus auf der Bodenebene
       let lastPtr: { x: number; y: number; t: number } | null = null
+      /** Anhebung der Verfolgerkamera auf den Straßenwellen, Rest des Wackelns nach einem Aufprall */
+      let carLift = 0, chaseLift: number | null = null, shakeK = 0
       /** Blick durchs Zielfernrohr (nur zu Fuß mit dem Scharfschützengewehr) */
       const scoped = () => zoomOn && !!foot && gunNow() === 'sniper'
       const aimRay = () => {
         if (locked || scoped() || heliGun()) { const r0 = renderer.domElement.getBoundingClientRect(); lastPtr = { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2, t: performance.now() } }
         if (!lastPtr || performance.now() - lastPtr.t > 10000) return null
         const rc = new THREE.Raycaster(), r = renderer.domElement.getBoundingClientRect()
-        const back = isCity ? liftCamera(THREE, camera) : null
+        const back = isCity ? liftCamera(THREE, camera, chaseLift) : null
         rc.setFromCamera(new THREE.Vector2(((lastPtr.x - r.left) / r.width) * 2 - 1, -(((lastPtr.y - r.top) / r.height) * 2 - 1)), camera)
         back?.()
         return rc.ray // (in angehobenen Höhen, siehe gfx/lift.ts)
@@ -5571,10 +5575,21 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // ── Panzer: Turm folgt der Kamera, die Granate fliegt dorthin, wohin das Rohr zeigt ──
       const tankOn = () => !foot && isCity && (ride ? gunnerIn() === 'tank' : eff.kind === 'tank' && wreck <= 0)
       /** Kamera zum Zielen: im Panzer und als Schütze im Hubschrauber */
-      const heliGun = () => !foot && isCity && gunnerIn() === 'heli', gunView = () => tankOn() || heliGun()
-      let tur: Aim = { y: 0, p: 0 }, tapAim: { x: number; y: number; z: number; until: number } | null = null, tankWas = false, tankCd = 0, tankPend = 0, tankHold = 0, recoil = 0, tankCamH = 0
+      const heliGun = () => !foot && isCity && gunnerIn() === 'heli', swatOn = () => !foot && !ride && isCity && eff.kind === 'swat' && wreck <= 0 && !rescue, gunView = () => tankOn() || heliGun() || swatOn()
+      let tur: Aim = { y: 0, p: 0 }, tapAim: { x: number; y: number; z: number; until: number } | null = null, tankWas = false, tankCd = 0, tankPend = 0, tankHold = 0, recoil = 0, tankCamH = 0, burst = 0
       const tzV = new THREE.Vector3(), tzD = new THREE.Vector3(), tzQ = new THREE.Quaternion()
       const rayPoint = (o: import('three').Vector3, d: import('three').Vector3) => { const gy = car.y ?? 0, t = d.y < -0.01 ? Math.min(260, (gy + 0.6 - o.y) / d.y) : 260; return { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t } }
+      /** Worauf zeigt die Bildmitte? Fahrzeug oder Mensch in der Nähe des Blicks, sonst Hauswand oder Boden */
+      let swatLock = false, swatDist = 60
+      const swatLook = (o: import('three').Vector3, d: import('three').Vector3) => {
+        const own = Math.hypot(o.x - car.x, o.z - car.z), end = rayPoint(o, d), max = Math.min(Math.hypot(end.x - o.x, end.y - o.y, end.z - o.z), shotWallT(o.x + d.x * own, o.y + d.y * own, o.z + d.z * own, end.x, end.y, end.z) + own), l: Array<{ x: number; y: number; z: number; r: number }> = []
+        const add = (x: number, y: number, z: number, r: number) => { if (Math.abs(x - car.x) < 260 && Math.abs(z - car.z) < 260) l.push({ x, y, z, r }) }
+        for (const pb of pbots) { if (!pb.carGone) add(pb.car.x, (pb.car.y ?? 0) + 1.1, pb.car.z, pb.kind === 'heli' ? 3 : 1.9); if (pb.w) add(pb.w.x, pb.w.y + 1.1, pb.w.z, 0.7); for (const m of pb.men ?? []) add(m.w.x, m.w.y + 1.1, m.w.z, 0.7) }
+        for (const q of patrols) if (q.sleep <= 0) add(q.car.x, (q.car.y ?? 0) + 1, q.car.z, 1.9)
+        for (const q of remotes.values()) if (fresh(q) && !q.rd && !q.hd) add(q.x, (q.yy ?? 0) + 1.1, q.z, q.wk ? 0.7 : 1.9)
+        for (const q of convoyTargets()) add(q.x, q.y, q.z, q.r)
+        const hit = pickTarget(o, d, l, own + 2, max + 3), p = hit ?? { x: o.x + d.x * max, y: o.y + d.y * max, z: o.z + d.z * max }; swatLock = !!hit; swatDist = Math.hypot(p.x - car.x, p.z - car.z); return p
+      }
       const tankGun = () => {
         const now = performance.now(); if (now < tankCd) return
         // ohne gefangene Maus: dorthin zielen, wo man tippt; geschossen wird, sobald der Turm da ist
@@ -5592,9 +5607,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const tickTurret = (dt: number, now: number) => {
         const on = gunView(), el = gunEl.current, mate = crew(), ui = on && !mate; setTankUi((o) => (o === ui ? o : ui))
         if (!on) { if (tankWas) { tankWas = false; vOrbit = 0; vPitch = 0; tapAim = null; tankPend = 0 } return }
-        if (!tankWas) { tankWas = true; tankCamH = camH; vOrbit = wrapA(car.h + (ride ? 0 : tur.y) - camH); vPitch = 0; if (ride) { const tw = remotes.get(ride)?.tw; tur = tw ? { y: tw[0], p: tw[1] } : { y: 0, p: 0 }; tankCd = 0; tankPend = 0; tapAim = null } }
+        if (!tankWas) { tankWas = true; tankCamH = camH; vOrbit = wrapA(car.h + (ride ? 0 : tur.y) - camH); vPitch = 0; if (ride) { const tw = remotes.get(ride)?.tw; tur = tw ? { y: tw[0], p: tw[1] } : { y: 0, p: 0 }; tankCd = 0; tankPend = 0; tapAim = null } else if (swatOn()) { tur = { y: 0, p: 0 }; vOrbit = 0; burst = 0; tapAim = null } }
         // Schütze im Hubschrauber: nur die Kanone unter der Nase schwenkt mit
         if (heliGun()) { camera.getWorldDirection(tzD); const c = rideMesh()?.userData.chin as import('three').Object3D | undefined; if (c) { c.rotation.order = 'YXZ'; c.rotation.y = wrapA(Math.atan2(tzD.x, tzD.z) - car.h); c.rotation.x = Math.max(-0.4, Math.min(1.1, -Math.asin(tzD.y))) } if (el) el.style.opacity = '0'; return }
+        // SWAT-Wagen: das Geschütz dreht rundum mit dem Blick; Halten = Dauerfeuer, Tippen = kurzer Feuerstoß auf die Stelle
+        if (swatOn()) {
+          if (tapAim && now > tapAim.until) tapAim = null
+          camera.getWorldDirection(tzD); const c = { x: car.x, y: carY(car), z: car.z, h: car.h }, want = gunAim(c, tapAim ?? swatLook(camera.position, tzD)); tur = stepAim(tur, want.y, want.p, dt, SWAT_GUN.rate, SWAT_GUN); recoil = Math.max(0, recoil - dt * 12); aimRig(myMesh)?.aim(tur.y, tur.p + pitchOf(car), recoil)
+          if ((locked && fireHold) || shootKey.current || (now < burst && aimOff(tur, want) < 0.06)) fireGun('swat', true)
+          if (el) { const o = gunPivot(c), d = gunDir(c.h, tur), g = Math.max(12, tapAim ? Math.hypot(tapAim.x - o.x, tapAim.z - o.z) : swatDist), v = tzV.set(o.x + d.x * g, o.y + d.y * g, o.z + d.z * g).project(camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; el.style.opacity = ok ? '1' : '0'; el.style.left = `${(v.x * 0.5 + 0.5) * 100}%`; el.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`; el.style.borderColor = swatLock ? '#f87171' : '#4ade80' }
+          return
+        }
         // ich fahre, ein Mitspieler schießt: der Turm gehört ihm
         if (mate) { if (mate.tw) tur = stepAim(tur, mate.tw[0], mate.tw[1], dt, 2.4); recoil = Math.max(0, recoil - dt * 2.6); rigOf(myMesh)?.aim(tur.y, tur.p, recoil * recoil); tankPend = 0; tapAim = null; if (el) el.style.opacity = '0'; return }
         if (tapAim && now > tapAim.until) tapAim = null
@@ -5727,21 +5750,26 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (gun === 'swat' && eff.kind === 'firetruck' && drives) { sprayTruck(); return }
         if (gun === 'pistol' && hoseReady()) { sprayHose(); return }
         if (gun === 'swat' ? !swatArmed() : !pistolArmed() && !driveArmed()) return
+        if (gun === 'swat' && swatOn() && !straight) {
+          // ohne gefangene Maus: dorthin drehen, wo man tippt, dann ein Feuerstoß
+          const now = performance.now(); if (!locked && lastPtr && now - lastPtr.t < 250) { const ray = aimRay(); if (ray) { tapAim = { ...swatLook(ray.origin, ray.direction), until: now + 1500 }; burst = now + 1100; return } }
+        }
         if (gun === 'swat' && tankOn()) { if (straight) tankShot(); else tankGun(); return }
         if (gun === 'pistol' && holeOn) { fireHole(auto); return }
         if (gun === 'pistol' && planeOn) { fireIronRocket(auto); return }
         if (gun === 'pistol' && ironOn) { if (suitReady(footMesh)) fireIronRocket(auto); return }
         const nowT = performance.now()
         const G = GUNS[gunNow() ?? 'pistol'], onFoot = gun === 'pistol'
-        if (nowT - lastShot < (onFoot ? G.cd : K === 'heli' ? 170 : K === 'tank' ? 800 : K === 'quad' ? (loadoutRef.current.items.includes('rate') ? 46 : 70) : 330)) return
+        if (nowT - lastShot < (onFoot ? G.cd : K === 'heli' ? 170 : K === 'tank' ? 800 : K === 'quad' ? (loadoutRef.current.items.includes('rate') ? 46 : 70) : SWAT_GUN.cd)) return
         if (onFoot) { const was = mag.count(G.kind), busy = mag.loading(G.kind, nowT) !== null; if (!mag.take(G.kind, nowT)) { if (!busy && was <= 0) sfx('reload'); return } if (mag.loading(G.kind, nowT) !== null) window.setTimeout(() => { if (!dead) sfx('reload') }, 260); weaponUi() }
         lastShot = nowT
         // im Auto: aus dem Fenster heraus, Richtung = Blick der Kamera
         const vy = foot ? 0 : viewYaw(), wp = onFoot && !foot ? windowPos(aimRay() ? Math.atan2(aimRay()!.direction.x, aimRay()!.direction.z) : vy) : null
-        const ox = gun === 'swat' ? car.x : wp?.x ?? foot!.x, oz = gun === 'swat' ? car.z : wp?.z ?? foot!.z, hd = gun === 'swat' ? car.h : foot ? foot.h : vy
+        const sg = gun === 'swat' && K === 'swat' ? gunPivot({ x: car.x, y: carY(car), z: car.z, h: car.h }) : null
+        const ox = sg ? sg.x : gun === 'swat' ? car.x : wp?.x ?? foot!.x, oz = sg ? sg.z : gun === 'swat' ? car.z : wp?.z ?? foot!.z, hd = gun === 'swat' ? car.h : foot ? foot.h : vy
         const big = gun === 'swat' && K !== 'swat'
-        const oy = gun === 'swat' ? (car.y ?? 0) + (K === 'heli' ? 1.2 : K === 'tank' ? 2.6 : K === 'quad' ? 1.9 : 2.1) : wp?.y ?? foot!.y + 1.42
-        const RANGE = onFoot ? G.range : K === 'heli' ? 260 : K === 'tank' ? 320 : K === 'quad' ? 180 : 400, MUZ = gun === 'pistol' ? 0.9 : K === 'tank' ? 5 : K === 'heli' ? 4.5 : K === 'quad' ? 1.6 : 3.6
+        const oy = sg ? sg.y : gun === 'swat' ? (car.y ?? 0) + (K === 'heli' ? 1.2 : K === 'tank' ? 2.6 : K === 'quad' ? 1.9 : 2.1) : wp?.y ?? foot!.y + 1.42
+        const RANGE = onFoot ? G.range : K === 'heli' ? 260 : K === 'tank' ? 320 : K === 'quad' ? 180 : 400, MUZ = gun === 'pistol' ? 0.9 : K === 'tank' ? 5 : K === 'heli' ? 4.5 : K === 'quad' ? 1.6 : SWAT_GUN.muzzle
         const RANGE_M = Math.max(60, RANGE)
         type Tg = { x: number; y: number; z: number; r: number; apply: () => void }
         const tgs: Tg[] = []
@@ -5749,44 +5777,44 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         /** Kraft der gerade fliegenden Kugel (nach Entfernung), erledigte Ziele dieses Schusses, Treffer auf Mitspieler (gesammelt gesendet) */
         let mul = 1; const downed = new Set<object>(), out = new Map<string, { d: number; k: string }>()
         const hits = (o: object, need0: number, kill: () => void) => { if (downed.has(o)) return; if (gun === 'swat') { downed.add(o); kill(); return } const n = (hitCount.get(o) ?? 0) + G.man * mul; hitCount.set(o, n); if (n >= need0 * 4 - 0.01) { downed.add(o); kill() } }
-        for (const b of botList) tgs.push({ x: b.car.x, y: (b.car.y ?? 0) + 1, z: b.car.z, r: 2.4, apply: () => dmgCar(b, gun === 'swat' ? (big ? 24 : 14) : G.car * mul) })
+        for (const b of botList) tgs.push({ x: b.car.x, y: (b.car.y ?? 0) + 1, z: b.car.z, r: 2.4, apply: () => dmgCar(b, gun === 'swat' ? (big ? 24 : SWAT_GUN.car) : G.car * mul) })
         for (const pb of pbots) {
           if (!pb.carGone && pb.kind === 'tank') tgs.push({ x: pb.car.x, y: (pb.car.y ?? 0) + 1.4, z: pb.car.z, r: 3, apply: () => { fx.emit('smoke', pb.car.x, (pb.car.y ?? 0) + 2.4, pb.car.z, 0, 1, 0, 0.3) } })
           else if (!pb.carGone && pb.kind === 'heli') tgs.push({ x: pb.car.x, y: (pb.car.y ?? 0) + 1.2, z: pb.car.z, r: 3.2, apply: () => {
-            const n = (hitCount.get(pb) ?? 0) + (gun === 'swat' ? (K === 'quad' ? 3 : 14) : G.heli * mul)
+            const n = (hitCount.get(pb) ?? 0) + (gun === 'swat' ? (K === 'quad' ? 3 : K === 'swat' ? SWAT_GUN.heli : 14) : G.heli * mul)
             hitCount.set(pb, n)
             if (n >= 140) wreckBot(pb); else fx.emit('smoke', pb.car.x, (pb.car.y ?? 0) + 1.5, pb.car.z, 0, 2, 0, 0.8)
           } })
-          else if (!pb.carGone) tgs.push({ x: pb.car.x, y: (pb.car.y ?? 0) + 1, z: pb.car.z, r: 2.6, apply: () => dmgCar(pb, gun === 'swat' ? (big ? 24 : 14) : G.car * mul) })
+          else if (!pb.carGone) tgs.push({ x: pb.car.x, y: (pb.car.y ?? 0) + 1, z: pb.car.z, r: 2.6, apply: () => dmgCar(pb, gun === 'swat' ? (big ? 24 : SWAT_GUN.car) : G.car * mul) })
           if (pb.w) tgs.push({ x: pb.w.x, y: pb.w.y + 0.9, z: pb.w.z, r: 0.9, apply: () => hits(pb, 3, () => killCop(pb)) })
           for (const mn of pb.men ?? []) tgs.push({ x: mn.w.x, y: mn.w.y + 0.9, z: mn.w.z, r: 0.9, apply: () => hits(mn, 3, () => { killMan(pb, mn); addStar(1) }) })
         }
         for (const r of remotes.values()) {
           if (r.rd || nowT - r.seen > 2500 || r.id.startsWith('pb-') || r.id === online?.userId || r.id === ride) continue
-          const dm = gun === 'swat' && K === 'quad' ? (r.wk ? 5 : 4) : gun === 'swat' ? (big ? (r.wk ? 28 : 22) : (r.wk ? 20 : 14)) : (r.wk ? G.pf : G.pc)
+          const dm = gun === 'swat' && K === 'quad' ? (r.wk ? 5 : 4) : gun === 'swat' ? (big ? (r.wk ? 28 : 22) : r.wk ? SWAT_GUN.foot : SWAT_GUN.car) : (r.wk ? G.pf : G.pc)
           tgs.push({ x: r.x, y: (r.yy ?? 0) + (r.wk ? 0.9 : 1), z: r.z, r: r.wk ? 0.9 : 2.4, apply: () => { const o = out.get(r.id) ?? { d: 0, k: r.wk ? 'f' : 'c' }; o.d += dm * mul; out.set(r.id, o) } })
         }
         // Autos im Verkehr: beschossene Fahrer geben Gas, nach vielen Treffern explodiert der Wagen
         for (const n of npcs) if (!n.stop) tgs.push({ x: n.car.x, y: 1, z: n.car.z, r: 2.2, apply: () => {
-          const k = (hitCount.get(n) ?? 0) + (gun === 'swat' ? 3 : (G.car * mul) / 5); hitCount.set(n, k); n.vmax = Math.min(24, n.vmax + 3)
+          const k = (hitCount.get(n) ?? 0) + (gun === 'swat' ? (big ? 3 : 1) : (G.car * mul) / 5); hitCount.set(n, k); n.vmax = Math.min(24, n.vmax + 3)
           if (k >= 8) blowNpc(n); else fx.emit('smoke', n.car.x, 1.2, n.car.z, 0, 2, 0, 0.6)
         } })
         // Autos ohne Fahrer: nach mehreren Treffern explodieren sie (Panzer/Heli-Geschütz schneller)
         for (const pk of parked) {
           if (isArmored(pk.kind)) continue
           tgs.push({ x: pk.car.x, y: (pk.car.y ?? 0) + 1, z: pk.car.z, r: 2.4, apply: () => {
-            const n = (hitCount.get(pk) ?? 0) + (gun === 'swat' ? 3 : (G.car * mul) / 5)
+            const n = (hitCount.get(pk) ?? 0) + (gun === 'swat' ? (big ? 3 : 1) : (G.car * mul) / 5)
             hitCount.set(pk, n)
             if (n >= 7) blowParked(pk); else fx.emit('smoke', pk.car.x, (pk.car.y ?? 0) + 1.2, pk.car.z, 0, 2, 0, 0.8)
           } })
         }
         if (cs && casP && guards && foot) { const c = csPos(foot); for (const q of guards.targets(cs, c.u, c.v)) tgs.push({ x: q.x, y: 1.25, z: q.z, r: 0.8, apply: () => { if (guards.hit(q.i, gun === 'swat' ? 12 : G.man * mul)) csDown(q.i) } }); if (zoneOf(c.u, c.v) !== '' && Math.abs(c.v) < 60) guards.alert(c.u, c.v) }
-        for (const q of convoyTargets()) tgs.push({ x: q.x, y: q.y, z: q.z, r: q.r, apply: () => q.hit(gun === 'swat' ? (K === 'heli' ? 7 : K === 'quad' ? 3 : 14) : q.r < 1 ? G.man * mul : G.car * mul) })
+        for (const q of convoyTargets()) tgs.push({ x: q.x, y: q.y, z: q.z, r: q.r, apply: () => q.hit(gun === 'swat' ? (K === 'heli' ? 7 : K === 'quad' ? 3 : SWAT_GUN.car) : q.r < 1 ? G.man * mul : G.car * mul) })
         for (const ib of ironBots) if (ib.dead <= 0) tgs.push({ x: ib.x, y: ib.y + 1, z: ib.z, r: 1.3, apply: () => {
-          ib.hits += gun === 'swat' ? (K === 'quad' ? 2 : 4) : (G.heli * mul) / 4
+          ib.hits += gun === 'swat' ? (K === 'quad' ? 2 : K === 'swat' ? 1.5 : 4) : (G.heli * mul) / 4
           if (ib.hits >= 24) killIronBot(ib); else fx.emit('smoke', ib.x, ib.y + 1, ib.z, 0, 1, 0, 0.4)
         } })
-        for (const ab of airBots) if (ab.dead <= 0) tgs.push({ x: ab.x, y: ab.y, z: ab.z, r: Math.max(2, AIR_SPEC[ab.kind].len / 3.5), apply: () => hitAir(ab, gun === 'swat' ? (K === 'quad' ? 2 : 4) : (G.heli * mul) / 4) })
+        for (const ab of airBots) if (ab.dead <= 0) tgs.push({ x: ab.x, y: ab.y, z: ab.z, r: Math.max(2, AIR_SPEC[ab.kind].len / 3.5), apply: () => hitAir(ab, gun === 'swat' ? (K === 'quad' ? 2 : K === 'swat' ? 1.5 : 4) : (G.heli * mul) / 4) })
         for (const q of soldiers) if (q.dead <= 0) tgs.push({ x: q.w.x, y: q.w.y + 0.9, z: q.w.z, r: 0.9, apply: () => hits(q, 3, () => killSoldier(q)) })
         for (const kb of kskBots) if (kb.dead <= 0) tgs.push({ x: kb.w.x, y: kb.w.y + 0.9, z: kb.w.z, r: 0.9, apply: () => hits(kb, 7, () => killKskBot(kb)) })
         for (const e of aliens) if (e.dead <= 0) tgs.push({ x: e.a.x, y: e.a.y + 0.95, z: e.a.z, r: 0.95, apply: () => { const l = Math.hypot(e.a.x - ox, e.a.z - oz) || 1; hurtAlien(e, gun === 'swat' ? 20 : G.alien * mul, (e.a.x - ox) / l, (e.a.z - oz) / l) } })
@@ -5812,7 +5840,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         /** Laufen, Rennen und Springen verwackeln die Waffe (0 = ruhig, 1 = im Sprung) */
         const wob = onFoot && foot ? shake(foot) : 0
-        const ray = straight || auto || quadAimPt ? null : aimRay()
+        if (sg) { const d = gunDir(car.h, tur), u = (Math.random() - 0.5) * 0.012, v = (Math.random() - 0.5) * 0.012; dx = d.x + d.z * u; dy = d.y + v; dz = d.z - d.x * u; recoil = 1 }
+        const ray = straight || auto || quadAimPt || sg ? null : aimRay()
         if (ray) {
           const ro = ray.origin, rd = ray.direction, sc = onFoot && scoped()
           let pick: Tg | null = null, pa = 1e9
@@ -6754,7 +6783,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (myRole === 'cop') rs.tickSiren(myMesh, now)
         for (const pb of [...pbots]) if (pb.swat && !pb.carGone && pb.car.dmg >= DMG_MAX) blowPbot(pb, true)
         for (const pb of pbots) {
-          if (!pb.carGone) { place(pb.mesh, pb.car.x, pb.car.z, pb.car.h, pb.car.v, pb.car.steer, pb.car.dmg, pb.car.slip, 0, pb.car.lvl ?? 0, pb.car.y ?? 0, 0); if (pb.tur) rigOf(pb.mesh)?.aim(pb.tur.y, pb.tur.p); rs.tickSiren(pb.mesh, now) }
+          if (!pb.carGone) { place(pb.mesh, pb.car.x, pb.car.z, pb.car.h, pb.car.v, pb.car.steer, pb.car.dmg, pb.car.slip, 0, pb.car.lvl ?? 0, pb.car.y ?? 0, 0); if (pb.tur) aimRig(pb.mesh)?.aim(pb.tur.y, pb.tur.p); rs.tickSiren(pb.mesh, now) }
           if (pb.w && pb.wm) { pb.wm.position.set(pb.w.x, feetY(pb.w.x, pb.w.z, pb.w.y), pb.w.z); pb.wm.rotation.y = pb.w.h; poseWalker(pb.wm, pb.w.ph, pb.w.sp, pb.w.stun, pb.w.vy > 1, (now - (pb.pa ?? -1e9)) / STRIKE_MS) }
           for (const mn of pb.men ?? []) { mn.m.position.set(mn.w.x, feetY(mn.w.x, mn.w.z, mn.w.y), mn.w.z); mn.m.rotation.y = mn.w.h; poseWalker(mn.m, mn.w.ph, mn.w.sp, mn.w.stun, mn.w.vy > 1); armUp(mn.m) }
         }
@@ -6784,7 +6813,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
           if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.7 && inWater(r.x, r.z); r.mesh.position.set(r.x, rsw ? -0.3 : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { pg.rotation.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)); animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } if (rsw) swimPose(r.mesh, now / 300); if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh) } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
-          if (!r.wk && r.tw && !(r.id === ride && tankOn())) { const u = r.mesh.userData as { ta?: Aim }; u.ta = stepAim(u.ta ?? { y: r.tw[0], p: r.tw[1] }, r.tw[0], r.tw[1], dt, 2.2); { const k = Math.max(0, 1 - (performance.now() - (r.kickAt ?? -1e9)) / 385); rigOf(r.mesh)?.aim(u.ta.y, u.ta.p, k * k) } }
+          if (!r.wk && r.tw && !(r.id === ride && tankOn())) { const u = r.mesh.userData as { ta?: Aim }; u.ta = stepAim(u.ta ?? { y: r.tw[0], p: r.tw[1] }, r.tw[0], r.tw[1], dt, r.kind === 'swat' ? 5 : 2.2, r.kind === 'swat' ? SWAT_GUN : undefined); { const k = Math.max(0, 1 - (performance.now() - (r.kickAt ?? -1e9)) / 385); aimRig(r.mesh)?.aim(u.ta.y, u.ta.p, k * k) } }
           if (online?.open && now - r.seen > 15000) { scene.remove(r.mesh); remotes.delete(r.id) }
           if (r.mesh.visible && !r.wk) carFx(r.kind, r.x, r.z, r.h, r.v, r.slip, r.fl, r.v > 5, dt, isCity && (r.lv ?? 0) === 0 && (r.yy ?? 0) > camGround(r.x, r.z) + 1 ? r.yy ?? 0 : 0)
         }
@@ -6830,9 +6859,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (isCity) {
             const wantY = Math.max(carY(car) + up, camFloor(cxx, czz) + 2)
             camY = camY === 0 ? wantY : camY + (wantY - camY) * Math.min(1, dt * 6)
-            const under = (car.lvl ?? 0) === 0 && carY(car) < 2 ? BRIDGES.reduce((m, b) => (Math.abs(czz - b.bz) < CITY.bw + 5 ? Math.min(m, bridgeH(cxx, b.bz)) : m), 99) : 99 // unter Brücken taucht die Kamera mit durch
-            if (under < 90 && under > 3) camY = Math.min(camY, under - 1.6)
-            camera.position.set(cxx, Math.max(under < 90 && under > 3 ? Math.min(camY, under - 1.6) : camY, camFloor(cxx, czz) + 1.5), czz)
+            const under = (car.lvl ?? 0) === 0 && carY(car) < 2 ? BRIDGES.reduce((m, b) => Math.min(m, duckUnder(Math.abs(czz - b.bz) - CITY.bw - 5, bridgeH(cxx, b.bz))), 99) : 99 // unter Brücken taucht die Kamera mit durch, schon vorher sanft
+            if (under < 90) camY = Math.min(camY, under)
+            camera.position.set(cxx, Math.max(camY, camFloor(cxx, czz) + 1.5), czz)
             // in der Garage des Hehlers bleibt die Kamera drinnen, sonst sähe man nur das Schild von außen
             { const G = HEHLER.garage, z0 = G.z - G.d / 2; if (Math.abs(car.x - G.x) < 8 && car.z > z0 + 3 && car.z < z0 + G.d && carY(car) < 3) camera.position.set(Math.max(G.x - 7.6, Math.min(G.x + 7.6, camera.position.x)), Math.min(4.1, camera.position.y), Math.max(z0 + 1.3, Math.min(z0 + G.d - 1.4, camera.position.z))) }
             camera.lookAt(car.x + Math.sin(camH) * 22, carY(car) + 1.4, car.z + Math.cos(camH) * 22)
@@ -6847,9 +6876,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         if (gunView() && (camEff !== 1 || ride)) {
           // Panzer: Kamera schwebt hinter dem Turm, die Bildmitte ist das Ziel; dreht die Wanne, bleibt der Blick stehen
-          vOrbit = wrapA(vOrbit - wrapA(camH - tankCamH)); tankCamH = camH
-          const yaw = camH + vOrbit, pt = Math.max(heliGun() ? -1.1 : -0.5, Math.min(0.4, -vPitch)), cp = Math.cos(pt), bk = (aimHold ? 7 : 11.5) * vZoom, dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp, px = car.x - dx * bk, pz = car.z - dz * bk
-          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + 5 - Math.sin(pt) * bk, camFloor(px, pz) + 0.8), pz); camera.lookAt(px + dx * 30, camera.position.y + (Math.sin(pt) - 0.06) * 30, pz + dz * 30)
+          const sw = swatOn(); if (sw && !locked && ptrs.size === 0 && Math.abs(car.v) > 4 && performance.now() - Math.max(tankDrag?.t ?? 0, lastShot) > 3000) { const k = Math.exp(-dt * 2.6); vOrbit *= k; vPitch *= k }
+          if (!sw) vOrbit = wrapA(vOrbit - wrapA(camH - tankCamH)); tankCamH = camH // im SWAT-Wagen schwenkt die Kamera in Kurven mit
+          const yaw = camH + vOrbit, pt = Math.max(heliGun() ? -1.1 : -0.5, Math.min(sw ? 0.75 : 0.4, -vPitch)), cp = Math.cos(pt), bk = (aimHold ? (sw ? 6 : 7) : sw ? 10 : 11.5) * vZoom, dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp, px = car.x - dx * bk, pz = car.z - dz * bk
+          camera.up.set(0, 1, 0); camera.position.set(px, Math.max(carY(car) + (sw ? 4.6 : 5) - Math.sin(pt) * bk, camFloor(px, pz) + 0.8), pz); camera.lookAt(px + dx * 30, camera.position.y + (Math.sin(pt) - 0.06) * 30, pz + dz * 30)
           camera.fov += ((aimHold ? 34 : 62) - camera.fov) * Math.min(1, dt * 7)
         } else if (locked && driveArmed() && camEff !== 1) {
           // bewaffnet im Auto: Kamera über dem Dach, die Bildmitte ist das Ziel – man kann in jede Richtung schauen und schießen
@@ -6991,7 +7021,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (tuneOn) { const pt = camera.aspect < 1, G = TUNER.garage; camera.up.set(0, 1, 0); camera.position.set(G.x + 2.6, 2.6, G.z - (pt ? 11 : 8.6)); camera.lookAt(G.x, pt ? -1.6 : -1, G.z); camera.fov = pt ? 60 : 50; myMesh.visible = true }
         camera.updateProjectionMatrix()
         if (camKick > 0.01) { camKick *= Math.exp(-dt * 11); if (foot) camera.rotateX(camKick * 0.012) }
-        if (car.bump > 0.2 || bumped) camera.position.y += (Math.random() - 0.5) * (0.25 + car.hit * 0.9)
+        shakeK = foot ? 0 : easeShake(shakeK, car.bump > 0.2 || bumped ? car.hit : 0, dt); if (shakeK > 0) camera.position.y += Math.sin(now * 0.045) * shakeK * 0.22 // nur bei echtem Aufprall, nicht beim Streifen
         rs.follow.position.set(camera.position.x, 0, camera.position.z)
         rs.focus?.(camera.position.x, camera.position.z)
         if (isFree && go) {
@@ -7030,7 +7060,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         spaceCamRef.current()
         snipeUiT += dt; if (snipeUiT > 0.1) { snipeUiT = 0; const k = Math.round(snipeOn * 10) / 10; snipeOn = 0; setSnipeUi((o) => (o === k ? o : k)) }
         tickReplay(dt)
-        const camBack = isCity ? liftCamera(THREE, camera) : null
+        // Hinter dem Auto hebt sich die Kamera mit dem Auto über die Straßenwellen (nicht mit dem Boden unter ihr)
+        carLift = foot || !isCity ? 0 : easeLift(carLift, cityLift(car.x, car.z, carY(car)), dt)
+        chaseLift = isCity && !foot && lastCamEff !== 1 && !camS && !replay && !table && !tuneOn && !rescue ? carLift : null
+        const camBack = isCity ? liftCamera(THREE, camera, chaseLift) : null
         rs.vis?.begin(camera)
         if (cockOn && !replay) { cock.set(eff.color, isBike(eff.kind) && eff.kind !== 'ski', wcRef.current || '#dc2626'); cock.tick(camera, cockBase, car.steer, Math.round(Math.abs(car.v) * 3.6), false) } else cock.hide()
         if (!hubOn.current || phoneLive.current) renderer.render(scene, camera)
@@ -7055,7 +7088,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           for (const pb of pbots) if (pb.w) outbox.put({ u: `${pb.id}w`, x: pb.w.x, z: pb.w.z, h: pb.w.h, v: pb.w.sp, wk: 1, t: 0, k: 'kleinwagen', c: '#1d4ed8', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(pb.w.y * 10) / 10, pt: 0, n: pb.name, hd: 0 })
           if (now - lastMen > 190) { lastMen = now; for (const pb of pbots) for (const mn of pb.men ?? []) outbox.put({ u: mn.id, x: mn.w.x, z: mn.w.z, h: mn.w.h, v: mn.w.sp, wk: 1, t: 0, k: 'swatman', c: '#0f172a', ro: 'c', f: null, d: 0, sl: 0, fl: 0, lv: 0, y: Math.round(mn.w.y * 10) / 10, pt: 0, n: 'SWAT', hd: 0 }) }
           for (const pb of [...pbots, ...(rescue?.amb ? [rescue.amb] : []), ...(fireBot ? [fireBot.truck] : [])]) if (!pb.carGone) outbox.put({ ...(pb.tur ? { tw: [Math.round(pb.tur.y * 100) / 100, Math.round(pb.tur.p * 100) / 100] } : {}), u: pb.id, x: pb.car.x, z: pb.car.z, h: pb.car.h, v: pb.car.v, t: 0, k: pb.kind, c: pb.color, ro: 'c', f: null, d: 0, sl: Math.round(pb.car.slip * 100) / 100, fl: 0, lv: pb.car.lvl ?? 0, y: Math.round((pb.car.y ?? 0) * 10) / 10, pt: 0, n: pb.name, hd: 0 })
-          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, of: foot && fitRef.current ? packFit(fitRef.current) : undefined, ex: exN, pc: punchN, rd: ride ?? '', gs: gunnerIn() ? 1 : undefined, t: car.total, k: eff.kind, c: eff.color, ug: eff.ug || undefined, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: batonRef.current || myRole === 'cop' ? 1 : 0, gr: myMask(), lw: leanOut ?? undefined, tw: tankOn() ? [Math.round(tur.y * 100) / 100, Math.round(tur.p * 100) / 100] : undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' }, sbDue)
+          send({ ...(outbox.size ? { q: outbox.take() } : {}), u: online.userId, x: car.x, z: car.z, h: car.h, v: foot ? foot.sp : car.v, wk: foot ? 1 : 0, wc: wcRef.current, of: foot && fitRef.current ? packFit(fitRef.current) : undefined, ex: exN, pc: punchN, rd: ride ?? '', gs: gunnerIn() ? 1 : undefined, t: car.total, k: eff.kind, c: eff.color, ug: eff.ug || undefined, ro: myRole === 'bandit' ? 'b' : myRole === 'cop' ? 'c' : '', f: finishedMs, d: Math.round(car.dmg), sl: Math.round(car.slip * 100) / 100, fl: Math.round(car.fly * 100) / 100, lv: car.lvl ?? 0, y: Math.round((car.y ?? 0) * 10) / 10, pt: Math.round((foot ? (air ? air.pitch : planeOn ? hover.pitch : 0) : pitchOf(car) - wheelie) * 100) / 100, rl: Math.round((foot && planeOn ? (air ? air.roll : hover.roll) : 0) * 100) / 100, n: online.name ?? me.name, bt: batonRef.current || myRole === 'cop' ? 1 : 0, gr: myMask(), lw: leanOut ?? undefined, tw: tankOn() || swatOn() ? [Math.round(tur.y * 100) / 100, Math.round(tur.p * 100) / 100] : undefined, dn: rescue ? 1 : 0, dc: rescue?.claimed ?? '', od: dutyRef.current, hd: hiddenNow ? 1 : 0, ad: adminRef.current ? 1 : 0, ce: endInfo && now < endInfo.until ? endInfo.id : '', cw: endInfo?.win ?? '' }, sbDue)
         }
         if (now - lastHud > 110) {
           lastHud = now

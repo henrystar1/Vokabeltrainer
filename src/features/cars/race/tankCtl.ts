@@ -5,9 +5,9 @@ import { TANK, type OpenFn, type TankRig } from './armyMesh'
 /** Turm und Rohr: laufen mit begrenztem Tempo zum Ziel nach (Winkel relativ zur Wanne) */
 export interface Aim { y: number; p: number }
 const wrap = (a: number): number => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a }
-export function stepAim(a: Aim, wantY: number, wantP: number, dt: number, rate: number = TANK.rate): Aim {
-  const d = wrap(wantY - a.y), p = Math.max(-TANK.down, Math.min(TANK.up, wantP))
-  return { y: wrap(a.y + Math.max(-rate * dt, Math.min(rate * dt, d))), p: a.p + Math.max(-0.7 * dt, Math.min(0.7 * dt, p - a.p)) }
+export function stepAim(a: Aim, wantY: number, wantP: number, dt: number, rate: number = TANK.rate, lim: { up: number; down: number; pr?: number } = TANK): Aim {
+  const d = wrap(wantY - a.y), p = Math.max(-lim.down, Math.min(lim.up, wantP)), pr = lim.pr ?? 0.7
+  return { y: wrap(a.y + Math.max(-rate * dt, Math.min(rate * dt, d))), p: a.p + Math.max(-pr * dt, Math.min(pr * dt, p - a.p)) }
 }
 /** Winkel vom Panzer (Weltort, Richtung h) zu einem Ziel */
 export function aimAt(c: { x: number; y: number; z: number; h: number }, t: { x: number; y: number; z: number }): Aim {

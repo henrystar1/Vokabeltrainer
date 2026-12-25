@@ -9,7 +9,7 @@ import { raceNetGet, raceNetSet } from '../../services/cars'
 
 const SQL = "insert into public.app_settings (key, value, mod_editable) values ('race_net', 0, false) on conflict (key) do nothing;"
 const CHOICE: Array<{ id: NetMode; title: string; text: string }> = [
-  { id: 'peer', title: 'Peer (PeerJS)', text: 'Die Geräte sprechen direkt miteinander. Flüssiger und fast ohne Supabase-Nachrichten. Wo die Firewall das sperrt, springt für diese Person von selbst Supabase ein.' },
+  { id: 'peer', title: 'Peer (PeerJS)', text: 'Die Geräte sprechen direkt miteinander (Stadt, Paintball, Lasertag und Parkour). Flüssiger und fast ohne Supabase-Nachrichten. Wo die Firewall das sperrt, springt für diese Person von selbst Supabase ein.' },
   { id: 'supabase', title: 'Supabase', text: 'Alles läuft über Supabase. Klappt in fast jedem Netz, braucht aber viele Nachrichten.' },
 ]
 

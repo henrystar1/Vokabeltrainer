@@ -83,12 +83,13 @@ export function liftObject(o: T.Object3D, tilt: boolean): void {
   for (const c of o.children) c.updateMatrixWorld(true)
 }
 
-/** Kamera fürs Zeichnen auf die Höhenlinien setzen (Blickrichtung folgt dem Gefälle); Rückgabe stellt die Kamera wieder her. */
-export function liftCamera(THREE: typeof T, cam: T.PerspectiveCamera): () => void {
-  const p = cam.position, l = cityLift(p.x, p.z, p.y), y0 = p.y, q0 = cam.quaternion.clone()
+/** Kamera fürs Zeichnen auf die Höhenlinien setzen (Blickrichtung folgt dem Gefälle); Rückgabe stellt die Kamera wieder her.
+ *  `chase`: feste Anhebung der Verfolgerkamera (die des Autos). Ohne sie höbe sich die Kamera je nach eigener Höhe nur teilweise, und das Auto hüpfte im Bild. */
+export function liftCamera(THREE: typeof T, cam: T.PerspectiveCamera, chase: number | null = null): () => void {
+  const p = cam.position, l = chase ?? cityLift(p.x, p.z, p.y), y0 = p.y, q0 = cam.quaternion.clone()
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), D = 11, l2 = cityLift(p.x + f.x * D, p.z + f.z * D, p.y + f.y * D)
-  if (p.y < 4 && Math.abs(l2 - l) > 1e-4 && Math.hypot(f.x, f.z) > 0.2) { const g = f.clone(); g.y += (l2 - l) / D; cam.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(f, g.normalize())) }
-  p.y += l; cam.updateMatrixWorld(); lifted = true
+  if (chase === null && p.y < 4 && Math.abs(l2 - l) > 1e-4 && Math.hypot(f.x, f.z) > 0.2) { const g = f.clone(); g.y += (l2 - l) / D; cam.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(f, g.normalize())) }
+  p.y = chase === null ? p.y + l : Math.max(p.y + l, cityLift(p.x, p.z) + Math.min(p.y, 0.6)); cam.updateMatrixWorld(); lifted = true
   return () => { lifted = false; p.y = y0; cam.quaternion.copy(q0); cam.updateMatrixWorld() }
 }
 
