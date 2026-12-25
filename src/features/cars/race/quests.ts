@@ -1,7 +1,7 @@
 import type { PoiKind } from './poi'
 
 /** Aufträge (wie in Gangster-Spielen): eine Liste von Schritten, die nacheinander erledigt werden. Reine Daten und Ablauf, testbar ohne 3D. */
-export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen'
+export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler'
 export type Step =
   | { t: 'go'; at: PlaceKey; text: string; /** nur in einem geklauten Auto */ car?: boolean }
   | { t: 'jack'; text: string }
@@ -10,9 +10,11 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
-export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean }
+  | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
+export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
 
 export const QUESTS: readonly Quest[] = [
+  { id: 'casino', icon: '🎰', level: 3, online: true, soft: true, title: 'Der Casino-Raub', text: 'Triff Rudi, plane den Raub und räum den Tresor im Casino aus. Bis zu 3000 Coins.', steps: [{ t: 'go', at: 'hehler', text: 'Fahr zu Rudi, dem Hehler' }, { t: 'heist', on: 'plan', text: 'Plane den Raub an Rudis Tisch (aussteigen, G)' }, { t: 'heist', on: 'karte', text: 'Hol dir im Casino die Schlüsselkarte vom Sicherheitschef' }, { t: 'heist', on: 'beute', text: 'Knack den Tresor und pack die Beute ein' }, { t: 'heist', on: 'fertig', text: 'Flieg mit der Beute zu Rudi' }] },
   { id: 'kurier', icon: '📦', level: 1, secs: 210, title: 'Eilige Pakete', text: 'Bring drei Pakete pünktlich zu ihren Adressen.', steps: [{ t: 'go', at: 'a', text: 'Bring das erste Paket zum Ziel' }, { t: 'go', at: 'b', text: 'Bring das zweite Paket zum Ziel' }, { t: 'go', at: 'c', text: 'Bring das letzte Paket zum Ziel' }] },
   { id: 'auto', icon: '🚗', level: 1, title: 'Heiße Ware', text: 'Klau ein fahrendes Auto und bring es in Tonis Werkstatt.', steps: [{ t: 'jack', text: 'Klau ein fahrendes Auto (X neben dem Auto)' }, { t: 'escape', text: 'Häng die Polizei ab' }, { t: 'go', at: 'garage', car: true, text: 'Fahr das geklaute Auto zur Werkstatt' }] },
   { id: 'kiosk', icon: '🛒', level: 1, title: 'Kassensturz', text: 'Raub die Kasse im Supermarkt aus und entkomme.', steps: [{ t: 'rob', poi: 'shop', text: 'Raub die Kasse im Supermarkt aus (G an der Kasse)' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'toni', text: 'Bring Toni seinen Anteil' }] },
@@ -29,6 +31,7 @@ export interface QuestCtx {
   robbed: ReadonlySet<PoiKind>; loot: { bank: number; jewel: number }; need: { bank: number; jewel: number }
   hunted: boolean; stars: number; busted: boolean; ko: boolean
   /** gerade beendeter Skilauf: verpasste Tore */ ski: number | null
+  /** Stand des Casino-Raubs */ heist?: { on: boolean; card: boolean; loot: number; done: boolean }
 }
 export type QuestEvent = { ev: 'step' | 'done' | 'fail'; why?: string } | null
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id)
@@ -39,16 +42,20 @@ export const GO_R = 7
 export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; ev: QuestEvent } {
   const q = questOf(r.id), s = stepOf(r)
   if (!q || !s) return { r, ev: { ev: 'fail', why: '' } }
+  if (q.soft && (c.busted || c.ko)) return r.i ? { r: { ...r, i: 0, calm: 0 }, ev: { ev: 'step' } } : { r, ev: null }
+  // Raub abgeblasen oder vorbei: zurück an den Plantisch
+  if (s.t === 'heist' && s.on !== 'plan' && c.heist && !c.heist.on && !c.heist.done) return { r: { ...r, i: q.steps.findIndex((x) => x.t === 'heist'), calm: 0 }, ev: { ev: 'step' } }
   if (c.busted) return { r, ev: { ev: 'fail', why: 'Du wurdest festgenommen.' } }
   if (c.ko) return { r, ev: { ev: 'fail', why: 'Du bist zu Boden gegangen.' } }
   const left = r.left === null ? null : r.left - dt
   if (left !== null && left <= 0) return { r: { ...r, left: 0 }, ev: { ev: 'fail', why: 'Die Zeit ist abgelaufen.' } }
   let ok = false, calm = r.calm
-  if (s.t === 'go') { const p = c.place(s.at); ok = Math.hypot(p.x - c.x, p.z - c.z) < GO_R && (!s.car || c.hot) }
+  if (s.t === 'go') { const p = c.place(s.at); ok = (Math.hypot(p.x - c.x, p.z - c.z) < GO_R && (!s.car || c.hot)) || (s.at === 'hehler' && !!c.heist?.on) }
   else if (s.t === 'jack') ok = c.hot
   else if (s.t === 'rob') ok = c.robbed.has(s.poi)
   else if (s.t === 'loot') ok = c.loot[s.shop] >= c.need[s.shop]
   else if (s.t === 'stars') ok = c.stars >= s.n
+  else if (s.t === 'heist') { const h = c.heist; ok = !!h && (s.on === 'plan' ? h.on : s.on === 'karte' ? h.card : s.on === 'beute' ? h.loot > 0 : h.done) }
   else if (s.t === 'ski') ok = c.ski !== null && c.ski <= s.miss
   else { calm = c.hunted || c.stars > 0 ? 0 : calm + dt; ok = calm > 1 }
   if (!ok) return { r: { ...r, left, calm }, ev: null }
@@ -56,7 +63,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

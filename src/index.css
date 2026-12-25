@@ -600,6 +600,8 @@ body {
 @media (prefers-reduced-motion: reduce) { .tp-obs.now, .tp-runner.hop > .tp-ring { animation: none; } }
 
 /* Beute-Anzeige im Spiel: die Zahl hüpft kurz, wenn sie steigt */
+/* Am Spieltisch oder in der Tuner-Box: Fahr- und Laufknöpfe ausblenden */
+.vt-seated [data-hud] { display: none; }
 @keyframes cash-pop { 0% { transform: scale(1.45); } 100% { transform: scale(1); } }
 .cash-pop { animation: cash-pop .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .cash-pop { animation: none; } }

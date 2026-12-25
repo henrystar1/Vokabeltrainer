@@ -1,3 +1,4 @@
+import { innerWall } from './casino'
 import { buildingAt, layoutOf } from './interior'
 
 /** Weglänge bis zur ersten Hauswand auf der Schusslinie (Infinity = frei). Beide Enden im selben Haus: Innenwände zählen nicht.
@@ -11,7 +12,7 @@ export function shotWallT(ax: number, ay: number, az: number, bx: number, by: nu
     const b = buildingAt(px, pz)
     if (!b || py >= b.h) continue
     if (b.kind === 'bank' || (b.kind === 'army' && b.w >= 80)) continue
-    if (b === sIn && b === tIn) continue
+    if (b === sIn && b === tIn) { if (b.kind === 'casino' && innerWall(ax - b.x, az - b.z, bx - b.x, bz - b.z)) return t; continue }
     if (b === sIn && t < 2.5) continue
     // Tür: offene Lücke im Erdgeschoss
     const d = layoutOf(b).door

@@ -21,13 +21,13 @@ export function drawCasinoFix(THREE: THREE, b: Batch, k: FixKind, [w, d, h]: rea
   } else if (k === 'roulette') {
     b.box(wood, w * 0.9, 0.62, d * 0.6, 0, 0.31, 0); b.box(wood, w, 0.14, d, 0, 0.8, 0); b.box(felt, w * 0.6, 0.02, d - 0.26, w * 0.17, 0.88, 0); b.geo(new THREE.CylinderGeometry(0.7, 0.62, 0.16, 40), wood, -w * 0.3, 0.92, 0); b.geo(new THREE.TorusGeometry(0.66, 0.045, 10, 44), gold, -w * 0.3, 1.0, 0, 0, Math.PI / 2)
     for (let i = 0; i < 37; i++) { const a = (i / 37) * 6.283; b.geo(new THREE.BoxGeometry(0.085, 0.015, 0.15), i === 0 ? felt : i % 2 ? red : dark, -w * 0.3 + Math.cos(a) * 0.52, 1.01, Math.sin(a) * 0.52, -a + Math.PI / 2) }
-    b.geo(new THREE.ConeGeometry(0.3, 0.12, 28), wood, -w * 0.3, 1.04, 0); b.cyl(gold, 0.03, 0.03, 0.2, -w * 0.3, 1.12, 0, 12); for (let i = 0; i < 4; i++) b.box(gold, 0.22, 0.02, 0.03, -w * 0.3, 1.2, 0, i * 0.785)
+    b.geo(new THREE.ConeGeometry(0.3, 0.12, 28), wood, -w * 0.3, 1.04, 0); b.cyl(gold, 0.03, 0.03, 0.1, -w * 0.3, 1.06, 0, 12); for (let i = 0; i < 4; i++) b.box(gold, 0.22, 0.02, 0.03, -w * 0.3, 1.08, 0, i * 0.785)
     for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) b.box((i + j) % 2 ? red : dark, 0.13, 0.008, 0.24, w * 0.17 - 0.93 + i * 0.165, 0.895, -0.38 + j * 0.3); for (let i = 0; i < 9; i++) b.cyl(M(hues[i % 6], 0.4), 0.035, 0.035, 0.03 + (i % 4) * 0.025, -0.2 + (i * 0.37) % 1.7, 0.91 + (i % 4) * 0.012, 0.5 - (i % 3) * 0.1, 14)
     for (const x of [-0.2, 0.7, 1.5]) stool(x, -d / 2 - 0.42)
   } else if (k === 'cardtable') {
     b.cyl(wood, 0.34, 0.24, 0.8, 0, 0.4, 0.1, 20); const half = (r: number, y: number, t: number, m: T.Material) => b.geo(new THREE.CylinderGeometry(r, r, t, 40, 1, false, Math.PI / 2, Math.PI), m, 0, y, 0.55, 0, 0, 0, [1, 1, 0.95])
     half(1.38, 0.84, 0.1, wood); half(1.24, 0.9, 0.03, felt); b.box(wood, 2.76, 0.1, 0.12, 0, 0.84, 0.58); b.box(gold, 0.5, 0.05, 0.16, 0, 0.93, 0.44)
-    for (let i = 0; i < 5; i++) { const a = Math.PI * (0.16 + i * 0.17), x = Math.cos(a), z = -Math.sin(a); for (let c = 0; c < 2; c++) b.box(M(0xf8f5ec, 0.6), 0.1, 0.004, 0.14, x * 0.82 + c * 0.05, 0.92 + c * 0.004, 0.55 + z * 0.78, a - Math.PI / 2 + c * 0.2); b.cyl(M(hues[(i + n) % 6], 0.4), 0.035, 0.035, 0.09, x * 1.04, 0.955, 0.55 + z * 0.98, 14); stool(x * 1.75, 0.55 + z * 1.6) }
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (0.16 + i * 0.17), x = Math.cos(a), z = -Math.sin(a); b.cyl(M(hues[(i + n) % 6], 0.4), 0.035, 0.035, 0.09, x * 1.04, 0.955, 0.55 + z * 0.98, 14); stool(x * 1.75, 0.55 + z * 1.6) }
   } else if (k === 'bar') {
     b.box(wood, w, 0.98, d * 0.62, 0, 0.49, 0.05); b.box(M(0x1a1014, 0.12, 0.2), w + 0.14, 0.09, d * 0.9, 0, 1.03, 0); b.box(gold, w, 0.04, 0.04, 0, 0.22, -d * 0.42); for (let i = 0; i < 9; i++) b.box(gold, 0.03, 0.8, 0.02, -w / 2 + 0.5 + i * 1, 0.5, -d * 0.27); b.box(lamp, w - 0.2, 0.03, 0.03, 0, 0.95, -d * 0.3)
     for (let i = 0; i < 7; i++) stool(-w / 2 + 0.8 + i * 1.23, -d / 2 - 0.4); for (let i = 0; i < 8; i++) { b.cyl(glass, 0.03, 0.04, 0.13, -w / 2 + 0.6 + i * 1.1, 1.14, -0.2 + (i % 3) * 0.12, 12) }

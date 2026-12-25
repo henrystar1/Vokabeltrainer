@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CARRY, CS, HACKS, LASERS, laserHit, laserSpan, mergeCasino, newCasino, onWay, readCasino, vaultOpen, ventWay, wayLen } from './casino'
-import { CASINO, HEHLER, city, update200 } from './city'
+import { CASINO, HEHLER, city, update200, update201 } from './city'
 import { COINS, goldCoins } from './goldCoins'
 import { buildingAt } from './interior'
 import { BANK_VALUE, CASINO_VALUE, MAX_PAY, bankShare, fencePrice } from './lootValue'
@@ -21,7 +21,7 @@ describe('Beute nach Wert', () => {
 describe('Casino und Hehler in der Stadt', () => {
   const p = pois().find((q) => q.kind === 'casino')!
   it('neue Häuser stehen ganz hinten in der Liste, das Casino hat Beute, Türen und einen freien Weg', () => {
-    const n = update200().length, l = city().buildings; expect(l[l.length - n]).toBe(p.b); expect([p.b.w, p.b.d, p.b.h]).toEqual(SHOP_SIZE.casino)
+    const n = update200().length + update201().length, l = city().buildings; expect(l[l.length - n]).toBe(p.b); expect([p.b.w, p.b.d, p.b.h]).toEqual(SHOP_SIZE.casino)
     expect(p.loot).toHaveLength(16); expect(p.loot!.reduce((a, q) => a + CASINO_VALUE[q.kind], 0)).toBe(5000); expect(p.gate && p.gate2).toBeTruthy()
     const vals = p.loot!.map((q) => CASINO_VALUE[q.kind]).sort((a, b) => b - a).slice(0, CARRY).reduce((a, b) => a + b, 0); expect(vals).toBeLessThanOrEqual(MAX_PAY.casino)
     const hit = (u: number, v: number) => p.solids.some((s) => s !== p.gate && s !== p.gate2 && !s.deco && (s.y0 ?? 0) < 1.5 && p.b.x + u > s.x0 - 0.3 && p.b.x + u < s.x1 + 0.3 && p.b.z + v > s.z0 - 0.3 && p.b.z + v < s.z1 + 0.3)
@@ -43,7 +43,7 @@ describe('Casino-Raub', () => {
   })
   it('der gemeinsame Stand wächst nur, Unsinn wird abgewiesen', () => {
     const now = 1e12, j = newCasino('a', ['b', 'c', 'd', 'e', 'a'], 'leise', now); expect(j.crew).toEqual(['a', 'b', 'c', 'd'])
-    const x = { ...j, hack: 2, taken: 5 }, y = { ...j, hack: 1, alarm: true, taken: 8 }; expect(mergeCasino(x, y)).toEqual(mergeCasino(y, x)); expect(mergeCasino(x, y)).toMatchObject({ hack: 2, alarm: true, taken: 13, door: false }); expect(vaultOpen({ ...j, hack: HACKS })).toBe(true)
+    const x = { ...j, hack: 2, taken: 5 }, y = { ...j, hack: 1, alarm: true, taken: 8 }; expect(mergeCasino(x, y)).toEqual(mergeCasino(y, x)); expect(mergeCasino(x, y)).toMatchObject({ hack: 2, alarm: true, taken: 13, door: false }); expect(vaultOpen({ ...j, hack: HACKS, open: 1 })).toBe(true)
     expect(readCasino(JSON.parse(JSON.stringify(x)) as Record<string, unknown>, now + 5)).toEqual(x); for (const q of [{}, { ...x, plan: 'x' }, { ...x, at: 5 }, { ...x, crew: [3] }]) expect(readCasino(q, now)).toBeNull(); expect(mergeCasino(x, { ...y, id: 'z' })).toBe(x)
   })
   it('die Lüftung führt vom Hof in den Gang', () => { const w = ventWay(), e = onWay(w, wayLen(w)); expect(onWay(w, 0)[2]).toBeGreaterThan(CS.D); expect(e[2]).toBeLessThan(CS.hall.v1); expect(e[2]).toBeGreaterThan(CS.hall.v0) })

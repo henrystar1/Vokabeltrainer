@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 201 – Casino zum Spielen, schwerer Raub, Tuner-Box
+- **Spieltische** (`casinoPlay.ts` 3D, `CasinoGames.tsx` Bedienung): nutzt dieselben Server-Funktionen und Chips wie `features/gambling` (`services/play.ts`). Der Server entscheidet, die Szene zeigt nur das Ergebnis; Guthaben und Text erscheinen erst nach der Vorführung (`dealMs`, `SPIN_MS`, `REEL_MS`). Die Admin-Sperre `gambling` gilt auch hier. `TABLES` muss zu den Möbeln in `shopPlan.ts` passen (Test).
+- **Raub** (`casino.ts`, `casinoGuards.ts`): neue Felder `guards` (Bits), `card`, `open` (Uhrzeit Zeitschloss), `heli`/`heliBy` (Uhrzeit Landung). Übertragen wird nur, wer ausgeschaltet ist; Stellung und Schüsse der Wachen rechnet jeder für sich. `innerWall` hält Kugeln und Blicke an den Innenwänden auf (`shoot.ts`). Streifen starten bei `extra === 'casino'` an `CASINO_COPS`.
+- **Route**: Ziel der blauen Linie steht zentral in `autoNav()`; `tickDuty` setzt sie alle 0,5 s. Neue Ziele dort eintragen, einzelne `setRoute`-Aufrufe werden sonst überschrieben.
+- **Tuner-Box** (`TUNER`, `update201()` in `city.ts`, `tunerMesh.ts`, `TunerPanel.tsx`): Leistung über `car_upgrade`; Lack (`carPrefs.ts`) und Unterbodenlicht (`underglow.ts`) liegen wie bisher die Lackfarbe auf dem Gerät. Das Licht geht als Feld `ug` mit der Position mit. `eff.id` = eigenes Auto, leer bei geklauten.
+- **Jubiläums-Autos** (`zweiCar.ts`): Kompass, Turbo, Sprung, Magnet. **Auftrag** `casino` startet einmal von selbst (`tickOffer`); wer ihn abbricht, bekommt ihn nicht wieder angeboten (`vt-race-offer`).
+- **Touch**: Einstellung `vt-race-swipe` – rechts wischen dreht die Figur, Joystick quer = Seitschritt.
+- Neue Häuser weiter nur ganz hinten anhängen, jetzt hinter `update201()`.
+
 ## Update 200 – Jubiläum: Münzen, Casino-Raub, Hehler, Beute nach Wert
 - **Migration 0138 muss ausgeführt werden.** Ohne sie laufen die alten Belohnungen weiter (`PGRST202` → Rückfall in `services/cars.ts`), Münzen bleiben auf dem Gerät, und das Jubiläums-Auto fehlt.
 - **Beute** (`lootValue.ts`): Werte je Stück, Obergrenzen wie in der Migration. `lootV` = Wert der Bankbeute, `lootPay` zahlt über `race_loot_pay` (`konvoi`, `hehler`, `casino`), `tickCash` füllt die Anzeige `cashUi`.

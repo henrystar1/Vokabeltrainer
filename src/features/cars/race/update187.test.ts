@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import sql from '../../../../supabase/migrations/0136_race_rocket.sql?raw'
 import { buildingAt, interiorPush } from './interior'
-import { update200, ARMY_PROPS, city } from './city'
+import { update200, update201, ARMY_PROPS, city } from './city'
 import { GEAR, gearFromList, gearMask } from './gear'
 import { GUNS, GUN_ORDER, Magazine, falloff, gunOfMask } from './guns'
 import { Occlusion } from './gfx/visible'
@@ -40,7 +40,7 @@ describe('Waffen', () => {
 describe('Läden, Tresor, Juwelier', () => {
   it('Läden sind flache Ladenbauten, der Juwelier hat genug Beute, Haus-Nummern bleiben gleich', () => {
     for (const p of pois()) if (['shop', 'gym', 'bikes', 'weapons', 'jewel'].includes(p.kind)) { expect(p.b.shop).toBe(true); expect(p.b.h).toBeLessThan(12); expect(p.fix!.length).toBeGreaterThan(8) }
-    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 3 - ARMY_PROPS.length - update200().length]).toBe(j.b)
+    const j = pois().find((p) => p.kind === 'jewel')!, l = city().buildings; expect(j.loot!.length).toBeGreaterThan(LOOT_MIN.jewel * 2); expect(l[l.length - 3 - ARMY_PROPS.length - update200().length - update201().length]).toBe(j.b)
   })
   it('Bedienstellen und Beute sind erreichbar – der Tresor erst, wenn die Tür offen ist', () => {
     for (const p of pois()) {

@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 201,
+    title: 'Update 201: Casino zum Spielen, schwerer Casino-Raub und die Tuner-Box',
+    items: [
+      'Im Casino kannst du jetzt richtig spielen: Blackjack mit echten Karten, Roulette mit Kugel und Spielautomaten. Du nimmst die gleichen Chips wie beim Gambling auf der Website. Stell dich an einen Tisch und drück G.',
+      'Der Casino-Raub ist viel schwerer: Wachen passen auf und schießen, der Sicherheitschef hat die Schlüsselkarte, danach läuft ein Zeitschloss. Von hinten kannst du Wachen leise ausschalten.',
+      'Der Hubschrauber kommt erst, wenn du mit der Beute auf dem Hof stehst. Bis er landet, musst du durchhalten. Die Polizei ist jetzt nach wenigen Sekunden da.',
+      'Neu gegenüber vom Casino: die Tuner-Box. Fahr hinein und ändere Lack, Unterbodenlicht (auch Regenbogen) und Leistung. Deine Mitspieler sehen Farbe und Licht.',
+      'Das Auto „Zweihundert“ kann mehr: Ein Pfeil und die blaue Linie zeigen dir die nächste goldene Münze, dazu Gold-Turbo (Umschalt), Sprung (E) und ein Münz-Magnet.',
+      'Kurz nach dem Start bekommst du den Auftrag „Der Casino-Raub“ mit Weg zum Hehler. Abbrechen geht unter „Aufträge“.',
+      'Für Tablet und Handy gibt es in den Einstellungen „Rechts wischen dreht die Figur“. Der Joystick läuft dann auch nach links und rechts.',
+      'Behoben: Die blaue Linie von Aufträgen verschwand nach einem Moment wieder.',
+    ],
+  },
+  {
     nr: 200,
     title: 'Update 200: Jubiläums-Auto, 200 goldene Münzen und der große Casino-Raub',
     items: [

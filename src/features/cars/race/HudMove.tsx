@@ -20,7 +20,7 @@ export default function Movable({ id, label, edit, layout, onMove, className, ch
     onMove(id, c.x, c.y)
   }
   return (
-    <div ref={el} className={className} style={edit ? { ...style, minWidth: 84, minHeight: 56 } : style}>
+    <div ref={el} data-hud className={className} style={edit ? { ...style, minWidth: 84, minHeight: 56 } : style}>
       {children}
       {edit && (
         <div role="button" aria-label={`${label} verschieben`} tabIndex={0}
