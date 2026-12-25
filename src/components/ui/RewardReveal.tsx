@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { usePortalHost } from './portalHost'
 import ItemPreview, { type PreviewItem } from '../shop/ItemPreview'
 import CoinIcon from './CoinIcon'
 import { useAuth } from '../../features/auth/AuthProvider'
@@ -53,6 +54,7 @@ function RewardCard({ r, delay }: { r: Reward; delay: number }) {
 
 /** Vollbild-Animation: Geschenk wackelt, öffnet sich, die Belohnungen springen heraus. */
 export default function RewardReveal({ rewards, title, gift = true, onClose }: RevealProps) {
+  const host = usePortalHost()
   const [open, setOpen] = useState(!gift)
   useEffect(() => {
     if (open) return
@@ -88,6 +90,6 @@ export default function RewardReveal({ rewards, title, gift = true, onClose }: R
         )}
       </div>
     </div>,
-    document.body,
+    host,
   )
 }

@@ -35,9 +35,14 @@ const navOf = (to: string): NavItem | undefined => (to === STAFF_NAV_ITEM.to ? S
 export function itemsAt(id: PlaceId, locked: ReadonlySet<LockKey>, language: string, staff: boolean): WorldItem[] {
   if (id === 'wache' && !staff) return []
   return placeOf(id).paths.flatMap((to): WorldItem[] => {
-    const x = EXTRA[to], n = navOf(to), it: WorldItem | null = x ? { to, label: x.label, hub: x.hub, emoji: x.emoji, lock: x.lock } : n ? { to, label: to === '/' ? 'Übersicht' : n.label, hub: n.hub ?? '', emoji: EMOJI[to] ?? '✦', lock: n.lock, langs: n.langs } : null
+    const x = EXTRA[to], n = navOf(to), it: WorldItem | null = x ? { to, label: x.label, hub: x.hub, emoji: x.emoji, lock: x.lock } : n ? { to, label: to === '/' ? 'Übersicht' : n.label, hub: n.hub ?? (to === '/boerse' ? 'Aktien kaufen und verkaufen' : ''), emoji: EMOJI[to] ?? '✦', lock: n.lock, langs: n.langs } : null
     return !it || (it.lock && locked.has(it.lock)) || (it.langs && !it.langs.includes(language)) ? [] : [it]
   })
+}
+/** App-Suche im Handy: Name zuerst, dann Wortanfänge in Beschreibung und Ort, dann alles andere */
+export function searchApps<T extends { i: { label: string; hub: string }; p: { name: string } }>(list: readonly T[], key: string): T[] {
+  const rank = ({ i, p }: T) => { const l = i.label.toLowerCase(), all = `${l} ${i.hub} ${p.name}`.toLowerCase(); return l.startsWith(key) ? 0 : ` ${all}`.includes(` ${key}`) ? 1 : all.includes(key) ? 2 : 9 }
+  return list.map((x) => ({ x, r: rank(x) })).filter((q) => q.r < 9).sort((a, b) => a.r - b.r).map((q) => q.x)
 }
 /** Zu welchem Ort gehört eine Adresse? Auch Unterseiten (/duell/abc); unbekannt = Handy */
 export function placeOfPath(path: string): PlaceId {

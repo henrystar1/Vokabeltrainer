@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 203,
+    title: 'Update 203: Ein richtiges Handy in der Stadt',
+    items: [
+      'Das Handy erscheint jetzt als echtes Gerät am Rand. Die Stadt läuft daneben sichtbar weiter.',
+      'Alles passiert auf seinem Bildschirm: Lernen, Tests, Shop, Aktien, Chat und Spiele. Die großen Fenster gibt es weiter an den Orten selbst.',
+      'Startbildschirm mit Apps, Uhr und Suche. Unten sind Tasten für Zurück, Startbildschirm, Drehen und Weglegen.',
+      'Läuft gerade eine Lernrunde, fragt das Handy nach, bevor sie verloren geht.',
+      'Behoben: Die automatische Grafik wurde schlechter, wenn in der Stadt ein Fenster offen war.',
+    ],
+  },
+  {
     nr: 202,
     title: 'Update 202: Spielmodus – die ganze Website steckt in der Stadt',
     items: [

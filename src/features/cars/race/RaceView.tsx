@@ -371,11 +371,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const fpsOnRef = useRef(fpsOn)
   useEffect(() => { fpsOnRef.current = fpsOn; try { localStorage.setItem('rc-fps', fpsOn ? '1' : '0') } catch { /* egal */ } }, [fpsOn])
   /** Offenes Fenster der Stadt (features/world): Startadresse, zählt hoch, damit dieselbe Adresse wieder öffnet */
-  const [hubUi, setHubUi] = useState<{ path: string; n: number } | null>(null), hubOn = useRef(false), hubAsk = useRef<(path: string) => void>(() => undefined), hubDist = useRef<HubApi['dist']>(() => null), hubGo = useRef<HubApi['go']>(() => undefined)
+  const [hubUi, setHubUi] = useState<{ path: string; n: number; phone: boolean } | null>(null), hubOn = useRef(false), /** Handy am Rand: die Stadt wird weiter gezeichnet */ phoneLive = useRef(false), hubAsk = useRef<(path: string, phone?: boolean) => void>(() => undefined), hubDist = useRef<HubApi['dist']>(() => null), hubGo = useRef<HubApi['go']>(() => undefined)
   hubOn.current = !!hubUi
   const homeOpen = home?.open
-  useEffect(() => { if (homeOpen) hubAsk.current(homeOpen.path) }, [homeOpen])
-  const hubClose = () => { setHubUi(null); void rcars.reload(); void walletRef.current?.refresh() }
+  useEffect(() => { if (homeOpen) hubAsk.current(homeOpen.path, true) }, [homeOpen])
+  const hubClose = () => { phoneLive.current = false; setHubUi(null); void rcars.reload(); void walletRef.current?.refresh() }
   const planeOffRef = useRef<() => void>(() => undefined)
   const [holePick, setHolePick] = useState<{ open: boolean; list: Array<{ id: string; name: string }> }>({ open: false, list: [] })
   const [ironOk, setIronOk] = useState(false)
@@ -2114,13 +2114,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       hubDist.current = (id) => { const q = placePos(id), p = foot ?? car; return q ? Math.round(Math.hypot(q.x - p.x, q.z - p.z)) : null }
       hubGo.current = (id) => { const q = placePos(id); if (q) navSetRef.current(q) }
-      hubAsk.current = (path) => {
-        if (hubOn.current) { setHubUi((o) => ({ path, n: (o?.n ?? 0) + 1 })); return }
+      hubAsk.current = (path, phone = path === '/handy') => {
+        if (hubOn.current) { setHubUi((o) => ({ path, phone, n: (o?.n ?? 0) + 1 })); return }
         if (path === '/verwaltung' && !staffRef.current) { say('Hier dürfen nur Mods und Admins rein.'); return }
         if (hunted()) { say('Jetzt nicht – häng erst die Polizei ab!'); return }
         if (table) seatLeave(); if (tuneOn) tuneRef.current.close()
         inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; if (document.pointerLockElement) document.exitPointerLock()
-        sfx('open'); setHubUi((o) => ({ path, n: (o?.n ?? 0) + 1 }))
+        sfx('open'); setHubUi((o) => ({ path, phone, n: (o?.n ?? 0) + 1 }))
       }
       // Leuchtende Symbole über den Stellen
       const hubMarks = isCity ? pois().flatMap((q) => q.spots.filter((x) => x.kind === 'hub' && x.to !== '/verwaltung').map((x) => {
@@ -6252,8 +6252,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         raf = requestAnimationFrame(loop)
         const now = performance.now()
         levelAir = isCity // ein Rennen in einem Fenster der Stadt stellt diese Weiche um
-        // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts
-        if (hubOn.current && now - prev < 110) return
+        // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts. Neben dem Handy sieht man sie mit etwa 30 Bildern je Sekunde.
+        if (hubOn.current && now - prev < (phoneLive.current ? 30 : 110)) return
         const rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt)
         prev = now
         fpsN++; if (now - fpsT0 >= 500) { if (fpsOnRef.current) setFpsVal(Math.round((fpsN * 1000) / (now - fpsT0))); fpsN = 0; fpsT0 = now }
@@ -6848,8 +6848,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             }
             tell('settle', settle.tick(rawDt)); if (settle.done) reveal()
           }
-          const q = booting ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
-          else if (!booting && gfxRef.current === 'auto' && dynRes.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
+          const q = booting || hubOn.current ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
+          else if (!booting && !hubOn.current && gfxRef.current === 'auto' && dynRes.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
         }
         fx.update(dt)
         { const rr = rrRef.current, far = rr ? rr + 60 : spaceVoid ? 200000 : camera.position.y > 300 ? 16000 : isCity ? 6500 : 4000, near = spaceVoid ? 3 : 0.3; if (camera.far !== far || camera.near !== near) { camera.far = far; camera.near = near; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 || spaceVoid ? 1e6 : (isCity ? CITY_FOG : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 || spaceVoid ? 9e5 : isCity ? 500 : 200 } renderer.setPixelRatio(pixelRatio()); resize() } }
@@ -6860,7 +6860,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         spaceCamRef.current()
         const camBack = isCity ? liftCamera(THREE, camera) : null
         rs.vis?.begin(camera)
-        if (!hubOn.current) renderer.render(scene, camera)
+        if (!hubOn.current || phoneLive.current) renderer.render(scene, camera)
         rs.vis?.end()
         camBack?.()
 
@@ -7212,7 +7212,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </>}
       {def.mode !== 'city' && <LangToggle className="!min-h-[50px] !w-[54px]" />}
       </div></Movable>
-      {questOpen && def.mode === 'city' && <QuestPanel active={questUi?.id ?? null} done={questDone} online={!!online} onStart={(id) => { setQuestOpen(false); questRef.current(id) }} onStop={() => questRef.current(null)} onClose={() => setQuestOpen(false)} onDaily={() => { setQuestOpen(false); hubAsk.current('/quests') }} />}
+      {questOpen && def.mode === 'city' && <QuestPanel active={questUi?.id ?? null} done={questDone} online={!!online} onStart={(id) => { setQuestOpen(false); questRef.current(id) }} onStop={() => questRef.current(null)} onClose={() => setQuestOpen(false)} onDaily={() => { setQuestOpen(false); hubAsk.current('/quests', true) }} />}
       {def.mode === 'city' && (questUi || hudEdit) && <Movable id="quest" label="Auftrag" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute left-2 top-[204px] z-20 [@media(max-height:480px)]:top-[172px]">{questUi ? <QuestHud q={questUi} /> : <span className="block h-14 w-56" />}</Movable>}
       <div ref={barEl} className="pointer-events-none absolute left-1/2 top-[58%] [@media(max-height:480px)]:top-[64%] z-30 h-5 w-72 max-w-[80vw] -translate-x-1/2 rounded-full border-2 border-white/70 bg-slate-900/85 opacity-0" aria-hidden><div className="absolute inset-y-0 rounded bg-emerald-400" /><div className="absolute -inset-y-1.5 w-1.5 -translate-x-1/2 rounded bg-white shadow" /></div>
       {fabUi && <div className="pointer-events-none absolute left-1/2 top-24 z-20 w-64 -translate-x-1/2 rounded-xl border border-amber-300/50 bg-black/70 p-2.5 text-center text-white" role="status"><p className="text-xs font-bold text-amber-300">{fabUi.icon} {fabUi.name} · Schritt {fabUi.step} von {fabUi.steps}</p><p className="text-sm font-bold">{fabUi.text}{fabUi.need ? '' : ` · ${fabUi.dist} m`}</p>{fabUi.need > 0 && <p className="text-sm">{'●'.repeat(fabUi.hits)}{'○'.repeat(fabUi.need - fabUi.hits)}</p>}</div>}
@@ -7243,7 +7243,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>}
         {!spaceUi.busy && <button type="button" onClick={() => spaceLeaveRef.current()} className="mt-2 w-full rounded-lg border border-white/30 bg-slate-700 px-2 py-1.5 text-xs font-bold">Aussteigen (X)</button>}
       </div></Movable>}
-      {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} api={{ dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}
+      {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} phone={hubUi.phone} api={{ view: (v) => { phoneLive.current = v === 'handy' }, dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}
       {home && !ready3d && <button type="button" onClick={home.leave} className="absolute bottom-6 left-1/2 z-50 min-h-[44px] -translate-x-1/2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white">Lieber zur normalen Website</button>}
       {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-48 top-14 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}
       {tankUi && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" />}

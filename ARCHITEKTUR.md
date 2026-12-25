@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 203 – Handy als Gerät am Rand
+- `PhoneDevice.tsx`: Rahmen, Tasten und Startbildschirm. `HubWindow` zeigt das Handy bei `phone` oder Start `/handy`, sonst das große Fenster des Ortes. Wer aus einem Ort das Handy öffnet, bleibt auf dem Handy. Hinweise (Chat, Einladung) und Tagesquests öffnen auch dort.
+- **Schmale Ansicht**: `postcss.config.js` schaltet Tailwinds `sm:` bis `2xl:` innerhalb von `.handy` ab, weil sie nur die Bildschirmbreite kennen. Eigene `@media`-Regeln in `index.css` erfasst das nicht.
+- **Dialoge**: `Modal` und `RewardReveal` hängen an `usePortalHost()` (Handy-Bildschirm oder `<body>`). Neue Portale in Seiten genauso bauen.
+- **Leistung**: `api.view` meldet `handy`, dann zeichnet die Stadt mit etwa 30 Bildern je Sekunde. Bei Spielhalle und Autohaus (`handy-pause`) steht sie still. Die automatische Grafikstufe misst nicht, solange ein Fenster offen ist.
+
 ## Update 202 – Spielmodus: die Website in der Stadt
 - **Spielmodus** (`features/world/gameMode.ts`, `vt-game-mode`, nur auf dem Gerät): `StartPage` springt von `/` nach `/spiel` (`GameHome`), außer im Panik-Modus, bei gesperrtem Auto-Spiel oder nach „Zur Website“. Links mit anderer Adresse öffnen weiter die normale Seite.
 - **Seiten**: Alle Routen stehen in `src/pageRoutes.tsx` und werden zweimal benutzt: im normalen Rahmen (`App.tsx`) und in den Fenstern der Stadt (`HubPages`). Neue Seite dort eintragen **und** in `places.ts` einem Ort zuordnen (Test `places.test.ts` schlägt sonst an).

@@ -79,14 +79,14 @@ export default function BossFight() {
   const list = [{ id: '', name: 'Alle Bücher', sub: 'Alles gemischt', pct: null as number | null }, ...(books.data ?? []).map((b) => ({ id: b.id, name: b.name, sub: `${b.active_count} Vokabeln`, pct: b.mastery_percent as number | null }))]
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
-      <div className="hub-place relative flex flex-col items-center justify-center overflow-hidden text-center">
+      <div className="boss-pick hub-place relative flex flex-col items-center justify-center overflow-hidden text-center">
         <Monster b={BOSSES[(pick.current + 1) % BOSSES.length]} className="boss-idle h-44 sm:h-60" />
-        <h1 className="mt-2 text-3xl font-black">{BOSSES[(pick.current + 1) % BOSSES.length].name}</h1>
-        <p className="mt-1 max-w-sm text-sm text-white/80">Jede richtige Vokabel trifft das Monster. Je länger deine Serie, desto härter schlägst du zu.</p>
+        <div><h1 className="mt-2 text-3xl font-black">{BOSSES[(pick.current + 1) % BOSSES.length].name}</h1>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-white/80">Jede richtige Vokabel trifft das Monster. Je länger deine Serie, desto härter schlägst du zu.</p></div>
       </div>
       <div className="space-y-4">
         <section aria-label="Buch wählen"><h2 className="mb-2 font-black">1. Womit kämpfst du?</h2>
-          <div className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2" role="radiogroup" aria-label="Buch">{list.map((b) => <button key={b.id || 'alle'} type="button" role="radio" aria-checked={bookId === b.id} onClick={() => setBookId(b.id)} className={`hub-card !block text-left ${bookId === b.id ? 'ring-2 ring-white' : ''}`}><b className="block truncate">{b.id ? '📘' : '📚'} {b.name}</b><span className="text-xs text-white/70">{b.sub}</span>{b.pct !== null && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/15"><span className="block h-full bg-white" style={{ width: `${Math.min(100, b.pct)}%` }} /></span>}</button>)}</div>
+          <div className="grid max-h-60 gap-2 overflow-y-auto p-1 sm:grid-cols-2" role="radiogroup" aria-label="Buch">{list.map((b) => <button key={b.id || 'alle'} type="button" role="radio" aria-checked={bookId === b.id} onClick={() => setBookId(b.id)} className={`hub-card !block text-left ${bookId === b.id ? 'ring-2 ring-white' : ''}`}><b className="block truncate">{b.id ? '📘' : '📚'} {b.name}</b><span className="text-xs text-white/70">{b.sub}</span>{b.pct !== null && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/15"><span className="block h-full bg-white" style={{ width: `${Math.min(100, b.pct)}%` }} /></span>}</button>)}</div>
           {books.error && <p className="mt-2 text-sm text-rose-300">{books.error}</p>}</section>
         <section aria-label="Kampfart"><h2 className="mb-2 font-black">2. Wie?</h2><div className="grid grid-cols-2 gap-2">{([['tippen', '⌨️ Tippen', 'Zählt für Lernstand und Coins'], ['wahl', '👆 Auswählen', 'Leichter, wenige Coins']] as const).map(([k, a, b]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={`hub-card !block text-left ${mode === k ? 'ring-2 ring-white' : ''}`}><b className="block">{a}</b><span className="text-xs text-white/70">{b}</span></button>)}</div></section>
         <div className="flex items-center gap-2"><h2 className="font-black">3. Fragen:</h2>{[10, 20, 30].map((k) => <button key={k} type="button" aria-pressed={n === k} onClick={() => setN(k)} className={`hub-btn ${n === k ? 'ring-2 ring-white' : ''}`}>{k}</button>)}</div>
@@ -132,7 +132,7 @@ function Fight({ run, caseSensitive, again, onEnd, onQuit }: { run: Run; caseSen
         <span className="text-sm font-bold tabular-nums">{Math.min(i + 1, list.length)}/{list.length}</span>
         <button type="button" onClick={() => setQuit(true)} aria-label="Kampf abbrechen" className="hub-btn">✕</button>
       </div>
-      <div className="relative flex h-40 items-end justify-center sm:h-56">
+      <div className="boss-stage relative flex h-40 items-end justify-center sm:h-56">
         <div key={fx} className={`h-full ${dead ? 'boss-dead' : res ? (res.ok ? 'boss-hit' : 'boss-atk') : ''}`}><Monster b={run.boss} className={`h-full ${dead || res ? '' : 'boss-idle'}`} /></div>
         {res?.ok && <span key={`n${fx}`} className="boss-num pointer-events-none absolute left-1/2 top-1/3 text-5xl font-black text-yellow-300 [text-shadow:0_3px_0_#7c2d12]">−{hitPower(combo)}</span>}
         {combo > 1 && <span className="absolute right-0 top-0 text-right"><b className="block text-4xl font-black text-orange-300 [text-shadow:0_0_18px_#f97316]">×{combo}</b><span className="text-xs font-black">{comboText(combo)}</span></span>}

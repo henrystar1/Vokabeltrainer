@@ -59,7 +59,7 @@ export default function Cars() {
       <div className="flex justify-end"><LangToggle /></div>
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.loading && !list.data && <Spinner />}
-      <div className="flex gap-2" role="tablist" aria-label="Bereich">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bereich">
         {([['show', 'Showroom'], ['shop', 'Kaufen'], ['tune', 'Tuning'], ['race', 'Rennen'], ['rank', 'Rangliste'], ['drive', 'Autobahn']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] rounded-lg border px-4 ${tab === k ? 'border-accent-cyan bg-accent-cyan/20' : 'border-white/15 hover:bg-white/10'}`}>{l}</button>)}
       </div>
       {tab === 'show' && list.data && <Showroom shop={cars} cars={rc.cars} superOk={rc.superOk} assistOk={rc.assistOk} onChanged={async () => { await rc.reload(); await list.reload() }} />}

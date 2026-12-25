@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePortalHost } from './portalHost'
 import { X } from 'lucide-react'
 
 interface ModalProps {
@@ -11,6 +12,7 @@ interface ModalProps {
 }
 
 export default function Modal({ title, onClose, children, wide = false }: ModalProps) {
+  const host = usePortalHost()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -37,6 +39,6 @@ export default function Modal({ title, onClose, children, wide = false }: ModalP
         {children}
       </div>
     </div>,
-    document.body,
+    host,
   )
 }
