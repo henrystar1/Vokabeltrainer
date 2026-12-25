@@ -71,6 +71,31 @@ export function dockedCabin(tMs: number, st: SkiStation, a = 0): { k: number } |
   for (let dt = 250; dt < 100000; dt += 250) for (let k = 0; k < SKI.cabins; k++) if (cabinState(tMs + dt, k, a).docked === st) return { wait: Math.ceil(dt / 1000) }
   return { wait: SKI.turn }
 }
+/** Sitzplätze der Gondel: zwei Bänke, je drei nebeneinander, Blick zur Mitte. u = quer, v = längs (Fahrtrichtung) */
+export const CABIN_SEATS: ReadonlyArray<readonly [number, number]> = [[-0.62, -1.12], [0, -1.12], [0.62, -1.12], [-0.62, 1.12], [0, 1.12], [0.62, 1.12]]
+/** Sitzhöhe über dem Kabinenboden */
+export const SEAT_Y = 0.5
+/** Platz in der Welt; mehr als sechs Leute stehen in der Mitte */
+export function cabinSeat(c: { x: number; z: number; h: number }, i: number): { x: number; z: number; h: number; sit: boolean } {
+  const s = CABIN_SEATS[i], [u, v] = s ?? [((i % 3) - 1) * 0.55, i % 2 ? 0.22 : -0.22]
+  return { x: c.x + Math.cos(c.h) * u + Math.sin(c.h) * v, z: c.z - Math.sin(c.h) * u + Math.cos(c.h) * v, h: c.h + (v > 0 ? Math.PI : 0), sit: !!s }
+}
+/** Freier Platz: der erste, auf dem niemand sitzt. Sitzen zwei auf demselben, rückt der mit der größeren Kennung weiter. */
+export function pickSeat(mine: number | null, me: string, others: ReadonlyArray<{ id: string; seat: number }>): number {
+  if (mine !== null && !others.some((o) => o.seat === mine && o.id < me)) return mine
+  for (let i = 0; i < 24; i++) if (!others.some((o) => o.seat === i)) return i
+  return 0
+}
+/** Gondel, in der jemand steckt (für die Sitzhaltung der Mitspieler) */
+export function cabinAt(x: number, z: number, y: number, tMs: number): { k: number; area: number; seat: number } | null {
+  if (z < 780) return null
+  for (const A of AREAS) for (let k = 0; k < SKI.cabins; k++) { const c = cabinState(tMs, k, A.i); if (Math.hypot(c.x - x, c.z - z) < 1.75 && Math.abs(cabinFloorY(c) - y) < 1.4) return { k, area: A.i, seat: seatAt(c, x, z) } }
+  return null
+}
+/** Auf welchem Platz ist jemand, der sich an (x, z) meldet? */
+export function seatAt(c: Cabin, x: number, z: number): number {
+  let b = 0, bd = 9; for (let i = 0; i < 12; i++) { const s = cabinSeat(c, i), d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = i } } return b
+}
 /** Höhe des Kabinenbodens (Fußhöhe der Fahrgäste) – die Kabine hängt 1,75 m unter dem Seil */
 export const cabinFloorY = (c: { y: number }): number => c.y - 1.75
 /** Seil bei Bogenlänge s (0 Tal … 1 Berg) auf dem Auffahrt-Strang, für Pylonen */

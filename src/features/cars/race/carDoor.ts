@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { cabRing, carMaterials, hull, kitOf, pillars, section, type CarShape, type DoorSrc } from './carMesh'
 import { Batch } from './gfx/meshKit'
+import { isSwat, swatRig } from './swatDoors'
 
 type THREE = typeof T
 
@@ -107,7 +108,9 @@ export interface DoorRig { dims: DoorDims; /** 0 = zu, 1 = ganz offen */ set(k: 
 /** Hat dieses Auto eine Tür zum Öffnen? */
 export const hasDoor = (mesh: T.Object3D): boolean => { const u = mesh.userData; return !!u.door ? !!doorSpan((u.door as DoorSrc).shape) : !!u.spec && !!u.win && !u.lean }
 
-export function openRig(THREE: THREE, mesh: T.Object3D): DoorRig | null {
+/** `back`: Hecktüren statt Fahrertür (nur SWAT-Wagen) */
+export function openRig(THREE: THREE, mesh: T.Object3D, back = false): DoorRig | null {
+  if (isSwat(mesh)) return swatRig(THREE, mesh, back)
   if (!hasDoor(mesh)) return null
   ;(mesh.userData.doorRig as DoorRig | undefined)?.drop()
   const src = mesh.userData.door as DoorSrc | undefined, rig = src ? cutRig(THREE, mesh, src) : panelRig(THREE, mesh)

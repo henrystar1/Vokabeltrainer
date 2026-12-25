@@ -1,6 +1,6 @@
 import { BUNKER, bunkerClamp } from './bunker'
 import { bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
-import { hillH } from './mountains'
+import { climbK, gradient, hillH } from './mountains'
 import { treePush } from './forest'
 import { stationPush, stationTop } from './skiarea'
 import { customPush, customTop } from './customData'
@@ -126,6 +126,15 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const spUsed = ice ? 0 : sp
   let x = w.x + (Math.sin(h) * spUsed - Math.cos(h) * sd + vx) * dt, z = w.z + (Math.cos(h) * spUsed + Math.sin(h) * sd + vz) * dt
   let lvl = lvl0
+  // Berge: Bergauf wird man langsamer, steile Hänge kommt man nicht hoch und rutscht ab. Auf Dächern, Stegen und in Häusern zählt das Gelände nicht.
+  if (lvl0 === 0 && !swim) {
+    const ground = hillH(w.x, w.z), q = (ground > 0.3 || hillH(x, z) > 0.3) && w.y < ground + 1.7 && w.y > ground - 0.5 && g0 < ground + 0.3 ? gradient(x, z) : null
+    if (q && q.g > 0.22) {
+      const dx = x - w.x, dz = z - w.z, len = Math.hypot(dx, dz), up = dx * q.x + dz * q.z
+      if (up > 0 && len > 1e-6) { const back = up * (1 - climbK((up / len) * q.g, q.g)); x -= q.x * back; z -= q.z * back }
+      if (q.g > 1.1 && grounded) { const s = Math.min(3.2, (q.g - 1.1) * 5) * dt; x -= q.x * s; z -= q.z * s }
+    }
+  }
   // Ebenenwechsel: Tunnelrampe hinunter, Brücke hinauf, wieder heraus
   if (lvl === 0) {
     const d = tunnelD(x, z)

@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 210,
+    title: 'Update 210: Sicher im Haus, SWAT von innen, Wiederholung nach dem Tod',
+    items: [
+      'Polizisten und Hubschrauber schießen nicht mehr durch Dächer, Decken und Wände. Im Haus bist du sicher, solange dich keiner durch die offene Tür sieht.',
+      'Der SWAT-Wagen hat jetzt ein Inneres mit Bänken und Cockpit. Mitfahrer steigen hinten durch die Doppeltür ein und aus, auch die SWAT-Leute der Polizei.',
+      'Auf Bergen treffen Schüsse wieder dorthin, wohin du zielst. Das Scharfschützengewehr macht zu Fuß 150 Schaden, auch durch die Schutzweste.',
+      'Wirst du erschossen, siehst du in der Wiederholung den Schützen und fliegst mit der Kugel mit. Wirst du überfahren, siehst du auch das.',
+      'In der Gondel sitzt jeder auf seinem eigenen Platz, bis zu sechs Leute auf zwei Bänken.',
+      'Steile Berghänge kommst du nicht mehr hochgerannt: Je steiler, desto langsamer, und an Felswänden rutschst du ab. Wege und Straßen gehen wie immer.',
+    ],
+  },
+  {
     nr: 209,
     title: 'Update 209: Auf Autos klettern, tödlicher Scharfschütze',
     items: [

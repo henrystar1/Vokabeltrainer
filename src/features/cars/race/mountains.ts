@@ -41,6 +41,17 @@ export function hillH(x: number, z: number): number {
   const h = baseHillH(x, z) + bumpH(x, z)
   return customOn ? Math.max(h, customGround(x, z)) : h
 }
+/** Wie schnell kommt man zu Fuß bergauf (Faktor 0–1)? `g` = Steigung in Laufrichtung, `steep` = größte Steigung an der Stelle. Wege und flache Hänge gehen normal, steile Hänge gar nicht. */
+export function climbK(g: number, steep: number): number {
+  if (g <= 0.22) return 1
+  if (g >= 0.7 || steep > 1.1) return 0
+  return 1 - 0.8 * ((g - 0.22) / 0.48)
+}
+/** Gefälle ohne Buckel: Richtung bergauf (Länge 1) und Steigung */
+export function gradient(x: number, z: number): { x: number; z: number; g: number } {
+  const d = 1.2, gx = (baseHillH(x + d, z) - baseHillH(x - d, z)) / (2 * d), gz = (baseHillH(x, z + d) - baseHillH(x, z - d)) / (2 * d), g = Math.hypot(gx, gz)
+  return g < 1e-6 ? { x: 0, z: 0, g: 0 } : { x: gx / g, z: gz / g, g }
+}
 /** Steigung (Höhe pro Meter) in Blickrichtung h. */
 export function hillSlope(x: number, z: number, h: number): number {
   const d = 2.2

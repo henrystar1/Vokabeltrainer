@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 210
+  'Hinten rein in den SWAT-Wagen …': 'On monte à l’arrière du fourgon SWAT …', 'Der Schütze': 'Le tireur', 'Überfahren': 'Écrasé', 'ERWISCHT': 'TOUCHÉ',
   // Update 209
   'Der Scharfschütze hat dich durch die Scheibe erwischt!': 'Le sniper t’a touché à travers la vitre !', 'Der Scharfschütze trifft deine Panzerung!': 'Le sniper touche ton blindage !', 'Du hast auf eine Streife geschossen! Sie ist hinter dir her.': 'Tu as tiré sur une patrouille ! Elle est à tes trousses.', 'Streifenwagen zerstört! Die Polizei jagt dich.': 'Voiture de police détruite ! La police te poursuit.', 'Streifenwagen zerstört!': 'Voiture de police détruite !',
   // Update 207

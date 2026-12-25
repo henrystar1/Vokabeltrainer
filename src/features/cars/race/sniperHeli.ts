@@ -1,6 +1,6 @@
 /** Scharfschütze im Hubschrauber (ab 5 Sternen): zielt sichtbar mit Laser, schießt dann genau. Bewegung und Häuser schützen. */
 export interface Sniper { /** 0–1: wie weit gezielt */ aim: number; /** Nachladen (s) */ cd: number; /** letzte ruhige Sekunde vor dem Schuss */ lock: number }
-export const SNIPE = { from: 5, two: 8, ring: 58, range: 170, /** Zielen (s) */ aimS: 2.6, lockS: 0.3, cd: 4.2, /** Ein Treffer reicht, zu Fuß und durch die Scheibe */ foot: 9999, /** Schaden an gepanzerten Fahrzeugen */ armor: 15 }
+export const SNIPE = { from: 5, two: 8, ring: 58, range: 170, /** Zielen (s) */ aimS: 2.6, lockS: 0.3, cd: 4.2, /** Schaden zu Fuß, geht auch durch die Schutzweste */ foot: 150, /** Schaden an gepanzerten Fahrzeugen */ armor: 15 }
 export function stepSniper(s: Sniper, sees: boolean, dt: number): 'schuss' | null {
   s.cd -= dt
   if (!sees || s.cd > 0) { s.aim = Math.max(0, s.aim - dt * 0.8); s.lock = 0; return null }

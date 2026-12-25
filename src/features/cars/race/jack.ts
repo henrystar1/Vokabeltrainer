@@ -48,6 +48,12 @@ export function driverSpot(pull: number, d: DoorDims): Spot3 & { fall: number } 
   return { x: mix(mix(d.seat.x, d.w + 0.35, a), d.w + 1.95, b), z: mix(d.seat.z, d.zb + 0.2, b), h: mix(0, -Math.PI / 2, ease(0.1, 0.7, k)), sit: 1 - ease(0.05, 0.5, k), fall: ease(0.62, 1, k) }
 }
 
+/** Hinsetzen: Hüfte auf Höhe `y`, Knie angewinkelt (Bank, Gondel, SWAT-Wagen) */
+export function sitOn(m: T.Group, y: number, k = 1): void {
+  const u = m.userData as Record<string, T.Group>; if (!u.legL) return
+  m.position.y = mix(m.position.y, y - u.legL.position.y * m.scale.y + 0.06, k)
+  for (const s of ['L', 'R']) { u[`leg${s}`].rotation.x = mix(u[`leg${s}`].rotation.x, -1.5, k); if (u[`knee${s}`]) u[`knee${s}`].rotation.x = mix(u[`knee${s}`].rotation.x, 1.45, k); u[`arm${s}`].rotation.x = mix(u[`arm${s}`].rotation.x, -0.55, k); if (u[`elbow${s}`]) u[`elbow${s}`].rotation.x = mix(u[`elbow${s}`].rotation.x, -0.75, k) }
+}
 /** Setzt eine Figur an ihre Stelle im Autosystem und bringt sie in Haltung: gehen, zum Griff greifen, zupacken, hinsetzen, fallen */
 export function poseEntry(m: T.Group, car: T.Object3D, s: Spot3, d: DoorDims, o: { ground: number; ph?: number; sp?: number; reach?: number; grab?: boolean; struggle?: number; fall?: number }): void {
   poseWalker(m, o.ph ?? 0, o.sp ?? 0, (o.fall ?? 0) * 0.34, false)

@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 210 – Schusslinien, SWAT-Innenraum, Wiederholung nach dem Tod
+- **Schusslinien** (`shoot.ts`): `shotHit` rechnet den ersten Treffer genau aus (Dach, Decken, Außen- und Innenwände, Parkhaus, Brücken, Gelände). `shotBlocked` nutzt ihn für Polizei, Hubschrauber, Wachen und Spieler. `fireGun` prüft ab der Figur und nicht ab der Kamera und zielt am Berg auf den Punkt, den der Blick trifft.
+- **SWAT-Wagen** (`swatDoors.ts`, `carve.ts`): `carve` schneidet die Türöffnungen in die fertige Karosserie, `swatRig` setzt Türen und Innenraum ein (nur solange eine Tür offen ist). `rearRoute`/`rearAt` sind der Weg durch die Hecktür, im Netz Einstiegsart `h` (`entryNet.ts`).
+- **Wiederholung** (`replay.ts`, `replayMesh.ts`): `noteHurt` und `noteTrace` merken sich, wer zuletzt getroffen hat (`Kill`). `script` wählt Schuss, Überfahren oder Sonstiges. Puppen nie im Ursprung in die Szene hängen: `gfx/visible.ts` hält sie sonst für feste Stadtteile und blendet sie aus.
+- **Berge**: `climbK` und `gradient` (`mountains.ts`) bremsen in `foot.ts`: ab 22 % langsamer, ab 70 % kein Vorankommen, über 110 % rutscht man ab.
+- **Gondel** (`skiarea.ts`): `pickSeat` vergibt die sechs Plätze ohne eigene Nachricht. Nehmen zwei denselben, rückt der mit der größeren Kennung weiter.
+
 ## Update 209 – Feste Autos, Scharfschütze, Sterne für Streifen
 - **Stehende Autos** (`carSolid.ts`): `solidNow` in `RaceView` meldet vor jedem Schritt der eigenen Figur die stehenden Autos in der Nähe. `foot.ts` fragt `carTop` (Boden) und `carPush` (Wand). Das Höhenraster kommt einmal je Fahrzeugart aus dem Modell. Für Polizisten und Passanten sind Autos nicht im Weg (`blockCars(false)`), sie fänden sonst nicht herum. Zweiräder, Boote, Panzer und Hubschrauber zählen nicht.
 - **Scharfschütze**: `SNIPE.foot` tötet immer, im Auto folgt `explode` und nach 1,5 s die Festnahme (`snipedAt`).
