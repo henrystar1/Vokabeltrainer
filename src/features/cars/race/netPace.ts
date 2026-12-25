@@ -1,9 +1,9 @@
 /** Sendetakt der Stadt: Supabase erlaubt im Gratis-Tarif 100 Nachrichten je Sekunde für alle zusammen, und jede Nachricht zählt einmal beim Senden und einmal je Empfänger.
  *  Bei n Leuten kostet eine Positionsmeldung also n; senden alle mit Takt f, sind das n · n · f. Deshalb: je mehr Leute, desto seltener – und im Stand oder allein fast gar nicht. */
-export const NET_BUDGET = 72, NET_FAST = 12, NET_SLOW = 2.5, NET_IDLE = 1
+export const NET_BUDGET = 72, NET_FAST = 12, NET_SLOW = 0.8, NET_IDLE = 1
 /** Meldungen je Sekunde. `others`: Mitspielende, `near`: jemand in Sichtweite, `moving`: ich bewege mich, `busy`: ich steuere auch Polizei oder Bots */
-export function netRate(i: { others: number; near: boolean; moving: boolean; busy?: boolean }): number {
-  const n = i.others + 1, share = NET_BUDGET / (n * n)
+export function netRate(i: { others: number; near: boolean; moving: boolean; busy?: boolean; /** gedrosselt, weil der Server wegen zu vieler Nachrichten getrennt hat */ slow?: boolean }): number {
+  const n = i.others + 1, share = (NET_BUDGET * (i.slow ? 0.5 : 1)) / (n * n)
   if (i.others === 0 || (!i.moving && !i.busy)) return NET_IDLE
   return Math.max(NET_SLOW, Math.min(i.near ? NET_FAST : 4, share))
 }

@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 214 – Verbindungs-Diagnose
+- `netDiag.ts`: `explain` übersetzt die Meldungen von Supabase und Browser, `probe` fragt Website, Spiel-Server, PeerJS und die Supabase-Statusseite einzeln ab, `verdict` fasst zusammen, `NetLog` speichert die letzten 40 Ereignisse im Browser (`vt-net-log`). Fenster: `NetPanel.tsx`.
+- Automatisch geprüft wird nur, wenn die Leitung länger als 4 s weg ist, höchstens alle 45 s.
+- **Sendetakt** (`netPace.ts`): Die alte Untergrenze von 2,5 Meldungen je Sekunde überschritt ab 7 Leuten das Limit des Gratis-Tarifs (100 Nachrichten je Sekunde), dann trennt Supabase alle. Jetzt bleibt die Lobby bis 10 Leute darunter. Trennt der Server trotzdem deswegen, sendet das Gerät zwei Minuten lang nur halb so oft.
+
 ## Update 213 – Großes Freibad, Tauchen, Kunststücke, Körper in der Ich-Ansicht
 - **Freibad** (`freibad.ts`, `freibadMesh.ts`): liegt jetzt bei −150/890 außerhalb der Stadt, 179 × 139 m. `terrain.ts` hält die Fläche eben, `outlandMesh.ts` lässt dort das Gelände weg (Raster 20 m, Rechteck muss darauf passen), `forest.ts` hält Bäume fern. Der alte Platz ist wieder ein Park. `badDepth` ist die Beckentiefe, unter 1,05 m watet man (`groundAt`).
 - **Rutschen**: `SLIDES` = Stützpunkte und Form, `slideAt(id, Meter)` der Ort, `slideStep` die Physik. Neue Rutsche: nur ein Eintrag.

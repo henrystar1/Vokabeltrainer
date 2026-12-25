@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 214
+  'Verbindung prüfen': 'Vérifier la connexion', 'Mehr Infos': "Plus d'infos", 'Jetzt prüfen': 'Vérifier maintenant', 'Neu verbinden': 'Se reconnecter', 'Bericht kopieren': 'Copier le rapport', 'Zuletzt passiert': 'Derniers événements', 'Bisher keine Unterbrechung.': "Aucune coupure jusqu'ici.", 'Dein Internet': 'Ta connexion internet', 'Spiel-Server (Supabase)': 'Serveur de jeu (Supabase)', 'Spiel-Kanal': 'Canal de jeu', 'Alles verbunden': 'Tout est connecté', 'Der Spiel-Server antwortet.': 'Le serveur de jeu répond.',
   // Update 213
   'Salto (W)': 'Salto avant (W)', 'Rückwärtssalto (S)': 'Salto arrière (S)', 'Schraube (D)': 'Vrille (D)', 'Arschbombe (Leertaste)': 'Bombe (Espace)', 'Kopfsprung (Q)': 'Plongeon (Q)', 'Abtauchen (Q)': 'Plonger (Q)', 'Auftauchen (Leertaste)': 'Remonter (Espace)',
   'Kurvenrutsche (G)': 'Toboggan à virages (G)', 'Schwarzes Loch (G)': 'Trou noir (G)', 'Wellenrutsche (G)': 'Toboggan à vagues (G)', 'Freifall (G)': 'Chute libre (G)', 'Adler-Rutsche (G)': "Toboggan de l'aigle (G)",

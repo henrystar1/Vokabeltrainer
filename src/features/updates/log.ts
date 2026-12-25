@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 214,
+    title: 'Update 214: Verbindung prüfen',
+    items: [
+      'Bricht die Verbindung ab, steht jetzt dabei, warum: zum Beispiel kein Internet, Spiel-Server antwortet nicht oder zu viele Nachrichten.',
+      'Tippe auf die Meldung oder in den Einstellungen auf „Verbindung prüfen“. Dort siehst du, ob es an deinem Internet, am Spiel-Server oder an der Direktverbindung liegt.',
+      'Das Spiel merkt sich die letzten Unterbrechungen mit Uhrzeit. Den Bericht kannst du kopieren und weiterschicken.',
+      'Mit sechs oder mehr Leuten wird seltener gesendet, damit der Server die Verbindung nicht wegen zu vieler Nachrichten trennt.',
+    ],
+  },
+  {
     nr: 213,
     title: 'Update 213: Riesiges Freibad, Tauchen, Sprünge und Körper in der Ego-Sicht',
     items: [

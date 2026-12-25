@@ -89,6 +89,8 @@ interface Remote { /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragen
 
 import { buildingAt, layoutOf, walkNav } from './interior'
 import { RaceNet, makePeer, peerRate, type NetMode } from './raceNet'
+import { NO_PROBE, NetLog, explain, probe, type Cause, type NetView } from './netDiag'
+import NetPanel from './NetPanel'
 import { carUpgrade, raceGoldGet, raceGoldTake, raceLootPay, raceNetGet, raceAtmPay, raceDutyPay, raceGearList, raceRevivePay } from '../../../services/cars'
 import WeaponShop from './WeaponShop'
 import BikeShop from './BikeShop'
@@ -334,7 +336,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [heliUi, setHeliUi] = useState(false)
   const wheelieKey = useRef(false)
   const wlEl = useRef<HTMLDivElement>(null)
-  const [netBad, setNetBad] = useState(false)
+  const [netBad, setNetBad] = useState<string | null>(null)
+  /** Verbindungs-Fenster: Ansicht, läuft gerade eine Prüfung? */
+  const [netView, setNetView] = useState<NetView | null>(null), [netBusy, setNetBusy] = useState(false), netOpen = useRef(false)
+  const netApi = useRef<{ view: () => NetView; check: () => void; retry: () => void } | null>(null)
+  const openNet = () => { const a = netApi.current; if (!a) return; netOpen.current = true; setNetView(a.view()); a.check() }
   const [netInfo, setNetInfo] = useState<{ mode: NetMode; all: number; direct: number } | null>(null)
   const [street, setStreet] = useState('')
   /** Sitze ich gerade selbst auf einem Motorrad oder Fahrrad? (auch geliehen oder geklaut) */
@@ -576,7 +582,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Admin-Supercar fliegt in der Stadt nicht (in der Jagd fährt es als Roadster)
   const flyer = canFly(chaseKind ?? me.kind) && !(def.mode === 'city' && !chaseKind && me.kind === 'supercar' && !supFly)
   /** Offene Fenster brauchen den Mauszeiger: gefangene Maus loslassen */
-  const mouseBusy = !!(csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
+  const mouseBusy = !!(netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false)
@@ -822,6 +828,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const send = (payload: Record<string, unknown>, sbDue: boolean) => { if (ready) net?.sendPos(payload, sbDue) }
       const outbox = new Outbox()
       let tries = 0, retryAt = 0, downAt = 0
+      // Diagnose: Grund der letzten Trennung, Lebenszeichen, Prüfungen, Drosselung nach „zu viele Nachrichten“
+      const netLog = new NetLog(); let netCause: Cause | null = null, netPing = 0, netProbe = NO_PROBE, netSlow = 0, probing = false, probedAt = -1e9
+      const beats = new WeakSet<object>()
+      const noteDown = (status: string, msg = '') => {
+        if (downAt && netCause && !msg && status !== 'TIMED_OUT') return // der erste Grund sagt mehr
+        const c = explain(status, msg, navigator.onLine); if (downAt && netCause && netCause.who !== 'unklar' && c.who === 'unklar') return
+        netCause = c; if (c.who === 'limit') netSlow = performance.now() + 120000; netLog.add(`Getrennt: ${c.short}${msg ? ` (${msg.slice(0, 80)})` : status ? ` (${status})` : ''}`, true)
+      }
+      const netCheck = () => {
+        if (probing || !online) return
+        const c = gameClientFor(slotForKey(online.gameId)) as unknown as { supabaseUrl: string; supabaseKey: string }; probing = true; probedAt = performance.now(); setNetBusy(true)
+        void probe({ site: `${window.location.origin}${window.location.pathname}`, game: c.supabaseUrl, key: c.supabaseKey }).then((r) => { netProbe = r; if (dead) return; if (r.game === -1 && r.web !== -1) netLog.add('Prüfung: Spiel-Server nicht erreichbar, Internet geht', true); else if (r.game === -1) netLog.add('Prüfung: kein Internet', true); else if (r.code >= 500) netLog.add(`Prüfung: Spiel-Server meldet Fehler ${r.code}`, true); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }).finally(() => { probing = false; if (!dead) setNetBusy(false) })
+      }
       /** Empfänger je Nachricht: gleich, ob sie direkt oder über Supabase ankommt */
       const heard = new Map<string, (m: { payload: Record<string, unknown> }) => void>()
       const upd = () => { ready = sb?.state === 'joined' || !!net?.live }
@@ -841,7 +860,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const KEY = 'vt-race-net', askMode = () => { if (document.hidden) return; void raceNetGet().then((m) => { if (dead) return; const v: NetMode = m ?? 'supabase'; try { localStorage.setItem(KEY, v) } catch { /* egal */ } net.setMode(v) }).catch(() => undefined) }
         try { if (localStorage.getItem(KEY) === 'peer') net.setMode('peer') } catch { /* egal */ }
         askMode()
-        const it = window.setInterval(() => { net.tick(); upd(); const i = net.info(); setNetInfo((o) => (o && o.mode === i.mode && o.all === i.all && o.direct === i.direct ? o : i)) }, 1000), im = window.setInterval(askMode, 60000)
+        const it = window.setInterval(() => { net.tick(); net.load(); upd(); const i = net.info(); setNetInfo((o) => (o && o.mode === i.mode && o.all === i.all && o.direct === i.direct ? o : i)) }, 1000), im = window.setInterval(askMode, 60000)
         const bye = () => net.bye(); window.addEventListener('pagehide', bye)
         cleanups.push(() => { window.clearInterval(it); window.clearInterval(im); window.removeEventListener('pagehide', bye); net.close() })
       }
@@ -856,6 +875,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (dead || !online) return
         if (sb && client) { const old = sb; sb = null; void client.removeChannel(old); upd() }
         client = gameClientFor(slotForKey(online.gameId))
+        if (!beats.has(client)) { beats.add(client); const own = client; (own.realtime as typeof own.realtime | undefined)?.onHeartbeat((s, ms) => { if (own !== client) return; if (s === 'ok') netPing = Math.round(ms ?? netPing); else if (s === 'timeout') noteDown('', 'heartbeat timeout') }) }
         const mine = (sb = client.channel(`rc-${online.gameId}`, { config: { broadcast: { self: false } } }))
         /** Nachricht anmelden: kommt über Supabase oder direkt, beides landet hier */
         const on = (event: string, f: (m: { payload: Record<string, unknown> }) => void) => { heard.set(event, f); mine.on('broadcast', { event }, ({ payload }) => net?.fromSb(event, payload)) }
@@ -951,18 +971,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         on('bh', ({ payload }) => { if (!adminRef.current) setBotHouses(parseBotHouses((payload as { l?: unknown }).l)) })
         on('spc', ({ payload }) => spaceNet(payload as Record<string, unknown>))
         on('cl', ({ payload }) => onClaim(String((payload as { id?: unknown }).id ?? '')))
-        mine.subscribe((st) => {
+        mine.subscribe((st, err) => {
           if (sb !== mine) return
-          if (st === 'SUBSCRIBED') { upd(); tries = 0; downAt = 0; net?.wake(); return }
+          if (st === 'SUBSCRIBED') { if (downAt && performance.now() - downAt > 1500) netLog.add(`Wieder verbunden nach ${Math.round((performance.now() - downAt) / 1000)} s`, false); upd(); tries = 0; downAt = 0; netCause = null; net?.wake(); return }
           // Verbindung weg: nicht weiter „blind“ senden (sonst sieht nur einer den anderen), sondern neu verbinden
-          if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') retryNet()
+          if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { noteDown(st, err?.message ?? ''); retryNet() }
         })
       }
       // Wächter: ist der Kanal nicht mehr „joined“, neu verbinden (z. B. nach WLAN-Wechsel oder iPad-Standby)
       if (online) {
         const lost = () => !dead && !!sb && sb.state !== 'joined' && sb.state !== 'joining'
-        const wd = window.setInterval(() => { if (lost()) retryNet(); setNetBad(!!downAt && performance.now() - downAt > 4000 && !net?.live) }, 2000), back = () => { if (document.hidden) return; net?.wake(); if (lost()) retryNet(true) }
-        document.addEventListener('visibilitychange', back); window.addEventListener('online', back)
+        const wd = window.setInterval(() => { if (lost()) retryNet(); const bad = !!downAt && performance.now() - downAt > 4000; if (bad && performance.now() - probedAt > 45000 && !document.hidden) netCheck(); setNetBad(bad && !net?.live ? (netCause?.short ?? 'Verbindung unterbrochen') : null); if (netOpen.current && netApi.current) setNetView(netApi.current.view()) }, 2000), back = () => { if (document.hidden) return; net?.wake(); if (lost()) retryNet(true) }
+        const off = () => { netLog.add('Dein Gerät hat kein Internet mehr', true); netCause = explain('', '', false) }
+        netApi.current = { view: () => { const i = net?.info(); return { sb: sb?.state === 'joined', mode: i?.mode ?? 'supabase', all: i?.all ?? 0, direct: i?.direct ?? 0, broker: !!i?.server, onLine: navigator.onLine, down: downAt ? performance.now() - downAt : 0, cause: netCause, ping: netPing, load: net?.load() ?? 0, events: netLog.events, probe: netProbe } }, check: netCheck, retry: () => { tries = 0; if (!downAt) downAt = performance.now(); connectNet() } }
+        document.addEventListener('visibilitychange', back); window.addEventListener('online', back); window.addEventListener('offline', off); cleanups.push(() => { window.removeEventListener('offline', off); netApi.current = null })
         cleanups.push(() => { window.clearInterval(wd); window.clearTimeout(retryAt); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back) })
       }
       // Erst verbinden, wenn die Datenbank-Liste vom Server da ist (sonst landen Geräte mit verschiedener Liste auf verschiedenen Servern); ändert sie sich später, neu verbinden
@@ -7349,7 +7371,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // Wichtiges (Schlag, Explosion, Umsteigen, k. o., Losfahren/Anhalten) geht sofort raus
           const key = [exN, punchN, ride ?? '', foot ? 1 : 0, eff.kind, finishedMs, rescue ? 1 : 0, Math.abs(liveV) > 0.25, gunNow() ?? '', myRole].join()
           const busy = pbots.length > 0 || outbox.size > 0
-          sbDue = now - lastSb > 1000 / netRate({ others, near: close, moving, busy }) || (key !== sentKey && now - lastSb > 60)
+          sbDue = now - lastSb > 1000 / netRate({ others, near: close, moving, busy, slow: now < netSlow }) || (key !== sentKey && now - lastSb > 60)
           netDue = sbDue || (!!net?.live && now - lastSend > 1000 / peerRate({ near: close, moving, busy }))
           if (netDue) sentKey = key
         } else netDue = false
@@ -7488,7 +7510,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {replayUi && <div className="vt-replay-ui absolute inset-0 z-[60]" role="dialog" aria-label="Wiederholung"><div className="absolute inset-x-0 top-0 h-[11%] bg-black" /><div className="absolute inset-x-0 bottom-0 h-[11%] bg-black" /><p className="absolute left-4 top-[13%] flex items-center gap-2 text-lg font-black italic text-white [text-shadow:0_2px_6px_#000]"><span className="h-3 w-3 animate-pulse rounded-full bg-red-500" />{replayUi.title}{replayUi.slow ? ' · Zeitlupe' : ''}</p>{replayUi.stamp && <p className="vt-stamp absolute left-1/2 top-[30%] border-[6px] border-red-500 px-6 py-2 text-4xl font-black italic text-red-500 sm:text-6xl">{replayUi.stamp}</p>}<button type="button" onClick={() => replaySkip.current()} className="absolute bottom-[13%] right-4 min-h-[44px] rounded-xl bg-white/90 px-4 text-sm font-bold text-slate-900">Überspringen</button></div>}
       <button type="button" onClick={toggleFull} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} aria-pressed={full} className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">{full ? '⤢ Vollbild aus' : '⤢ Vollbild'}</button>
       {!ready3d && !loadErr && <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950 text-center text-white" role="status"><div className="w-64 max-w-[80vw]"><p className="text-5xl font-black tabular-nums">{bootPct} %</p><div className="mt-4 h-3 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bootPct} aria-label="Fortschritt"><div className="h-full rounded-full bg-sky-400 transition-[width] duration-200" style={{ width: `${bootPct}%` }} /></div><p className="mt-3 text-sm font-bold">{def.mode === 'city' ? 'Die Stadt wird aufgebaut …' : 'Strecke wird geladen …'}</p><p className="mt-6 font-mono text-xs text-slate-400">Update {APP_UPDATE}</p></div></div>}
-      {netBad && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded-lg bg-amber-600/90 px-3 py-1 text-xs font-bold text-white">Verbindung unterbrochen – verbinde neu …</p>}
+      {netBad && <button type="button" onClick={openNet} className="absolute left-1/2 top-12 z-20 min-h-[40px] -translate-x-1/2 rounded-lg bg-amber-600/90 px-3 py-1 text-xs font-bold text-white" aria-label="Verbindung ansehen"><span role="status">{netBad} – verbinde neu …</span> <u>Mehr Infos</u></button>}
+      {netView && <NetPanel view={netView} busy={netBusy} onCheck={() => netApi.current?.check()} onRetry={() => { netApi.current?.retry(); if (netApi.current) setNetView(netApi.current.view()) }} onClose={() => { netOpen.current = false; setNetView(null) }} />}
       {loadErr && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-rose-200">{loadErr}</p>}
       {scopeUi !== null && (
         <div className="pointer-events-none absolute inset-0" aria-label="Zielfernrohr" role="img" style={{ background: 'radial-gradient(circle at 50% 50%, transparent 0, transparent 38vmin, rgba(0,0,0,.55) 40vmin, #000 41.5vmin)' }}>
@@ -7587,6 +7610,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
               <button type="button" onClick={() => { setHudEdit(true); setMapPanel(false) }} className="flex-1 rounded bg-white/15 py-1.5">Knöpfe verschieben</button>
             </div>
             {netInfo && <p className="mt-2 text-xs text-white/80" role="status">{netInfo.mode === 'supabase' ? 'Verbindung: Supabase' : netInfo.all === 0 ? 'Verbindung: Peer · niemand sonst da' : `Verbindung: Peer · ${netInfo.direct} von ${netInfo.all} direkt, Rest über Supabase`}</p>}
+            {netInfo && <button type="button" onClick={() => { setMapPanel(false); openNet() }} className="mt-1 w-full rounded bg-white/15 py-1.5">Verbindung prüfen</button>}
             <p className="mb-1 mt-2 flex justify-between"><span>Nur im Umkreis rendern</span><b className="tabular-nums">{rrUi ? `${rrUi} m` : 'aus'}</b></p>
             <div className="flex gap-1" role="group" aria-label="Render-Umkreis">
               {[0, 250, 500, 900].map((m) => <button key={m} type="button" onClick={() => applyRr(m)} aria-pressed={rrUi === m} className={`flex-1 rounded py-1 ${rrUi === m ? 'bg-cyan-500 font-bold text-slate-950' : 'bg-white/15'}`}>{m === 0 ? 'Aus' : m}</button>)}

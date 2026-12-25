@@ -40,6 +40,8 @@ export class RaceNet {
   private lastTick = 0
   private gone = false
   private wasLive = 0
+  /** Nachrichten über Supabase (gesendet und empfangen) seit dem letzten Ablesen */
+  private count = 0; private countAt = -1; private rate = 0
   constructor(private d: NetDeps) {}
   private now(): number { return this.d.now ? this.d.now() : performance.now() }
   private later(f: () => void, ms: number): void { if (this.d.later) this.d.later(f, ms); else window.setTimeout(f, ms) }
@@ -51,6 +53,9 @@ export class RaceNet {
   get need(): boolean { if (this.mode === 'supabase') return true; for (const m of this.members.values()) if (this.present(m) && !this.alive(m.link)) return true; return false }
   /** Leute in der Lobby: gesamt und davon direkt verbunden */
   info(): { mode: NetMode; all: number; direct: number; server: boolean } { let all = 0; for (const m of this.members.values()) if (this.alive(m.link) || this.present(m)) all++; return { mode: this.mode, all, direct: this.live, server: !!this.peer?.open } }
+
+  /** Geschätzte Last auf dem Spiel-Server je Sekunde: Jede Nachricht zählt beim Senden und einmal je Empfänger, also mal Zahl der Leute */
+  load(): number { const t = this.now(); if (this.countAt < 0) { this.countAt = t; this.count = 0 } else if (t - this.countAt > 1500) { let n = 1; for (const m of this.members.values()) if (t - m.sb < NET.sbGone) n++; this.rate = Math.round((this.count * n * 1000) / (t - this.countAt)); this.count = 0; this.countAt = t } return this.rate }
 
   setMode(m: NetMode): void {
     if (m === this.mode || this.gone) return
@@ -69,7 +74,7 @@ export class RaceNet {
   send(event: string, payload: Msg): void {
     const m: Msg = { ...payload, _f: this.d.me, _n: ++this.n }
     this.direct(event, m, false)
-    if (this.need && this.d.sbUp()) this.d.sendSb(event, m)
+    if (this.need && this.d.sbUp()) { this.count++; this.d.sendSb(event, m) }
   }
   /** Eigene Position: direkt immer, über Supabase nur im sparsamen Takt (`sbDue`); Angehängtes (`q`) sammelt sich bis dahin */
   sendPos(payload: Msg, sbDue: boolean): void {
@@ -77,7 +82,7 @@ export class RaceNet {
     this.direct('r', m, true)
     if (!this.need) { if (this.box.size) this.box = new Outbox(); return }
     if (Array.isArray(payload.q)) for (const e of payload.q as Msg[]) this.box.put(e)
-    if (sbDue && this.d.sbUp()) { const s = { ...m }; delete s.q; if (this.box.size) s.q = this.box.take(); this.d.sendSb('r', s) }
+    if (sbDue && this.d.sbUp()) { const s = { ...m }; delete s.q; if (this.box.size) s.q = this.box.take(); this.count++; this.d.sendSb('r', s) }
   }
   private direct(event: string, m: Msg, skippable: boolean): void {
     if (this.mode !== 'peer') return
@@ -99,7 +104,7 @@ export class RaceNet {
   private member(u: string): Member { let m = this.members.get(u); if (!m) this.members.set(u, (m = { p: '', hi: -1e9, sb: -1e9, next: 0, tries: 0 })); return m }
   fromSb(event: string, payload: unknown): void {
     if (!payload || typeof payload !== 'object' || this.gone) return
-    const p = payload as Msg
+    const p = payload as Msg; this.count++
     if (event === 'hi') { this.onHi(p); return }
     const f = typeof p._f === 'string' ? p._f : event === 'r' && typeof p.u === 'string' ? p.u : ''
     if (f === this.d.me) return
