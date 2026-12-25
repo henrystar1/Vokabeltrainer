@@ -35,7 +35,7 @@ function Frame({ api, inPhone }: { api: HubApi; inPhone: boolean }) {
   // Aus einem Ort heraus das Handy geöffnet: Ab da läuft alles auf dem Handy
   const [device, setDevice] = useState(inPhone || home)
   useEffect(() => { if (home) setDevice(true) }, [home])
-  const view = !device ? 'fenster' : id === 'autohaus' || id === 'spielhalle' ? 'handy-pause' : 'handy', viewRef = useRef(api.view); viewRef.current = api.view
+  const view = !device ? 'fenster' : id === 'autohaus' || id === 'spielhalle' || id === 'halle' ? 'handy-pause' : 'handy', viewRef = useRef(api.view); viewRef.current = api.view
   useEffect(() => { viewRef.current?.(view) }, [view])
   const closeRef = useRef(api.close); closeRef.current = api.close
   useEffect(() => { scroll.current?.scrollTo({ top: 0 }); tabs.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [pathname])

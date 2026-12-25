@@ -18,7 +18,7 @@ export interface GearItem { id: GearId; name: string; icon: string; price: numbe
 export const GEAR: GearItem[] = [
   { id: 'vest', name: 'Schussweste', icon: '🦺', price: 400, bit: 1, desc: 'Schläge, Schüsse und Rammen tun etwa halb so viel weh.' },
   { id: 'helmet', name: 'Helm', icon: '⛑️', price: 300, bit: 2, desc: 'Noch ein bisschen weniger Schaden – und du siehst richtig taff aus.' },
-  { id: 'baton', name: 'Schlagstock', icon: '🏏', price: 250, bit: 4, desc: 'Schläge machen fast dreimal so viel Schaden und der Stock ist in deiner Hand zu sehen.' },
+  { id: 'baton', name: 'Schlagstock', icon: '🏏', price: 250, bit: 4, desc: 'Haut Polizisten und SWAT lautlos um: kein neuer Stern, keine Verstärkung. Fast dreimal so viel Schaden wie Fäuste.' },
   ...GUN_ORDER.map((k): GearItem => ({ id: k, name: GUNS[k].name, icon: GUNS[k].icon, price: { pistol: 600, revolver: 900, smg: 1400, shotgun: 1600, rifle: 2200, sniper: 2800, rocket: 5000 }[k], bit: GUNS[k].bit, desc: `${GUNS[k].plus}. ${GUNS[k].minus}.` })),
 ]
 export type GearSet = Record<GearId, boolean>

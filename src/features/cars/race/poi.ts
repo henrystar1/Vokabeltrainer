@@ -4,11 +4,12 @@ import { initAirport } from './airportRooms'
 import { ARMY, city, type Bld } from './city'
 import { canon, doorSide, layoutOf, setSpecial, type Solid } from './interior'
 import { CS } from './casino'
+import { POLICE_FIX, polSize } from './policePlan'
 import { FIX, SHOP_SIZE, shopPlan, vaultRoom, type Fix, type LootKind } from './shopPlan'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
-export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade'
-export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars' | 'fab' | 'bag' | 'hub'
+export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade' | 'paintball'
+export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars' | 'fab' | 'bag' | 'hub' | 'file'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number; /** Bereich der Website, der sich hier öffnet (features/world) */ to?: string }
 /** Gefängniszelle: Vorderseite von a nach b, Tür zwischen d0 und d1 (m ab a), Mitte und Blick zur Tür */
 export interface Cell { a: { x: number; z: number }; b: { x: number; z: number }; d0: number; d1: number; x: number; z: number; h: number; gate: Solid }
@@ -33,8 +34,8 @@ export interface Poi {
   display?: Array<{ x: number; z: number; h: number; kind: string; color: string; y: number }>
 }
 export interface Loot { id: string; x: number; z: number; y: number; kind: LootKind; glass: boolean }
-export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9', cars: '#38bdf8', factory: '#fb923c', casino: '#f43f5e', arcade: '#d946ef' }
-export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J', cars: 'A', factory: '⚙', casino: 'C', arcade: 'G' }
+export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9', cars: '#38bdf8', factory: '#fb923c', casino: '#f43f5e', arcade: '#d946ef', paintball: '#f97316' }
+export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J', cars: 'A', factory: '⚙', casino: 'C', arcade: 'G', paintball: 'L' }
 /** Reichweite um die Tür (Karte, Leuchtsäule) */
 export const POI_RANGE = 7
 
@@ -73,6 +74,7 @@ export function pois(): Poi[] {
   { const b = c.buildings.find((q) => q.kind === 'factory'); if (b) out.push(furnish({ id: 'factory0', kind: 'factory', name: 'Fabrik', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   { const b = c.buildings.find((q) => q.kind === 'arcade'); if (b) out.push(furnish({ id: 'arcade0', kind: 'arcade', name: 'Spielhalle', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   { const b = c.buildings.find((q) => q.kind === 'casino'); if (b) out.push(furnish({ id: 'casino0', kind: 'casino', name: 'Casino', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
+  { const b = c.buildings.find((q) => q.kind === 'paintball'); if (b) out.push(furnish({ id: 'halle0', kind: 'paintball', name: 'Paintball & Lasertag', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   cache = out
   return out
 }
@@ -97,7 +99,7 @@ function furnish(p: Poi): Poi {
   const plan = shopPlan(p.kind, W, D)
   if (plan) {
     p.fix = plan.fix; p.rot = doorSide(p.b)
-    for (const f of plan.fix) { const [w, d, h] = FIX[f.k], a = f.t % 2 ? d / 2 : w / 2, b = f.t % 2 ? w / 2 : d / 2; solids.push(rect(f.u - a, f.u + a, f.v - b, f.v + b, h, 0, { ghost: true })) }
+    for (const f of plan.fix) { if (f.k === 'arch') { for (const x of [-3.1, 3.1]) solids.push(rect(f.u + x - 0.42, f.u + x + 0.42, f.v - 0.42, f.v + 0.42, 4, 0, { ghost: true })); continue } const [w, d, h] = FIX[f.k], a = f.t % 2 ? d / 2 : w / 2, b = f.t % 2 ? w / 2 : d / 2; solids.push(rect(f.u - a, f.u + a, f.v - b, f.v + b, h, 0, { ghost: true })) }
     for (const q of plan.spots) spot(q.u, q.v, q.r, q.kind, q.label, 0, q.to)
     if (p.kind === 'gym') p.till = toW(-W + 17.6, -D + 4.6); else { const k = p.spots.concat(spots).find((q) => q.kind === 'counter' || q.kind === 'bikes' || q.kind === 'weapons'); if (k) p.till = { x: k.x, z: k.z } }
     if (plan.loot.length) p.loot = plan.loot.map((q, i) => { const w = toW(q.u, q.v); return { id: `${p.id}-${i}`, x: w.x, z: w.z, y: q.y, kind: q.kind, glass: q.glass } })
@@ -121,25 +123,23 @@ function furnish(p: Poi): Poi {
     wall(-W + 0.4, q.door[0], q.v0, q.v1); wall(q.door[1], W - 0.4, q.v0, q.v1); wall(-W + 0.4, q.hall.u1, q.hall.v1, q.hall.v1 + 0.5); wall(q.hall.u1, q.vault.u0, q.v1, q.gate[0]); wall(q.hall.u1, q.vault.u0, q.gate[1], D - 0.4)
     p.gate2 = rect(q.door[0], q.door[1], q.v0, q.v1, q.H - 0.5, 0, { ghost: true }); p.gate = rect(q.hall.u1, q.vault.u0, q.gate[0], q.gate[1], q.H - 0.5, 0, { ghost: true }); solids.push(p.gate2, p.gate)
   } else if (p.kind === 'police') {
-    // Empfangstresen, Zellen an der Rückwand, Waffenkammer (Schlagstock) und Schlüsselbrett für den SWAT-Wagen
-    solids.push(rect(-W + 14, W - 22, -D + 11, -D + 12.4, 1.1, 0x64748b), rect(-W + 14, W - 22, -D + 11, -D + 12.4, 0.12, 0x3b82f6, { y0: 1.1, deco: true }))
-    for (let i = 0; i < 3; i++) {
-      const u = -W + 6 + i * 9
-      const gate = rect(u + 2, u + 3.6, D - 6, D - 5.8, 2.6, 0, { ghost: true }), a = toW(u, D - 5.9), b = toW(u + 6, D - 5.9), m = toW(u + 3.4, D - 4.4), o = toW(u + 3.4, D - 9)
-      ;(p.cells ??= []).push({ a, b, d0: 2, d1: 3.6, x: m.x, z: m.z, h: Math.atan2(o.x - m.x, o.z - m.z), gate }); solids.push(gate)
-      solids.push(rect(u, u + 6, D - 1.4, D - 0.6, 2.6, 0x475569), rect(u, u + 0.3, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u + 5.7, u + 6, D - 6, D - 1.4, 2.6, 0x94a3b8), rect(u, u + 2, D - 6, D - 5.8, 2.6, 0, { ghost: true }), rect(u + 3.6, u + 6, D - 6, D - 5.8, 2.6, 0, { ghost: true }), rect(u + 1, u + 3.2, D - 3.2, D - 1.6, 0.5, 0x6b7280))
+    // Grundriss in policePlan.ts, Modelle in policeMesh.ts: hier nur Hindernisse, Zellen und Bedienstellen
+    const gh = (u0: number, u1: number, v0: number, v1: number, h: number) => { const r = rect(u0, u1, v0, v1, h, 0, { ghost: true }); solids.push(r); return r }
+    for (const f of POLICE_FIX) {
+      const q = polSize(f); if (q) gh(f.u - q[0] / 2, f.u + q[0] / 2, f.v - q[1] / 2, f.v + q[1] / 2, q[2])
+      if (f.k === 'glasraum') { const a = f.w! / 2, c = f.d! / 2; gh(f.u - a - 0.1, f.u - a + 0.1, f.v - c, f.v + c, 3); gh(f.u + a - 0.1, f.u + a + 0.1, f.v - c, f.v + c, 3); gh(f.u - a, f.u + a, f.v + c - 0.1, f.v + c + 0.1, 3); gh(f.u - a + 2, f.u + a, f.v - c - 0.1, f.v - c + 0.1, 3); gh(f.u - 0.95, f.u + 0.95, f.v - 0.5, f.v + 0.5, 0.8) }
+      if (f.k === 'karte') for (let i = 0; i < 3; i++) gh(f.u - 3.75 + i * 2.6, f.u - 1.45 + i * 2.6, f.v - 2.95, f.v - 1.85, 1.3)
+      if (f.k !== 'zelle') continue
+      const u = f.u, gate = gh(u + 2, u + 3.6, D - 6, D - 5.8, 2.6), a = toW(u, D - 5.9), b = toW(u + 6, D - 5.9), m = toW(u + 3.4, D - 4.4), o = toW(u + 3.4, D - 9)
+      ;(p.cells ??= []).push({ a, b, d0: 2, d1: 3.6, x: m.x, z: m.z, h: Math.atan2(o.x - m.x, o.z - m.z), gate })
+      gh(u, u + 6, D - 1.4, D - 0.6, 2.6); gh(u, u + 0.3, D - 6, D - 1.4, 2.6); gh(u + 5.7, u + 6, D - 6, D - 1.4, 2.6); gh(u, u + 2, D - 6, D - 5.8, 2.6); gh(u + 3.6, u + 6, D - 6, D - 5.8, 2.6); gh(u + 0.4, u + 2.6, D - 2.4, D - 1.4, 0.5)
     }
-    solids.push(rect(W - 12, W - 1.5, D - 12, D - 1.5, 2.4, 0x1e293b), rect(W - 11, W - 2.5, D - 12.1, D - 11.8, 1.2, 0x3b82f6, { y0: 1.0, deco: true }))
     spot(W - 6.75, D - 14.4, 3.4, 'armory', 'Waffenkammer aufbrechen')
-    // Asservatenkammer: Regal neben den Zellen, hier liegt nach der Festnahme die eigene Tasche
-    solids.push(rect(-2.4, 3, D - 1.8, D - 0.7, 2.3, 0x4b5563)); for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) solids.push(rect(-2.1 + i * 1.7, -0.9 + i * 1.7, D - 2, D - 1.8, 0.55, [0xa97b4a, 0x8b5a2b, 0x94a3b8][(i + k) % 3], { y0: 0.45 + k * 0.85, deco: true }))
     spot(0.3, D - 3.6, 3, 'bag', 'Deine Tasche holen')
-    solids.push(rect(-W + 0.6, -W + 1.6, 4, 9, 1.8, 0x7c2d12), rect(-W + 0.5, -W + 1.7, 4.4, 8.6, 0.5, 0xfacc15, { y0: 1.0, deco: true }))
     spot(-W + 4, 6.5, 3.2, 'steal', 'SWAT-Wagen klauen')
-    // Ankleidezimmer: Spinde an der Südwand, hier wird man Polizist (Dienst an/aus)
-    for (let i = 0; i < 5; i++) solids.push(rect(W - 15 + i * 2.6, W - 13 + i * 2.6, -D + 0.6, -D + 1.8, 2.3, i % 2 ? 0x1e40af : 0x1d4ed8), rect(W - 14.6 + i * 2.6, W - 13.4 + i * 2.6, -D + 1.8, -D + 1.9, 0.3, 0xe5e7eb, { y0: 1.6, deco: true }))
     spot(W - 8, -D + 4.4, 3.2, 'dress', 'Ankleidezimmer: Polizei-Dienst')
-    spot(0, -D + 9, 3, 'hub', 'Verwaltung öffnen', 0, '/verwaltung')
+    spot(3.6, -D + 7, 2.6, 'hub', 'Verwaltung öffnen', 0, '/verwaltung')
+    spot(13, D - 5, 3.4, 'file', 'Eigene Akte löschen (Sterne weg)')
   } else if (p.kind === 'fire') {
     // Erdgeschoss: Spindraum (Ankleidezimmer – hier wird man Feuerwehrmann), Atemschutz-Regale, Schlauchwand, Besprechungstisch
     for (let i = 0; i < 6; i++) solids.push(rect(-W + 12 + i * 2.6, -W + 14 + i * 2.6, -D + 0.6, -D + 1.8, 2.3, i % 2 ? 0xb91c1c : 0x991b1b), rect(-W + 12.4 + i * 2.6, -W + 13.6 + i * 2.6, -D + 1.8, -D + 1.9, 0.3, 0xfacc15, { y0: 1.4, deco: true }))
@@ -232,7 +232,7 @@ function furnish(p: Poi): Poi {
     spot(-W + 33, -D + 4.4, 3.2, 'dress', 'Ankleidezimmer: Sanitäter-Dienst')
   }
   // Bank (Schalterhalle + Obergeschoss auf Höhe 8,15) und Kaserne (2 Stockwerke à 5 m) haben ein 2. Stockwerk mit Treppe
-  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' ? { floors: 2, fh: 5, stair: 12 } : p.kind === 'bikes' ? { floors: 2, fh: 5, stair: 12 } : SHOP_SIZE[p.kind] ? { floors: 1, fh: p.b.h - 0.4, stair: 0 } : undefined)
+  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'police' ? { floors: 1, fh: 5, stair: 0 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' ? { floors: 2, fh: 5, stair: 12 } : p.kind === 'bikes' ? { floors: 2, fh: 5, stair: 12 } : SHOP_SIZE[p.kind] ? { floors: 1, fh: p.b.h - 0.4, stair: 0 } : undefined)
   const d = layoutOf(p.b).door
   return { ...p, x: d.x, z: d.z, nx: d.nx, nz: d.nz, solids, spots }
 }

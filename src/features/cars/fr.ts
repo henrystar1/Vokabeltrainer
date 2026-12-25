@@ -4,6 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 205
+  'WAFFENKAMMER AUFBRECHEN (G)': 'FORCER L’ARMURERIE (G)', 'Paintball spielen (G)': 'Jouer au paintball (G)', 'Lasertag spielen (G)': 'Jouer au laser game (G)', 'Eigene Akte löschen (Sterne weg) (G)': 'Effacer son dossier (étoiles) (G)', '🗂️ Akte löschen': '🗂️ Effacer le dossier',
+  'In deiner Akte steht gerade nichts.': 'Ton dossier est vide.', 'Deine Akte ist leer.': 'Ton dossier est vide maintenant.', 'Du löschst deine Akte – bleib am Rechner stehen!': 'Tu effaces ton dossier : reste devant l’ordinateur !', 'Abgebrochen – die Akte ist noch da.': 'Annulé : le dossier est toujours là.',
+  'Paintball & Lasertag: Deine Waffen liegen im Spind. Hier gibt es nur die Ausrüstung der Halle.': 'Paintball et laser game : tes armes sont au casier. Ici, seul l’équipement de la salle est permis.',
   // Update 204
   'Garage betreten (G)': 'Entrer dans le garage (G)', 'Garage betreten': 'Entrer dans le garage', 'In die Garage fahren (G)': 'Rentrer la voiture au garage (G)',
   // Update 202
@@ -245,7 +249,7 @@ export const FR: Record<string, string> = {
   // Hauptspiel: HUD / Buttons
   'Vollbild beenden': 'Quitter le plein écran', '⤢ Vollbild aus': '⤢ Plein écran off', '⤢ Vollbild': '⤢ Plein écran', 'Reichweite der Karte': 'Portée de la carte', 'Größe der Karte': 'Taille de la carte', Groß: 'Grand',
   'Fliegen: Taste halten (E)': 'Voler : maintenir la touche (E)', 'Flug bereit (E)': 'Vol prêt (E)', '◀◀ Linkskurve': '◀◀ Virage à gauche', 'Rechtskurve ▶▶': 'Virage à droite ▶▶', 'TRESOR ÖFFNEN (G) – danach 6 Min Polizeijagd': 'OUVRIR LE COFFRE (G) – puis 6 min de chasse',
-  'WAFFENKAMMER AUFBRECHEN (G) – Schlagstock, 6 Min Polizeijagd': 'FORCER L’ARMURERIE (G) – matraque, 6 min de chasse', 'SWAT-WAGEN KLAUEN (G) – 6 Min Polizeijagd': 'VOLER LE FOURGON SWAT (G) – 6 min de chasse',
+  'SWAT-WAGEN KLAUEN (G) – 6 Min Polizeijagd': 'VOLER LE FOURGON SWAT (G) – 6 min de chasse',
   'Sofort wiederbeleben (gratis)': 'Réanimer tout de suite (gratuit)', 'Sofort wiederbeleben (10 Coins)': 'Réanimer tout de suite (10 pièces)', 'Ego: AN (V)': 'Vue subjective : ON (V)', 'Ego (V)': 'Vue subjective (V)', 'Iron Man: AN (I)': 'Iron Man : ON (I)', 'Iron Man (I)': 'Iron Man (I)',
   '👮 Im Dienst: Polizei': '👮 En service : police', '🚑 Im Dienst: Sanitäter': '🚑 En service : secouriste', 'Auto zum Spawnen wählen': 'Choisir la voiture à faire apparaître', 'Von unten': 'Par en dessous', Außenansicht: 'Vue extérieure',
   'Reparieren (R)': 'Réparer (R)', 'Zurücksetzen / Reparieren (R)': 'Remettre en place / Réparer (R)', 'Höchstgeschwindigkeit in km/h': 'Vitesse maximale en km/h', 'Einsteigen (X)': 'Monter (X)', 'Aussteigen (X)': 'Descendre (X)',

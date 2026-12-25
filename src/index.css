@@ -692,3 +692,8 @@ body {
 .stage-item { animation: stage-in .45s cubic-bezier(.2,1.5,.4,1) both; } @keyframes stage-in { from { transform: translateY(-60px) scale(.4) rotate(-14deg); opacity: 0; } }
 .shelf-item { scroll-snap-align: center; transition: transform .16s, border-color .16s; } .shelf-item:hover { transform: translateY(-5px); }
 @media (prefers-reduced-motion: reduce) { .hub, .hub *, .hub-glow { animation: none !important; transition: none !important; } .boss-dead { opacity: 0; } }
+/* Paintball- und Lasertag-Halle (features/arena) */
+.arena-hurt { background: radial-gradient(circle, transparent 35%, var(--c)); animation: arena-hurt .6s ease-out both; } @keyframes arena-hurt { from { opacity: .6; } to { opacity: 0; } }
+.arena-hit { animation: arena-hit .28s ease-out both; } @keyframes arena-hit { from { opacity: 1; transform: translate(-50%, -52%) scale(1.5); } to { opacity: 0; transform: translate(-50%, -52%) scale(.9); } }
+.arena-count { animation: arena-count .9s ease-out both; } @keyframes arena-count { from { opacity: 0; transform: scale(1.7); } 35% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .arena-hurt, .arena-hit, .arena-count { animation-duration: .01s; } }

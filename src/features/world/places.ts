@@ -2,7 +2,7 @@ import type { LockKey } from '../../services/koins'
 import { NAV_ITEMS, STAFF_NAV_ITEM, type NavItem } from '../../lib/navigation'
 
 /** Orte der Stadt und welche Bereiche der Website dort zu finden sind. Jeder Menüpunkt gehört an genau einen Ort (Test in places.test.ts). */
-export type PlaceId = 'schule' | 'bank' | 'laden' | 'spielhalle' | 'casino' | 'autohaus' | 'arena' | 'toni' | 'wache' | 'handy'
+export type PlaceId = 'schule' | 'bank' | 'laden' | 'spielhalle' | 'casino' | 'autohaus' | 'halle' | 'arena' | 'toni' | 'wache' | 'handy'
 export interface Place { id: PlaceId; name: string; icon: string; text: string; /** Farben des Fensters */ a: string; b: string; paths: string[] }
 export const PLACES: readonly Place[] = [
   { id: 'schule', name: 'Schule', icon: '🏫', text: 'Lernen, Tests, Bücher und Hausaufgaben', a: '#38bdf8', b: '#6366f1', paths: ['/boss', '/lernen', '/test', '/buecher', '/karteikarten', '/hausaufgaben', '/crashkurs', '/ueben', '/abschreiben', '/grammatik', '/unregelmaessig', '/konjugieren', '/genus', '/schnelllesen', '/mathe', '/auswendig', '/suche'] },
@@ -11,6 +11,7 @@ export const PLACES: readonly Place[] = [
   { id: 'spielhalle', name: 'Spielhalle', icon: '🕹️', text: 'Arcade, Online-Spiele, Parkour und Deathrun', a: '#22d3ee', b: '#d946ef', paths: ['/spiele', '/mehrspieler', '/parkour', '/deathrun'] },
   { id: 'casino', name: 'Casino', icon: '🎰', text: 'Alle Glücksspiele und Chips tauschen', a: '#fb7185', b: '#b45309', paths: ['/gambling'] },
   { id: 'autohaus', name: 'Autohaus', icon: '🚗', text: 'Autos kaufen, Tuning, Rennen', a: '#60a5fa', b: '#0f766e', paths: ['/autohaus'] },
+  { id: 'halle', name: 'Paintball & Lasertag', icon: '🎨', text: 'Zwei Hallen: gegen Bots oder mit Freunden', a: '#fb923c', b: '#c026d3', paths: ['/paintball', '/lasertag'] },
   { id: 'arena', name: 'Fitnessstudio', icon: '🏆', text: 'Duelle, Sprint, Rangliste und Statistik', a: '#fb923c', b: '#e11d48', paths: ['/duell', '/live-duell', '/sprint', '/rangliste', '/statistik'] },
   { id: 'toni', name: 'Tonis Treffpunkt', icon: '🎯', text: 'Quests und Belohnungen', a: '#facc15', b: '#ea580c', paths: ['/quests'] },
   { id: 'wache', name: 'Polizeiwache', icon: '👮', text: 'Verwaltung für Mods und Admins', a: '#93c5fd', b: '#1e40af', paths: ['/verwaltung'] },
@@ -22,6 +23,8 @@ const EXTRA: Record<string, { label: string; hub: string; lock?: LockKey; emoji:
   '/boss': { label: 'Boss-Kampf', hub: 'Besiege Monster mit Vokabeln', lock: 'learn', emoji: '👾' },
   '/boutique': { label: 'Boutique', hub: 'Ansehen, anprobieren, kaufen', lock: 'shop', emoji: '✨' },
   '/live-duell': { label: 'Live-Duell', hub: 'Gleichzeitig gegeneinander', lock: 'duels', emoji: '⚡' },
+  '/paintball': { label: 'Paintball', hub: 'Farbkugeln, zwei Teams, helle Halle', lock: 'games', emoji: '🎨' },
+  '/lasertag': { label: 'Lasertag', hub: 'Phaser, Nebel und Neon', lock: 'games', emoji: '🔆' },
 }
 /** Bunte Symbole für die Kacheln im Spiel */
 const EMOJI: Record<string, string> = {

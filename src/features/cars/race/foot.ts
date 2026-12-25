@@ -33,7 +33,7 @@ export interface Walker {
   /** schwimmt im See */
   sw?: boolean
 }
-export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number }
+export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number }
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
@@ -113,7 +113,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
   const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
   const air = !grounded && !swim
-  const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (air ? 1.3 : 1)
+  const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (inp.pace ?? 1) * (air ? 1.3 : 1)
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)

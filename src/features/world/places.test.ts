@@ -9,7 +9,7 @@ describe('Orte im Spielmodus', () => {
     for (const i of [...NAV_ITEMS, STAFF_NAV_ITEM]) if (!['/spielen', '/laden'].includes(i.to)) expect(all, i.to).toContain(i.to)
   })
   it('alle Orte zeigen auf echte Seiten mit Name und Symbol', () => {
-    for (const p of PLACES) for (const i of itemsAt(p.id, new Set(), 'fr', true)) { expect(i.label && i.emoji).toBeTruthy(); if (!['/', '/boss', '/boutique'].includes(i.to)) expect(routes).toContain(`path="${i.to.slice(1)}"`) }
+    for (const p of PLACES) for (const i of itemsAt(p.id, new Set(), 'fr', true)) { expect(i.label && i.emoji).toBeTruthy(); if (!['/', '/boss', '/boutique', '/paintball', '/lasertag'].includes(i.to)) expect(routes).toContain(`path="${i.to.slice(1)}"`) }
     expect(PLACES.reduce((n, p) => n + itemsAt(p.id, new Set(), 'fr', true).length, 0)).toBe(PLACES.flatMap((p) => p.paths).length)
   })
   it('Sperren, Sprache und Rechte gelten auch hier', () => {

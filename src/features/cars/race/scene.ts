@@ -26,6 +26,9 @@ import { addGlassHole, clearGlassHoles } from './glass'
 import { Batch } from './gfx/meshKit'
 import { buildFront, frontOf, isHome, SIGNS, type Front, type Win } from './houseFronts'
 import { addBox, facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
+import { dressCruiser, swatParts } from './policeCar'
+import { buildPolice } from './policeMesh'
+import { POLICE_FIX } from './policePlan'
 import { BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
 import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
 import { buildSchool } from './schoolMesh'
@@ -646,6 +649,7 @@ function blockDecor(THREE: THREE, scene: T.Scene, night: boolean, L: typeof POLI
     scene.add(plate, t)
   }
   sign(14, 1.3, hosp ? 'RETTUNGSWAGEN' : fire ? 'LÖSCHZÜGE' : 'POLIZEI GARAGE', g.x0 - 0.2, 6.3, gz, -1, 0, ACC)
+  if (!hosp && !fire) return // die Wache selbst baut policeMesh.ts
   sign(hosp ? 12 : 9, 1.5, hosp ? 'NOTAUFNAHME' : fire ? 'NOTRUF 112' : 'POLIZEI', st.x - 25, 4.7, st.z - st.d / 2 - 0.2, 0, -1, ACC)
   sign(hosp ? 34 : fire ? 28 : 24, 2.6, NAME, st.x, 14.2, st.z - st.d / 2 - 0.2, 0, -1, ACC)
   // Dach: weißes Band, Lichtbalken
@@ -775,37 +779,7 @@ function addAmbulanceParts(THREE: THREE, g: T.Group, b: Body, clearance: number)
   k1.position.set(0, clearance + 0.45, -L / 2 - 0.08); k2.position.copy(k1.position); g.add(k1, k2)
   for (let i = 0; i < 6; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(W * 0.16, 0.12, 0.04), i % 2 ? white : red); st.position.set(-W * 0.4 + i * W * 0.16, clearance + 0.16, -L / 2 - 0.1); g.add(st) }
 }
-function addSwatParts(THREE: THREE, g: T.Group, b: Body, clearance: number): void {
-  const steel = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.7 })
-  const black = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.6, metalness: 0.4 })
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
-  const top = clearance + b.hgt
-  // Panzerplatten an den Seiten und Radkästen
-  for (const sx of [-1, 1]) {
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, b.len * 0.62), steel); plate.position.set(sx * (b.wid / 2 + 0.04), clearance + 0.55, 0.1); g.add(plate)
-    const step = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, b.len * 0.5), black); step.position.set(sx * (b.wid / 2 + 0.12), clearance + 0.1, 0.1); g.add(step)
-    const yl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, b.len * 0.9), yellow); yl.position.set(sx * (b.wid / 2 + 0.03), clearance + 0.95, 0); g.add(yl)
-  }
-  // Rammbügel vorn, Heckklappe hinten
-  const bull = new THREE.Mesh(new THREE.BoxGeometry(b.wid * 0.96, 0.7, 0.35), steel); bull.position.set(0, clearance + 0.45, b.len / 2 + 0.15); g.add(bull)
-  for (const sx of [-0.7, -0.25, 0.25, 0.7]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), black); bar.position.set(sx, clearance + 0.45, b.len / 2 + 0.36); g.add(bar) }
-  const rear = new THREE.Mesh(new THREE.BoxGeometry(b.wid * 0.9, 0.9, 0.2), steel); rear.position.set(0, clearance + 0.8, -b.len / 2 - 0.05); g.add(rear)
-  // Lichtbalken (rot/blau) und Dachgeschütz
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(b.wid * 0.8, 0.16, 0.34), black); bar.position.set(0, top + b.cabH + 0.12, b.cabZ + b.cabLen / 2 - 0.2); g.add(bar)
-  const red = new THREE.Mesh(new THREE.BoxGeometry(b.wid * 0.38, 0.14, 0.3), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); red.position.set(-b.wid * 0.2, top + b.cabH + 0.24, b.cabZ + b.cabLen / 2 - 0.2)
-  const blue = new THREE.Mesh(new THREE.BoxGeometry(b.wid * 0.38, 0.14, 0.3), new THREE.MeshBasicMaterial({ color: 0x2a6bff })); blue.position.set(b.wid * 0.2, top + b.cabH + 0.24, b.cabZ + b.cabLen / 2 - 0.2)
-  g.add(red, blue)
-  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.3, 14), steel); turret.position.set(0, top + b.cabH + 0.2, b.cabZ - 1.1); g.add(turret)
-  const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), black); gun.rotation.x = Math.PI / 2; gun.position.set(0, top + b.cabH + 0.32, b.cabZ - 0.45); g.add(gun)
-  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 8), steel); muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, top + b.cabH + 0.32, b.cabZ + 0.35); g.add(muzzle)
-  // SWAT-Schriftzüge
-  for (const sx of [-1, 1]) {
-    const t = swatText(THREE, 3.0, 0.8, 'SWAT'); t.rotation.y = sx * Math.PI / 2; t.position.set(sx * (b.wid / 2 + 0.11), clearance + 0.55 + 0.05, 0.1); g.add(t)
-  }
-  const roof = swatText(THREE, 2.0, 0.9, 'SWAT', '#facc15'); roof.rotation.x = -Math.PI / 2; roof.rotation.z = Math.PI; roof.position.set(0, top + b.cabH + 0.02, b.cabZ - 0.1); g.add(roof)
-  const hood = swatText(THREE, 1.9, 0.6, 'SWAT', '#f8fafc'); hood.rotation.x = -Math.PI / 2; hood.position.set(0, top + 0.012, b.len / 2 - 1.1); g.add(hood)
-  const back = swatText(THREE, 1.8, 0.5, 'SWAT'); back.rotation.y = Math.PI; back.position.set(0, clearance + 0.85, -b.len / 2 - 0.17); g.add(back)
-}
+function addSwatParts(THREE: THREE, g: T.Group, b: Body, clearance: number): void { g.userData[SIREN] = swatParts(THREE, g, b, clearance) as Siren }
 
 /** Flugdüsen unter dem Auto (zeigen nach unten): nur im Flug sichtbar. */
 function addJets(THREE: THREE, g: T.Group, len: number, wid: number): void {
@@ -913,6 +887,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
   }
   groundShade(THREE, g, b.wid * 1.25, b.len * 1.12)
   if (!isMe) g.add(nameSprite(THREE, name, b.hgt + b.cabH + 2.2))
+  g.userData.kind0 = kind
   if (kind === 'roadster') addJets(THREE, g, b.len, b.wid)
   g.userData.wheels = wheels
   g.userData.paint = paint
@@ -1263,6 +1238,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     armyDecor(THREE, scene, night, buildings, swatText)
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
   })
+  { const pb = buildings.find((q) => q.kind === 'police'); if (pb) buildPolice(THREE, scene, stages, pb, POLICE_FIX) }
   const viewer = makeInteriorViewer(THREE, scene, { geo: bg, ranges }, night)
   const wallMats = pal.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide }))
   const policeWall = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xc7d6f5).multiplyScalar(night ? 0.6 : 1), roughness: 0.85, side: THREE.DoubleSide })
@@ -1534,6 +1510,8 @@ const SIREN = 'siren'
 /** Blaulicht-Balken auf das Dach (Dachhöhe aus den Karosserie-Teilen, ohne Namensschild). */
 function addSiren(THREE: THREE, g: T.Group) {
   if (g.userData[SIREN]) return
+  // Streifenwagen: eigenes Modell statt Cabrio mit Blaulicht
+  if (g.userData.jets && g.userData.kind0 === 'roadster') { g.userData[SIREN] = dressCruiser(THREE, g) as Siren; setShadow(g); return }
   const bb = new THREE.Box3()
   g.traverse((o) => { if ((o as T.Mesh).isMesh) bb.expandByObject(o) })
   const top = Number.isFinite(bb.max.y) ? bb.max.y : 1.3

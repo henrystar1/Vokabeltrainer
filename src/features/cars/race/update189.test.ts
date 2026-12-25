@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { update200, update201, update202, ARMY_PROPS, DEALER, city, tunnelD } from './city'
+import { update200, update201, update202, update205, ARMY_PROPS, DEALER, city, tunnelD } from './city'
 import { groundAt } from './foot'
 import { interiorPush } from './interior'
 import { SEA } from './lake'
@@ -12,7 +12,7 @@ describe('Hafen, Autohaus und Lüftungsschacht', () => {
   it('der Kai ist bis zur Kaimauer fest', () => { let lo = 9; for (let x = 724; x < SEA.x0; x += 1.5) for (let z = SEA.z0; z <= SEA.z1; z += 25) lo = Math.min(lo, groundAt(x, z, 0.1)); expect(lo).toBeGreaterThan(-0.05) })
   it('das Autohaus steht auf seinem Block und verschiebt keine Haus-Nummern', () => {
     const l = city().buildings, p = pois().find((q) => q.kind === 'cars')!
-    expect(l.indexOf(p.b)).toBe(l.length - 2 - ARMY_PROPS.length - update200().length - update201().length - update202().length); expect(Math.abs(p.b.x - DEALER.cx)).toBeLessThan(5); expect(p.display).toHaveLength(5); expect(p.nz).toBe(-1)
+    expect(l.indexOf(p.b)).toBe(l.length - 2 - ARMY_PROPS.length - update200().length - update201().length - (update202().length + update205().length)); expect(Math.abs(p.b.x - DEALER.cx)).toBeLessThan(5); expect(p.display).toHaveLength(5); expect(p.nz).toBe(-1)
     expect(p.spots.some((s) => s.kind === 'cars')).toBe(true); expect(city().parks.some((q) => q.x === DEALER.cx && q.z === DEALER.cz)).toBe(false)
   })
   it('der Schacht führt aus dem Tunnel in den Tresorraum', () => {

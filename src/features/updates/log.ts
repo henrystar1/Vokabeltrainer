@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 205,
+    title: 'Update 205: Paintball und Lasertag, fairere Polizei, neue Wache',
+    items: [
+      'Neue Halle in der Stadt: Paintball mit fliegenden Farbkugeln und Luftkissen, Lasertag mit Nebel, Neon und Trefferweste. Gegen Bots in drei Stufen oder mit Mitspielern, bis 5 gegen 5.',
+      'In der Halle gibt es nur die Leihgeräte, echte Waffen bleiben im Spind.',
+      'Polizisten sind zu Fuß langsamer als du. Nur zwei kommen nah heran, alle halten mindestens 2 Meter Abstand.',
+      'Du trägst höchstens drei Schusswaffen. Die anderen liegen unter deinem Bett oder im Schließfach beim Waffenladen.',
+      'Streifenwagen und SWAT-Wagen sehen neu aus. Ein geklauter SWAT-Wagen bleibt auch nach der Flucht ein SWAT-Wagen.',
+      'Neue Polizeiwache, außen und innen: Empfang, Büros, Verhörraum, Zellen, Lagezentrum. Am Rechner kannst du deine Akte löschen und verlierst zwei Sterne.',
+      'Der Schlagstock haut Polizisten lautlos um, ohne neuen Stern. Beim Einbruch in die Waffenkammer gibt es sofort Weste und Gewehr dazu.',
+    ],
+  },
+  {
     nr: 204,
     title: 'Update 204: Fairer Casino-Raub, sichere Garage, Einsteigen für alle sichtbar',
     items: [

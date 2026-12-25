@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 205 – Paintball und Lasertag, Polizei, Waffen verstauen
+- **Halle in der Stadt**: `HALLE`/`update205()` ganz hinten in `city().buildings`, Laden-Plan `paintball`, Modelle in `hallMesh.ts`. Ort `halle` in `places.ts` mit `/paintball` und `/lasertag` (nur in `HubPages`, nicht auf der normalen Website). `gunsOff` sperrt dort echte Waffen.
+- **Spiel** (`features/arena`): `arena.ts` = Regeln, Karten, Bots (rein, getestet). `match.ts` = laufende Runde mit Abgleich. `arenaMesh.ts` = 3D, `ArenaGame.tsx` = Umkleide, Steuerung und Anzeige, `arenaNet.ts` = Verbindung über `RaceNet` (folgt der Einstellung Supabase/PeerJS).
+- **Abgleich**: Jeder rechnet seine eigene Figur, der Gastgeber die Bots. Der Getroffene bestätigt den Treffer (`h` → `k`), alle zwei Sekunden schickt der Gastgeber den ganzen Stand (`w`). Geht er, übernimmt der Mitspieler mit der kleinsten Kennung. Für Gegangene springt ein Bot ein, ihre Treffer bleiben in `kept`.
+- **Polizei zu Fuß** (`cops.ts`): Tempo, Abstand (`keepGap`) und Rang; nur die zwei nächsten gehen heran.
+- **Waffen** (`carry.ts`, `WeaponStash.tsx`): höchstens `MAX_GUNS` am Mann, gespeichert nur auf dem Gerät (`vt-carry-<user>`). `haveGun` = im Besitz und dabei, oder geliehen.
+- **Wache**: Grundriss in `policePlan.ts`, Modelle in `policeMesh.ts`, Autos in `policeCar.ts`. Stelle `file` löscht zwei Sterne (sechs Sekunden, alle fünf Minuten); bei Raub-Jagden endet die Jagd dadurch nicht.
+- **Kleine Netze**: Die Sichtprüfung blendet Teile mit eigenem Material und kleiner Hülle früh aus. Kleinteile deshalb mit einem vorhandenen Material zusammenfassen.
+
 ## Update 204 – Casino-Raub, Garage, Einsteigen im Netz
 - **Sterne**: `starCap()` begrenzt den Casino-Raub auf 3 Sterne, die Armee kommt erst ab 4.
 - **Hubschrauber** (`heliAI`): schießt nur mit freier Sicht (`shotBlocked`), in der Nähe höchstens 35 m/s. `copSees` prüft die Sicht aus der Luft genauso. Laser enden an Häusern.
