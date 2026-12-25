@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 204 – Casino-Raub, Garage, Einsteigen im Netz
+- **Sterne**: `starCap()` begrenzt den Casino-Raub auf 3 Sterne, die Armee kommt erst ab 4.
+- **Hubschrauber** (`heliAI`): schießt nur mit freier Sicht (`shotBlocked`), in der Nähe höchstens 35 m/s. `copSees` prüft die Sicht aus der Luft genauso. Laser enden an Häusern.
+- **Garage**: `copSees` meldet in Garage, Bunker und Flugzeug nichts, darum läuft dort nur noch das Verstecken weiter. `poiKey` (G) nimmt die Garage nach Verkauf und Tuner-Box; zu Fuß geht ein anderer G-Punkt vor.
+- **Einsteigen** (`entryNet.ts`): Nachricht `en` einmal je Einstieg (Fahrzeug, Weg, Seite), jedes Gerät spielt die Animation mit `boardAt`/`jackAt` selbst ab. Steht dort kein passendes Fahrzeug, wird eins nur für die Animation hingestellt. Danach ist das Armee-Fahrzeug bei allen weg.
+- **Höhen im Handy**: `h-[62vh]` und Ähnliches rechnet `postcss.config.js` auf `--vh` um; im Handy ist das 1 % seines Bildschirms. In `style` selbst `var(--vh, 1vh)` benutzen.
+
 ## Update 203 – Handy als Gerät am Rand
 - `PhoneDevice.tsx`: Rahmen, Tasten und Startbildschirm. `HubWindow` zeigt das Handy bei `phone` oder Start `/handy`, sonst das große Fenster des Ortes. Wer aus einem Ort das Handy öffnet, bleibt auf dem Handy. Hinweise (Chat, Einladung) und Tagesquests öffnen auch dort.
 - **Schmale Ansicht**: `postcss.config.js` schaltet Tailwinds `sm:` bis `2xl:` innerhalb von `.handy` ab, weil sie nur die Bildschirmbreite kennen. Eigene `@media`-Regeln in `index.css` erfasst das nicht.

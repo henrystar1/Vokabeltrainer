@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 204,
+    title: 'Update 204: Fairer Casino-Raub, sichere Garage, Einsteigen für alle sichtbar',
+    items: [
+      'Casino-Raub: Es bleibt bei höchstens 3 Sternen, die Armee kommt nicht mehr.',
+      'Kampfhubschrauber schießen und sehen nicht mehr durch Häuser. In deiner Nähe fliegen sie langsamer und treffen seltener, du kannst ihnen also davonfahren.',
+      'In der Garage wirst du nicht mehr verhaftet. Dort verlierst du die Polizei nach kurzer Zeit.',
+      'Mit G fährst oder gehst du direkt in deine Garage und wieder hinaus.',
+      'Du siehst jetzt, wie andere in Panzer, Hubschrauber und Autos einsteigen oder einen Fahrer herausziehen.',
+      'Handy: Fenster passen immer auf den Bildschirm, auch das für einen Nutzer in der Verwaltung. Du kommst wieder ganz nach oben.',
+    ],
+  },
+  {
     nr: 203,
     title: 'Update 203: Ein richtiges Handy in der Stadt',
     items: [

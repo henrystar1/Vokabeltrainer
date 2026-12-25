@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 204
+  'Garage betreten (G)': 'Entrer dans le garage (G)', 'Garage betreten': 'Entrer dans le garage', 'In die Garage fahren (G)': 'Rentrer la voiture au garage (G)',
   // Update 202
   '📱 Handy (Tab)': '📱 Téléphone (Tab)', 'Bankschalter: Aktien (G)': 'Guichet : actions (G)', 'Shop und Boutique öffnen (G)': 'Ouvrir la boutique (G)', 'Duelle, Sprint und Rangliste (G)': 'Duels, sprint et classement (G)', 'Autos kaufen, Tuning und Rennen (G)': 'Acheter des voitures, tuning et courses (G)', 'Chips und alle Glücksspiele (G)': 'Jetons et tous les jeux (G)', 'Arcade-Spiele spielen (G)': 'Jouer aux jeux d’arcade (G)', 'Online-Spiele mit Freunden (G)': 'Jeux en ligne entre amis (G)', 'Parkour spielen (G)': 'Jouer au parkour (G)', 'Deathrun spielen (G)': 'Jouer au deathrun (G)', 'Loot Drop öffnen (G)': 'Ouvrir le Loot Drop (G)', 'Jetzt nicht – häng erst die Polizei ab!': 'Pas maintenant : sème d’abord la police !', 'Hier dürfen nur Mods und Admins rein.': 'Réservé aux mods et admins.', '🎯 Tagesquests vom Vokabeltrainer': '🎯 Quêtes du jour', 'Lieber zur normalen Website': 'Plutôt le site normal',
   // Update 201

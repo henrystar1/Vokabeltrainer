@@ -6,6 +6,8 @@
 const phoneIsNarrow = {
   postcssPlugin: 'phone-is-narrow',
   OnceExit(root) {
+    // Höhen wie h-[62vh] meinen im Handy dessen Bildschirm, nicht den des Geräts (--vh steht in .handy-screen)
+    root.walkDecls((d) => { if (d.parent.type === 'rule' && /vh\\\]/.test(d.parent.selector)) d.value = d.value.replace(/([\d.]+)d?vh/g, 'calc($1 * var(--vh, 1vh))') })
     root.walkAtRules('media', (at) => {
       if (!/^\(min-width:\s*\d+px\)$/.test(at.params)) return
       at.walkRules((r) => { r.selectors = r.selectors.map((s) => s.replace(/\.(?:sm|md|lg|xl|2xl)\\:(?:\\[0-9a-f]{1,6} ?|\\.|[\w-])+/, '$&:where(:not(.handy *))')) })

@@ -27,7 +27,7 @@ export default function Modal({ title, onClose, children, wide = false }: ModalP
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`glass max-h-[90vh] w-full overflow-y-auto rounded-2xl p-6 shadow-glow ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
+        className={`glass max-h-full w-full overflow-y-auto rounded-2xl p-6 shadow-glow ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-4">

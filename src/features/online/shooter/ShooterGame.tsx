@@ -403,7 +403,7 @@ export default function ShooterGame({ view, onReport }: Props) {
 
   return (
     <div className="relative">
-      <div ref={mount} className={`relative min-h-[300px] w-full overflow-hidden rounded-2xl border border-white/10 bg-black ${touch ? 'touch-none overscroll-none' : ''}`} style={{ height: touch ? 'calc(100dvh - 260px)' : '70vh' }} />
+      <div ref={mount} className={`relative min-h-[300px] w-full overflow-hidden rounded-2xl border border-white/10 bg-black ${touch ? 'touch-none overscroll-none' : ''}`} style={{ height: touch ? 'calc(100 * var(--vh, 1dvh) - 260px)' : 'calc(70 * var(--vh, 1vh))' }} />
       {hitFlash > 0 && <HitMarker key={hitFlash} />}
       {!panic && (
         <>
