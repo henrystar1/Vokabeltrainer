@@ -20,6 +20,8 @@ const snapTo = (x: number, z: number, P: number, K: number): Snap => {
 export function streetRoute(sx: number, sz: number, tx: number, tz: number, P = 120, K = 6): Pt[] {
   const a = snapTo(sx, sz, P, K), b = snapTo(tx, tz, P, K)
   const same = a.ends[0][0] === b.ends[0][0] && a.ends[0][1] === b.ends[0][1] && a.ends[1][0] === b.ends[1][0] && a.ends[1][1] === b.ends[1][1]
+  // Ist der Weg zur Straße und zurück länger als die Luftlinie (Park, Wald, gleicher Block), geht es direkt hin
+  const air = Math.hypot(tx - sx, tz - sz); if (air < 25 || air <= Math.hypot(a.p[0] - sx, a.p[1] - sz) + Math.hypot(b.p[0] - tx, b.p[1] - tz)) return [[sx, sz], [tx, tz]]
   const out: Pt[] = [[sx, sz], a.p]
   if (!same) {
     const N = 2 * K + 1, id = (i: number, j: number) => (i + K) * N + (j + K)

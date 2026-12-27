@@ -90,7 +90,7 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
       box(g, { x0, x1: hole.x0, z0: hole.z0, z1: hole.z1 }, ya, yb, m); box(g, { x0: hole.x1, x1, z0: hole.z0, z1: hole.z1 }, ya, yb, m)
     }
     // Außenwände: Erdgeschoss mit Türöffnung, darüber geschlossen
-    if (windowsWanted(b)) {
+    if (windowsWanted(b) || b.kind === 'army') {
       const sG = windowSlots(b, true), sU = windowSlots(b, false), nf = L.floors
       for (const r of L.outerG) wallWin(g, r, 0, FH, sG, wallMat)
       for (const r of L.outerUp) { for (let k = 1; k < L.floors; k++) { if (k < nf) wallWin(g, r, k * FH, (k + 1) * FH, sU, wallMat, k < WIN.floorCap); else box(g, r, k * FH, (k + 1) * FH, wallMat) } }

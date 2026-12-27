@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 217
+  'Jetzt nicht – häng erst die Polizei ab! Das Handy geht aber (Tab).': "Pas maintenant – sème d'abord la police ! Le téléphone marche quand même (Tab).",
   // Update 216
   'Ziel gesetzt – der Pfeil am Tacho zeigt den Weg.': 'Destination définie – la flèche au compteur montre le chemin.', 'links abbiegen': 'tourner à gauche', 'rechts abbiegen': 'tourner à droite', 'geradeaus': 'tout droit', 'bitte wenden': 'faire demi-tour', 'gleich am Ziel': 'bientôt arrivé', 'Richtung Ziel': 'vers la destination',
   'Festgenommen! Deine Waffen und deine Tasche liegen in der Asservatenkammer: Brich aus und hol sie dir.': 'Arrêté ! Tes armes et ton sac sont dans la salle des scellés : évade-toi et récupère-les.',

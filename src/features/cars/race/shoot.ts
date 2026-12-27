@@ -6,6 +6,7 @@ import { hillH } from './mountains'
 import { inParkXZ, parkSurfaces } from './parkhaus'
 import { portTop } from './port'
 import { stationTop } from './skiarea'
+import { WIN, windowSlots, windowsWanted, type WinSlot } from './windows'
 
 /** Wo endet ein Schuss? `t` = Weg in Metern (Infinity = frei), `n` = Fläche, auf die er trifft. */
 export interface ShotHit { t: number; n: [number, number, number]; ground: boolean }
@@ -18,8 +19,17 @@ function cut(r: Rect, ax: number, az: number, dx: number, dz: number): { a: numb
   if (Math.abs(dz) < 1e-9) { if (az <= r.z0 || az >= r.z1) return null } else { const p = (r.z0 - az) / dz, q = (r.z1 - az) / dz, lo = Math.min(p, q); if (lo > a) { a = lo; nx = 0; nz = -Math.sign(dz) } b = Math.min(b, Math.max(p, q)) }
   return a < b && b > 0 && a < 1 ? { a, b, nx, nz } : null
 }
+/** Fensteröffnungen eines Hauses: Dort fliegt die Kugel durch die Scheibe */
+const slotsOf = new WeakMap<Bld, [WinSlot[], WinSlot[]]>()
+export function throughWindow(b: Bld, x: number, y: number, z: number): boolean {
+  if (!(windowsWanted(b) || b.kind === 'army')) return false
+  let q = slotsOf.get(b); if (!q) slotsOf.set(b, (q = [windowSlots(b, true), windowSlots(b, false)]))
+  const fh = layoutOf(b).fh, f = Math.floor(y / fh); if (f < 0 || Math.abs(y - f * fh - WIN.mid) > WIN.fh / 2 - 0.12) return false
+  return q[f ? 1 : 0].some((s) => Math.abs(s.nz ? x - s.x : z - s.z) < 1.02 && Math.abs(s.nz ? z - s.z : x - s.x) < 0.9)
+}
 const CELL = 40; let index: Map<number, Bld[]> | null = null
 const key = (i: number, j: number) => (i + 512) * 1024 + j + 512
+export const housesOn = (ax: number, az: number, bx: number, bz: number): Set<Bld> => along(ax, az, bx, bz)
 function along(ax: number, az: number, bx: number, bz: number): Set<Bld> {
   if (!index) { index = new Map(); for (const b of city().buildings) for (let i = Math.floor((b.x - b.w / 2) / CELL); i <= Math.floor((b.x + b.w / 2) / CELL); i++) for (let j = Math.floor((b.z - b.d / 2) / CELL); j <= Math.floor((b.z + b.d / 2) / CELL); j++) { const k = key(i, j), l = index.get(k); if (l) l.push(b); else index.set(k, [b]) } }
   const out = new Set<Bld>(), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 6)); let last = -1
@@ -42,7 +52,7 @@ export function shotHit(ax: number, ay: number, az: number, bx: number, by: numb
     if (b.lo !== undefined) { const t = slab(b.lo); if (t > 0) hit(t, 0, -Math.sign(dy), 0); if (q.a > 0 && yAt(q.a) > b.lo && yAt(q.a) < b.h) hit(q.a, q.nx, 0, q.nz); continue }
     const lay = layoutOf(b), wall = (r: Rect, y0: number, y1: number) => { const w = cut(r, ax, az, dx, dz); if (!w || w.a <= 0) return; const y = yAt(w.a); if (y > y0 && y < y1 && y < b.h) hit(w.a, w.nx, 0, w.nz) }
     for (let f = 1; f <= lay.floors; f++) { const h = f * lay.fh; if (h >= b.h - 0.05) break; const t = slab(h); if (t > 0 && interiorSurfaces(b, ax + dx * t, az + dz * t).some((s) => Math.abs(s - h) < 0.05)) hit(t, 0, -Math.sign(dy), 0) }
-    if (b.kind !== 'bank') { const up = Math.min(2.9, lay.fh); for (const r of lay.outerG) wall(r, -1, up); for (const r of lay.outerUp) wall(r, up, b.h) }
+    if (b.kind !== 'bank') { const up = Math.min(2.9, lay.fh); const out = (r: Rect, y0: number, y1: number) => { const w = cut(r, ax, az, dx, dz); if (w && w.a > 0 && throughWindow(b, ax + dx * w.a, yAt(w.a), az + dz * w.a)) return; wall(r, y0, y1) }; for (const r of lay.outerG) out(r, -1, up); for (const r of lay.outerUp) out(r, up, b.h) }
     for (const r of lay.inner) wall(r, -1, b.h)
     if (b.kind !== 'casino') for (const s of lay.solids) if (!s.deco && s.h > 2.2) wall(s, s.y0 ?? 0, (s.y0 ?? 0) + s.h)
     if (b.kind === 'casino') { const cu = ax - b.x, cv = az - b.z; if (Math.abs(cu) < b.w / 2 && Math.abs(cv) < b.d / 2 && Math.abs(bx - b.x) < b.w / 2 && Math.abs(bz - b.z) < b.d / 2 && innerWall(cu, cv, bx - b.x, bz - b.z)) { let t = 1; for (let i = 1; i <= 40; i++) if (innerWall(cu, cv, cu + (dx * i) / 40, cv + (dz * i) / 40)) { t = i / 40; break } hit(Math.min(0.999, t), -Math.sign(dx), 0, 0) } }

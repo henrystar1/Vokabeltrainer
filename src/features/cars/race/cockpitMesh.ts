@@ -33,7 +33,7 @@ export function makeCockpit(THREE: THREE, scene: T.Scene): Cockpit {
     /** `base` = Blickrichtung ohne Kopfdrehung. Direkt vor dem Zeichnen aufrufen, wenn die Kamera endgültig steht. */
     tick(cam, base, steer, kmh, at, driver, doors = 0) {
       root.visible = true
-      if (cab) { cab.own.visible = !driver; cab.hands.visible = driver; cab.doors(doors); cab.dial(kmh); if (cab.stick) { cab.turn.rotation.z = cab.hands.rotation.z = -steer * 0.3 } else { cab.turn.rotation.z = -steer * 1.6; cab.hands.rotation.z = Math.max(-0.6, Math.min(0.6, cab.turn.rotation.z)) } } // die Hände greifen nach, statt sich mitzudrehen
+      if (cab) { cab.own.visible = !driver; cab.hands.visible = driver; cab.doors(doors); cab.dial(kmh); if (cab.stick) { cab.turn.rotation.z = cab.hands.rotation.z = steer * 0.3 } else { cab.turn.rotation.z = steer * 1.6; cab.hands.rotation.z = Math.max(-0.6, Math.min(0.6, cab.turn.rotation.z)) } } // die Hände greifen nach, statt sich mitzudrehen
       else { bar2.rotation.y = -steer * 0.4; paintDial(kmh) }
       // Lage = Kamera, aber mit herausgerechneter Kopfdrehung und dem eigenen Sitzplatz
       q.copy(cam.quaternion).invert().multiply(base); off.set(driver ? 0 : -at.x, driver ? 0 : -(at.y + 0.66), driver ? 0 : -at.z + 0.06).applyQuaternion(q); inv.compose(off, q, one); root.matrixWorld.multiplyMatrices(cam.matrixWorld, inv); root.matrixWorld.elements[15] = LIFTED

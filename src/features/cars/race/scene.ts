@@ -39,6 +39,7 @@ import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
 import { Stages } from './gfx/stages'
 import { baked, setShadow } from './gfx/meshKit'
+import { setRoof } from './roofs'
 import { cityLift, groundGrid, walkSlab } from './gfx/lift'
 import { buildStreetSigns } from './streets'
 import { buildMotorbike } from './bikeMesh'
@@ -998,6 +999,8 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const nightHooks: Array<(n: number) => void> = []
   let hideOuterWindows: (b: Bld | null) => void = () => undefined
   let setWinHidden: (b: Bld, on: boolean) => void = () => undefined
+  /** Außenhülle der Kaserne: weg, solange man drin ist (sonst steckt man im Sockel und sieht nicht aus den Fenstern) */
+  let kaserne: T.Group | null = null
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const lakeFx = buildLake(THREE, scene, night)
   let portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
@@ -1071,8 +1074,8 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     for (const b of buildings) {
       const fr = fronts.get(b); if (!fr && !wantsFacade(b)) continue
       const k = `${Math.floor(b.x / P)},${Math.floor(b.z / P)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { g: { pos: [], nor: [], col: [], idx: [] }, at: new Map() }))
-      const a0 = c.g.pos.length / 3; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
-      c.at.set(b, [a0, c.g.pos.length / 3])
+      const a0 = c.g.pos.length / 3, i0 = c.g.idx.length; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
+      c.at.set(b, [a0, c.g.pos.length / 3]); setRoof(b, c.g.pos, c.g.idx, i0, c.g.idx.length)
     }
     for (const c of cells.values()) {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(c.g.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(c.g.nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c.g.col, 3)); geo.setIndex(c.g.idx)
@@ -1154,7 +1157,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const houseDecor = buildHouseDecor(THREE, scene, night, buildings)
   const shops = buildShops(THREE, scene, stages)
   baked(THREE, scene, () => {
-    armyDecor(THREE, scene, night, buildings, swatText)
+    kaserne = armyDecor(THREE, scene, night, buildings, swatText)
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
   })
   for (const k of ['hospital', 'fire'] as const) { const q = buildings.find((e) => e.kind === k); if (q) buildRescue(THREE, scene, stages, q, k === 'hospital' ? HOSP_FIX : FIRE_FIX, k === 'hospital') }
@@ -1167,7 +1170,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const villaWall = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false })
   const hideBuilding = (b: Bld, on: boolean) => { viewer.setHidden(b, on); setWinHidden(b, on); setFacHidden(b, on) }
   const wallFor = (b: Bld): T.Material => (houseStyles.get(houseId(b)) === 'villa' ? villaWall : b.kind === 'police' ? policeWall : b.kind === 'hospital' || b.kind === 'fire' ? hospWall : b.kind === 'bank' ? bankWall : wallMats[b.c])
-  const showInterior: RaceScene['showInterior'] = (b0) => { const b = (b0 as Bld | null)?.shop ? null : b0; hideOuterWindows(b as Bld | null); viewer.show(b as Bld | null, b ? wallFor(b as Bld) : wallMats[0]) }
+  const showInterior: RaceScene['showInterior'] = (b0) => { const b = (b0 as Bld | null)?.shop ? null : b0; if (kaserne) kaserne.visible = (b0 as Bld | null)?.kind !== 'army'; hideOuterWindows(b as Bld | null); viewer.show(b as Bld | null, b ? wallFor(b as Bld) : wallMats[0]) }
 
   // Gehwege unter jedem Block (hellgrau, leicht erhöht) und Parks
   const walk = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x8d8c88, roughness: 0.95 }), 'concrete', { scale: 3, bump: 0.02, tint: 0.6, snow: true })

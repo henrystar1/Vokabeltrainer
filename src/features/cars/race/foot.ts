@@ -12,6 +12,7 @@ import { buildingAt, interiorPush, interiorSurfaces } from './interior'
 import { dockPush, inWater, onIce, waterBed, waterLevel } from './lake'
 import { SPACE_Y, spacePush, spaceTop } from './space'
 import { carPush, carTop } from './carSolid'
+import { onTop, roofGround, roofPush } from './roofs'
 
 /** Zu Fuß in der Stadt: Spielfigur, Kollision mit Häusern/Bäumen und Verletzungen durch Autos. */
 export interface Walker {
@@ -70,11 +71,11 @@ function groundAt0(x: number, z: number, y: number, lvl: number): number {
   if (lvl === 1) return bridgeH(x, z)
   const bi = buildingAt(x, z)
   if (bi) {
+    // Oben auf dem Haus: genau auf der gezeichneten Dachform laufen (roofs.ts)
+    if (onTop(bi, y)) return roofGround(bi, x, z, y)
     const is = interiorSurfaces(bi, x, z)
     let gi = -Infinity
     for (const h of is) if (h <= y + 0.6) gi = Math.max(gi, h)
-    // Hausdach: oben angekommen (z. B. aus dem Auto/Heli gestiegen) läuft man auf dem Dach, statt durchzufallen
-    if (bi.h > 3 && bi.h <= y + 0.6) gi = Math.max(gi, bi.h)
     return gi === -Infinity ? is[0] : gi
   }
   const ps = parkSurfaces(x, z)
@@ -89,13 +90,16 @@ function groundAt0(x: number, z: number, y: number, lvl: number): number {
 }
 
 /** Stößt die Figur (Kreis) gegen etwas? Gibt die Rückschubrichtung zurück. */
-export function pushAt(x: number, z: number, px: number, pz: number, y: number) {
+export function pushAt(x: number, z: number, px: number, pz: number, y: number, outside = false) {
   // Im Weltall (Mond, Mars, Venus, Jupiter, Raumstation) gilt die Weltgrenze der Erde nicht: sonst wird man beim Aussteigen zurückgeschoben
   if (y > SPACE_Y - 100) return spacePush(x, z, y)
   const bi = buildingAt(x, z)
+  if (bi && onTop(bi, y)) return roofPush(bi, x, z, y)
+  // Von außen kommt man nur durch die Tür hinein, nie durch eine Wand weiter oben (z. B. beim Abspringen an der Dachkante)
+  if (bi && y > 3 && outside) { const c = cityPush(x, z); if (c) return c }
   if (bi) return interiorPush(bi, x, z, y) ?? carPush(x, z, y)
   const c = cityPush(x, z)
-  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y)
+  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */
@@ -147,10 +151,11 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
   if (lvl === -1 && tunnelD(x, z) > 1.5) { const c = tunnelClamp(x, z); if (c) { x = c.x; z = c.z } }
   // Kollision: vier Punkte um die Figur
+  const out = lvl === 0 && w.y > 3 && !buildingAt(w.x, w.z)
   if (lvl === 0) for (let it = 0; it < 2; it++) {
     let bd = 0, bn = 0, bm = 0
     for (const [ox, oz] of [[WALK_R, 0], [-WALK_R, 0], [0, WALK_R], [0, -WALK_R]] as const) {
-      const p = pushAt(x + ox, z + oz, w.x + ox, w.z + oz, w.y)
+      const p = pushAt(x + ox, z + oz, w.x + ox, w.z + oz, w.y, out)
       if (p && p.depth > bd) { bd = p.depth; bn = p.nx; bm = p.nz }
     }
     if (bd <= 0) break

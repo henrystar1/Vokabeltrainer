@@ -3,6 +3,25 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 217,
+    title: 'Update 217: Flache Stadt, feste Dächer, Scheiben zum Einschießen',
+    items: [
+      'Die Höhenunterschiede in der Stadt sind weg.',
+      'Auf jedem Dach kannst du laufen, auch auf Schrägen und Gauben. Du steckst nicht mehr fest und fällst nicht mehr ins Haus.',
+      'Fensterscheiben zerspringen, wenn du darauf schießt. Nur du siehst das, und nach 4 Minuten sind sie wieder ganz.',
+      'Ego: Beim Einsteigen geht die Kamera runter und neigt sich. Das Lenkrad dreht richtig herum, und die Waffe ist nicht mehr doppelt.',
+      'Der Punkt im Fadenkreuz bleibt immer in der Mitte, nur die Striche gehen auseinander.',
+      'Iron Man am PC: Raketen fliegen genau dorthin, wo das Fadenkreuz steht.',
+      'Verkehr: Autos fahren um dich und um Hindernisse herum, stehen seltener im Stau und bauen auch mal Unfälle. Manchmal fahren selbst gebaute Autos mit, schnelle sind seltener.',
+      'Streifen fahren auf ihrer Spur. Alle Streifen in der Nähe jagen dich, wenn du eine angreifst. Polizeiwagen schleudern nicht mehr auseinander.',
+      'Stirbt ein Polizist, bleibt sein Auto stehen und du kannst es nehmen. Gestohlene Autos kannst du auch nach dem Aussteigen noch verkaufen.',
+      'Der Wegweiser nimmt im Wald den kurzen Weg und springt nicht mehr auf Brücken.',
+      'Kaserne der Armee: Du steckst nicht mehr im Boden und kannst durch Tür und Fenster schauen und schießen.',
+      'Das Handy geht auch während der Polizeijagd und bleibt quer, wenn du es einmal gedreht hast.',
+      'Das Fenster „Du bist entkommen“ ist weg.',
+    ],
+  },
+  {
     nr: 216,
     title: 'Update 216: Umschauen am iPad, Wegweiser am Tacho, neue Gewehre',
     items: [

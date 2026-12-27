@@ -350,13 +350,13 @@ export function crash(me: Car, my: CarStats, o: { x: number; z: number; h: numbe
 /** Bots und Fahrassistent: folgen der Ideallinie (kürzester Weg durch die Kurven) mit Geschwindigkeitsprofil. skill 0.7–1. lane = kleiner seitlicher Versatz (m). */
 export interface Bot { car: Car; kind: string; color: string; name: string; skill: number; lane: number; wobble: number; finished: number | null; top?: number | null; st: CarStats; /** Versatz zur Linie in der Startaufstellung (m) und Streckenstand beim Start: die Bots bleiben erst in ihrer Spur und ziehen später zur Linie */ lat0?: number; total0?: number; /** Tempolimit wegen eines Autos direkt davor (m/s) */ limit?: number }
 /** Tempo, das ein Bot höchstens fahren darf, damit er nicht auf ein Auto direkt vor ihm in seiner Spur auffährt. */
-export function packLimit(me: { x: number; z: number; h: number; v: number }, others: Array<{ x: number; z: number; v: number }>): number {
+export function packLimit(me: { x: number; z: number; h: number; v: number }, others: Array<{ x: number; z: number; v: number }>, wide = 3.4): number {
   const fx = Math.sin(me.h), fz = Math.cos(me.h)
   let lim = Infinity
   for (const o of others) {
     const dx = o.x - me.x, dz = o.z - me.z
     const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx)
-    if (ahead > 0 && ahead < 28 && side < 3.4) lim = Math.min(lim, Math.max(0, o.v) + (ahead - 7.5) * 0.7)
+    if (ahead > 0 && ahead < 28 && side < wide) lim = Math.min(lim, Math.max(0, o.v) + (ahead - 7.5) * 0.7)
   }
   return lim
 }

@@ -9,11 +9,12 @@ type THREE = typeof T
 type Text = (THREE: THREE, w: number, h: number, t: string, color: string) => T.Mesh
 
 /** Militärbasis: Betonplatten mit Markierungen, Zaun, Wachtürme, Kaserne, Panzerhalle, Tarnnetz, Kommandobunker, Tanklager, Funkmast, Tor mit Schikane. Feste Teile stehen als Hindernisse in ARMY_PROPS (city.ts). */
-export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, buildings: Bld[], text: Text): void {
+export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, buildings: Bld[], text: Text): T.Group {
   const k = night ? 0.6 : 1, A = ARMY, H = A.half, root = new THREE.Group(); root.name = 'Militärbasis'; scene.add(root)
   const cache = new Map<string, T.MeshStandardMaterial>()
   const C = (c: number, r = 0.85, m = 0.05, surf?: 'concrete' | 'plaster'): T.MeshStandardMaterial => { const key = `${c}|${r}|${m}|${surf ?? ''}`; let q = cache.get(key); if (!q) { q = new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(k), roughness: r, metalness: m }); if (surf) withSurface(THREE, q, surf, { bump: 0.012, tint: 0.5, macro: 0.35 }); cache.set(key, q) } return q }
-  const b = new Batch(THREE), box = (m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => b.box(m, w, h, d, x, y, z, ry, rx, rz), cyl = (m: T.Material, r: number, h: number, x: number, y: number, z: number, seg = 14, r1 = r) => b.cyl(m, r, r1, h, x, y, z, seg)
+  let b = new Batch(THREE)
+  const box = (m: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => b.box(m, w, h, d, x, y, z, ry, rx, rz), cyl = (m: T.Material, r: number, h: number, x: number, y: number, z: number, seg = 14, r1 = r) => b.cyl(m, r, r1, h, x, y, z, seg)
   /** Stab zwischen zwei Punkten */
   const V = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2]), bar = (m: T.Material, r: number, p0: readonly number[], p1: readonly number[], seg = 8) => { const a = V(p0), e = V(p1), d = e.clone().sub(a), l = d.length(), c = a.add(e).multiplyScalar(0.5); b.geo(new THREE.CylinderGeometry(r, r, l, seg).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())), m, c.x, c.y, c.z) }
   const conc = C(0x9a9c94, 0.92, 0, 'concrete'), conc2 = C(0x7d8078, 0.92, 0, 'concrete'), wall = C(0x7a8068, 0.9, 0, 'plaster'), trim = C(0x3a4230, 0.7), steel = C(0x59605f, 0.45, 0.7), dark = C(0x25292a, 0.7, 0.3), glass = C(0x1b2f3a, 0.08, 0.7), sand = C(0xa3946c, 0.95), sand2 = C(0x8e8060, 0.95), wood = C(0x7a5f3d, 0.9), white = C(0xe8e8e0, 0.7), yel = C(0xe0b020, 0.7), red = C(0xb3261e, 0.6), net = C(0x4e5a38, 0.95), lamp = new THREE.MeshBasicMaterial({ color: 0xfff3cf }), camo = camoMat(THREE, [0x55603f, 0x363d2a, 0x6b5b40], 2.4, 0.9, 0)
@@ -60,7 +61,9 @@ export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, building
 
   // ── Kaserne: verputzter Bau mit Sockel, tiefen Fenstern, Tarnstreifen, Vordach, Dachtechnik und Radar ──
   const bk = buildings.find((q) => q.kind === 'army')
+  const shell = new THREE.Group(); root.add(shell)
   if (bk) {
+    b.build(root); b = new Batch(THREE)
     const B = A.barracks, h = bk.h, zf = B.z - B.d / 2, x0 = B.x - B.w / 2
     box(wall, B.w, h, B.d, B.x, h / 2, B.z); box(conc2, B.w + 0.24, 1, B.d + 0.24, B.x, 0.5, B.z); box(trim, B.w + 0.5, 0.5, B.d + 0.5, B.x, h + 0.2, B.z); for (const [w, d, dx, dz] of [[B.w + 0.4, 0.3, 0, -B.d / 2], [B.w + 0.4, 0.3, 0, B.d / 2], [0.3, B.d, -B.w / 2, 0], [0.3, B.d, B.w / 2, 0]] as const) box(wall, w, 0.8, d, B.x + dx, h + 0.8, B.z + dz)
     box(trim, B.w + 0.06, 0.7, 0.1, B.x, 4.75, zf - 0.03); for (let i = 0; i <= 8; i++) box(wall, 0.5, h, 0.3, x0 + 0.25 + i * ((B.w - 0.5) / 8), h / 2, zf - 0.12)
@@ -72,7 +75,8 @@ export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, building
     // Radar und Antennenwald auf dem Dach
     const rx = B.x + 17, rz = B.z - 1; box(conc, 3.4, 1.4, 3.4, rx, h + 1.1, rz); cyl(steel, 0.28, 2, rx, h + 2.8, rz, 16); b.geo(new THREE.SphereGeometry(2.3, 28, 10, 0, Math.PI * 2, 0, 0.75).rotateX(1.25).rotateY(2.7), C(0xc9cdc9, 0.5, 0.3), rx - 0.75, h + 3.2, rz + 1.6); bar(steel, 0.05, [rx, h + 3.7, rz], [rx + 0.75, h + 4.7, rz - 1.4])
     for (let i = 0; i < 5; i++) bar(dark, 0.03, [B.x + 6 + i * 1.7, h, B.z + 7], [B.x + 6 + i * 1.7, h + 4 + (i % 3) * 1.6, B.z + 7], 5)
-    const sg = text(THREE, 11, 1.7, 'KASERNE', '#f2efe0'); sg.rotation.y = Math.PI; sg.position.set(B.x + 9, 9, zf - 0.32); root.add(sg)
+    const sg = text(THREE, 11, 1.7, 'KASERNE', '#f2efe0'); sg.rotation.y = Math.PI; sg.position.set(B.x + 9, 9, zf - 0.32); shell.add(sg)
+    b.build(shell); b = new Batch(THREE)
   }
 
   // ── Panzerhalle: gewölbtes Wellblechdach auf Stahlbögen, vorn offen; Rückwand und Seiten sind fest ──
@@ -126,5 +130,5 @@ export function armyDecor(THREE: THREE, scene: T.Scene, night: boolean, building
   for (const s of [-1, 1]) { const x = A.cx + s * 10.8, z = zg + 9; bar(steel, 0.05, [x, 1.6, z], [x, 2.05, z]); box(dark, 0.16, 0.2, 0.8, x, 2.15, z); bar(dark, 0.035, [x, 2.15, z - 0.4], [x, 2.15, z - 1.5]) }
   for (let i = 0; i < 5; i++) for (const s of [-1, 1]) b.geo(new THREE.CylinderGeometry(0.3, 0.75, 1.1, 4).rotateY(Math.PI / 4), conc, A.cx + s * (8.6 + i * 1.7), 0.6, zg - 3.2)
   const grd = text(THREE, 14, 3, 'STOP', '#d8d8d0'); grd.rotation.x = -Math.PI / 2; grd.rotation.z = Math.PI; grd.position.set(A.cx, 0.33, zg + 5); root.add(grd)
-  b.build(root); setShadow(root)
+  b.build(root); setShadow(root); return shell
 }

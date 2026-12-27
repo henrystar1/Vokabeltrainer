@@ -1,100 +1,27 @@
 import type * as T from 'three'
 
-/** Mini-Hügel der Stadtstraßen: Häuserblöcke und Kreuzungen sind eben, dazwischen geht die Fahrbahn sanft ein Stück hoch oder runter (quer immer waagerecht).
- *  Gerechnet wird im Spiel weiter mit einer ebenen Stadt; erst beim Zeichnen wird angehoben. Feste, große Flächen (Boden, Gehweg, Markierung) hebt der Vertex-Shader mit derselben
- *  Formel an; Autos, Figuren und andere einzelne Teile werden als Ganzes versetzt und geneigt (`liftObject`) – so verzieht sich nichts. Ab 5 m Höhe wirkt nichts mehr. */
+/** Früher gab es Mini-Hügel auf den Stadtstraßen. Seit Update 217 ist die Stadt eben: Diese Bausteine bleiben als einfache Fassung bestehen, damit die vielen Aufrufer gleich bleiben. */
 const P = 120, ROAD = 12.4, EDGE = 15.2, T0 = 16.8 / P
-const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-/** Höhe eines Straßenstücks (Straße Nr. i, Abschnitt j, Lage t = 0–1): meist ein Hügel oder eine Senke, manchmal zwei Wellen, manchmal eben */
-const bump = (i: number, j: number, t: number, s: number): number => {
-  const a = Math.sin(i * 2.7 + j * 4.1 + s * 1.9), n = Math.sin(i * 1.3 - j * 2.2 + s) > 0.35 ? 2 : 1, u = Math.max(0, Math.min(1, (t - T0) / (1 - 2 * T0)))
-  return (0.5 - 0.5 * Math.cos(6.2831853 * n * u)) * (a > 0 ? 1.35 : 0.8) * a * (n > 1.5 ? 0.6 : 1)
-}
-export function cityLift(x: number, z: number, y = 0): number {
-  if (Math.abs(x) > 705 || Math.abs(z) > 705 || y > 5) return 0
-  const i = Math.floor(x / P + 0.5), k = Math.floor(z / P + 0.5), dx = Math.abs(x - i * P), dz = Math.abs(z - k * P)
-  let h = 0
-  if (dx < EDGE) h += bump(i, Math.floor(z / P), z / P - Math.floor(z / P), 0) * (1 - sm(ROAD, EDGE, dx))
-  if (dz < EDGE) h += bump(k, Math.floor(x / P), x / P - Math.floor(x / P), 1) * (1 - sm(ROAD, EDGE, dz))
-  return h === 0 ? 0 : h * (1 - sm(2.5, 5, y)) * sm(200, 260, Math.hypot(x - 540, z + 540)) * (1 - sm(640, 700, Math.max(Math.abs(x), Math.abs(z))))
-}
+export const cityLift = (_x: number, _z: number, _y = 0): number => 0
 /** Füße auf der gezeichneten Fläche: Gehwege und Hausböden liegen 25 cm über der Fahrbahn, gerechnet wird mit Höhe 0 */
 export function feetY(x: number, z: number, y: number): number {
   if (y > 0.05 || y < -0.05 || Math.abs(x) > 720 || Math.abs(z) > 720) return y
   const dx = Math.abs(x - (Math.floor(x / P) + 0.5) * P), dz = Math.abs(z - (Math.floor(z / P) + 0.5) * P), t = Math.max(0, Math.min(1, (48.25 - Math.max(dx, dz)) / 0.5))
   return Math.hypot(x - 540, z + 540) < 190 ? y : y + 0.26 * t
 }
-/** Steigung der Straße in Richtung h */
-export const liftSlope = (x: number, z: number, h: number): number => (cityLift(x + Math.sin(h) * 3, z + Math.cos(h) * 3) - cityLift(x - Math.sin(h) * 3, z - Math.cos(h) * 3)) / 6
-
-const GLSL = `
-#ifndef CITY_LIFT_FN
-#define CITY_LIFT_FN
-float clBump(float i, float j, float t, float s){
-  float a = sin(i*2.7+j*4.1+s*1.9), n = sin(i*1.3-j*2.2+s) > 0.35 ? 2.0 : 1.0, u = clamp((t-${T0.toFixed(6)})/(1.0-2.0*${T0.toFixed(6)}),0.0,1.0);
-  return (0.5-0.5*cos(6.2831853*n*u))*(a > 0.0 ? 1.35 : 0.8)*a*(n > 1.5 ? 0.6 : 1.0);
-}
-float cityLift(vec3 w){
-  if (abs(w.x)>705.0 || abs(w.z)>705.0 || w.y>5.0) return 0.0;
-  vec2 q = w.xz/120.0, i = floor(q+0.5), d = abs(w.xz-i*120.0); float h = 0.0;
-  if (d.x < ${EDGE}) h += clBump(i.x, floor(q.y), fract(q.y), 0.0)*(1.0-smoothstep(${ROAD},${EDGE},d.x));
-  if (d.y < ${EDGE}) h += clBump(i.y, floor(q.x), fract(q.x), 1.0)*(1.0-smoothstep(${ROAD},${EDGE},d.y));
-  return h*(1.0-smoothstep(2.5,5.0,w.y))*smoothstep(200.0,260.0,distance(w.xz,vec2(540.0,-540.0)))*(1.0-smoothstep(640.0,700.0,max(abs(w.x),abs(w.z))));
-}
-#endif
-`
-/** Wird gerade die Stadt gezeichnet? (Spiegelungen und Vorschauen laufen ohne Höhenlinien) */
-let lifted = false
-/** Shader-Bausteine von three für die Dauer des Spiels erweitern; Rückgabe stellt sie wieder her. */
-export function installLift(THREE: typeof T): () => void {
-  const C = THREE.ShaderChunk as unknown as Record<string, string>, S = THREE.ShaderLib.sprite, old = { common: C.common, pv: C.project_vertex, wp: C.worldpos_vertex, sp: S.vertexShader }
-  C.common = old.common + GLSL
-  C.project_vertex = old.pv.replace('mvPosition = modelViewMatrix * mvPosition;', 'float clL = modelMatrix[3][3] != 1.0 ? 0.0 : cityLift((modelMatrix * mvPosition).xyz);\nmvPosition = modelViewMatrix * mvPosition;\nmvPosition.xyz += mat3(viewMatrix) * vec3(0.0, clL, 0.0);')
-  C.worldpos_vertex = old.wp.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tif (modelMatrix[3][3] == 1.0) worldPosition.y += cityLift(worldPosition.xyz);')
-  S.vertexShader = old.sp.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', 'vec4 mvPosition = modelViewMatrix[ 3 ];\n\tmvPosition.xyz += mat3(viewMatrix) * vec3(0.0, modelMatrix[3][3] != 1.0 ? 0.0 : cityLift(modelMatrix[3].xyz), 0.0);')
-  // Sichtprüfung der Teile ebenfalls auf der angehobenen Höhe (große Teile mit etwas Luft, weil sie über mehrere Höhen reichen)
-  const F = THREE.Frustum.prototype, io = F.intersectsObject, is = F.intersectsSprite, sp = new THREE.Sphere(), c = new THREE.Vector3()
-  F.intersectsObject = function (o: T.Object3D) {
-    if (!lifted) return io.call(this, o)
-    const m = o as T.Mesh & { boundingSphere?: T.Sphere | null; computeBoundingSphere?: () => void }
-    if (m.boundingSphere !== undefined) { if (m.boundingSphere === null) m.computeBoundingSphere?.(); sp.copy(m.boundingSphere!) } else { if (m.geometry.boundingSphere === null) m.geometry.computeBoundingSphere(); sp.copy(m.geometry.boundingSphere!) }
-    sp.applyMatrix4(m.matrixWorld); if (m.matrixWorld.elements[15] !== 1) return this.intersectsSphere(sp); if (sp.radius > 12) sp.radius += 1.5; else sp.center.y += cityLift(sp.center.x, sp.center.z, sp.center.y)
-    return this.intersectsSphere(sp)
-  }
-  F.intersectsSprite = function (o: T.Sprite) { if (!lifted) return is.call(this, o); c.setFromMatrixPosition(o.matrixWorld); sp.center.set(c.x, c.y + (o.matrixWorld.elements[15] !== 1 ? 0 : cityLift(c.x, c.z, c.y)), c.z); sp.radius = 0.7071067811865476 * o.matrixWorld.getMaxScaleOnAxis(); return this.intersectsSphere(sp) }
-  return () => { F.intersectsObject = io; F.intersectsSprite = is; C.common = old.common; C.project_vertex = old.pv; C.worldpos_vertex = old.wp; S.vertexShader = old.sp }
-}
-
-/** Kennzeichen „schon als Ganzes angehoben“: steht in der letzten Zahl der Weltmatrix und gilt damit auch für alle Unterteile (Abweichung unter 1 mm) */
-const DONE = 1 + 2 ** -20
-/** Einzelnes Teil (Auto, Figur, Laterne …) starr auf die Straße setzen: Weltmatrix von Wurzel und Unterteilen neu rechnen. `tilt`: folgt dem Gefälle (Fahrzeuge) */
-export function liftObject(o: T.Object3D, tilt: boolean): void {
+export const liftSlope = (_x: number, _z: number, _h: number): number => 0
+/** nichts mehr zu ändern: Shader und Sichtprüfung von three bleiben, wie sie sind */
+export const installLift = (_THREE: typeof T): (() => void) => () => undefined
+/** Weltmatrix eines einzelnen Teils samt Unterteilen neu rechnen */
+export function liftObject(o: T.Object3D, _tilt: boolean): void {
   if (o.matrixAutoUpdate) o.updateMatrix()
-  const w = o.matrixWorld; if (o.parent) w.multiplyMatrices(o.parent.matrixWorld, o.matrix); else w.copy(o.matrix)
-  const e = w.elements, x = e[12], y = e[13], z = e[14], l = cityLift(x, z, y)
-  if (l !== 0 || (Math.abs(x) < 705 && Math.abs(z) < 705 && y < 5)) {
-    if (tilt && y < 2.5) {
-      // Gefälle über den Radstand; die Achsen des Fahrzeugs werden mitgedreht (kleine Winkel)
-      const gx = (cityLift(x + 1.4, z, y) - cityLift(x - 1.4, z, y)) / 2.8, gz = (cityLift(x, z + 1.4, y) - cityLift(x, z - 1.4, y)) / 2.8
-      if (gx !== 0 || gz !== 0) for (let k = 0; k < 12; k += 4) { const vx = e[k], vy = e[k + 1], vz = e[k + 2]; e[k] = vx - gx * vy; e[k + 1] = vy + gx * vx + gz * vz; e[k + 2] = vz - gz * vy }
-    }
-    e[13] += l; e[15] = DONE
-  }
+  if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix)
   for (const c of o.children) c.updateMatrixWorld(true)
 }
+export function liftCamera(_THREE: typeof T, cam: T.PerspectiveCamera, _chase: number | null = null): () => void { cam.updateMatrixWorld(); return () => undefined }
 
-/** Kamera fürs Zeichnen auf die Höhenlinien setzen (Blickrichtung folgt dem Gefälle); Rückgabe stellt die Kamera wieder her.
- *  `chase`: feste Anhebung der Verfolgerkamera (die des Autos). Ohne sie höbe sich die Kamera je nach eigener Höhe nur teilweise, und das Auto hüpfte im Bild. */
-export function liftCamera(THREE: typeof T, cam: T.PerspectiveCamera, chase: number | null = null): () => void {
-  const p = cam.position, l = chase ?? cityLift(p.x, p.z, p.y), y0 = p.y, q0 = cam.quaternion.clone()
-  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), D = 11, l2 = cityLift(p.x + f.x * D, p.z + f.z * D, p.y + f.y * D)
-  if (chase === null && p.y < 4 && Math.abs(l2 - l) > 1e-4 && Math.hypot(f.x, f.z) > 0.2) { const g = f.clone(); g.y += (l2 - l) / D; cam.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(f, g.normalize())) }
-  p.y = chase === null ? p.y + l : Math.max(p.y + l, cityLift(p.x, p.z) + Math.min(p.y, 0.6)); cam.updateMatrixWorld(); lifted = true
-  return () => { lifted = false; p.y = y0; cam.quaternion.copy(q0); cam.updateMatrixWorld() }
-}
-
-/** Querlinien einer Straße und Stützstellen längs eines Abschnitts */
-const ACROSS = [-EDGE, -14.3, -13.35, -ROAD, 0, ROAD, 13.35, 14.3, EDGE], N_ALONG = 18
+/** Querlinien einer Straße; längs reicht ein Stück je Abschnitt, weil alles eben ist */
+const ACROSS = [-EDGE, -14.3, -13.35, -ROAD, 0, ROAD, 13.35, 14.3, EDGE], N_ALONG = 1
 /** Boden der Stadt: Straßenstücke fein geteilt (Mini-Hügel), Kreuzungen und Blöcke als einfache Flächen; mit rechteckigen Löchern [x0, x1, z0, z1] */
 export function groundGrid(THREE: typeof T, half: number, holes: ReadonlyArray<readonly [number, number, number, number]>): T.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []

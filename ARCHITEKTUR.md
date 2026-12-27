@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 217 – Flache Stadt, Dächer, Scheiben, Verkehr
+- **Flach** (`gfx/lift.ts`): `cityLift` ist überall 0, `installLift` und `liftCamera` tun nichts mehr. Die Mini-Hügel aus Update 188 gibt es nicht mehr.
+- **Dächer** (`roofs.ts`): `scene.ts` übergibt je Fassade alle Dreiecke über der Dachkante (`setRoof`). `foot.ts` steht darauf (`roofGround`) und schiebt an hohen Kanten weg (`roofPush`). Wer `onTop` ist, gilt nie als „im Haus“ (sonst wird die Fassade ausgeblendet). Von außen kommt man oberhalb von 3 m nicht durch die Wand (`pushAt(…, outside)`).
+- **Scheiben** (`panes.ts`): `panesHit` findet die Scheiben auf der Schusslinie, `makeGlass` zeigt sie als eine Instanz-Gruppe (höchstens 70, 4 Minuten, nur auf dem eigenen Gerät). `shoot.ts` `throughWindow` lässt Schüsse durch Fensteröffnungen.
+- **Verkehr**: Ausweichen (`off`/`passT`), Unfälle (`npcCrashes`), eigene Autos (`pickCustom`), Streifen auf der rechten Spur (`PATROL_LANE`), weiches Auseinanderschieben (`copsApart`), `joinPatrols` macht Streifen im Umkreis zu Verfolgern. `Parked.hot` merkt sich gestohlene Autos.
+- **Wegweiser** (`route.ts`): direkte Linie, wenn sie höchstens so lang ist wie der Umweg zur Straße und zurück.
+- **Handy bei der Jagd**: `hubAsk` lässt nur das Handy zu, ohne Schutz vor Treffern; bei K.o. oder Festnahme schließt es (`hubShut`).
+
 ## Update 216 – Speicher, Wegweiser, Beifahrertür
 - **Speicher** (`gfx/merge.ts`): `mergeLean` ersetzt `mergeGeometries` in den Baukästen. Gleiche Ecken liegen nur einmal im Speicher, UVs nur bei Materialien mit Textur. Die Stadt sank von rund 390 auf 187 MB.
 - **Aufbau** (`gfx/stages.ts`): Wirft ein Bauauftrag, werden Reste entfernt und der Auftrag bis zu dreimal wiederholt. Der Ladebildschirm wartet, bis alles steht. Bei Verlust des WebGL-Kontexts oder `OUT_OF_MEMORY` geht es mit niedriger Grafik weiter.

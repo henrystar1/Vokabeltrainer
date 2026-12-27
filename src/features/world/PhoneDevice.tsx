@@ -12,12 +12,14 @@ import { PLACES, itemsAt, searchApps, type Place } from './places'
 /** Startseite des Handys */
 export const PHONE = '/handy'
 const DOCK = ['/boss', '/lernen', '/boerse', '/chat']
+/** Einstellungen des Handys bleiben auf diesem Gerät */
+const lsGet = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }, lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* egal */ } }
 const clock = () => new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 function useClock() { const [t, setT] = useState(clock); useEffect(() => { const i = window.setInterval(() => setT(clock()), 5000); return () => window.clearInterval(i) }, []); return t }
 
 /** Das Handy als Gerät am Rand. Die Stadt bleibt daneben sichtbar, alles passiert auf seinem Bildschirm (auch Dialoge der Seiten). */
 export default function PhoneDevice({ place, home, focus, onClose, children }: { place: Place; home: boolean; /** Lern- oder Spielrunde läuft */ focus: boolean; onClose: () => void; children: ReactNode }) {
-  const nav = useNavigate(), wallet = useWallet(), time = useClock(), [screen, setScreen] = useState<HTMLElement | null>(null), [wide, setWide] = useState(false), [ask, setAsk] = useState<(() => void) | null>(null)
+  const nav = useNavigate(), wallet = useWallet(), time = useClock(), [screen, setScreen] = useState<HTMLElement | null>(null), [wide, setWide] = useState(() => lsGet('vt-handy-quer', '') === '1'), [ask, setAsk] = useState<(() => void) | null>(null)
   // Während einer Runde fragt das Handy nach, bevor sie verloren geht
   const guard = (f: () => void) => { if (focus) setAsk(() => f); else f() }
   useEffect(() => { if (!focus) setAsk(null) }, [focus])
@@ -30,7 +32,7 @@ export default function PhoneDevice({ place, home, focus, onClose, children }: {
           <nav className="handy-nav" aria-label="Handy-Tasten">
             <button type="button" disabled={home} onClick={() => guard(() => nav(-1))} aria-label="Zurück">‹</button>
             <button type="button" disabled={home} onClick={() => guard(() => nav(PHONE))} aria-label="Startbildschirm"><span className="handy-home" /></button>
-            <button type="button" onClick={() => setWide((w) => !w)} aria-label={wide ? 'Handy hochkant halten' : 'Handy quer halten'} className="handy-turn">⟳</button>
+            <button type="button" onClick={() => { lsSet('vt-handy-quer', wide ? '' : '1'); setWide(!wide) }} aria-label={wide ? 'Handy hochkant halten' : 'Handy quer halten'} className="handy-turn">⟳</button>
             <button type="button" onClick={() => guard(onClose)} aria-label="Handy weglegen">✕</button>
           </nav>
           {ask && <div className="absolute inset-0 z-[70] flex items-end bg-black/60 p-3" role="alertdialog" aria-label="Runde abbrechen?">

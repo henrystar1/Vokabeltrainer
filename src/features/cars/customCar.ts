@@ -75,6 +75,8 @@ export function registerCustom(kind: string, spec: CarSpec, kmh?: number | null)
   if (!spec.bike && bi >= 0) BIKE_KINDS.splice(bi, 1)
   if (spec.fly) CUSTOM_FLY.add(kind); else CUSTOM_FLY.delete(kind)
 }
+/** alle angemeldeten eigenen Autos mit Höchsttempo (für den Verkehr) */
+export const customKinds = (): Array<{ kind: string; top: number }> => [...REG].filter(([, s]) => !s.fly && !s.bike).map(([kind]) => ({ kind, top: KIND_STATS[kind]?.kmh ?? 180 }))
 export const getSpec = (kind: string): CarSpec | undefined => REG.get(kind)
 /** Alle eigenen Autos einer Autoliste registrieren (ungültige werden still übersprungen). */
 export function registerCustomRows(rows: Array<{ kind: string; spec?: unknown; top_kmh?: number | null }>): void {
