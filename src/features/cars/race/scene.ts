@@ -51,6 +51,9 @@ import { makeTiler, type Tiler } from './gfx/tiles'
 import { makeFarCull, type FarCull } from './gfx/farCull'
 import { buildSky } from './gfx/sky'
 import { withSurface } from './gfx/surfaces'
+import { imKanal } from './fluss'
+import { baueFluesse, type FlussFx } from './flussMesh'
+import { baueVilla, type VillaBau } from './villaMesh'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
 import { sparLicht } from './gfx/spar'
@@ -187,6 +190,9 @@ export interface RaceScene {
   shops?: ShopFx
   /** Rest der Welt, der nach dem Start stückweise dazukommt */
   stages: Stages
+  /** Stadtflüsse mit Klappbrücken */
+  fluss?: FlussFx
+  villa?: VillaBau
   /** Tablet: Schrifttafeln nach dem Bauen verkleinern (Safari begrenzt Zeichenflächen) */
   klein: boolean
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
@@ -460,7 +466,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     }
   }
   const extra: Pick<RaceScene, 'headlights' | 'snow' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow) } : {}
-  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } })
+  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))
@@ -1196,11 +1202,13 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
   parks.forEach((p, pi) => {
     for (let i = 0; i < NT; i++) {
+      if (imKanal(p.x + (hash(pi, i * 2) - 0.5) * (p.size - 10), p.z + (hash(pi, i * 2 + 1) - 0.5) * (p.size - 10), -4)) continue
       const x = p.x + (hash(pi, i * 2) - 0.5) * (p.size - 10), z = p.z + (hash(pi, i * 2 + 1) - 0.5) * (p.size - 10), sc = 0.8 + hash(i, pi) * 0.9
       m4.compose(new THREE.Vector3(x, 1.9 * sc, z), q.identity(), new THREE.Vector3(sc, 1.6 * sc, sc)); trunks.setMatrixAt(tn, m4)
       m4.compose(new THREE.Vector3(x, 5.2 * sc, z), qy.setFromAxisAngle(UP, i), new THREE.Vector3(3.2 * sc, 3.1 * sc, 3.2 * sc)); crowns.setMatrixAt(tn, m4); crowns.setColorAt(tn++, leafCol.setRGB(0.15 + hash(i, 3) * 0.14, 0.26 + hash(i, 4) * 0.1, 0.07))
     }
     for (let i = 0; i < NB; i++) {
+      if (imKanal(p.x + (hash(pi + 7, i * 3) - 0.5) * (p.size - 8), p.z + (hash(pi + 7, i * 3 + 1) - 0.5) * (p.size - 8), -3)) continue
       const x = p.x + (hash(pi + 7, i * 3) - 0.5) * (p.size - 8), z = p.z + (hash(pi + 7, i * 3 + 1) - 0.5) * (p.size - 8), sc = 0.7 + hash(pi, i + 40) * 0.9
       m4.compose(new THREE.Vector3(x, 0.9 * sc, z), q.identity(), new THREE.Vector3(sc * 1.5, sc * 1.1, sc * 1.5)); bushes.setMatrixAt(bn, m4); bushes.setColorAt(bn++, leafCol.setRGB(0.14 + hash(i, 8) * 0.08, 0.24, 0.07))
     }

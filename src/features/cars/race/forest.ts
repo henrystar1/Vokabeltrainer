@@ -6,6 +6,7 @@ import { skiClear } from './skiarea'
 import { coastX } from './lake'
 import { inSchoolArea } from './school'
 import { PAD } from './space'
+import { villaFrei } from './villa'
 import { noise2 } from './terrain'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
@@ -55,7 +56,7 @@ export function trees(): Tree[] {
     const west = i % 3 !== 0
     const x = west ? -1390 + rnd() * 470 : -1390 + rnd() * 2100, z = west ? -1800 + rnd() * 4100 : rnd() < 0.55 ? -1860 + rnd() * 940 : 2120 + rnd() * 340
     if (noise2(x / 120, z / 120) < 0.52) continue
-    if (x > coastX(z) - 40 || Math.abs(x) < 30 || inSchoolArea(x, z, 16) || airportClear(x, z, 20) || farmClear(x, z, 14)) continue
+    if (x > coastX(z) - 40 || Math.abs(x) < 30 || inSchoolArea(x, z, 16) || airportClear(x, z, 20) || farmClear(x, z, 14) || villaFrei(x, z, 9)) continue
     if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 30 || (z > -920 && z < RING.h && x > -915)) continue
     if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })

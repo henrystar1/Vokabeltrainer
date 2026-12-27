@@ -27,7 +27,9 @@ const SPOTS: ReadonlyArray<readonly [number, number, number]> = [
   [-561, 399, 11.3], [-201, 681, 14.3], [540, -180, 42.3], [37, 180, 23.3], [-180, 561, 34.3], [-81, -681, 17.3], [-540, -300, 30.3], [-300, 321, 34.3], [39, -399, 19.3], [519, 180, 11.3],
   [639, 279, 12.3], [-81, 399, 21.3], [81, -681, 37.3], [-60, 60, 47.3], [561, 81, 28.3], [279, 441, 27.3], [-519, 81, 16.3], [-60, 540, 32.3], [-660, 180, 64.3], [561, 279, 26.3],
 ]
-const list: Coin[] = SPOTS.map(([x, z, h]) => ({ x, z, y: h || 1.1, on: h ? 'dach' : 'boden' }))
+/** Mit den Flüssen (Update 224) umgezogen: Nummer → neuer Ort [x, z, Dachhöhe] */
+const UMZUG: Record<number, readonly [number, number, number?]> = { 10: [426, 495], 41: [147, -585], 45: [549, 585], 55: [-530, 38], 61: [452, 530], 66: [-255, -550], 73: [20, -495], 79: [-444, 585], 104: [-550, 182], 107: [-526, -580], 138: [660, 566], 139: [187, 530], 186: [-510.5, -300, 30.3], 197: [-60, 569.5, 32.3] }
+const list: Coin[] = SPOTS.map(([x0, z0, h0], i) => { const u = UMZUG[i], x = u?.[0] ?? x0, z = u?.[1] ?? z0, h = u?.[2] ?? h0; return { x, z, y: h || 1.1, on: h ? 'dach' : 'boden' } })
 export const goldCoins = (): Coin[] => list
 
 /** Gesammelt und noch nicht gemeldet (`open`): bleibt auf dem Gerät, bis der Server es hat */

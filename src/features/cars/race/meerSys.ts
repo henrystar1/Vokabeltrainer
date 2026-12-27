@@ -281,7 +281,7 @@ export function makeMeer(d: MeerDeps) {
 
   const tick = (dt: number, sec: number) => {
     const p = d.ich(), da = p.x > 560 && p.z > -1500 && p.z < 1200; root.visible = da
-    brueckenSchritt(dt, p.x > 600 && p.x < 900 ? d.boote() : [], d.belegt)
+    brueckenSchritt(dt, p.x < 900 ? d.boote() : [], d.belegt)
     if (!p.ok && modus) { if (modus === 'uboot') { setModus(''); ubootHeim() } else setModus(''); if (job) abbruch('Der Auftrag auf See ist abgebrochen.') }
     if (job) job.t += dt; kick = Math.max(0, kick - dt * 2.5); if (schraub) { schraub.t += dt; const m = schraub.mi; if (Math.hypot(p.x - m.x, p.z - m.z) > 4.5) schraub = null }
     if (!da && !job) return

@@ -38,6 +38,7 @@ export interface Bld { /** Vorgarten-Seiten (Bit 1 = +x, 2 = −x, 4 = +z, 8 = �
 import { PARK, PARK_TUNNEL } from './parkhaus'
 import { SCHOOL_BUILDINGS, WORLD_SOUTH, inSchoolArea } from './school'
 import { inLakeArea } from './lake'
+import { amUfer, imKanal } from './fluss'
 import { badBoxes, inBad } from './freibad'
 import { AIRPORT_BUILDINGS, airportClear } from './airport'
 export interface CityData { buildings: Bld[]; parks: Array<{ x: number; z: number; size: number }>; grid: Map<string, number[]> }
@@ -204,6 +205,11 @@ export function city(): CityData {
   // Casino und Hof des Hehlers (Update 200), wieder ganz hinten angehängt
   for (const L of [CASINO, HEHLER, TUNER, HALLE, MODE, MUSEUM]) for (let i = parks.length - 1; i >= 0; i--) if (parks[i].x === L.cx && parks[i].z === L.cz) parks.splice(i, 1)
   buildings.push(...update200(), ...update201(), ...update202(), ...update205(), ...update207(), ...update211(), ...update218())
+  // Flüsse (Update 224): Häuser am Wasser rücken an den Rand ihres Blocks. Reihenfolge und Nummern bleiben.
+  { const bl = new Map<string, Bld[]>(); for (const b of buildings) { if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30) continue; const k = `${Math.floor(b.x / CITY.pitch)},${Math.floor(b.z / CITY.pitch)}`, l = bl.get(k); if (l) l.push(b); else bl.set(k, [b]) }
+    for (const l of bl.values()) l.forEach((b, i) => { const q = amUfer(b, i, l.length); if (q) Object.assign(b, q) })
+    // Eckblöcke, in denen zwei Flüsse zusammentreffen: was im Wasser stünde, fällt weg
+    for (const b of buildings) if (!b.hid && !b.kind && b.w > 1 && [[b.x - b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z - b.d / 2], [b.x - b.w / 2, b.z + b.d / 2], [b.x + b.w / 2, b.z + b.d / 2], [b.x, b.z]].some(([x, z]) => imKanal(x, z, -4))) { b.w = b.d = b.h = 0.1; b.hid = true; b.c = 0 } }
   // Vorgärten: normale Wohnhäuser rücken an den Straßenseiten um YARD ein (Platz für Rasen, Zaun, Hecke)
   for (const b of buildings) {
     if (b.kind || b.hid || b.lo !== undefined || b.col !== undefined || b.w < 30 || b.d < 30) continue
@@ -283,12 +289,12 @@ const CLOSED = { r0: false, r1: false } as const
 export const TUNNELS: ReadonlyArray<TunnelSeg> = [
   { dir: 'x', c: 120, a0: -480, a1: 480, ...CLOSED },
   { dir: 'x', c: -120, a0: -240, a1: 600, ...CLOSED },
-  { dir: 'x', c: 360, a0: -600, a1: 120, ...CLOSED },
+  { dir: 'x', c: 360, a0: -480, a1: 120, ...CLOSED },
   { dir: 'x', c: -360, a0: -240, a1: 600, ...CLOSED },
-  { dir: 'z', c: -360, a0: -600, a1: 600, ...CLOSED },
-  { dir: 'z', c: -120, a0: -600, a1: 600, ...CLOSED },
-  { dir: 'z', c: 0, a0: -600, a1: 600, ...CLOSED },
-  { dir: 'z', c: 240, a0: -600, a1: 600, ...CLOSED },
+  { dir: 'z', c: -360, a0: -480, a1: 480, ...CLOSED },
+  { dir: 'z', c: -120, a0: -480, a1: 480, ...CLOSED },
+  { dir: 'z', c: 0, a0: -480, a1: 480, ...CLOSED },
+  { dir: 'z', c: 240, a0: -480, a1: 480, ...CLOSED },
   // Garagen: Einfahrt in ein Haus (Block), Rampe unter dem Haus nach unten, mündet in eine Straßenröhre
   { dir: 'z', c: 60, a0: 113, a1: 225, r0: false },
   { dir: 'z', c: -180, a0: 15, a1: 127, r1: false },

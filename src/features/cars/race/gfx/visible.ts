@@ -130,7 +130,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
           }
         }
         const lod = o.userData.lod as [number, number, number, number] | undefined // [ab, bis, Kachelmitte x, z]
-        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1])) { hide(o); continue } }
+        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1]) || (spar && e > 900 && y < 45)) { hide(o); continue } }
         if (!u.fixed && u.r < 13) liftObject(o, !!o.userData.wheels); else o.updateMatrixWorld()
       }
       for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()

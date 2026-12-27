@@ -1,6 +1,8 @@
 import { BAD, badDepth, inBath } from './freibad'
-import { FLUSS_TIEF, flussY, imFluss } from './fluss'
+import { FLUSS_TIEF, flussUfer, imFluss, laufY } from './fluss'
 import { aufPier, meerTiefe } from './meer'
+import { inselH, inselLand } from './insel'
+import { V_POOLS } from './villa'
 
 /** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
@@ -9,7 +11,7 @@ export const LAKE_CZ = (LAKE.z0 + LAKE.z1) / 2
 /** Der Hafenabschnitt des Meeres östlich der Stadt: Küste bei x = SEA.x0 (Kaimauer). Das Meer selbst ist nach Osten offen (coastX). */
 export const SEA = { x0: 830, x1: 1500, z0: -700, z1: 700 }
 /** Liegt der Punkt im Meer? m > 0 verkleinert das Rechteck (Abstand zur Küste), m < 0 vergrößert es. */
-export const inSea = (x: number, z: number, m = 0): boolean => x > (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH) + m
+export const inSea = (x: number, z: number, m = 0): boolean => x > (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH) + m && !(x > 1900 && inselLand(x, z))
 /** Küstenlinie: am Hafen gerade (Kaimauer), nördlich und südlich davon weicht sie als Bucht zurück und wird zum Sandstrand. Nach Osten ist das Meer offen. */
 export function coastX(z: number): number {
   const a = Math.abs(z)
@@ -24,12 +26,12 @@ const BEACH = 15
 export const WATER_Y = -0.22
 /** Meeresspiegel (die Kaimauer ragt darüber hinaus) */
 export const SEA_Y = -0.9
-export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : imFluss(x, z) ? flussY(x) : inBath(x, z) ? BAD.water : WATER_Y)
+export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : imFluss(x, z) ? laufY(x, z) : inBath(x, z) ? BAD.water : WATER_Y)
 
 /** Grund unter dem Wasser (Höhe): Becken genau, See und Meer fallen vom Ufer her ab */
 export function waterBed(x: number, z: number): number {
   const b = badDepth(x, z); if (b > 0) return -b
-  if (inSea(x, z)) return -meerTiefe(x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH), x, z, Math.abs(z) > SEA.z1)
+  if (inSea(x, z)) return Math.max(x > 1800 && x < 2300 ? inselH(x, z) - SEA_Y : -999, -meerTiefe(x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH), x, z, Math.abs(z) > SEA.z1))
   if (imFluss(x, z)) return -FLUSS_TIEF
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, q = lakeR(Math.atan2(dz, dx)) - Math.hypot(dx, dz)
   return q < -20 ? -1.6 : -(q < 1.6 ? 0.3 : q < 7 ? 0.3 + (q - 1.6) * 0.222 : q < 20 ? 1.5 + (q - 7) * 0.115 : 3)
@@ -101,6 +103,8 @@ export function boatSlots(): Array<{ kind: BoatKind; x: number; z: number; h: nu
 export const SEA_BOATS: ReadonlyArray<{ kind: BoatKind; x: number; z: number; h: number; color: string }> = [
   { kind: 'armyboat', x: 846, z: -698, h: Math.PI / 2, color: '#4d5d3a' }, { kind: 'armyboat', x: 862, z: -698, h: Math.PI / 2, color: '#4d5d3a' },
   { kind: 'boat', x: SEA.x0 + 5, z: 215, h: 0, color: '#f8fafc' }, { kind: 'boat', x: SEA.x0 + 5, z: -215, h: Math.PI, color: '#0f766e' },
+  // Stadthafen am Nordfluss und Anleger am Süd- und Westfluss
+  { kind: 'boat', x: 676, z: 526, h: -Math.PI / 2, color: '#e11d48' }, { kind: 'boat', x: 676, z: 554, h: -Math.PI / 2, color: '#f8fafc' }, { kind: 'boat', x: -60, z: -534.4, h: Math.PI / 2, color: '#0ea5e9' }, { kind: 'boat', x: -534.4, z: 60, h: 0, color: '#f59e0b' },
 ]
 /** Boot im Meer: bleibt vor der Kaimauer bzw. dem Strand */
 export function seaClamp(x: number, z: number, m = 2.5): { x: number; z: number } | null {
@@ -161,7 +165,7 @@ export function onPier(x: number, z: number): boolean {
 /** Pools der Villen (Weltrechtecke), vom Haus-Modul gepflegt */
 let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
-export const inPool = (x: number, z: number): boolean => inBath(x, z) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
+export const inPool = (x: number, z: number): boolean => inBath(x, z) || (x < -1040 && V_POOLS.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
 /** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
 export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || (inSea(x, z) && !aufPier(x, z)) || imFluss(x, z) || inPool(x, z)
 
@@ -192,7 +196,7 @@ export function rescueLanding(): { x: number; z: number } {
 /** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
 export function lakeEject(x: number, z: number): { x: number; z: number } | null {
   if (!inWater(x, z)) return null
-  if (imFluss(x, z)) return { x, z: z > -556 ? -544 : -568 }
+  if (imFluss(x, z) && !inLake(x, z)) return flussUfer(x, z)
   if (inSea(x, z)) return { x: coastX(z) - 10, z } // Meer: an die Kaimauer bzw. den Strand
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = lakeR(Math.atan2(dz, dx)) + 8
   return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }

@@ -1,4 +1,5 @@
 import { FLUSS } from './fluss'
+import { inselBoot } from './insel'
 
 /** Militärhafen, Schiffe, Meeresgrund, Minen und U-Boot-Fahrt: reine Daten und Rechnungen (ohne three, ohne lake.ts – das Modul wird von dort benutzt). */
 export interface R4 { x0: number; x1: number; z0: number; z1: number }
@@ -160,6 +161,7 @@ export function deckPush(x: number, z: number, y: number, r = 0.35): Stoss | nul
 }
 /** Boote stoßen an Piers und Schiffe */
 export function bootStoss(x: number, z: number, r = 2.2): Stoss | null {
+  if (x > 1880) { const i = inselBoot(x, z); if (i) return i }
   if (x < KAI - 4) return null
   for (const p of PIERS) { const s = kasten(x, z, p, r); if (s) return s }
   for (const k of ['fregatte', 'forschung', 'uboot', 'traeger'] as const) { const s = rumpfStoss(SCHIFFE[k], x, z, r); if (s) return s }

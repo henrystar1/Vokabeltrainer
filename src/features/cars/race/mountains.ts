@@ -2,6 +2,7 @@ import { customGround, customOn } from './customData'
 import { CITY } from './city'
 import { WORLD_SOUTH } from './school'
 import { bumpH, pruneBumps } from './skislope'
+import { inselH } from './insel'
 import { rollH } from './terrain'
 import { PEAKS, mountainRoad, peakH, type Mountain } from './peaks'
 
@@ -33,7 +34,7 @@ export type { Mountain } from './peaks'
 export const MOUNTAINS = PEAKS
 /** Grundform des Geländes (ohne Schanzen und Buckel): Stadt und sanfte Hügel (terrain.ts), dazu die drei Berge (peaks.ts). */
 export function baseHillH(x: number, z: number): number {
-  const h = rollH(x, z)
+  const h = x > 1700 && x < 2400 ? Math.max(rollH(x, z), inselH(x, z)) : rollH(x, z)
   return z < OUT.z0 ? h : Math.max(h, peakH(x, z))
 }
 /** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */

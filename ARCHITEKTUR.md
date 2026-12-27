@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 224 – Admin-Villa, Insel, Wandschäden, Flüsse
+- **Flüsse** (`race/fluss.ts`, `flussMesh.ts`): `LAEUFE` sind Rechtecke mit Wasser, `BRUECKEN` die Übergänge (die ersten zwei sind die Klappbrücken, die anderen Straßenbrücken). `kanteZu(a, b)` sperrt Netzkanten ohne Brücke, `amUfer` rückt Häuser vom Ufer weg. Die Reihenfolge der Häuser und Goldmünzen bleibt gleich (wird gespeichert), `UMZUG` in `goldCoins.ts` verlegt nur einzelne Münzen.
+- **Insel** (`insel.ts` = Form, Fundorte, Bedürfnisse; `inselSys.ts` = Aufträge `insel`, `schatz`, `floss`): startet bei Piet am Stadthafen, `lenkt()` heißt „auf dem Floß“. `waffenWeg` in `RaceView` nimmt Waffen und Anzüge weg.
+- **Wandschäden** (`schaden.ts` rechnet, `bauSys.ts` zeichnet): Löcher entstehen mit dem Stencil-Puffer (der Renderer braucht `stencil: true`), höchstens `LOECHER_MAX`. Meldung an die anderen über `hl` (`neu`/`heil`). Gebäude mit eigenem Innenraum (Bank, Läden …) bekommen keine Löcher.
+- **Villa** (`villa.ts` = Wände, Böden, Möbel, Kollision und Schusslinie; `villaMesh.ts` = Aussehen; `villaSys.ts` = Wärter, Tor, Security, Ausweise): `vStand` hält Tor und Rollläden, damit Bild und Kollision gleich sind. Meldungen `va` (`auf`, `bruch`, `ausweis`, `sperre`); Ausweis und Sperre gelten nur vom Admin (`remotes.get(u)?.ad`). Der Ausweis liegt im Browser unter `vt-villa-ausweis`. Die Security rechnet jedes Gerät nur gegen den eigenen Spieler.
+
 ## Update 223 – iPad-Speicher, Grafikstufe „Flüssig“, Tauchroboter
 - **Speicher** (`race/gfx/speicher.ts`): `makeSpeicher` läuft auf Tablets und bei „Flüssig“. Es liest nach dem Zeichnen `renderer.renderLists` und gibt über `Vorrat` (Budget, am längsten nicht gesehen zuerst) Formen, Instanzen und Texturen auf der Grafikkarte frei; three lädt sie beim nächsten Blick neu. `schrumpfTafeln` verkleinert fertige Schrifttafeln, weil Safari Zeichenflächen begrenzt. Texturen, die später noch bemalt werden, brauchen `userData.live = true`.
 - **Bauaufträge**: `Stages.knapp` schafft vor einem neuen Versuch Platz, `nachholen()` reiht gescheiterte Aufträge später wieder ein (`memCheck` in `RaceView`).

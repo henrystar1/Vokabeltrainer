@@ -1,7 +1,7 @@
 import type { PoiKind } from './poi'
 
 /** Aufträge (wie in Gangster-Spielen): eine Liste von Schritten, die nacheinander erledigt werden. Reine Daten und Ablauf, testbar ohne 3D. */
-export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler' | 'marine'
+export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler' | 'marine' | 'stadthafen'
 export type Step =
   | { t: 'go'; at: PlaceKey; text: string; /** nur in einem geklauten Auto */ car?: boolean }
   | { t: 'jack'; text: string }
@@ -10,7 +10,7 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
-  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen'; text: string }
+  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen' | 'insel' | 'schatz' | 'floss'; text: string }
   | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
 export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
@@ -28,6 +28,9 @@ export const QUESTS: readonly Quest[] = [
   { id: 'banditen', icon: '🚤', level: 2, title: 'Piratenjagd', text: 'Vier Schnellboote der Banditen müssen weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'banditen', text: 'Versenk die vier Schnellboote' }] },
   { id: 'uboot', icon: '🌊', level: 3, title: 'Lautlose Jagd', text: 'Versenk mit dem U-Boot drei Schmuggler-Frachter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'uboot', text: 'Versenk drei Frachter mit dem U-Boot' }] },
   { id: 'gold', icon: '🤿', level: 2, title: 'Gold am Grund', text: 'Leih dir eine Taucherausrüstung und birg fünf Goldbarren.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'gold', text: 'Birg fünf Goldbarren und bring sie ins Tauchzentrum' }] },
+  { id: 'insel', icon: '🏝️', level: 2, title: 'Einsame Insel', text: 'Überleb fünf Minuten auf einer einsamen Insel, ganz ohne Waffen.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'insel', text: 'Überleb fünf Minuten auf der Palmeninsel' }] },
+  { id: 'schatz', icon: '🗺️', level: 1, title: 'Der Schatz der Insel', text: 'Finde die Kartenteile und grab den Piratenschatz aus.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'schatz', text: 'Finde den Schatz auf der Palmeninsel' }] },
+  { id: 'floss', icon: '⛵', level: 2, title: 'Floß bauen', text: 'Bau ein Floß und segle an den Haien vorbei nach Hause.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'floss', text: 'Bau ein Floß und segle zur Boje' }] },
   { id: 'drogen', icon: '🛩️', level: 3, title: 'Jäger der Tiefe', text: 'Starte vom Flugzeugträger und spür Drogen-U-Boote auf.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'drogen', text: 'Orte und versenk drei Drogen-U-Boote' }] },
   { id: 'ski', icon: '⛷️', level: 2, title: 'Pistenkurier', text: 'Fahr einen Slalom ins Ziel und verpasse höchstens 4 Tore.', steps: [{ t: 'ski', miss: 4, text: 'Fahr mit Ski einen Slalom vom Gipfel ins Ziel' }] },
   { id: 'juwelen', icon: '💎', level: 3, online: true, title: 'Funkelnde Beute', text: 'Räum den Juwelier aus und verkauf den Schmuck am Hafen.', steps: [{ t: 'loot', shop: 'jewel', text: 'Klau genug Schmuck beim Juwelier' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'hafen', text: 'Übergib den Schmuck an der Straße zum Hafen' }] },
@@ -46,6 +49,7 @@ export interface QuestCtx {
   /** Stand des Museumsraubs */ museum?: { auf: boolean; loot: number; fertig: boolean }
 }
 export type QuestEvent = { ev: 'step' | 'done' | 'fail'; why?: string } | null
+const INSEL_Q = new Set<string>(['insel', 'schatz', 'floss'])
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id)
 export const stepOf = (r: QuestRun): Step | undefined => questOf(r.id)?.steps[r.i]
 export const startQuest = (id: string): QuestRun => ({ id, i: 0, left: questOf(id)?.secs ?? null, calm: 0 })
@@ -77,7 +81,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'meer' ? { place: 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'meer' ? { place: INSEL_Q.has(s.on) ? 'stadthafen' : 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

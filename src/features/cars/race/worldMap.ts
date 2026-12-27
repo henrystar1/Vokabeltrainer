@@ -4,7 +4,7 @@ import { BAD, POOLS } from './freibad'
 import { HEHLER, TUNER, BRIDGES, CITY, TUNNELS, city } from './city'
 import { codeOff, customPlan } from './customData'
 import { FARM, FARM_NAME } from './farm'
-import { BRUECKEN, FLUSS } from './fluss'
+import { BRUECKEN, FLUSS, LAEUFE } from './fluss'
 import { LIEGE, MARINE, PIERS } from './meer'
 import { DOCKS, LAKE_CX, LAKE_CZ, coastX, dockRects, inLakeArea, lakeR } from './lake'
 import { MOUNTAINS, WORLD, outRoads } from './mountains'
@@ -63,6 +63,9 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: FARM_NAME, x: FARM.x, z: FARM.area.z1 },
   { name: 'Raketenrampe', x: PAD.x, z: PAD.z + PAD.r },
   { name: 'Militärhafen', x: 790, z: -640 },
+  { name: 'Admin-Villa', x: -1090, z: 115 },
+  { name: 'Palmeninsel', x: 2050, z: -330 },
+  { name: 'Stadthafen', x: 662, z: 540 },
   { name: 'Flugzeugträger', x: 1640, z: 780 },
   { name: 'Hehler', x: HEHLER.cx, z: HEHLER.cz + 30 },
   { name: 'Freibad', x: BAD.cx, z: BAD.cz },
@@ -98,7 +101,7 @@ export function paintWorld(g: CanvasRenderingContext2D, k: number): void {
   box(g, { x0: BAD.cx - BAD.hu, x1: BAD.cx + BAD.hu, z0: BAD.cz - BAD.hv, z1: BAD.cz + BAD.hv }, '#7fae5a'); for (const p of POOLS) box(g, { x0: BAD.cx + p.u0, x1: BAD.cx + p.u1, z0: BAD.cz + p.v0, z1: BAD.cz + p.v1 }, '#35c0e8')
   g.strokeStyle = '#d9cfa8'; g.lineWidth = 10; g.stroke(m.lake); g.fillStyle = '#3aa0d6'; g.fill(m.lake)
   // Militärhafen, Piers und der Kanal zwischen See und Meer (mit den beiden Brücken)
-  box(g, MARINE, '#5d6b58'); box(g, { x0: LIEGE.traeger.x - 33, x1: LIEGE.traeger.x + 33, z0: LIEGE.traeger.z - 150, z1: LIEGE.traeger.z + 150 }, '#475057'); for (const p of PIERS) box(g, p, '#a8a29e'); box(g, { x0: 672, x1: 840, z0: FLUSS.z0, z1: FLUSS.z1 }, '#2b8fc4'); for (const b of BRUECKEN) box(g, { x0: b.x0, x1: b.x1, z0: FLUSS.z0 - 2, z1: FLUSS.z1 + 2 }, '#d6d3d1')
+  box(g, MARINE, '#5d6b58'); box(g, { x0: LIEGE.traeger.x - 33, x1: LIEGE.traeger.x + 33, z0: LIEGE.traeger.z - 150, z1: LIEGE.traeger.z + 150 }, '#475057'); for (const p of PIERS) box(g, p, '#a8a29e'); box(g, { x0: 672, x1: 840, z0: FLUSS.z0, z1: FLUSS.z1 }, '#2b8fc4'); for (const l of LAEUFE) if (l.id !== 'kanal') box(g, l.axis === 'x' ? { x0: l.a0, x1: l.a1 + (l.id === 'sued' ? 6 : 0), z0: l.c - l.hw, z1: l.c + l.hw } : { x0: l.c - l.hw, x1: l.c + l.hw, z0: l.a0, z1: l.a1 }, '#2b8fc4'); for (const b of BRUECKEN) box(g, b.id === 'str' ? b : { x0: b.x0, x1: b.x1, z0: FLUSS.z0 - 2, z1: FLUSS.z1 + 2 }, '#d6d3d1')
   for (const d of DOCKS) for (const q of dockRects(d)) box(g, q, '#' + d.color.toString(16).padStart(6, '0'))
   // Bahn: heller Strich mit Schwellen
   g.strokeStyle = '#111827'; g.lineWidth = Math.max(7, 3.4 / k); g.stroke(m.rail); g.strokeStyle = '#f1f5f9'; g.lineWidth = Math.max(4, 1.8 / k); g.setLineDash([Math.max(14, 5 / k), Math.max(12, 4 / k)]); g.stroke(m.rail); g.setLineDash([])

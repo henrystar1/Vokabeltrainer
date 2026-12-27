@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 224,
+    title: 'Update 224: Admin-Villa, einsame Insel, Löcher in Häusern und neue Flüsse',
+    items: [
+      'Westlich der Stadt steht jetzt die Villa des Admins: große Glasfenster, zwei Stockwerke mit Möbeln, Garten mit Irrgarten, Brunnen, zwei Pools, Hubschrauber-Landeplatz und eine Garage mit sechs seltenen Autos.',
+      'Am Tor prüft ein Wärter in seinem Häuschen deinen Ausweis: Er holt ihn herein, scannt ihn und öffnet das Tor oder schickt dich weg.',
+      'Der Admin nimmt die Ausweise oben im Büro der Villa und gibt sie mit G dem nächsten Spieler in der Nähe. Er kann auch alle Ausweise wieder sperren.',
+      'Mit Schwung lässt sich das Tor rammen. Sterne gibt es dafür nicht, aber die Security jagt dich mit Gewehren, und auf den Türmen sitzen vier Scharfschützen. Dann fahren auch die Rolltore am Haus herunter.',
+      'Raketen und große Explosionen sprengen Löcher in Hauswände. Mit G reparierst du sie kostenlos.',
+      'Neuer Job am Bauhof im Norden: Gerüst aufbauen, Wand mauern und streichen. Für jede fertige Wand gibt es Coins.',
+      'Weit draußen im Meer liegt die Palmeninsel. Käpt’n Piet am Stadthafen bringt dich hin, mit drei Aufträgen: fünf Minuten ohne Waffen überleben, den Piratenschatz finden oder ein Floß bauen und an den Haien vorbei nach Hause segeln.',
+      'Mehr Flüsse fließen durch die Stadt, mit Brücken, Ufern und Booten, dazu ein kleiner Stadthafen.',
+    ],
+  },
+  {
     nr: 223,
     title: 'Update 223: Flüssig auf dem iPad und neuer Tauchroboter',
     items: [
