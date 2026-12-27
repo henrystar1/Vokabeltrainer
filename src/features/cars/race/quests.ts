@@ -1,7 +1,7 @@
 import type { PoiKind } from './poi'
 
 /** Aufträge (wie in Gangster-Spielen): eine Liste von Schritten, die nacheinander erledigt werden. Reine Daten und Ablauf, testbar ohne 3D. */
-export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler'
+export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler' | 'marine'
 export type Step =
   | { t: 'go'; at: PlaceKey; text: string; /** nur in einem geklauten Auto */ car?: boolean }
   | { t: 'jack'; text: string }
@@ -10,6 +10,7 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
+  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen'; text: string }
   | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
 export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
@@ -21,6 +22,11 @@ export const QUESTS: readonly Quest[] = [
   { id: 'kiosk', icon: '🛒', level: 1, title: 'Kassensturz', text: 'Raub die Kasse im Supermarkt aus und entkomme.', steps: [{ t: 'rob', poi: 'shop', text: 'Raub die Kasse im Supermarkt aus (G an der Kasse)' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'toni', text: 'Bring Toni seinen Anteil' }] },
   { id: 'tour', icon: '💰', level: 2, title: 'Ladenrunde', text: 'Zwei Läden an einem Tag: Fahrradladen und Fitnessstudio.', steps: [{ t: 'rob', poi: 'bikes', text: 'Raub den Fahrradladen aus (G an der Kasse)' }, { t: 'rob', poi: 'gym', text: 'Raub das Fitnessstudio aus (G am Empfang)' }, { t: 'escape', text: 'Entkomme der Polizei' }] },
   { id: 'flucht', icon: '🚓', level: 2, title: 'Katz und Maus', text: 'Mach die Polizei wütend und häng sie wieder ab.', steps: [{ t: 'stars', n: 3, text: 'Sorge für 3 Fahndungssterne' }, { t: 'escape', text: 'Entkomme der Polizei' }] },
+  { id: 'patrouille', icon: '⚓', level: 1, title: 'Leinen los!', text: 'Fahr auf der Fregatte mit und beschütz sie am Geschütz.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'patrouille', text: 'Geh an Bord der Fregatte und überstehe die Patrouille' }] },
+  { id: 'forschung', icon: '🔬', level: 1, title: 'Heiße Quellen', text: 'Fahr mit dem Forschungsschiff hinaus und steuere den Tauchroboter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'forschung', text: 'Hol fünf Proben aus der Tiefsee' }] },
+  { id: 'minen', icon: '💣', level: 2, title: 'Freie Fahrt', text: 'Räum fünf Seeminen aus dem Weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'minen', text: 'Schalte fünf Seeminen aus' }] },
+  { id: 'banditen', icon: '🚤', level: 2, title: 'Piratenjagd', text: 'Vier Schnellboote der Banditen müssen weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'banditen', text: 'Versenk die vier Schnellboote' }] },
+  { id: 'uboot', icon: '🌊', level: 3, title: 'Lautlose Jagd', text: 'Versenk mit dem U-Boot drei Schmuggler-Frachter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'uboot', text: 'Versenk drei Frachter mit dem U-Boot' }] },
   { id: 'ski', icon: '⛷️', level: 2, title: 'Pistenkurier', text: 'Fahr einen Slalom ins Ziel und verpasse höchstens 4 Tore.', steps: [{ t: 'ski', miss: 4, text: 'Fahr mit Ski einen Slalom vom Gipfel ins Ziel' }] },
   { id: 'juwelen', icon: '💎', level: 3, online: true, title: 'Funkelnde Beute', text: 'Räum den Juwelier aus und verkauf den Schmuck am Hafen.', steps: [{ t: 'loot', shop: 'jewel', text: 'Klau genug Schmuck beim Juwelier' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'hafen', text: 'Übergib den Schmuck an der Straße zum Hafen' }] },
   { id: 'museum', icon: '🏛️', level: 3, title: 'Nachts im Museum', text: 'Schalte die Laser aus, hol den Blauen Diamanten aus der Schatzkammer und bring alles zum Hehler. Bis zu 2000 Coins.', steps: [{ t: 'museum', on: 'auf', text: 'Schalte im Technikraum des Museums die Laser aus (G am Kasten)' }, { t: 'museum', on: 'beute', text: 'Nimm mindestens zwei Stücke mit' }, { t: 'museum', on: 'fertig', text: 'Bring die Beute zu Rudi, dem Hehler' }] },
@@ -34,6 +40,7 @@ export interface QuestCtx {
   hunted: boolean; stars: number; busted: boolean; ko: boolean
   /** gerade beendeter Skilauf: verpasste Tore */ ski: number | null
   /** Stand des Casino-Raubs */ heist?: { on: boolean; card: boolean; loot: number; done: boolean }
+  /** seit Beginn des Auftrags auf See erledigt */ meer?: ReadonlySet<string>
   /** Stand des Museumsraubs */ museum?: { auf: boolean; loot: number; fertig: boolean }
 }
 export type QuestEvent = { ev: 'step' | 'done' | 'fail'; why?: string } | null
@@ -60,6 +67,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   else if (s.t === 'stars') ok = c.stars >= s.n
   else if (s.t === 'heist') { const h = c.heist; ok = !!h && (s.on === 'plan' ? h.on : s.on === 'karte' ? h.card : s.on === 'beute' ? h.loot > 0 : h.done) }
   else if (s.t === 'museum') { const m = c.museum; ok = !!m && (s.on === 'auf' ? m.auf || m.loot > 1 : s.on === 'beute' ? m.loot > 1 : m.fertig) }
+  else if (s.t === 'meer') ok = !!c.meer?.has(s.on)
   else if (s.t === 'ski') ok = c.ski !== null && c.ski <= s.miss
   else { calm = c.hunted || c.stars > 0 ? 0 : calm + dt; ok = calm > 1 }
   if (!ok) return { r: { ...r, left, calm }, ev: null }
@@ -67,7 +75,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'meer' ? { place: 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

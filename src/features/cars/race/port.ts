@@ -172,6 +172,7 @@ export function yardStacks(): YardStack[] {
     if (SHIPS.some((s) => Math.abs(z - s.z) < 22)) continue
     // Lagerhalle und Hof bleiben frei
     if (SHIPS.some((s) => { const w = warehouseOf(s); return z > w.z0 - 8 && z < w.z1 + 50 })) continue
+    if (z < -540) continue // Kanal und Militärhafen
     if (Math.abs(x - 800) < 17) continue // Rennstrecke läuft über den Kai
     out.push({ x, z, n: 1 + ((zi * 7 + xi * 3) % 3), seed: zi * 5 + xi * 11 })
   }

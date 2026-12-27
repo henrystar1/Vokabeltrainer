@@ -2,7 +2,8 @@ import type * as T from 'three'
 import { SEA, SEA_Y, coastX } from './lake'
 import { waterMaterial } from './gfx/water'
 import { withSurface } from './gfx/surfaces'
-import { bakeStatic } from './gfx/meshKit'
+import { Batch, bakeStatic } from './gfx/meshKit'
+import { reling, rumpfTeile } from './schiffe'
 import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, yardStacks, type Ship } from './port'
 import { CRANE, activeCrane, craneTick, truckOf } from './crane'
 import { activeForklift } from './forklift'
@@ -98,14 +99,14 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const roof = mat(c, 0.8), floor = mat(0x1f2937)
     return [side, sideR, roof, floor, door, door]
   })
-  const hullTop = mat(0x374151, 0.9), deckM = mat(0x78716c, 1), whiteM = mat(0xf1f5f9, 0.7)
+  const deckM = new THREE.MeshStandardMaterial({ color: 0x6d3b30, roughness: 0.95, side: THREE.DoubleSide }), whiteM = mat(0xf1f5f9, 0.7)
   const tracked: Array<{ ship: Ship; mesh: T.Mesh; code: string }> = []
   interface Rig { ship: Ship; cr: T.Group; trolley: T.Group; rope: T.Mesh; spreader: T.Mesh; carried: T.Mesh; truck: T.Group; truckLoad: T.Mesh; slotCt: Array<{ code: string; mesh: T.Mesh }>; padCt: T.Mesh }
   const rigs: Rig[] = []
   const ctColor = (code: string): T.Material[] => ctMats[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length]
   const halfL = SHIP.len / 2, halfW = SHIP.wid / 2
-  const outline = new THREE.Shape([new THREE.Vector2(-halfW, halfL), new THREE.Vector2(halfW, halfL), new THREE.Vector2(halfW, -halfL + 40), new THREE.Vector2(halfW * 0.45, -halfL + 8), new THREE.Vector2(0, -halfL - 6), new THREE.Vector2(-halfW * 0.45, -halfL + 8), new THREE.Vector2(-halfW, -halfL + 40)])
-  const hullG = new THREE.ExtrudeGeometry(outline, { depth: SHIP.hull + 3, bevelEnabled: false })
+  const rotM = new THREE.MeshStandardMaterial({ color: 0x7a2c22, roughness: 0.85, side: THREE.DoubleSide }), passM = new THREE.MeshStandardMaterial({ color: 0xe6e8e6, roughness: 0.6, side: THREE.DoubleSide }), orangeM = mat(0xe8641c, 0.5)
+  const namen = (t: string, w: number, h: number): T.Mesh => { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#f1f4f6'; x.font = 'bold 104px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t.toUpperCase(), 512, 70, 1000); const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: q, transparent: true, roughness: 0.6 })) }
   const ctG = new THREE.BoxGeometry(CT.wid, CT.hei, CT.len)
   const numGeo = COLS.map((n) => String(n))
   const slotTex = new Map<string, T.CanvasTexture>()
@@ -125,15 +126,18 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const padCtOf = new Map<Ship['id'], T.Mesh>()
   for (const s of SHIPS) {
     const sg = new THREE.Group(); sg.position.set(SHIP_X, 0, s.z); g.add(sg) // lokal: +z = Bug
-    const hull = new THREE.Mesh(hullG, mat(s.color, 0.7)); hull.rotation.x = -Math.PI / 2; hull.position.y = -3; sg.add(hull)
-    const deck = new THREE.Mesh(new THREE.ShapeGeometry(outline), deckM); deck.rotation.x = -Math.PI / 2; deck.position.y = SHIP.hull + 0.05; sg.add(deck)
-    box(sg, SHIP.wid + 0.4, 0.9, SHIP.len - 10, hullTop, 0, SHIP.hull + 0.4, -3) // Reling-Streifen
-    box(sg, halfW * 2 - 3, 0.1, 0.1, hullTop, 0, SHIP.hull + 1, 0)
-    // Brücke am Heck + Schornstein
-    box(sg, 28, 16, 18, whiteM, 0, SHIP.hull + 8, -halfL + 14)
-    box(sg, 30, 2, 20, mat(0x1f2937), 0, SHIP.hull + 17, -halfL + 14)
-    box(sg, 24, 3, 12, mat(0x0ea5e9, 0.3), 0, SHIP.hull + 13, -halfL + 14 + 6.2)
-    box(sg, 6, 9, 6, mat(s.color), 0, SHIP.hull + 21.5, -halfL + 18)
+    { const b = new Batch(THREE), D = SHIP.hull, bord = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide }), L = SHIP.len + 6, hb = (z: number) => { const t = Math.max(0, Math.min(1, z / L + 0.5)); return halfW * (t < 0.1 ? 0.9 + t : t < 0.78 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.78) / 0.22) ** 2.5))) }, w = whiteM, X = 0, Z = -halfL + 14, dn = mat(0x20262c, 0.5), gl = new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.08, metalness: 0.5 })
+      const hg = new THREE.Group(); hg.position.z = 3; sg.add(hg); rumpfTeile(THREE, { L, W: SHIP.wid, tief: 8.5, deck: (t) => D + 0.05 + Math.max(0, (t - 0.86) / 0.14) ** 1.4 * 3.2, bugAb: 0.66, steven: 7, hb, wulst: 6 }, { bord, unten: rotM, pass: passM, deck: deckM }, b); reling(b, w, hb, (z) => D + 0.05 + Math.max(0, (z / L + 0.5 - 0.86) / 0.14) ** 1.4 * 3.2, -L / 2 + 1, L / 2 - 6, 5, 1.05, [-45.5, -40.5, -1]); for (const o of b.build(hg)) o.castShadow = o.receiveShadow = true
+      // Aufbau: sechs Decks mit Fenstern, Brücke über die ganze Breite, Schornstein, Mast, Rettungsboote
+      for (let k = 0; k < 6; k++) { b.box(w, 27 - k * 0.5, 2.5, 16 - k * 0.4, X, D + 1.3 + k * 2.7, Z); b.box(mat(0xcfd6da, 0.6), 28 - k * 0.5, 0.18, 17 - k * 0.4, X, D + 2.64 + k * 2.7, Z); for (const zz of [1, -1]) for (let i = 0; i < 9; i++) b.box(gl, 1.1, 0.85, 0.08, -10.8 + i * 2.7, D + 1.6 + k * 2.7, Z + zz * (8 - k * 0.2)); for (const x of [-1, 1]) for (let i = 0; i < 5; i++) b.box(gl, 0.08, 0.85, 1.1, x * (13.5 - k * 0.25), D + 1.6 + k * 2.7, Z - 5.6 + i * 2.8) }
+      b.box(w, 35.6, 2.9, 8, X, D + 18, Z + 3); b.box(gl, 35.7, 1.25, 8.1, X, D + 18.5, Z + 3); for (let i = 0; i <= 22; i++) b.box(w, 0.14, 1.3, 8.2, -17.8 + i * 1.618, D + 18.5, Z + 3); b.box(w, 36.4, 0.25, 8.8, X, D + 19.6, Z + 3); b.cyl(w, 0.45, 0.25, 9, X, D + 24, Z + 3, 12); for (const y of [22.5, 25, 27]) b.box(w, 6 - (y - 22) * 0.6, 0.12, 0.12, X, D + y, Z + 3); b.box(dn, 4, 0.5, 0.35, X, D + 23.6, Z + 3.6); for (const x of [-6, 6]) b.geo(new THREE.SphereGeometry(1.1, 18, 14), w, x, D + 20.8, Z + 2)
+      b.box(bord, 8, 11, 6.5, X, D + 21, Z - 6); b.box(w, 8.1, 1.6, 6.6, X, D + 23.4, Z - 6); for (const x of [-2.2, 0, 2.2]) b.cyl(dn, 0.7, 0.7, 1.8, x, D + 27.2, Z - 6, 14)
+      for (const x of [-1, 1]) { const g0 = new THREE.SphereGeometry(1, 18, 12); g0.scale(1.5, 1.35, 4.2); b.geo(g0, orangeM, x * 15.6, D + 6.2, Z); b.box(gl, 1.5, 0.45, 1.2, x * 15.6, D + 7.35, Z + 1.6); for (const q of [-2.8, 2.8]) { b.box(dn, 0.25, 3.6, 0.25, x * 14.1, D + 7, Z + q); b.box(dn, 1.9, 0.25, 0.25, x * 15, D + 8.8, Z + q) } }
+      // Laschbrücken zwischen den Containerreihen, Lukenrand, Ankerspill und Ankertaschen
+      for (let r = 0; r <= ROWS.length; r += 2) { const z = (r - ROWS.length / 2) * (CT.len + CT.gapL); for (let i = 0; i <= 9; i++) b.box(dn, 0.22, 5.2, 0.3, -14.85 + i * 3.3, D + 2.6, z); b.box(dn, 30, 0.16, 0.42, X, D + 2.9, z); b.box(dn, 30, 0.16, 0.42, X, D + 5.2, z) }
+      for (const x of [-1, 1]) { b.cyl(dn, 0.9, 0.9, 1.8, x * 4, D + 2.6, 80, 16, 0, Math.PI / 2); b.box(dn, 0.3, 1.6, 1.3, x * 9.3, D - 1.6, 86.5, x * 0.62) } b.cyl(w, 0.35, 0.2, 9, X, D + 6, 90, 10)
+      const [n1, n2] = [namen(s.name, 26, 3.2), namen(s.name, 26, 3.2)]; for (const [m, x] of [[n1, -1], [n2, 1]] as const) { m.position.set(x * 18.06, 6, 30); m.rotation.y = (x * Math.PI) / 2; sg.add(m) }
+      for (const o of b.build(sg)) o.castShadow = o.receiveShadow = true }
     // Container: 11 Reihen (A–K) × 9 Spalten (1–9)
     ROWS.forEach((_, r) => COLS.forEach((_c, c) => {
       const p = containerPos(s, r, c)
@@ -143,7 +147,6 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     // Beschriftung: Buchstaben längs (Kaiseite), Zahlen am Bug
     ROWS.forEach((l, r) => { const p = containerPos(s, r, 0); const sp = label(l, '#0f172a', 4, 2); sp.position.set(-halfW + 0.5, SHIP.hull + CT.hei + 2.2, p.z - s.z); sg.add(sp) })
     numGeo.forEach((n, c) => { const p = containerPos(s, 0, c); const sp = label(n, '#0f172a', 4, 2); sp.position.set(p.x - SHIP_X, SHIP.hull + CT.hei + 2.2, 72); sg.add(sp) })
-    const nm = label(s.name, '#' + s.color.toString(16).padStart(6, '0'), 22, 5.5, 512); nm.position.set(0, SHIP.hull + 28, -halfL + 14); sg.add(nm)
 
     // Portalkran auf dem Kai über dem Schiff: Beine, Ausleger, Laufkatze mit Spreader
     const cr = new THREE.Group(); cr.position.set(0, 0, s.z); g.add(cr)

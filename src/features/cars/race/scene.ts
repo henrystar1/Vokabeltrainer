@@ -54,6 +54,8 @@ import { withSurface } from './gfx/surfaces'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
 import { buildFarm, type FarmView } from './farmMesh'
+import { baueMarine, type MarineFx } from './marineMesh'
+import { schiffBau } from './schiffe'
 import { buildAirport } from './airportMesh'
 import { makeSkinWalker, makeWalkerModel, skinCanvas } from './walkerMesh'
 import type { Outfit } from './humanMesh'
@@ -170,6 +172,8 @@ export interface RaceScene {
   /** Schnee (nur Stadt): Decke 0–1, Schneefall 0–1, Flocken zeigen */
   /** Martinshof mit laufenden Tieren (nur Stadt) */
   farm?: FarmView
+  /** Militärhafen, Kanal, Meeresgrund und die Schiffswerft (nur Stadt) */
+  marine?: { fx: MarineFx; bau: ReturnType<typeof schiffBau> }
   /** Flughafen am Kartenrand (nur Stadt) */
   airport?: { dispose: () => void }
   snow?: Snow
@@ -447,7 +451,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     }
   }
   const extra: Pick<RaceScene, 'headlights' | 'snow' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow) } : {}
-  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) })
+  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))

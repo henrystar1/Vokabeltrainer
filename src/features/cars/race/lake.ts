@@ -1,4 +1,6 @@
 import { BAD, badDepth, inBath } from './freibad'
+import { FLUSS_TIEF, flussY, imFluss } from './fluss'
+import { aufPier, meerTiefe } from './meer'
 
 /** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
@@ -22,12 +24,13 @@ const BEACH = 15
 export const WATER_Y = -0.22
 /** Meeresspiegel (die Kaimauer ragt darüber hinaus) */
 export const SEA_Y = -0.9
-export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : inBath(x, z) ? BAD.water : WATER_Y)
+export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y : imFluss(x, z) ? flussY(x) : inBath(x, z) ? BAD.water : WATER_Y)
 
 /** Grund unter dem Wasser (Höhe): Becken genau, See und Meer fallen vom Ufer her ab */
 export function waterBed(x: number, z: number): number {
   const b = badDepth(x, z); if (b > 0) return -b
-  if (inSea(x, z)) return -Math.min(6.5, 1.2 + Math.max(0, x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH)) * 0.12)
+  if (inSea(x, z)) return -meerTiefe(x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH), x, z)
+  if (imFluss(x, z)) return -FLUSS_TIEF
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, q = lakeR(Math.atan2(dz, dx)) - Math.hypot(dx, dz)
   return q < -20 ? -1.6 : -(q < 1.6 ? 0.3 : q < 7 ? 0.3 + (q - 1.6) * 0.222 : q < 20 ? 1.5 + (q - 7) * 0.115 : 3)
 }
@@ -96,6 +99,7 @@ export function boatSlots(): Array<{ kind: BoatKind; x: number; z: number; h: nu
 
 /** Boote am Kai des Containerhafens (für Fahrten aufs offene Meer) */
 export const SEA_BOATS: ReadonlyArray<{ kind: BoatKind; x: number; z: number; h: number; color: string }> = [
+  { kind: 'armyboat', x: 846, z: -698, h: Math.PI / 2, color: '#4d5d3a' }, { kind: 'armyboat', x: 862, z: -698, h: Math.PI / 2, color: '#4d5d3a' },
   { kind: 'boat', x: SEA.x0 + 5, z: 215, h: 0, color: '#f8fafc' }, { kind: 'boat', x: SEA.x0 + 5, z: -215, h: Math.PI, color: '#0f766e' },
 ]
 /** Boot im Meer: bleibt vor der Kaimauer bzw. dem Strand */
@@ -159,7 +163,7 @@ let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
 export const inPool = (x: number, z: number): boolean => inBath(x, z) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
 /** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
-export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || inSea(x, z) || inPool(x, z)
+export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || (inSea(x, z) && !aufPier(x, z)) || imFluss(x, z) || inPool(x, z)
 
 /** Zugefrorener See: bei Schnee (Schneedecke) trägt das Eis – kein Schwimmen, kein Versinken, dafür glatt. Alle Spieler rechnen das aus der gemeinsamen Wetteruhr. */
 let frozen = false
@@ -188,6 +192,7 @@ export function rescueLanding(): { x: number; z: number } {
 /** Setzt einen Punkt, der im Wasser (nicht auf einem Steg) liegt, ans nächste Ufer (Straße) – für Bots/Autos, die nicht schwimmen können. */
 export function lakeEject(x: number, z: number): { x: number; z: number } | null {
   if (!inWater(x, z)) return null
+  if (imFluss(x, z)) return { x, z: z > -556 ? -544 : -568 }
   if (inSea(x, z)) return { x: coastX(z) - 10, z } // Meer: an die Kaimauer bzw. den Strand
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = lakeR(Math.atan2(dz, dx)) + 8
   return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }

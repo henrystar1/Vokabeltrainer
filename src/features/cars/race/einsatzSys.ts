@@ -22,7 +22,7 @@ export interface Deps {
   /** Minispiel öffnen; ruft `ok` mit der Güte 0–1 auf */ spiel: (k: 'puls' | 'op', ok: (q: number) => void) => void
   hurt: (d: number) => void; aendert: () => void
 }
-export interface EinsatzUi { titel: string; frage: boolean; funk: string; schritte: Array<{ t: string; ok: boolean; jetzt: boolean }>; rest: number; stand?: number }
+export interface EinsatzUi { titel: string; frage: boolean; funk: string; schritte: Array<{ t: string; ok: boolean; jetzt: boolean }>; rest: number; stand?: number; /** auch ohne Dienst zeigen (Hof, Meer) */ frei?: boolean }
 interface Unit { art: 'leiter' | 'lf' | 'kdow' | 'rtw' | 'pol'; m: G; hin: Fahrt; los: number; an: number; heim: { x: number; z: number }; back: Fahrt | null; ab: number; x: number; z: number; h: number; v: number; da: boolean; quer?: number; weg?: boolean }
 interface Mann { m: G; art: 'f' | 'm'; u: Unit; n: number; x: number; z: number; ph: number }
 type Stufe = 'hin' | 'arbeit' | 'laden' | 'klinik' | 'sperre' | 'sichern'

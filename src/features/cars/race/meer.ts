@@ -1,0 +1,131 @@
+import { FLUSS } from './fluss'
+
+/** Militärhafen, Schiffe, Meeresgrund, Minen und U-Boot-Fahrt: reine Daten und Rechnungen (ohne three, ohne lake.ts – das Modul wird von dort benutzt). */
+export interface R4 { x0: number; x1: number; z0: number; z1: number }
+const KAI = 830
+/** Gelände des Militärhafens am Kai (südlich des Kanals); die Rennstrecke läuft hindurch */
+export const MARINE = { x0: 736, x1: KAI, z0: -698, z1: -572 }
+export const PIERS: ReadonlyArray<R4> = [{ x0: KAI - 2, x1: 968, z0: -641, z1: -631 }, { x0: KAI - 2, x1: 925, z0: -693, z1: -686 }]
+/** Gebäude: Kommandantur, Bootshalle, Unterkunft, Wachhäuschen, Radarturm, Munitionsbunker */
+export interface MBau extends R4 { h: number; art: 'kommando' | 'halle' | 'kaserne' | 'wache' | 'radar' | 'bunker' }
+export const M_BAUTEN: ReadonlyArray<MBau> = [
+  { art: 'kommando', x0: 742, x1: 764, z0: -596, z1: -580, h: 8.4 }, { art: 'halle', x0: 740, x1: 776, z0: -640, z1: -612, h: 12 }, { art: 'kaserne', x0: 740, x1: 772, z0: -668, z1: -656, h: 7 },
+  { art: 'bunker', x0: 742, x1: 754, z0: -694, z1: -684, h: 3.4 }, { art: 'radar', x0: 766, x1: 771, z0: -692, z1: -687, h: 21 }, { art: 'wache', x0: 776, x1: 779, z0: -576, z1: -573, h: 3 },
+]
+export const aufPier = (x: number, z: number, m = 0): boolean => PIERS.some((p) => x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m)
+
+/* ---------- Schiffe ---------- */
+export type SchiffArt = 'fregatte' | 'forschung' | 'uboot' | 'frachter' | 'schnellboot'
+export interface Plan { L: number; W: number; deck: number; tief: number; /** begehbares Deck (lokal: z = Bug, x = links) */ gehen: { z0: number; z1: number } | null; fest: ReadonlyArray<R4 & { h: number }> }
+export const PLAN: Record<SchiffArt, Plan> = {
+  fregatte: { L: 118, W: 14.4, deck: 5.2, tief: 4.2, gehen: { z0: -57, z1: 50 }, fest: [{ x0: -5, x1: 5, z0: -35, z1: 21, h: 12 }, { x0: -1.9, x1: 1.9, z0: 32.6, z1: 36.6, h: 3 }] },
+  forschung: { L: 62, W: 12.6, deck: 3.3, tief: 3.4, gehen: { z0: -29.5, z1: 25 }, fest: [{ x0: -4.6, x1: 4.6, z0: -6, z1: 17, h: 9 }, { x0: 3.1, x1: 5.6, z0: -13, z1: -8.5, h: 2.6 }] },
+  uboot: { L: 66, W: 7.6, deck: 1.5, tief: 5, gehen: null, fest: [] },
+  frachter: { L: 82, W: 14, deck: 5, tief: 4.5, gehen: null, fest: [] },
+  schnellboot: { L: 11, W: 3.2, deck: 1.1, tief: 0.8, gehen: null, fest: [] },
+}
+const klemm = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+/** halbe Breite des Decks an der Stelle z (Bug läuft spitz zu, Heck fast voll) */
+export function halbBreite(p: Plan, z: number): number { const t = klemm(z / p.L + 0.5), b = p.W / 2; return b * (t < 0.12 ? 0.86 + 0.14 * Math.sin((t / 0.12) * Math.PI / 2) : t < 0.62 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2.4))) }
+
+export interface Lage { art: SchiffArt; x: number; z: number; h: number; v: number }
+/** Liegeplätze: Bug zum offenen Meer (Osten) */
+export const LIEGE: Record<'fregatte' | 'forschung' | 'uboot', Lage> = { fregatte: { art: 'fregatte', x: 898, z: -622.4, h: Math.PI / 2, v: 0 }, uboot: { art: 'uboot', x: 884, z: -646.2, h: Math.PI / 2, v: 0 }, forschung: { art: 'forschung', x: 872, z: -678.4, h: Math.PI / 2, v: 0 } }
+/** Schiffe, die gerade da sind (bewegt sie der Spieler, ändern sich die Werte an Ort und Stelle) */
+export const SCHIFFE: Record<'fregatte' | 'forschung' | 'uboot', Lage> = { fregatte: { ...LIEGE.fregatte }, uboot: { ...LIEGE.uboot }, forschung: { ...LIEGE.forschung } }
+export const amLiegeplatz = (k: keyof typeof SCHIFFE): boolean => Math.hypot(SCHIFFE[k].x - LIEGE[k].x, SCHIFFE[k].z - LIEGE[k].z) < 1
+/** Welt → Schiff (s = links, f = vorn) und zurück */
+export const insSchiff = (q: Lage, x: number, z: number): { s: number; f: number } => { const dx = x - q.x, dz = z - q.z, sh = Math.sin(q.h), ch = Math.cos(q.h); return { s: dx * ch - dz * sh, f: dx * sh + dz * ch } }
+export const vomSchiff = (q: Lage, s: number, f: number): { x: number; z: number } => { const sh = Math.sin(q.h), ch = Math.cos(q.h); return { x: q.x + s * ch + f * sh, z: q.z - s * sh + f * ch } }
+
+/** Treppen vom Pier aufs Deck: Rampe entlang x, oben eine Plattform bis an die Bordwand */
+export interface Treppe { k: 'fregatte' | 'forschung'; x0: number; x1: number; z0: number; z1: number; y: number; steg: R4 }
+export const TREPPEN: ReadonlyArray<Treppe> = [
+  { k: 'fregatte', x0: 866, x1: 879, z0: -632.9, z1: -631.1, y: PLAN.fregatte.deck, steg: { x0: 879, x1: 881.6, z0: -632.9, z1: -628.4 } },
+  { k: 'forschung', x0: 848, x1: 856, z0: -686.2 - 1.7, z1: -686.2, y: PLAN.forschung.deck, steg: { x0: 856, x1: 858.4, z0: -688, z1: -683.4 } },
+]
+const in4 = (r: R4, x: number, z: number, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m
+/** Oberkante von Pier, Treppe oder Deck unter der Figur (−Infinity = keine) */
+export function deckTop(x: number, z: number, y: number): number {
+  if (x < 700) return -Infinity
+  let t = -Infinity; const nimm = (h: number) => { if (y >= h - 1.25 && h > t) t = h }
+  if (aufPier(x, z)) nimm(0)
+  for (const q of TREPPEN) if (amLiegeplatz(q.k)) { if (in4(q, x, z)) nimm(((x - q.x0) / (q.x1 - q.x0)) * q.y); if (in4(q.steg, x, z)) nimm(q.y) }
+  for (const k of ['fregatte', 'forschung'] as const) { const s = SCHIFFE[k], p = PLAN[k]; if (Math.abs(x - s.x) > 62 || Math.abs(z - s.z) > 62) continue; const { s: u, f } = insSchiff(s, x, z); if (Math.abs(f) < p.L / 2 && Math.abs(u) < halbBreite(p, f)) nimm(p.deck) }
+  return t
+}
+export type Stoss = { nx: number; nz: number; depth: number }
+const kasten = (x: number, z: number, r: R4, m: number): Stoss | null => { const d = [x - (r.x0 - m), r.x1 + m - x, z - (r.z0 - m), r.z1 + m - z]; if (d.some((v) => v <= 0)) return null; let k = 0; for (let i = 1; i < 4; i++) if (d[i] < d[k]) k = i; return { nx: k === 0 ? -1 : k === 1 ? 1 : 0, nz: k === 2 ? -1 : k === 3 ? 1 : 0, depth: d[k] } }
+/** Rumpf von außen (Boote, Schwimmer) */
+export function rumpfStoss(q: Lage, x: number, z: number, r: number): Stoss | null {
+  const p = PLAN[q.art]; if (Math.hypot(x - q.x, z - q.z) > p.L / 2 + r + 2) return null
+  const { s, f } = insSchiff(q, x, z), hb = halbBreite(p, klemm(f, -p.L / 2, p.L / 2)) + r; if (Math.abs(f) > p.L / 2 + r || Math.abs(s) > hb) return null
+  const quer = hb - Math.abs(s), laengs = p.L / 2 + r - Math.abs(f), sh = Math.sin(q.h), ch = Math.cos(q.h)
+  if (quer <= laengs) { const v = s >= 0 ? 1 : -1; return { nx: v * ch, nz: -v * sh, depth: quer } } const v = f >= 0 ? 1 : -1; return { nx: v * sh, nz: v * ch, depth: laengs }
+}
+/** Aufbauten und Reling an Bord, Gebäude am Kai. y ≤ −90: Auto */
+export function deckPush(x: number, z: number, y: number, r = 0.35): Stoss | null {
+  if (x < 700 || x > 3000) return null
+  const auto = y <= -90
+  if (x < KAI && z < MARINE.z1 + 3 && z > MARINE.z0 - 3) for (const b of M_BAUTEN) if (auto || y < b.h - 0.5) { const s = kasten(x, z, b, r); if (s) return s }
+  if (auto) return null
+  for (const k of ['fregatte', 'forschung', 'uboot'] as const) {
+    const q = SCHIFFE[k], p = PLAN[k]; if (Math.hypot(x - q.x, z - q.z) > p.L / 2 + 3) continue
+    if (y < p.deck - 1.25) { const s = rumpfStoss(q, x, z, r); if (s && !TREPPEN.some((t) => t.k === k && amLiegeplatz(k) && in4(t.steg, x, z, 0.3))) return s; continue }
+    if (!p.gehen || y > p.deck + 9) continue
+    const { s, f } = insSchiff(q, x, z), sh = Math.sin(q.h), ch = Math.cos(q.h)
+    for (const o of p.fest) if (y < p.deck + o.h - 0.4) { const d = kasten(s, f, { x0: o.x0, x1: o.x1, z0: o.z0, z1: o.z1 }, r); if (d) return { nx: d.nx * ch + d.nz * sh, nz: -d.nx * sh + d.nz * ch, depth: d.depth } }
+    // Reling: innen halten, außer an der Treppe; wer springt, kommt darüber
+    if (y > p.deck + 0.75) continue
+    const hb = halbBreite(p, f) - 0.3, t = TREPPEN.find((v) => v.k === k); if (t && amLiegeplatz(k) && x > t.steg.x0 && x < t.steg.x1 && Math.abs(z - (t.steg.z0 + t.steg.z1) / 2) < 5) continue
+    if (Math.abs(f) < p.L / 2 && Math.abs(s) > hb && Math.abs(s) < hb + 0.7) { const v = s > 0 ? -1 : 1; return { nx: v * ch, nz: -v * sh, depth: Math.abs(s) - hb } }
+    if (f < p.gehen.z0 && f > p.gehen.z0 - 1.5) return { nx: sh, nz: ch, depth: p.gehen.z0 - f }; if (f > p.gehen.z1 && f < p.gehen.z1 + 1.5) return { nx: -sh, nz: -ch, depth: f - p.gehen.z1 }
+  }
+  return null
+}
+/** Boote stoßen an Piers und Schiffe */
+export function bootStoss(x: number, z: number, r = 2.2): Stoss | null {
+  if (x < KAI - 4) return null
+  for (const p of PIERS) { const s = kasten(x, z, p, r); if (s) return s }
+  for (const k of ['fregatte', 'forschung', 'uboot'] as const) { const s = rumpfStoss(SCHIFFE[k], x, z, r); if (s) return s }
+  return null
+}
+
+/* ---------- Meeresgrund ---------- */
+const wrack0 = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }
+const huegel = (x: number, z: number) => Math.sin(x / 61 + 1.3 * Math.sin(z / 97)) * 0.5 + Math.sin(z / 47 + x / 133) * 0.35 + Math.sin((x + z) / 29) * 0.15
+/** Tiefe unter der Wasserlinie: am Kai 1–6 m, dann ein Hang hinab auf rund 40 m */
+export function meerTiefe(vomUfer: number, x: number, z: number): number {
+  const d = Math.max(0, vomUfer), a = Math.min(6.5, 1.2 + d * 0.12), k = klemm((d - 70) / 420), s = k * k * (3 - 2 * k)
+  return a + s * 33 + huegel(x, z) * (0.4 + s * 5.2)
+}
+export interface Punkt { x: number; z: number }
+/** Truhen zum Tauchen (flaches Wasser), Riff, Wracks, Rauchquellen, Minenfeld */
+export const TRUHEN: ReadonlyArray<Punkt> = [{ x: 884, z: 120 }, { x: 902, z: -160 }, { x: 896, z: 262 }, { x: 914, z: 330 }, { x: 890, z: -262 }, { x: 936, z: 210 }, { x: 922, z: -215 }, { x: 946, z: -96 }]
+export const RIFF = { x: 922, z: 250, r: 70 }
+export const M_WRACKS: ReadonlyArray<Punkt & { h: number }> = [{ x: 936, z: -190, h: 0.7 }, { x: 1255, z: -640, h: 2.1 }]
+export const RAUCHER = { x: 1190, z: -770 }
+export const PROBEN: ReadonlyArray<Punkt & { art: 'kristall' | 'krug' | 'muschel' | 'rohrwurm' | 'blackbox'; name: string }> = [
+  { x: 1172, z: -752, art: 'kristall', name: 'Schwefelkristall' }, { x: 1206, z: -764, art: 'rohrwurm', name: 'Röhrenwürmer' }, { x: 1186, z: -792, art: 'muschel', name: 'Riesenmuschel' }, { x: 1154, z: -782, art: 'krug', name: 'alter Tonkrug' }, { x: 1216, z: -798, art: 'blackbox', name: 'Flugschreiber' },
+]
+export const MINEN: ReadonlyArray<Punkt> = Array.from({ length: 14 }, (_, i) => { const a = i * 2.4, r = 24 + 74 * Math.sqrt(wrack0(i, 3)); return { x: 1165 + Math.cos(a) * r, z: -190 + Math.sin(a) * r * 0.8 } })
+
+/* ---------- U-Boot und Tauchroboter ---------- */
+export interface Tauch { x: number; y: number; z: number; h: number; /** Neigung (+ = Bug hoch) */ p: number; /** Schräglage */ r: number; v: number; vy: number; w: number }
+export interface TauchSpec { max: number; zur: number; acc: number; dreh: number; steig: number; /** Halbe Länge, Höhe über Grund, höchste Lage der Mitte unter der Wasserlinie */ halb: number; unten: number; oben: number }
+export const UBOOT_SPEC: TauchSpec = { max: 15, zur: 4, acc: 3.2, dreh: 0.42, steig: 4.2, halb: 32, unten: 5.6, oben: 1.2 }
+export const ROV_SPEC: TauchSpec = { max: 5.5, zur: 3, acc: 5, dreh: 1.5, steig: 3.2, halb: 1.2, unten: 0.9, oben: 0.5 }
+export function tauchSchritt(q: Tauch, i: { gas: number; dreh: number; tief: number }, s: TauchSpec, dt: number, o: { grund: (x: number, z: number) => number; spiegel: number; stoss: (x: number, z: number) => Stoss | null; wasser: (x: number, z: number) => boolean }): { q: Tauch; hit: number } {
+  const zv = i.gas >= 0 ? i.gas * s.max : i.gas * s.zur; let v = q.v + klemm(zv - q.v, -s.acc * dt, s.acc * dt); const w = q.w + (i.dreh * s.dreh * (0.35 + 0.65 * Math.min(1, Math.abs(v) / (s.max * 0.5))) - q.w) * Math.min(1, dt * 1.8)
+  let vy = q.vy + (i.tief * s.steig - q.vy) * Math.min(1, dt * 1.3); const h = q.h + w * dt
+  let x = q.x + Math.sin(h) * v * dt, z = q.z + Math.cos(h) * v * dt, y = q.y + vy * dt, hit = 0
+  const b = o.stoss(x, z); if (b) { x += b.nx * b.depth; z += b.nz * b.depth; hit = Math.abs(v); v *= 0.4 }
+  if (!o.wasser(x + Math.sin(h) * s.halb * 0.6 * Math.sign(v || 1), z + Math.cos(h) * s.halb * 0.6 * Math.sign(v || 1)) || !o.wasser(x, z)) { hit = Math.max(hit, Math.abs(v)); x = q.x; z = q.z; v *= -0.3 }
+  const oben = o.spiegel - s.oben, grund = Math.max(o.grund(x, z), o.grund(x + Math.sin(h) * s.halb * 0.8, z + Math.cos(h) * s.halb * 0.8)) + s.unten; if (y < grund) { if (grund - y > 0.6 && vy < -1) hit = Math.max(hit, -vy); y = Math.min(oben, y + Math.min(grund - y, 6 * dt + Math.max(0, -vy * dt))); vy = Math.max(0, vy) } if (y > oben) { y = oben; vy = Math.min(0, vy) }
+  return { q: { x, y, z, h, v, vy, w, p: q.p + (klemm(vy / (Math.abs(v) + 6), -0.32, 0.32) - q.p) * Math.min(1, dt * 1.6), r: q.r + (klemm(-w * v * 0.012, -0.2, 0.2) - q.r) * Math.min(1, dt * 1.5) }, hit }
+}
+/** Schiff an der Oberfläche: träge, dreht nur in Fahrt */
+export function schiffSchritt(q: Lage, i: { gas: number; dreh: number }, max: number, dt: number): Lage { const v = q.v + klemm(i.gas * max - q.v, -1.1 * dt, 1.1 * dt), h = q.h + i.dreh * 0.13 * klemm(v / (max * 0.5), -1, 1) * dt; return { ...q, v, h, x: q.x + Math.sin(h) * v * dt, z: q.z + Math.cos(h) * v * dt } }
+/** Kurs der Patrouille: hinaus, am Minenfeld vorbei, Bogen zurück zum Hafen */
+export const PATROUILLE: ReadonlyArray<Punkt> = [{ x: 1080, z: -622 }, { x: 1230, z: -560 }, { x: 1330, z: -420 }, { x: 1320, z: -260 }, { x: 1400, z: -120 }, { x: 1520, z: -230 }, { x: 1500, z: -430 }, { x: 1360, z: -590 }, { x: 1190, z: -668 }]
+export const freiVomKanal = (x: number, z: number): boolean => !(x < FLUSS.x1 + 40 && z > FLUSS.z0 - 12 && z < FLUSS.z1 + 12)

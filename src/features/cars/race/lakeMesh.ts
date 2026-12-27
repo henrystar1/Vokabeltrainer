@@ -31,6 +31,7 @@ export function buildLake(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const bed = new THREE.Mesh(shoreRings(THREE, [[-7, 0.035, 0], [-3, 0.04, 0.4], [0, 0.0, 1], [1.6, -0.3, 1], [7, -1.5, 0.7], [20, -3, 0.2]], [-4, 0], 'depthK', (v) => [0.1 + 0.42 * v, 0.14 + 0.32 * v, 0.05 + 0.2 * v]), withSurface(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 'plaster', { bump: 0.04, macro: 0.5, snow: true }))
   bed.receiveShadow = true; g.add(bed)
   // Wiese um den See: Rechteck des Seegeländes mit Loch in Uferform
+  // (Der Kanal zum Meer schneidet Wiese und Ufer später auf: marineMesh.ts)
   const grassShape = new THREE.Shape([new THREE.Vector2(LAKE.x0 - 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z0 + 12), new THREE.Vector2(LAKE.x1 + 12, -LAKE.z1 - 12), new THREE.Vector2(LAKE.x0 - 12, -LAKE.z1 - 12)])
   grassShape.holes.push(new THREE.Path(Array.from({ length: 160 }, (_, i) => { const a = -(i / 160) * Math.PI * 2, r = lakeR(a) + 6.6; return new THREE.Vector2(LAKE_CX + Math.cos(a) * r, -(LAKE_CZ + Math.sin(a) * r)) })))
   const grass = new THREE.Mesh(new THREE.ShapeGeometry(grassShape), withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x4a5f2c, roughness: 1 }), 'grass', { bump: 0.05, macro: 0.6, tint: 0.75, snow: true }))
