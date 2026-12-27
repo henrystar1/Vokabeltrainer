@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { POLICE, city, type Bld } from './city'
+import { CITY, POLICE, bridgeAt, city, cityPush, type Bld } from './city'
 import { fahrt, stelle, tuerVon, type Fahrt } from './einsatz'
 import type { EinsatzUi } from './einsatzSys'
 import { fallen } from './falls'
@@ -33,7 +33,33 @@ export function fluchtRoute(from: { x: number; z: number }, rnd = Math.random, n
   for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return { pts, len }
 }
 /** Flachdach nah an der Straße, gut zu erklettern */
-export function sniperHaus(from: { x: number; z: number }, l = city().buildings): Bld | null { const c = l.filter((b) => isHome(b) && ['neubau', 'klinker'].includes(styleOf(b) ?? '') && b.h >= 9 && b.h <= 22 && Math.max(Math.abs(b.x), Math.abs(b.z)) < 480).map((b) => ({ b, d: Math.hypot(b.x - from.x, b.z - from.z) })).filter((q) => q.d > 90).sort((a, b) => a.d - b.d); return c[Math.floor(Math.random() * Math.min(6, c.length))]?.b ?? null }
+export function sniperHaus(from: { x: number; z: number }, l = city().buildings): Bld | null { return sniperHaeuser(from, l)[Math.floor(Math.random() * 6)] ?? null }
+/** alle passenden Häuser, die nächsten zuerst */
+export const sniperHaeuser = (from: { x: number; z: number }, l = city().buildings): Bld[] => l.filter((b) => isHome(b) && ['neubau', 'klinker'].includes(styleOf(b) ?? '') && b.h >= 9 && b.h <= 22 && Math.max(Math.abs(b.x), Math.abs(b.z)) < 480).map((b) => ({ b, d: Math.hypot(b.x - from.x, b.z - from.z) })).filter((q) => q.d > 90).sort((a, b) => a.d - b.d).map((q) => q.b)
+/** Wo Gangster und Geiseln rund ums Auto stehen; Gangster laufen dabei `GEHT` Meter hin und her */
+export const GAUNER_BEI = [[3, 2], [-3.2, -1], [0.5, 3.6]] as const, GEISEL_BEI = [[5.2, 5.4], [-5, 4.6]] as const, GEHT = 2.6, KISTE = 1.35
+export interface SniperPlatz { b: Bld; lx: number; lz: number; nx: number; nz: number; sx: number; sz: number }
+type Frei = SonderDeps['frei']
+/** Sieht man vom Dach jeden Gangster (auf seinem ganzen Weg) und jede Geisel, und steht niemand unter oder dicht an einer Brücke? */
+export function sniperSicht(p: SniperPlatz, frei: Frei): boolean {
+  const ex = p.lx + p.nx * 0.5, ez = p.lz + p.nz * 0.5, ey = p.b.h + KISTE + 1.5, leute = [...GAUNER_BEI.flatMap(([u, v]) => [-GEHT, 0, GEHT].map((k) => [u + k, v])), ...GEISEL_BEI, [0, 0]]
+  for (const [u, v] of leute) {
+    const x = p.sx + u, z = p.sz + v; if (cityPush(x, z)) return false
+    for (const a of [-7, 0, 7]) for (const c of [-7, 0, 7]) if (bridgeAt(x + a, z + c)) return false
+    for (const y of [0.6, 1, 1.6]) if (!frei(ex, ey, ez, x, y, z)) return false
+  }
+  return true
+}
+/** Haus und Tatort für den Scharfschützen: ein nahes Haus mit freier Sicht auf die Straße; der Tatort rückt dafür notfalls die Straße entlang */
+export function sniperPlatz(from: { x: number; z: number }, frei: Frei, rnd = Math.random): SniperPlatz | null {
+  const gut: SniperPlatz[] = [], P = CITY.pitch
+  for (const b of sniperHaeuser(from)) {
+    const q = tuerVon(b), len = q.nx ? b.d : b.w, off = Math.min(len / 2 - 3, 9), lx = q.x + (q.nx ? 0 : off), lz = q.z + (q.nx ? off : 0), road = q.nx ? Math.round((q.x + q.nx * 20) / P) * P : Math.round((q.z + q.nz * 20) / P) * P
+    for (const k of [-12, 8, -22, 22, -32, 34]) { const p: SniperPlatz = { b, lx, lz, nx: q.nx, nz: q.nz, sx: q.nx ? road : q.x + k, sz: q.nx ? q.z + k : road }; if (sniperSicht(p, frei)) { gut.push(p); break } }
+    if (gut.length >= 6) break
+  }
+  return gut[Math.floor(rnd() * gut.length)] ?? null
+}
 
 export function makeSonder(d: SonderDeps) {
   const { THREE, scene } = d, root = new THREE.Group(); scene.add(root)
@@ -54,10 +80,9 @@ export function makeSonder(d: SonderDeps) {
     if (k === 'swat-fahren') { d.swatParken(vanPlatz.x, vanPlatz.z, vanPlatz.h); d.say('SWAT: „Du fährst! Der Wagen steht vor der Wache.“') }
     if (k === 'ziel') d.say('Zielübung: Komm in den Hof der Polizeiwache.')
     if (k === 'sniper') {
-      const b = sniperHaus(d.ich()); if (!b) { ende('Gerade gibt es keinen Auftrag.', false); return false } const q = tuerVon(b), P = 120, along = q.nx ? 'z' : 'x', len = q.nx ? b.d : b.w, off = Math.min(len / 2 - 3, 9), lx = q.x + (along === 'x' ? off : 0), lz = q.z + (along === 'z' ? off : 0)
-      const road = q.nx ? Math.round((q.x + q.nx * 20) / P) * P : Math.round((q.z + q.nz * 20) / P) * P, sx = q.nx ? road : q.x - 12, sz = q.nx ? q.z - 12 : road; haus = { b, lx, lz, nx: q.nx, nz: q.nz, sx, sz }
+      const platz = sniperPlatz(d.ich(), d.frei); if (!platz) { ende('Gerade gibt es keinen Auftrag.', false); return false } haus = platz; const { b, lx, lz, sx, sz } = platz, q = platz
       const lt = new THREE.Group(); for (const s of [-0.28, 0.28]) box(lt, stahl, 0.06, b.h + 1.1, 0.06, s, (b.h + 1.1) / 2, 0); for (let y = 0.4; y < b.h + 0.9; y += 0.42) box(lt, stahl, 0.56, 0.04, 0.05, 0, y, 0); lt.position.set(lx + q.nx * 0.42, 0, lz + q.nz * 0.42); lt.rotation.y = Math.atan2(q.nx, q.nz); root.add(lt)
-      const c = d.auto('kombi', '#1f2937'); c.position.set(sx, 0, sz); c.rotation.y = q.nx ? 0.35 : 1.9; root.add(c); for (let i = 0; i < 3; i++) add(sx + [3, -3.2, 0.5][i], sz + [2, -1, 3.6][i], i * 2, 'gauner', i); for (let i = 0; i < 2; i++) add(sx + [5.2, -5][i], sz + [5.4, 4.6][i], i * 3, 'geisel', i + 5)
+      const c = d.auto('kombi', '#1f2937'); c.position.set(sx, 0, sz); c.rotation.y = q.nx ? 0.35 : 1.9; root.add(c); for (let i = 0; i < 3; i++) add(sx + GAUNER_BEI[i][0], sz + GAUNER_BEI[i][1], i * 2, 'gauner', i); for (let i = 0; i < 2; i++) add(sx + GEISEL_BEI[i][0], sz + GEISEL_BEI[i][1], i * 3, 'geisel', i + 5)
       d.leih('scout'); d.say('Geiselnahme! Kletter aufs markierte Dach und bereite dich vor.')
     }
     return true
@@ -115,7 +140,7 @@ export function makeSonder(d: SonderDeps) {
     }
     if (j.k === 'sniper' && haus) {
       const b = haus.b
-      if (klettern) { klettern += dt / 5.5; const top = d.dach(b, haus.lx - haus.nx * 0.75, haus.lz - haus.nz * 0.75), k = Math.min(1, klettern), y = Math.min(top, k * (b.h + 1.2)), rein = Math.max(0, (k - 0.88) / 0.12); d.setFuss({ x: haus.lx + haus.nx * 0.75 * (1 - rein) - haus.nx * 0.75 * rein, z: haus.lz + haus.nz * 0.75 * (1 - rein) - haus.nz * 0.75 * rein, y: rein > 0 ? top + 0.05 : y, h: Math.atan2(-haus.nx, -haus.nz) }); if (k >= 1) { klettern = 0; if (j.ph === 0) { j.ph = 1; j.t = 0; hoch = { x: haus.lx + haus.nx * 0.5, z: haus.lz + haus.nz * 0.5, y: b.h + 1.35 }; const kiste = new THREE.Group(); box(kiste, holz, 1.7, 0.12, 1.7, 0, 1.29, 0); for (const e of [-0.7, 0.7]) box(kiste, stahl, 0.08, 1.25, 0.08, e * haus.nz - haus.nx * 0.75, 0.62, e * haus.nx - haus.nz * 0.75); kiste.position.set(hoch.x, b.h, hoch.z); root.add(kiste); d.say('Du bist oben. Zoom mit Z oder rechter Maustaste, atme ruhig und schieß.') } } }
+      if (klettern) { klettern += dt / 5.5; const top = d.dach(b, haus.lx - haus.nx * 0.75, haus.lz - haus.nz * 0.75), k = Math.min(1, klettern), y = Math.min(top, k * (b.h + 1.2)), rein = Math.max(0, (k - 0.88) / 0.12); d.setFuss({ x: haus.lx + haus.nx * 0.75 * (1 - rein) - haus.nx * 0.75 * rein, z: haus.lz + haus.nz * 0.75 * (1 - rein) - haus.nz * 0.75 * rein, y: rein > 0 ? top + 0.05 : y, h: Math.atan2(-haus.nx, -haus.nz) }); if (k >= 1) { klettern = 0; if (j.ph === 0) { j.ph = 1; j.t = 0; hoch = { x: haus.lx + haus.nx * 0.5, z: haus.lz + haus.nz * 0.5, y: b.h + KISTE }; const kiste = new THREE.Group(); box(kiste, holz, 1.7, 0.12, 1.7, 0, 1.29, 0); for (const e of [-0.7, 0.7]) box(kiste, stahl, 0.08, 1.25, 0.08, e * haus.nz - haus.nx * 0.75, 0.62, e * haus.nx - haus.nz * 0.75); kiste.position.set(hoch.x, b.h, hoch.z); root.add(kiste); d.say('Du bist oben. Zoom mit Z oder rechter Maustaste, atme ruhig und schieß.') } } }
       if (j.ph === 1 && hoch) d.setFuss(hoch) // steht fest auf der Kiste, damit die Brüstung nicht im Weg ist
       if (j.ph === 1) { if (gefasst >= 3) { ende('Alle Geiseln sind frei! Perfekte Schüsse.', true); return } if (alarmT) { alarmT -= dt; if (alarmT <= 0) { ende('Zu langsam: Die Gangster sind mit den Geiseln geflohen.', false); return } } else if (j.t > 110) { ende('Die Zeit ist um. Die Gangster sind geflohen.', false); return } }
       else if (j.t > 300) { ende('Der Auftrag ist abgelaufen.', false); return }
@@ -123,7 +148,7 @@ export function makeSonder(d: SonderDeps) {
     for (const f of figs) {
       if (f.st === 'liegt') continue; f.t += dt; const u = f.m.userData as Record<string, G | undefined>; let sp = 0
       if (f.st === 'rennt') { f.laufT += dt; const s = f === figs[0] ? 1 : -1, a = Math.atan2(f.w.x - me.x, f.w.z - me.z) + s * 0.5; f.w = d.lauf(f.w, f.w.x + Math.sin(a) * 9, f.w.z + Math.cos(a) * 9, dt); sp = f.w.sp }
-      else if (f.art === 'gauner' && f.st === 'steht') { const k = Math.sin(f.t * 0.55) * 2.6, nx = f.ax + k, dx = nx - f.w.x; sp = Math.min(2, Math.abs(dx) / Math.max(dt, 0.001)); f.w = { ...f.w, x: nx, h: Math.cos(f.t * 0.55) > 0 ? Math.PI / 2 : -Math.PI / 2 } }
+      else if (f.art === 'gauner' && f.st === 'steht') { const k = Math.sin(f.t * 0.55) * GEHT, nx = f.ax + k, dx = nx - f.w.x; sp = Math.min(2, Math.abs(dx) / Math.max(dt, 0.001)); f.w = { ...f.w, x: nx, h: Math.cos(f.t * 0.55) > 0 ? Math.PI / 2 : -Math.PI / 2 } }
       f.m.position.set(f.w.x, f.w.y, f.w.z); f.m.rotation.y = f.w.h; f.w.ph += f.st === 'rennt' ? 0 : dt * sp * 2; d.pose(f.m, f.w.ph, sp)
       if (f.st === 'haende' && u.armL && u.armR) { u.armL.rotation.x = u.armR.rotation.x = -2.9 } if (f.art === 'geisel' && u.legL && u.legR) { f.m.position.y -= 0.42; u.legL.rotation.x = u.legR.rotation.x = 0; if (u.kneeL && u.kneeR) u.kneeL.rotation.x = u.kneeR.rotation.x = 1.55; if (u.armL && u.armR) { u.armL.rotation.x = u.armR.rotation.x = -2.6 } }
     }

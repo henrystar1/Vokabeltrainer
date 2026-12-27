@@ -3,6 +3,13 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 220,
+    title: 'Update 220: Scharfschütze mit freier Sicht',
+    items: [
+      'Behoben: Beim Scharfschützen-Auftrag standen die Gangster manchmal unter einer Brücke. Jetzt prüft das Spiel vorher, dass du vom Dach aus alle Gangster und Geiseln siehst.',
+    ],
+  },
+  {
     nr: 219,
     title: 'Update 219: Druckwellen und brennendes Öl',
     items: [

@@ -1267,6 +1267,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 220 – Scharfschütze mit freier Sicht
+- `sniperPlatz` in `sonder.ts` wählt Haus und Tatort nur, wenn `sniperSicht` stimmt: freie Linie (`shotBlocked`) vom Stand auf dem Dach zu jeder Person auf ihrem ganzen Weg, niemand unter oder nahe an einer Brücke. Passt es nicht, rückt der Tatort die Straße entlang oder das nächste Haus ist dran.
+
 ## Update 219 – Druckwellen und brennendes Öl
 - `autoKnall` in `RaceView.tsx` ist der gemeinsame Weg für jedes explodierende Auto: `blastAt` (Bild), `druck` (Schaden im Umkreis über `splash`, Wände schützen) und `oelAn`. Direkt daneben stehende Autos kommen in `kette` und explodieren kurz danach; `schuld` entscheidet, ob es Sterne gibt.
 - Mitspieler bekommen das Ereignis `xp` mit Ort und Zufallszahl: gleiche Ölspur bei allen, Schaden rechnet jeder für sich selbst und seine eigenen Autos. `n: 1` = nur das Öl (die Explosion kommt schon über `ex`).
