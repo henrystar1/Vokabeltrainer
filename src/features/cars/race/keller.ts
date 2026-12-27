@@ -25,6 +25,17 @@ export function kellerSicht(a: { x: number; z: number }, b: { x: number; z: numb
   const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
   return ![KERN, ...K_SAEULEN].some((p) => { const u = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)); return Math.hypot(a.x + dx * u - p.x, a.z + dz * u - p.z) < 0.95 })
 }
+/** Fester Punkt im Bunker? (Wände, Decke, geschlossene Türen, Säulen, Sockel) */
+export function kellerFest(x: number, y: number, z: number): boolean {
+  const k = KELLER, dx = Math.abs(x - k.x), h = y - k.y; if (h < 0 || z < k.l0 || z > k.f1) return true
+  if (Math.abs(z - k.t) < 0.3) return dx > 1.25 || h > 2.7 || kStand.tresor < 0.7; if (Math.abs(z - k.k1) < 0.3) return dx > 0.95 || h > 2.6 || kStand.flucht < 0.7
+  if (z < k.t) return dx > (z < k.l1 ? 1.55 : 1.7) || h > (z < k.l1 ? 2.9 : 3); if (z > k.k1) return dx > 1.4 || h > 2.9
+  return dx > k.kw || h > k.kh || K_SAEULEN.some((s) => Math.hypot(x - s.x, z - s.z) < 0.6) || (h < 1 && Math.hypot(x - KERN.x, z - KERN.z) < 1.4)
+}
+/** Schuss im Bunker: Anteil der Strecke bis zur ersten festen Stelle (1 = frei) */
+export function kellerSchuss(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
+  const l = Math.hypot(bx - ax, by - ay, bz - az), n = Math.min(900, Math.ceil(l / 0.2)); for (let i = 1; i <= n; i++) { const t = (i * 0.2) / l; if (t >= 1) return 1; if (kellerFest(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t)) return t } return 1
+}
 /** Ausstieg im Wald hinter der Mauer */
 export const LUKE = { x: KELLER.x, z: 279 }
 /** Auf dem Grundstück und beim Ausstieg keine Bäume */

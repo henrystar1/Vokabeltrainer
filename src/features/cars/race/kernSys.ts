@@ -13,6 +13,7 @@ export interface KernDeps {
   say: (s: string) => void; ton: (k: 'pick' | 'open' | 'alarm' | 'jam' | 'heavy' | 'punch', dd: number) => void; hurt: (n: number) => void; blende: () => void
   schuss: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => void; alarm: (s: string) => void; alarmLaeuft: () => boolean
   senden: (p: { a: 'hat' | 'weg'; t: number; n?: string }) => void; name: string; wo: (id: string) => { x: number; y: number; z: number } | null; boden: (x: number, z: number) => number
+  /** Der Admin sieht sich den Stein aus der Nähe an */ schau: (halter: string | null) => void
 }
 const KEY = 'vt-kern'
 const lies = (): number => { try { return Number(localStorage.getItem(KEY)) || 0 } catch { return 0 } }
@@ -44,7 +45,7 @@ export function makeKern(d: KernDeps) {
     if (p.z < 148) return { t: 'Mit dem Lift nach oben (G)', tu: () => fahre(false) }
     if (p.z < K.t && p.z > K.t - 2.6 && tresorZ < 1) return { t: 'Tresortür öffnen (G)', tu: () => { tresorZ = 1; d.ton('heavy', 0); d.say('Die Riegel fahren zurück …') } }
     if (nah(KERN.x, KERN.z, 2.9)) {
-      if (d.admin()) return { t: halter ? `Der Kern gehört gerade: ${halter.n}` : 'Den Kern der Stadt ansehen (G)', tu: () => d.say(halter ? `${halter.n} hat die Superkräfte. Sie enden, sobald jemand anderes den Kern klaut.` : 'Der Kern der Stadt ist sicher. Als Admin bewachst du ihn, seine Kräfte bekommst du nicht.') }
+      if (d.admin()) return weg > 0 ? { t: `Der Kern wächst nach (${Math.ceil(weg)} s)`, tu: () => undefined } : { t: 'Den Stein ansehen und putzen (G)', tu: () => d.schau(halter?.n ?? null) }
       if (beute) return null; if (weg > 0) return { t: `Der Kern wächst nach (${Math.ceil(weg)} s)`, tu: () => undefined }
       if (hab()) return { t: 'Du hast die Kraft des Kerns schon', tu: () => undefined }
       return klau > 0 ? { t: `Kern lösen … ${Math.round(klau * 100)} %`, tu: () => undefined } : { t: 'Den Kern der Stadt klauen (G)', tu: () => { klau = 0.01; d.ton('open', 0) } }

@@ -21,8 +21,9 @@ export default function FunkLeiste({ offen, platz = 0 }: { offen: boolean; /** s
       )}
       {offen && (
         <div className="funk-karte" role="group" aria-label="Sprechen">
-          <Schalter an={f.nah} warte={f.startet} titel="In der Nähe" text="Wer nah bei dir ist und das auch anhat, hört dich." tu={() => void f.setNah(!f.nah)} />
+          <Schalter an={f.nah} warte={f.startet} titel="In der Nähe" text="Alle, die nah bei dir sind, hören dich." tu={() => void f.setNah(!f.nah)} />
           <Schalter an={f.ruf} warte={f.startet} titel="Stadt-Anruf" text={f.ruf ? `${im + 1} dabei` : im ? `${im} dabei, tippe zum Beitreten` : 'Mit allen in der Stadt sprechen.'} tu={() => void f.setRuf(!f.ruf)} />
+          <Schalter an={f.hoeren} titel="Andere hören" text="Leute in deiner Nähe, auch wenn du nicht sprichst." tu={() => f.setHoeren(!f.hoeren)} />
           {f.an && <Schalter an={f.mic} warte={f.startet} titel="Mikrofon" text={f.mic ? 'Man kann dich hören.' : 'Du hörst nur zu.'} tu={() => void f.setMic(!f.mic)} />}
           {f.startet && <p className="funk-hinweis">Verbinden …</p>}{f.hinweis && <p className="funk-hinweis text-amber-200">{f.hinweis}</p>}
         </div>

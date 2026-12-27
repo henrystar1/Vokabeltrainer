@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 229 – Zuhören, Zuschauen, Kern ansehen
+- **Zuhören** (`funk.ts`): `hoeren` baut ohne Mikrofon eine Leitung auf, sobald jemand Nahes spricht (`h: 1` in `vo`), und nach 20 s Ruhe wieder ab. Der eigene Ton geht je Leitung nur an Leute im selben Anruf oder bei „In der Nähe“ an die Umstehenden.
+- **Zuschauen** (`gamechat/zuschauen.ts`, `ZuschauFenster.tsx`): Der Admin schickt Kennung, Schlüssel-Fingerabdruck und Losung mit `admin_send_message` (kann nur ein Admin) und stupst über `gu` an. Das Gerät liest die Nachricht aus der Datenbank, löscht sie und ruft genau diesen Schlüssel an. 3D-Bild = Video der Zeichenfläche, Oberfläche = gesäubertes Abbild der Seite (`abbild`) in einem Rahmen ohne Skripte. Was privat ist, bekommt `data-privat`. `getUnreadMessages` blendet diese Nachrichten aus.
+- **Kern** (`KernSchau.tsx`): Staub liegt als Eckwert auf dem Stein, Stand unter `vt-kern-sauber`. **Schüsse im Bunker**: `kellerSchuss` ersetzt dort die Stadt-Wände.
+- **Lift**: Durchgangskabine, oben Tür nach −z, unten nach +z.
+
 ## Update 228 – Sprechen in der Stadt
 - **`gamechat/funk.ts`**: `Funk` = Regeln (rein, getestet), `Rtc` = PeerJS, Mikrofon, Lautsprecher. Zwei Arten: `nah` (Abstand, `laut()`) und `ruf` (Stadt-Anruf, höchstens `FUNK.rufMax`). Jeder mit jedem verbunden, es ruft die kleinere Nutzer-ID an.
 - **Meldung `vo`** (nur wer mitmacht, alle 5 s): PeerJS-Kennung, Fingerabdruck des Schlüssels, Mikrofon, Profilbild. Angenommen wird nur, wessen Kennung gemeldet wurde und wer nach eigener Ansicht nah oder im Anruf ist. Stimmt der Fingerabdruck nicht, wird getrennt, bevor eigener Ton fließt.

@@ -21,7 +21,7 @@ export function MessagesApp() {
   return (
     <div><h1 className="app-titel">Nachrichten</h1>
       <ul className="app-liste">{rows.map((r) => { const n = c.unread.get(r.id) ?? 0; return <li key={r.id || 'alle'}><button type="button" onClick={() => nav(`/nachrichten/${r.id || 'alle'}`)} className="app-zeile">
-        <Face name={r.name} all={!r.id} /><span className="min-w-0 flex-1 text-left"><b className="block truncate">{r.name}</b><span className="block truncate text-sm text-white/65">{r.last ? <span translate="no">{r.last.me ? 'Du: ' : ''}{r.last.text}</span> : r.on ? 'online' : 'nicht mehr da'}</span></span>
+        <Face name={r.name} all={!r.id} /><span className="min-w-0 flex-1 text-left"><b className="block truncate">{r.name}</b><span className="block truncate text-sm text-white/65">{r.last ? <span translate="no" data-privat={r.id ? '' : undefined}>{r.last.me ? 'Du: ' : ''}{r.last.text}</span> : r.on ? 'online' : 'nicht mehr da'}</span></span>
         <span className="text-right text-xs text-white/60">{r.last && hm(r.last.at)}{n > 0 && <span className="app-punkt">{n}</span>}</span></button></li> })}</ul>
       {!people.length && <p className="p-4 text-center text-sm text-white/65">Gerade ist niemand sonst in der Stadt.</p>}
       <p className="p-4 text-center text-xs text-white/50">Nachrichten gehen nur an Leute, die online sind, und werden nicht gespeichert.</p>
@@ -39,7 +39,7 @@ export function ThreadApp() {
       <header><button type="button" onClick={() => nav('/nachrichten')} aria-label="Alle Gespräche"><Icon n="zurueck" /></button><Face name={name} all={!chat} /><b className="min-w-0 flex-1 truncate">{name}</b>
         {chat && here && !mute && <button type="button" onClick={() => void c.ring(chat, true)} disabled={!!c.call} aria-label="Anrufen"><Icon n="hoerer" /></button>}
         {chat && <button type="button" onClick={() => c.mute(chat, !mute)} className="!w-auto px-2 text-xs font-bold">{mute ? 'Wieder zulassen' : 'Blockieren'}</button>}</header>
-      <div className="chat-blasen">{list.map((l) => <div key={l.id} className={`blase ${l.me ? 'blase-ich' : ''}`}>{!chat && !l.me && <b className="block text-xs text-amber-200">{l.name}</b>}<span translate="no">{l.text}</span><time>{hm(l.at)}</time></div>)}{!list.length && <p className="m-auto text-center text-sm text-white/60">Noch keine Nachrichten.</p>}<div ref={end} /></div>
+      <div className="chat-blasen" data-privat={chat ? '' : undefined}>{list.map((l) => <div key={l.id} className={`blase ${l.me ? 'blase-ich' : ''}`}>{!chat && !l.me && <b className="block text-xs text-amber-200">{l.name}</b>}<span translate="no">{l.text}</span><time>{hm(l.at)}</time></div>)}{!list.length && <p className="m-auto text-center text-sm text-white/60">Noch keine Nachrichten.</p>}<div ref={end} /></div>
       {here && !mute ? <form onSubmit={(e) => { e.preventDefault(); if (c.say(chat, text)) setText('') }}><input value={text} maxLength={TEXT_MAX} onChange={(e) => setText(e.target.value)} placeholder="Nachricht" aria-label="Nachricht" enterKeyHint="send" autoComplete="off" /><button type="submit" disabled={!text.trim()} aria-label="Senden"><Icon n="senden" size={20} /></button></form>
         : <p className="p-4 text-center text-sm text-white/65">{mute ? 'Du hast diese Person blockiert.' : 'Diese Person ist nicht mehr online.'}</p>}
     </div>

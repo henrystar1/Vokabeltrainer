@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 229,
+    title: 'Update 229: Zuhören, Zuschauen und der Kern zum Putzen',
+    items: [
+      'Du hörst Leute in deiner Nähe jetzt auch, wenn du selbst nicht sprichst. Dein Mikrofon bleibt dabei aus. Unter „Sprechen“ kannst du „Andere hören“ abschalten.',
+      'Der Aufzug zum Bunker öffnet unten jetzt auf der richtigen Seite, direkt zum Gang.',
+      'Der Admin kann den Kern der Stadt aus der Nähe ansehen, drehen und mit einem Tuch sauber putzen. Klauen kann er ihn nicht.',
+      'Im Kern-Bunker funktionieren jetzt Waffen und Raketen. Vorher waren Waffen dort gesperrt, und Raketen sind sofort explodiert.',
+      'Der Admin kann Leuten in der Stadt zuschauen und sieht ihren Bildschirm mit Polizei, Karte und Fenstern. Wer zugeschaut bekommt, sieht oben einen Hinweis. Private Nachrichten bleiben verborgen.',
+    ],
+  },
+  {
     nr: 228,
     title: 'Update 228: Sprechen in der Stadt',
     items: [

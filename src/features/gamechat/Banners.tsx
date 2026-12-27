@@ -25,7 +25,7 @@ export default function Banners({ hint, onOpen }: { /** Hinweis aus dem Spiel */
       ))}
       {c.banners.map((b) => (
         <button key={b.id} type="button" className="mitteilung" onClick={() => { c.closeBanner(b.id); if (b.chat !== undefined) onOpen(b.chat) }}>
-          <span className="mitteilung-i" aria-hidden>{b.icon}</span><span className="mitteilung-t"><b>{b.title}</b><span translate={b.chat !== undefined ? 'no' : undefined}>{b.text}</span></span><time>jetzt</time>
+          <span className="mitteilung-i" aria-hidden>{b.icon}</span><span className="mitteilung-t"><b>{b.title}</b><span translate={b.chat !== undefined ? 'no' : undefined} data-privat={b.chat ? '' : undefined}>{b.text}</span></span><time>jetzt</time>
         </button>
       ))}
       {hint && <div className="mitteilung mitteilung-klein" role="status"><span className="mitteilung-i" aria-hidden>🏙️</span><p className="mitteilung-t">{hint}</p></div>}

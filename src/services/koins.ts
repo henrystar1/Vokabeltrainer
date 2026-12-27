@@ -85,11 +85,14 @@ export async function adminListItems(): Promise<AdminShopItem[]> {
 /** Meldet „ich bin online“ und was ich gerade mache (Kennung aus lib/activity). */
 export const sendHeartbeat = (activity: string | null = null) => rpc<void>('heartbeat', { p_activity: activity })
 export const adminListOnline = () => rpc<OnlineUser[]>('admin_list_online')
-export const getUnreadMessages = () => rpc<UserMessage[]>('get_unread_messages')
+/** Technische Nachrichten fürs Zuschauen in der Stadt (gamechat/zuschauen.ts) sind keine Post */
+const post = <M extends { body: string }>(l: M[]): M[] => l.filter((m) => !m.body.includes('[zs:'))
+export const getUnreadRaw = () => rpc<UserMessage[]>('get_unread_messages')
+export const getUnreadMessages = () => getUnreadRaw().then(post)
 export const markMessagesRead = (ids: string[]) => rpc<void>('mark_messages_read', { p_ids: ids })
 /** userId = null → an alle. Gibt die Zahl der Empfänger zurück. */
 export const adminSendMessage = (userId: string | null, body: string) => rpc<number>('admin_send_message', { p_user: userId, p_body: body })
-export const adminListMessages = () => rpc<SentMessage[]>('admin_list_messages')
+export const adminListMessages = () => rpc<SentMessage[]>('admin_list_messages').then(post)
 
 export const deleteMyMessages = (ids: string[]) => rpc<void>('delete_my_messages', { p_ids: ids })
 

@@ -37,6 +37,8 @@ import Banners from '../../gamechat/Banners'
 import SideChat from '../../gamechat/SideChat'
 import FunkLeiste, { useFunk } from '../../gamechat/FunkLeiste'
 import { funk } from '../../gamechat/funk'
+import { Gezeigt, zuschauer } from '../../gamechat/zuschauen'
+import ZuschauFenster from '../../gamechat/ZuschauFenster'
 import { Icon } from '../../gamechat/icons'
 import { gameChat } from '../../gamechat/store'
 import { useChat } from '../../gamechat/useChat'
@@ -254,7 +256,7 @@ import { makeBau } from './bauSys'
 import { makeVilla } from './villaSys'
 import { HAUS, HELIPAD, V_AUTOS, V_MOEBEL, VILLA, inVilla, villaHoch, villaPush, villaRaum } from './villa'
 import { KRAFT, makeKern } from './kernSys'
-import { kellerClamp, kellerHoehe } from './keller'
+import { KELLER, inKeller, kellerClamp, kellerHoehe } from './keller'
 import { makeMine } from './mineSys'
 import { makeKrater } from './kraterMesh'
 import { krater } from './krater'
@@ -268,6 +270,7 @@ const COUNT_MS = 4500
 /** Offene Felder: Wartezeit zwischen zwei Reparaturen (ohne Totalschaden) */
 const REPAIR_CD_MS = 12000
 const ClothesShop = lazy(() => import('./ClothesShop'))
+const KernSchau = lazy(() => import('./KernSchau'))
 const HubWindow = lazy(() => import('../../world/HubWindow'))
 /** Symbole über den Stellen, an denen sich ein Fenster öffnet */
 const HUB_ICON: Record<string, string> = { '/boerse': '📈', '/boutique': '🛍️', '/duell': '🏆', '/autohaus': '🏎️', '/gambling': '🎰', '/spiele': '👾', '/mehrspieler': '🎲', '/parkour': '🏃', '/deathrun': '💀', '/loot': '🎁' }
@@ -631,6 +634,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Stadt-Chat (T): geht über die Spielverbindung, nichts wird gespeichert
   const { locked: siteLocks } = useLocks(), chatOk = !!online && def.mode === 'city' && !siteLocks.has('chat'), [chatOpen, setChatOpen] = useState(false), chatKey = useRef<() => void>(() => undefined), chatOkRef = useRef(chatOk); chatOkRef.current = chatOk
   chatKey.current = () => { if (!chatOk) return; inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; setChatOpen(true) }
+  const [kernUi, setKernUi] = useState<{ halter: string | null } | null>(null), schauOn = useRef(false), [zugeschaut, setZugeschaut] = useState(false), [guckListe, setGuckListe] = useState<{ id: string; name: string }[] | null>(null), zuschauRef = useRef<(u: string, name: string) => void>(() => undefined)
+  schauOn.current = !!kernUi
   const chatBox = useChat(), funkBox = useFunk(), [funkAuf, setFunkAuf] = useState(false), gesichtRef = useRef<{ a: string | null; c: string | null }>({ a: null, c: null })
   gesichtRef.current = { a: auth0?.cosmetics.avatar_id ?? null, c: auth0?.cosmetics.color_id ?? null }
   useEffect(() => { if (!chatOk) funk.aus() }, [chatOk])
@@ -641,7 +646,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Admin-Supercar fliegt in der Stadt nicht (in der Jagd fährt es als Roadster)
   const flyer = canFly(chaseKind ?? me.kind) && !(def.mode === 'city' && !chaseKind && me.kind === 'supercar' && !supFly)
   /** Offene Fenster brauchen den Mauszeiger: gefangene Maus loslassen */
-  const mouseBusy = !!(spielUi || chatOpen || netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
+  const mouseBusy = !!(spielUi || kernUi || guckListe || chatOpen || netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false), [gfxLostUi, setGfxLost] = useState(false)
@@ -742,7 +747,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const blLights = [0, 1].map(() => { const l = new THREE.PointLight('#ff7a1a', 0, 110); l.visible = gfxRef.current !== 'fluessig'; rs.scene.add(l); return { l, t: 9, s: 1 } }); let blN = 0
       cleanups.push(() => { for (const o of blLights) rs.scene.remove(o.l) })
       const blastAt = (x: number, y: number, z: number, color = '#ff7a1a', size = 1) => {
-        boom.fire(x, y, z, size, isCity ? Math.max(camGround(x, z), waterLevel(x, z) > -90 && inWater(x, z) ? waterLevel(x, z) : -999) : 0, /^#(a5|c0|e8)/.test(color) ? 0.35 : 1)
+        boom.fire(x, y, z, size, inKeller(x, y) ? KELLER.y : isCity ? Math.max(camGround(x, z), waterLevel(x, z) > -90 && inWater(x, z) ? waterLevel(x, z) : -999) : 0, /^#(a5|c0|e8)/.test(color) ? 0.35 : 1)
         boomAt.x = x; boomAt.z = z; boomAt.t = performance.now()
         const q = blLights[blN++ % 2]; q.t = 0; q.s = Math.min(3, size); q.l.color.set(color); q.l.position.set(x, y + 1.5, z)
         sfx(size >= 1.8 ? 'bigboom' : 'boom', Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z) / Math.max(1, size))
@@ -899,7 +904,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const own = { color: me.color, up: me.up }
       const eff: { kind: string; color: string; up: typeof me.up; /** Nummer des eigenen Autos (leer = geklaut oder geliehen) */ id: string; /** Unterbodenlicht */ ug: string } = { kind: me.kind, color: me.color, up: me.up, id: me.id ?? '', ug: me.id ? getGlow(me.id) : '' }
       let table: CasinoTable | null = null, tuneOn = false
-      const seated = () => !!table || tuneOn || hubOn.current
+      const seated = () => !!table || tuneOn || hubOn.current || schauOn.current
+      const gezeigt = new Gezeigt()
       const mkStats = (): CarStats => { const st1 = statsFor(eff.kind, eff.kind === 'quad' && loadoutRef.current.items.includes('turbo') && topNow ? topNow * 1.25 : topNow, eff.up); const st0 = def.mode === 'city' && eff.kind === 'supercar' && !supFlyRef.current ? { ...st1, fly: false } : st1; const st2 = def.mode === 'city' && hasFeel(eff.kind) ? { ...st0, feel: feelOf(eff.kind, st0.top) } : st0; return accRef.current === 1 ? st2 : { ...st2, acc: st2.acc * accRef.current } }
       let myStats: CarStats = mkStats()
       setTopRef.current = (k: number) => { userTop = k; if (!myRole) { topNow = k; myStats = mkStats() } }
@@ -1116,7 +1122,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         on('hs', ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
         on('hk', ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
         on('rv', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
-        on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) }); on('vo', ({ payload }) => { if (chatOkRef.current) funk.receive(payload) })
+        on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) }); on('gu', ({ payload }) => { if (payload.to === online.userId) void gezeigt.ruf(() => renderer.domElement) }); on('vo', ({ payload }) => { if (chatOkRef.current) funk.receive(payload) })
         on('cp', ({ payload }) => onCopFar(payload))
         on('sd', ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
@@ -4691,6 +4697,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           THREE, scene, mich: online?.userId ?? 'ich', name: online?.name ?? 'Du', admin: () => adminRef.current, darf: () => villa!.darf(), ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, fuss: !!foot && !planeOn, ok: gesundU() && !ride && wreck <= 0, ko: footKo > 0 || !!rescue || wreck > 0 } }, setFuss: fussSetzen,
           figur: (i) => figurN('#15181d', '#0c0e11', undefined, 340 + i * 5, 'zivil', GUNS.rifle.bit | 1 | 2), pose: pose0, say, ton: (k, dd) => sfx(k, dd), hurt: wund, blende, schuss: (ax, ay, az, bx, by, bz) => { gunFx.shot(ax, ay, az, bx, by, bz, true); sfx('rifle', 8) }, alarm: (t) => villa!.alarmAn(t), alarmLaeuft: () => villa!.laut(),
           senden: (p) => { if (online && ready) void ch?.send({ type: 'broadcast', event: 'ke', payload: { ...p, u: online.userId } }).catch(() => undefined) }, wo: (id) => { const r = remotes.get(id); return r && r.wk && fresh(r) ? { x: r.x, y: r.yy ?? 0, z: r.z } : null }, boden: (x, z) => hillH(x, z),
+          schau: (halter) => { inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; if (document.pointerLockElement) document.exitPointerLock(); schauOn.current = true; setKernUi({ halter }) },
         })
       }
       /** Seltene Autos in der Villa-Garage: fehlt eins und ist niemand da, steht es nach einer Weile wieder dort */
@@ -5282,6 +5289,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
           sound: (k) => sfx(k === 'end' ? 'pick' : k),
         }); cleanups.push(() => gameChat.connect(null))
+        zuschauRef.current = (u, name) => void zuschauer.start(u, name, online.userId, (to, p) => (ready && net ? net.sendTo(to, 'gu', p) : false)); gezeigt.onAn = setZugeschaut; cleanups.push(() => { gezeigt.stop(); gezeigt.onAn = () => undefined; zuschauer.stop() })
         const wo = (u: string): Remote | null => { const r = remotes.get(u); return r && realPlayer(r) ? (r.rd && remotes.get(r.rd)) || r : null }
         funk.connect({
           me: online.userId, name: me.name, send: (p) => { if (!ready || !net) return false; net.send('vo', p); return true }, wer: (u) => { const r = remotes.get(u); return r && realPlayer(r) ? r.name || 'Spieler' : null },
@@ -5371,7 +5379,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const rocketTouch = (x: number, y: number, z: number): boolean => {
         const at = (px: number, py: number, pz: number, q: number) => Math.abs(px - x) < q && Math.abs(pz - z) < q && Math.hypot(px - x, py - y, pz - z) < q
         return convoyTargets().some((q) => at(q.x, q.y, q.z, q.r)) || npcs.some((n) => at(n.car.x, 1, n.car.z, 2.6)) || patrols.some((q) => q.sleep <= 0 && at(q.car.x, (q.car.y ?? 0) + 1, q.car.z, 2.8)) || parked.some((q) => at(q.car.x, (q.car.y ?? 0) + 1, q.car.z, 2.6)) || pbots.some((q) => (!q.carGone && at(q.car.x, (q.car.y ?? 0) + 1.2, q.car.z, 3.2)) || (!!q.w && at(q.w.x, q.w.y + 1, q.w.z, 1.5)) || !!q.men?.some((mn) => at(mn.w.x, mn.w.y + 1, mn.w.z, 1.5)))
-          || peds.some((q) => q.st !== 'dead' && at(q.w.x, q.w.y + 1, q.w.z, 1.4)) || soldiers.some((q) => q.dead <= 0 && at(q.w.x, q.w.y + 1, q.w.z, 1.5)) || aliens.some((q) => q.dead <= 0 && at(q.a.x, q.a.y + 1, q.a.z, 1.6)) || airBots.some((q) => q.dead <= 0 && at(q.x, q.y, q.z, 5))
+          || peds.some((q) => q.st !== 'dead' && at(q.w.x, q.w.y + 1, q.w.z, 1.4)) || soldiers.some((q) => q.dead <= 0 && at(q.w.x, q.w.y + 1, q.w.z, 1.5)) || aliens.some((q) => q.dead <= 0 && at(q.a.x, q.a.y + 1, q.a.z, 1.6)) || airBots.some((q) => q.dead <= 0 && at(q.x, q.y, q.z, 5)) || (kern?.ziele() ?? []).some((q) => at(q.x, q.y, q.z, 1.4))
           || [...remotes.values()].some((q) => !q.rd && q.id !== ride && !q.id.startsWith('pb-') && fresh(q) && at(q.x, (q.yy ?? 0) + 1, q.z, q.wk ? 1.5 : 2.6))
       }
       const rocketBlast = (x: number, y: number, z: number, mine: boolean, mega = false, rad = 1) => {
@@ -5387,6 +5395,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (mine) for (const pt of patrols) if (pt.sleep <= 0 && near(pt.car.x, (pt.car.y ?? 0) + 1, pt.car.z, 8)) shotPatrol(pt, DMG_MAX)
         if (mine) for (const n of [...npcs]) if (near(n.car.x, 1, n.car.z, 8)) blowNpc(n)
         if (mine) convoyBlast(x, y, z, rad)
+        if (mine && inKeller(x, y)) for (const q of kern?.ziele() ?? []) if (near(q.x, q.y, q.z, 5)) for (let i = 0; i < 3; i++) q.hit()
         for (const pk of [...parked]) if (near(pk.car.x, (pk.car.y ?? 0) + 1, pk.car.z, 8)) blowParked(pk)
         if (mine) for (const ib of [...ironBots]) if (ib.dead <= 0 && near(ib.x, ib.y + 1, ib.z, 8)) { ib.hits += mega ? 12 : 8; if (ib.hits >= 24) killIronBot(ib); else fx.emit('smoke', ib.x, ib.y + 1, ib.z, 0, 1, 0, 0.6) }
         if (mine) for (const ab of [...airBots]) if (ab.dead <= 0 && near(ab.x, ab.y, ab.z, 8 + AIR_SPEC[ab.kind].len / 2.5)) hitAir(ab, mega ? 12 : 8)
@@ -5466,7 +5475,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const n = Math.hypot(r.dx, r.dy, r.dz) || 1; r.dx /= n; r.dy /= n; r.dz /= n
           }
           const nx = r.x + r.dx * r.sp * dt, ny = r.y + r.dy * r.sp * dt, nz = r.z + r.dz * r.sp * dt
-          let hitNow = r.t > (r.all ? 27 : 8) || ny < 0.3 || shotWallT(r.x, r.y, r.z, nx, ny, nz) < Infinity
+          let hitNow = r.t > (r.all ? 27 : 8) || (ny < 0.3 && !inKeller(nx, ny)) || shotWallT(r.x, r.y, r.z, nx, ny, nz) < Infinity
           if (tp && Math.hypot(tp.x - nx, tp.y - ny, tp.z - nz) < 3.2) hitNow = true
           let voll = false; if (r.all && r.home) { const q = r.home(); if (q && Math.hypot(q.x - nx, q.y - ny, q.z - nz) < 9) hitNow = voll = true }
           // schnelle Raketen in halben Schritten prüfen, damit keine durch ein Auto hindurchfliegt
@@ -6550,7 +6559,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const K = gk(), drives = !foot && !ride
         { const pp = foot ?? car; if (pp && inSchoolArea(pp.x, pp.z, 6)) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('In der Schule wird nicht geschossen.') } return } }
         const rng = !!foot && gun === 'pistol' && (foot.lvl ?? 0) === -2 && atRange(foot.x, foot.z) && gunNow() !== 'rocket'
-        if (inBunkerNow() && !rng) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('Im Bunker wird nur am Schießstand geschossen.') } return }
+        if (inBunkerNow() && !rng && !(foot && inKeller(foot.x, foot.y))) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('Im Bunker wird nur am Schießstand geschossen.') } return }
         if (K === 'quad' && drives && loadoutRef.current.weapon === 'rocket') return // Raketen feuert tickQuad
         if (gun === 'swat' && eff.kind === 'firetruck' && drives) { sprayTruck(); return }
         if (gun === 'pistol' && hoseReady()) { sprayHose(); return }
@@ -7026,6 +7035,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const calm = (f: Walker | null): f is Walker => !!f && isCity && footKo <= 0 && !rescue && !gond && !planeOn && !drv && !mount && !trn && !seat && rkSeat < 0
       /** Fahrzeug in Reichweite zum Einsteigen */
       const vehHint = (f: Walker | null): string | null => {
+        if (f?.lvl === -3) return null // im Bunker und in der Mine: Autos oben zählen nicht
         if (!calm(f)) return null
         if (jail || jack || board || rear || crawl) return null
         { const ai = armyNear(f); if (ai >= 0) return `${{ tank: 'Panzer', heli: 'Hubschrauber', armycar: 'Waffenauto' }[ARMY.vehicles[ai].kind]} klauen (X)`; if (tankNear(f)) return 'Panzer kapern (X)' }
@@ -8329,6 +8339,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {assistOk && <Tile icon="🛣" name="Assistent" label="Fahrassistent (F)" on={assist} onClick={toggleAssist} />}
           {(isAdmin || kskOk) && <Tile icon="🪖" name="KSK" on={!!kskUi} onClick={() => kskRef.current()} />}
           {isAdmin && online && <Tile icon="🤖" name={`Bots ${botUi.n}`} on={botUi.open || botUi.n > 0} onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} />}
+          {isAdmin && online && <Tile icon="👁" name="Zusehen" label="Jemandem zuschauen" on={!!guckListe} onClick={() => setGuckListe((o) => (o ? null : [...remoteListRef.current()]))} />}
           {isAdmin && <Tile icon="🕳️" name="Loch" on={!!holeUi} onClick={() => holeRef.current()} />}
           {isAdmin && holeUi && <Tile icon="💥" name="Wen?" on={holePick.open} onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} />}
           <LangToggle className="!min-h-[50px] !w-[54px]" />
@@ -8370,12 +8381,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>}
         {!spaceUi.busy && <button type="button" onClick={() => spaceLeaveRef.current()} className="mt-2 w-full rounded-lg border border-white/30 bg-slate-700 px-2 py-1.5 text-xs font-bold">Aussteigen (X)</button>}
       </div></Movable>}
+      {kernUi && <Suspense fallback={null}><KernSchau halter={kernUi.halter} onClose={() => { schauOn.current = false; setKernUi(null) }} /></Suspense>}
+      {isAdmin && <ZuschauFenster />}
+      {zugeschaut && <p className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white" role="status">👁 Der Admin schaut zu</p>}
       {spielUi && <EinsatzSpiel art={spielUi.art} ok={spielUi.ok} />}
       {einsatzUi && (dutyUi || einsatzUi.frei) && ready3d && !jailUi && <EinsatzKarte e={einsatzUi} dienst={dutyUi || 'p'} onJa={() => einsatzRef.current.ja()} onNein={() => einsatzRef.current.nein()} onStop={() => einsatzRef.current.stop()} />}
       {chatOk && ready3d && <SideChat open={chatOpen} setOpen={setChatOpen} />}
       {def.mode === 'city' && ready3d && createPortal(<Banners hint={footUi.msg} onOpen={(c) => { if (c && chatOk) hubAsk.current(`/nachrichten/${c}`, true); else chatKey.current() }} />, document.body)}
       {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} phone={hubUi.phone} api={{ view: (v) => { phoneLive.current = v === 'handy' }, dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}
       {home && !ready3d && <button type="button" onClick={home.leave} className="absolute bottom-6 left-1/2 z-50 min-h-[44px] -translate-x-1/2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white">Lieber zur normalen Website</button>}
+      {isAdmin && guckListe && def.mode === 'city' && <div className="absolute left-48 top-14 z-30 max-h-64 w-56 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-sm text-white" role="group" aria-label="Wem zuschauen?"><p className="px-1 font-bold">Wem zuschauen?</p>{!guckListe.length && <p className="px-1 text-white/70">Gerade ist niemand sonst in der Stadt.</p>}{guckListe.map((p) => <button key={p.id} type="button" onClick={() => { setGuckListe(null); zuschauRef.current(p.id, p.name || 'Spieler') }} className="block min-h-[44px] w-full rounded-lg bg-white/10 px-3 text-left font-semibold">{p.name || 'Spieler'}</button>)}<p className="px-1 text-xs text-white/60">Die Person sieht, dass du zuschaust.</p></div>}
       {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-48 top-14 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}
       {tankUi && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" />}
       {tankUi && <div ref={gunEl} aria-hidden className="pointer-events-none absolute z-20 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 opacity-0" />}

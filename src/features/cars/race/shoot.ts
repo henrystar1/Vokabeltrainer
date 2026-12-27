@@ -3,6 +3,7 @@ import { innerWall } from './casino'
 import { bridgeH, city, onDeck, type Bld } from './city'
 import { customPush, customTop } from './customData'
 import { interiorSurfaces, layoutOf } from './interior'
+import { inKeller, kellerSchuss } from './keller'
 import { hillH } from './mountains'
 import { inParkXZ, parkSurfaces } from './parkhaus'
 import { portTop } from './port'
@@ -41,6 +42,7 @@ function along(ax: number, az: number, bx: number, bz: number): Set<Bld> {
  *  Türen sind offen, das Glas der Bank und der Zaun der Kaserne lassen Kugeln durch. */
 export function shotHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number): ShotHit {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz)
+  if (inKeller(ax, ay)) { const t = kellerSchuss(ax, ay, az, bx, by, bz); return t < 1 ? { t: t * L, n: [0, 1, 0], ground: false } : NONE }
   if (L < 0.5) return NONE
   let k = 1, n: [number, number, number] = [0, 1, 0], ground = false, any = false
   const hit = (t: number, nx: number, ny: number, nz: number, g = false) => { if (t > 1e-4 && t < k) { k = t; n = [nx, ny, nz]; ground = g; any = true } }

@@ -4,8 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
-  // Update 228
-  'Sprechen': 'Parler', 'In der Nähe': 'À proximité', 'Stadt-Anruf': 'Appel de la ville', 'Mikrofon': 'Micro', 'Beitreten': 'Rejoindre', 'Man kann dich hören.': "On peut t'entendre.", 'Du hörst nur zu.': 'Tu écoutes seulement.', 'Mit allen in der Stadt sprechen.': 'Parler avec toute la ville.', 'Wer nah bei dir ist und das auch anhat, hört dich.': "Ceux qui sont près de toi et l'ont activé t'entendent.",
+  // Update 228 und 229
+  'Sprechen': 'Parler', 'In der Nähe': 'À proximité', 'Stadt-Anruf': 'Appel de la ville', 'Mikrofon': 'Micro', 'Beitreten': 'Rejoindre', 'Man kann dich hören.': "On peut t'entendre.", 'Du hörst nur zu.': 'Tu écoutes seulement.', 'Mit allen in der Stadt sprechen.': 'Parler avec toute la ville.', 'Alle, die nah bei dir sind, hören dich.': "Tous ceux qui sont près de toi t'entendent.", 'Andere hören': 'Entendre les autres', 'Leute in deiner Nähe, auch wenn du nicht sprichst.': "Les gens près de toi, même si tu ne parles pas.", 'Zusehen': 'Regarder', 'Wem zuschauen?': 'Regarder qui ?', 'Zuschauen beenden': 'Arrêter', 'Den Stein ansehen und putzen (G)': 'Examiner et nettoyer la pierre (G)', 'Drehen': 'Tourner', 'Putzen': 'Nettoyer', 'Zurücklegen': 'Reposer',
   // Update 227
   'Haus kostenlos reparieren (G)': 'Réparer la maison gratuitement (G)', 'Durchs Fenster klettern (G)': 'Passer par la fenêtre (G)', 'Route planen': "Planifier l'itinéraire", '▼ rückwärts': '▼ marche arrière',
   // Update 225

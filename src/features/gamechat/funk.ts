@@ -15,7 +15,7 @@ export interface FunkNetz {
   /** Abstand in Metern (null = unbekannt) */ dist: (u: string) => number | null
   gesicht: () => Gesicht; ton?: () => void
 }
-export interface Teil { u: string; name: string; p: string; f: string; nah: boolean; ruf: boolean; mic: boolean; a: string | null; c: string | null; at: number }
+export interface Teil { u: string; name: string; p: string; f: string; nah: boolean; ruf: boolean; /** hört zu */ hoert: boolean; mic: boolean; a: string | null; c: string | null; at: number }
 /** Eine Tonleitung zu einem Menschen */
 export interface Leitung { offen: () => boolean; pegel: () => number; laut: (v: number) => void; mikro: (an: boolean) => void; zu: () => void }
 export interface Technik {
@@ -28,6 +28,7 @@ export interface Technik {
 const kurz = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.test(x) ? x : '')
 export interface Kopf { u: string; name: string; a: string | null; c: string | null; ich: boolean; spricht: boolean; mic: boolean; leise: boolean; verbunden: boolean; ruf: boolean }
 
+const HKEY = 'vt-funk-hoeren', liesHoeren = (): boolean => { try { return localStorage.getItem(HKEY) !== '0' } catch { return true } }
 export class Funk {
   nah = false
   ruf = false
@@ -48,6 +49,11 @@ export class Funk {
   private bild = ''
   private nein = false
   private ladeAt = -1e9
+  private lauf = 0
+  private pauseBis = -1e9
+  private stillSeit = 0
+  /** Leute in der Nähe hören, auch wenn man selbst nicht spricht */
+  hoeren = liesHoeren()
   constructor(private now: () => number = () => Date.now(), private technik: () => Promise<Technik> = async () => new Rtc(), private gesperrt: (u: string) => boolean = (u) => gameChat.muted.has(u), private pause: () => boolean = () => !!gameChat.call && gameChat.call.phase !== 'klingelt') {}
   subscribe = (f: () => void): (() => void) => { this.subs.add(f); return () => { this.subs.delete(f) } }
   snapshot = (): number => this.version
@@ -67,23 +73,35 @@ export class Funk {
     this.ruf = on; this.einladung = null; this.nein = !on; await this.wechsel()
   }
   ablehnen(): void { this.einladung = null; this.nein = true; this.bump() }
-  aus(): void { if (!this.an) return; this.nah = this.ruf = false; void this.wechsel() }
+  aus(): void { if (!this.an && !this.tk && !this.startet) return; this.nah = this.ruf = false; void this.wechsel() }
+  setHoeren(on: boolean): void { this.hoeren = on; try { localStorage.setItem(HKEY, on ? '1' : '0') } catch { /* egal */ } if (!on && !this.an) this.schluss(); this.melden(); this.tick(); this.bump() }
   private async wechsel(): Promise<void> {
     this.hinweis = ''; this.meldeAt = -1e9
-    if (!this.an) { this.melden(); this.schluss(); this.bump(); return }
-    if (this.tk || this.startet) { this.melden(); this.tick(); this.bump(); return }
-    this.startet = true; this.bump()
+    // Aus: alles abbauen, damit das Mikrofon sicher frei ist. Zuhören startet danach von selbst neu, ohne Mikrofon.
+    if (!this.an) { this.schluss(); this.melden(); this.bump(); return }
+    if (this.startet) { this.bump(); return }
+    if (this.tk) { await this.mikroDazu(this.tk); this.melden(); this.tick(); this.bump(); return }
+    await this.starten(true)
+  }
+  /** Aus dem Zuhören wird Sprechen */
+  private async mikroDazu(t: Technik): Promise<void> {
+    if (t.hatMikro) return
+    this.startet = true; this.bump(); const ok = await t.mikroHolen(); this.startet = false; if (this.tk !== t) return
+    this.mic = ok; if (ok) for (const u of [...this.links.keys()]) this.trennen(u); else this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.'
+  }
+  private async starten(mic: boolean): Promise<void> {
+    this.startet = true; this.bump(); const lauf = ++this.lauf
     let t: Technik | null = null
     try {
-      t = await this.technik(); t.ich = this.netz?.me ?? ''; t.annahme = (u, peer) => this.annahme(u, peer); await t.start(true)
-      this.startet = false
-      if (!this.an) { t.stop(); this.bump(); return }
-      this.tk = t; this.mic = t.hatMikro; if (!t.hatMikro) this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.'
+      t = await this.technik(); t.ich = this.netz?.me ?? ''; t.annahme = (u, peer) => this.annahme(u, peer); await t.start(mic)
+      if (lauf !== this.lauf) { t.stop(); return }
+      this.startet = false; this.tk = t
+      if (this.an) { if (mic) { this.mic = t.hatMikro; if (!t.hatMikro) this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.' } else await this.mikroDazu(t) }
       this.melden(); this.tick()
-    } catch { t?.stop(); this.startet = false; this.nah = this.ruf = false; this.hinweis = 'Sprechen klappt gerade nicht. Vielleicht sperrt das WLAN die Verbindung.' }
+    } catch { t?.stop(); if (lauf !== this.lauf) return; this.startet = false; if (this.an) this.hinweis = 'Sprechen klappt gerade nicht. Vielleicht sperrt das WLAN die Verbindung.'; this.nah = this.ruf = false; this.pauseBis = this.now() + 30000 }
     this.bump()
   }
-  private schluss(): void { for (const u of [...this.links.keys()]) this.trennen(u); this.warte.clear(); this.tk?.stop(); this.tk = null }
+  private schluss(): void { this.lauf++; this.startet = false; for (const u of [...this.links.keys()]) this.trennen(u); this.warte.clear(); this.tk?.stop(); this.tk = null }
   async setMic(on: boolean): Promise<void> {
     const t = this.tk; if (!t) return
     if (on && !t.hatMikro) { const ok = await t.mikroHolen(); if (this.tk !== t) return; if (!ok) { this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.'; this.bump(); return } for (const u of [...this.links.keys()]) this.trennen(u); this.hinweis = '' }
@@ -95,19 +113,19 @@ export class Funk {
   // — Meldungen —
   private melden(): void {
     const n = this.netz; if (!n) return
-    const g = n.gesicht(), id = this.an && this.tk?.bereit() ? this.tk.id : ''
-    if (n.send({ u: n.me, to: '', p: id, f: this.tk?.fp ?? '', n: this.nah ? 1 : 0, g: this.ruf ? 1 : 0, m: this.mic ? 1 : 0, a: g.a, c: g.c })) this.meldeAt = this.now()
+    const g = n.gesicht(), id = this.tk?.bereit() ? this.tk.id : ''
+    if (n.send({ u: n.me, to: '', p: id, f: this.tk?.fp ?? '', n: this.nah ? 1 : 0, g: this.ruf ? 1 : 0, h: this.hoeren && this.tk ? 1 : 0, m: this.an && this.mic ? 1 : 0, a: g.a, c: g.c })) this.meldeAt = this.now()
   }
   receive(p: Msg): void {
     const n = this.netz, u = typeof p.u === 'string' ? p.u : ''; if (!n || !u || u === n.me || this.gesperrt(u)) return
     const name = n.wer(u); if (!name) return
-    const nah = p.n === 1, ruf = p.g === 1, alt = this.teile.get(u)
-    if (!nah && !ruf) { if (alt) { this.teile.delete(u); this.trennen(u); if (!this.imRuf().length) { this.nein = false; this.einladung = null } this.bump() } return }
-    const vorher = this.imRuf().length, t: Teil = { u, name, p: kurz(p.p, /^vf[a-z0-9]{12,40}$/), f: kurz(p.f, /^[0-9a-f:]{40,200}$/i), nah, ruf, mic: p.m === 1, a: kurz(p.a, /^[\w-]{1,60}$/) || null, c: kurz(p.c, /^[\w-]{1,60}$/) || null, at: this.now() }
+    const nah = p.n === 1, ruf = p.g === 1, hoert = p.h === 1, alt = this.teile.get(u)
+    if (!nah && !ruf && !hoert) { if (alt) { this.teile.delete(u); this.trennen(u); if (!this.imRuf().length) { this.nein = false; this.einladung = null } this.bump() } return }
+    const vorher = this.imRuf().length, t: Teil = { u, name, p: kurz(p.p, /^vf[a-z0-9]{12,40}$/), f: kurz(p.f, /^[0-9a-f:]{40,200}$/i), nah, ruf, hoert, mic: p.m === 1, a: kurz(p.a, /^[\w-]{1,60}$/) || null, c: kurz(p.c, /^[\w-]{1,60}$/) || null, at: this.now() }
     this.teile.set(u, t)
     if (alt && alt.p !== t.p && this.links.has(u)) this.trennen(u)
     // Neue sofort begrüßen, damit die Leitung ohne Wartezeit steht
-    if (this.an && (!alt || (!alt.p && t.p))) { this.warte.delete(u); if (this.now() - this.meldeAt > 700) this.melden() }
+    if (this.tk && (!alt || (!alt.p && t.p))) { this.warte.delete(u); if (this.now() - this.meldeAt > 700) this.melden() }
     if (ruf && !vorher && !this.ruf && !this.nein && this.now() - this.ladeAt > 60000) { this.ladeAt = this.now(); this.einladung = { name, bis: this.now() + FUNK.einladen }; n.ton?.() }
     if (!alt || alt.ruf !== ruf || alt.nah !== nah || alt.mic !== t.mic) this.bump()
   }
@@ -116,8 +134,8 @@ export class Funk {
   private abstand(t: Teil): number { return this.netz?.dist(t.u) ?? 1e9 }
   /** Will ich mit dieser Person verbunden sein? Nah gilt nach MEINER Ansicht, wer nah ist. */
   private will(t: Teil, offen: boolean): boolean {
-    if (!this.an || this.gesperrt(t.u) || this.pause()) return false
-    return (this.ruf && t.ruf) || (this.nah && t.nah && this.abstand(t) < (offen ? FUNK.trenne : FUNK.verbinde))
+    if (!this.tk || this.gesperrt(t.u) || this.pause()) return false
+    return (this.ruf && t.ruf) || (((this.nah && (t.nah || t.hoert)) || (this.hoeren && t.nah)) && this.abstand(t) < (offen ? FUNK.trenne : FUNK.verbinde))
   }
   private annahme(u: string, peer: string): ReturnType<Technik['annahme']> {
     const t = this.teile.get(u); if (!t || !t.p || t.p !== peer || !this.will(t, true)) return null
@@ -130,7 +148,8 @@ export class Funk {
       const t = this.teile.get(u); if (!t) continue
       const v = this.leiseL.has(u) ? 0 : this.ruf && t.ruf ? 1 : laut(this.abstand(t))
       if (Math.abs(v - k.laut) > 0.01) { k.laut = v; k.l.laut(v) }
-      k.l.mikro(this.mic)
+      // Mein Ton geht nur an Leute im selben Anruf oder, wenn ich „In der Nähe“ anhabe, an die um mich herum
+      k.l.mikro(this.an && this.mic && ((this.ruf && t.ruf) || this.nah))
     }
   }
   /** mehrmals je Sekunde */
@@ -139,8 +158,10 @@ export class Funk {
     for (const [u, x] of this.teile) if (t - x.at > FUNK.weg || !n.wer(u)) { this.teile.delete(u); this.trennen(u); if (!this.imRuf().length) { this.nein = false; this.einladung = null } }
     if (this.einladung && t > this.einladung.bis) this.einladung = null
     const k = this.tk
-    if (this.an && k) {
-      k.tick(); if (this.mic && !k.hatMikro) { this.mic = false; this.hinweis = 'Dein Mikrofon wurde unterbrochen. Schalte es hier wieder ein.'; this.melden() }
+    // Zuhören: baut sich auf, sobald jemand in der Nähe spricht, und nach 20 s Ruhe wieder ab
+    if (!this.an) { const da = this.hoeren && !this.pause() && [...this.teile.values()].some((q) => q.nah && !this.gesperrt(q.u) && this.abstand(q) < FUNK.verbinde); if (da) { this.stillSeit = t; if (!k && !this.startet && t > this.pauseBis) void this.starten(false) } else if (k && t - this.stillSeit > 20000) { this.schluss(); this.melden() } }
+    if (this.tk && k) {
+      k.tick(); if (this.an && this.mic && !k.hatMikro) { this.mic = false; this.hinweis = 'Dein Mikrofon wurde unterbrochen. Schalte es hier wieder ein.'; this.melden() }
       if (t - this.meldeAt > FUNK.melde) this.melden()
       for (const [u, x] of [...this.links]) { const q = this.teile.get(u); if (!q || !this.will(q, true)) this.trennen(u); else if (!x.l.offen() && t - x.at > FUNK.aufbau) { this.trennen(u); this.warte.set(u, t + 4000) } }
       if (k.bereit()) {
@@ -154,10 +175,10 @@ export class Funk {
   }
   /** Bilder am rechten Rand: ich selbst und alle, die mich gerade hören können */
   koepfe(): Kopf[] {
-    const n = this.netz; if (!n || !this.an) return []
-    const g = n.gesicht(), out: Kopf[] = [{ u: n.me, name: n.name, ...g, ich: true, spricht: this.mic && !this.pause() && (this.tk?.pegel() ?? 0) > 0.018, mic: this.mic, leise: false, verbunden: !!this.tk, ruf: this.ruf }]
+    const n = this.netz; if (!n) return []
+    const g = n.gesicht(), out: Kopf[] = !this.an ? [] : [{ u: n.me, name: n.name, ...g, ich: true, spricht: this.mic && !this.pause() && (this.tk?.pegel() ?? 0) > 0.018, mic: this.mic, leise: false, verbunden: !!this.tk, ruf: this.ruf }]
     for (const t of [...this.teile.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-      const l = this.links.get(t.u), im = this.ruf && t.ruf; if (!im && !(this.nah && t.nah && this.abstand(t) < FUNK.stumm)) continue
+      const l = this.links.get(t.u), im = this.ruf && t.ruf; if (!im && !(((this.nah && (t.nah || t.hoert)) || (this.hoeren && t.nah)) && this.abstand(t) < FUNK.stumm)) continue
       out.push({ u: t.u, name: t.name, a: t.a, c: t.c, ich: false, spricht: !!l && t.mic && !this.leiseL.has(t.u) && l.l.pegel() > 0.018, mic: t.mic, leise: this.leiseL.has(t.u), verbunden: !!l?.l.offen(), ruf: im })
     }
     return out
@@ -189,7 +210,8 @@ class Rtc implements Technik {
   private static hoehe(a: AnalyserNode | null): number { if (!a) return 0; const d = new Uint8Array(a.fftSize); a.getByteTimeDomainData(d); let s = 0; for (const x of d) s += ((x - 128) / 128) ** 2; return Math.sqrt(s / d.length) }
   pegel(): number { return Rtc.hoehe(this.ohr) }
   async start(mic: boolean): Promise<void> {
-    this.ctx = new AudioContext(); void this.ctx.resume(); this.still = this.ctx.createMediaStreamDestination().stream
+    this.ctx = new AudioContext(); void this.ctx.resume(); for (const e of ['pointerup', 'touchend', 'keydown']) window.addEventListener(e, this.wach, { passive: true })
+    this.still = this.ctx.createMediaStreamDestination().stream
     if (mic) await this.mikroHolen()
     const { Peer: P, util } = await import('peerjs'), dev = import.meta.env.DEV ? (window as unknown as { __peerOpts?: { config?: object } }).__peerOpts : undefined
     let cert: RTCCertificate | null = null
@@ -217,11 +239,11 @@ class Rtc implements Technik {
   ich = ''
   private leitung(c: MediaConnection, s: MediaStream, t: Teil, ende: () => void): Leitung {
     // Lautstärke: normal am Audio-Element (so greift die Echo-Unterdrückung), auf iPad und iPhone über einen Regler, weil sie dort sonst fest ist
-    const el = new Audio(); el.autoplay = true; el.setAttribute('playsinline', ''); el.volume = 0.5; const fest = el.volume !== 0.5
+    const el = new Audio(); this.els.add(el); el.autoplay = true; el.setAttribute('playsinline', ''); el.volume = 0.5; const fest = el.volume !== 0.5
     let ok = false, aus = false, vol = 0, mik = false, regler: GainNode | null = null, m: AnalyserNode | null = null
     const setz = () => { if (regler) regler.gain.value = vol; else if (!fest) { el.volume = vol; el.muted = vol === 0 } }
     const mach = () => { if (s !== this.still) s.getAudioTracks().forEach((x) => { x.enabled = ok && mik }) }
-    const zu = () => { if (aus) return; aus = true; if (s !== this.still) s.getTracks().forEach((x) => x.stop()); el.pause(); el.srcObject = null; regler?.disconnect(); try { c.close() } catch { /* egal */ } }
+    const zu = () => { if (aus) return; aus = true; if (s !== this.still) s.getTracks().forEach((x) => x.stop()); el.pause(); el.srcObject = null; this.els.delete(el); regler?.disconnect(); try { c.close() } catch { /* egal */ } }
     c.on('stream', (r) => {
       if (aus || ok) return
       if (t.f && fingerAus(c.peerConnection?.remoteDescription?.sdp) !== t.f) { zu(); ende(); return }
@@ -232,6 +254,9 @@ class Rtc implements Technik {
     const schluss = () => { if (!aus) { zu(); ende() } }; c.on('close', schluss); c.on('error', schluss)
     return { offen: () => ok && !aus, pegel: () => (ok ? Rtc.hoehe(m) : 0), laut: (v) => { vol = v; setz() }, mikro: (an) => { if (an !== mik) { mik = an; mach() } }, zu }
   }
-  stop(): void { this.zu = true; this.own?.getTracks().forEach((t) => t.stop()); try { this.peer?.destroy() } catch { /* egal */ } void this.ctx?.close().catch(() => undefined) }
+  /** Wer nur zuhört, hat nichts angetippt: Der Ton geht spätestens bei der nächsten Berührung an */
+  private wach = () => { if (this.ctx?.state !== 'running') void this.ctx?.resume(); for (const e of this.els) if (e.paused && e.srcObject) void e.play().catch(() => undefined) }
+  private els = new Set<HTMLAudioElement>()
+  stop(): void { for (const e of ['pointerup', 'touchend', 'keydown']) window.removeEventListener(e, this.wach); this.zu = true; this.own?.getTracks().forEach((t) => t.stop()); try { this.peer?.destroy() } catch { /* egal */ } void this.ctx?.close().catch(() => undefined) }
 }
 export const funk = new Funk()
