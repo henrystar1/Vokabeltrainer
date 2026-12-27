@@ -22,7 +22,7 @@ describe('Update 207', () => {
     }
   })
   it('Kleidung: packen, lesen, Müll ablehnen', () => {
-    const f = { ...START_FIT, cut: 3, helmet: 2, mask: MASKS.length - 1, maskC: '#aabbcc' }; expect(readFit(packFit(f))).toEqual(f); expect(packFit(null)).toBe(''); for (const x of [null, 5, '', 'x'.repeat(40), `${packFit(f)}9`, packFit(f).replace('-3-', '-9-')]) expect(readFit(x)).toBeNull()
+    const f = { ...START_FIT, cut: 3, helmet: 2, mask: MASKS.length - 1, maskC: '#aabbcc' }; expect(readFit(packFit(f))).toEqual(f); expect(packFit(null)).toBe(''); for (const x of [null, 5, '', 'x'.repeat(40), `${packFit(f)}9`, packFit(f).replace('-3-', '-x-')]) expect(readFit(x)).toBeNull()
   })
   it('Scharfschütze: erst zielen, dann schießen; Deckung bricht ab, Tempo hilft', () => {
     const s = { aim: 0, cd: 0, lock: 0 }; let t = 0; while (!stepSniper(s, true, 0.05)) t += 0.05; expect(t).toBeGreaterThan(SNIPE.aimS); expect(t).toBeLessThan(SNIPE.aimS + 0.6); expect(s.cd).toBe(SNIPE.cd)

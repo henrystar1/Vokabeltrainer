@@ -37,7 +37,8 @@ import { dressAmbulance, dressFireTruck } from './rescueCar'
 import { HELI_POL, makePoliceHeli } from './policeHeli'
 import { POLICE_FIX } from './policePlan'
 import { BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
-import { PARK, PARK_TOP, PARK_TUNNEL } from './parkhaus'
+import { PARK } from './parkhaus'
+import { buildParkhaus } from './parkhausMesh'
 import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
 import { Stages } from './gfx/stages'
@@ -1180,7 +1181,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
       const r = w.at.get(b); if (!r || r[1] <= r[0]) return []; const g = w.geo(), h = new THREE.BufferGeometry(), I = g.index!.array
       for (const n of Object.keys(g.attributes)) { const a = g.attributes[n] as T.BufferAttribute; h.setAttribute(n, new THREE.BufferAttribute((a.array as Float32Array).slice(r[0] * a.itemSize, r[1] * a.itemSize), a.itemSize)) } h.setIndex(Array.from({ length: r[3] - r[2] }, (_, i) => I[r[2] + i] - r[0])); return [{ geo: h, mat: w.mat() }]
     }), ...fensterVon(b)],
-    innen: (b) => viewer.bauen(b, wallFor(b)),
+    innen: (b) => viewer.bauen(b, wallFor(b), true),
     versteck: (b, an, schmuck) => {
       hideBuilding(b, an); houseDecor.hide(b, an && schmuck)
       if (an && !extra.has(b)) extra.set(b, wo.filter((w) => w.at !== wandAt && w.at.has(b) && !w.fass).map((w) => { const r = w.at.get(b)!, p = w.geo().getAttribute('position') as T.BufferAttribute, s = (p.array as Float32Array).slice(r[0] * 3, r[1] * 3); (p.array as Float32Array).fill(0, r[0] * 3, r[1] * 3); p.needsUpdate = true; return { p, a: r[0], s } }))
@@ -1298,63 +1299,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     bar.position.set(g.door.x, 5.4, g.door.z); if (Math.abs(g.inn.x - g.out.x) > Math.abs(g.inn.z - g.out.z)) bar.rotation.y = Math.PI / 2
     scene.add(bar)
   }
-  // Parkhaus aus Metall: Ebenen, Rampenspur (Zick-Zack), Stützen, Brüstungen, P-Schild
-  baked(THREE, scene, () => {
-    const steel = new THREE.MeshStandardMaterial({ color: night ? 0x64748b : 0x94a3b8, roughness: 0.5, metalness: 0.35 })
-    const dark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.3 })
-    const { x0, x1, z0, z1, laneW, ramp, floorH, floors, under, up: upW, dn: dnW, east: eastW } = PARK
-    const conc = new THREE.MeshStandardMaterial({ color: night ? 0x3b4252 : 0x6b7280, roughness: 0.9 })
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material = steel) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b }
-    const xm = x0 + upW + dnW, xe = x1 - eastW, W = x1 - x0, D = z1 - z0
-    const lamp = new THREE.MeshBasicMaterial({ color: 0xfff7d6 })
-    for (let k = -under; k <= floors; k++) {
-      const y = floorH * k
-      // Westspur (Rampen hinauf/hinab): Platte nur nördlich der Rampen, ganz unten auch darunter
-      box(xm - x0, 0.5, D - ramp, (x0 + xm) / 2, y - 0.25, z0 + ramp + (D - ramp) / 2)
-      if (k === -under) box(xm - x0, 0.5, ramp, (x0 + xm) / 2, y - 0.25, z0 + ramp / 2)
-      else if (k >= 1) box(dnW, 0.5, ramp, x0 + upW + dnW / 2, y - 0.25, z0 + ramp / 2)   // über der Abfahrt: Platte, damit man von der Mittelspur zur nächsten Rampe kommt
-      // Mitte und Ost: Loch über der Abfahrt ins 2. Untergeschoss (Ebene −1)
-      if (k === -1) { box(xe - xm, 0.5, D, (xm + xe) / 2, y - 0.25, (z0 + z1) / 2); box(eastW, 0.5, D - ramp, (xe + x1) / 2, y - 0.25, z0 + ramp + (D - ramp) / 2) }
-      else box(x1 - xm, 0.5, D, (xm + x1) / 2, y - 0.25, (z0 + z1) / 2)
-      box(W, 0.12, 0.4, (x0 + x1) / 2, y - 0.56, (z0 + z1) / 2, lamp)
-      if (k <= 0) continue
-      // Brüstung rund herum
-      box(W, 1, 0.5, (x0 + x1) / 2, y + 0.5, z1); box(0.5, 1, D, x0, y + 0.5, (z0 + z1) / 2); box(0.5, 1, D, x1, y + 0.5, (z0 + z1) / 2); box(W, 1, 0.5, (x0 + x1) / 2, y + 0.5, z0)
-    }
-    // Rampen (geneigte Platten): hinauf (Westen, steigen nach Norden), Abfahrt ins 1. UG (daneben, fällt nach Norden), Abfahrt ins 2. UG (Osten, steigt nach Norden)
-    const ang = Math.atan2(floorH, ramp), rl = Math.hypot(floorH, ramp)
-    for (let k = 0; k < floors; k++) {
-      const r = box(upW, 0.5, rl, x0 + upW / 2, floorH * k + floorH / 2 - 0.25, z0 + ramp / 2); r.rotation.x = -ang
-      box(0.5, 1, rl, x0, floorH * k + floorH / 2 + 0.5, z0 + ramp / 2).rotation.x = -ang
-    }
-    { const r = box(dnW, 0.5, rl, x0 + upW + dnW / 2, -floorH / 2 - 0.25, z0 + ramp / 2); r.rotation.x = ang }
-    { const r = box(eastW, 0.5, rl, x1 - eastW / 2, -1.5 * floorH - 0.25, z0 + ramp / 2); r.rotation.x = -ang }
-    // gelb-schwarze Kanten an der Abfahrt (Randstein am Schacht, damit man sie von oben sieht)
-    for (const x of [x0 + upW, xm]) box(0.5, 0.35, ramp, x, 0.18, z0 + ramp / 2, new THREE.MeshBasicMaterial({ color: 0xfacc15 }))
-    // Stützen (vom 2. Untergeschoss bis zum Dach), nicht in den Rampenschächten
-    for (let x = x0; x <= x1 + 0.1; x += W / 4) for (let z = z0; z <= z1 + 0.1; z += D / 4) { if (x < xm + 0.5 && z < z0 + ramp + 2) continue; box(1, floorH * (floors + under), 1, x, (floorH * (floors - under)) / 2, z, dark) }
-    // Betonwände der Tiefgarage (Süden bleibt über dem Boden offen: dort liegt die Einfahrt)
-    const dep = floorH * under
-    for (const [w, d, x, z] of [[0.6, D, x0, (z0 + z1) / 2], [W, 0.6, (x0 + x1) / 2, z1], [W, 0.6, (x0 + x1) / 2, z0]] as const) box(w, dep, d, x, -dep / 2, z, conc)
-    // Ostwand mit Tunnel-Anschluss (Ebene −1): Öffnung 12 m breit, 4 m hoch
-    {
-      const oz = PARK_TUNNEL.z, ow = 12, zs = z0, ze = oz - ow / 2, zs2 = oz + ow / 2
-      box(0.6, dep, ze - zs, x1, -dep / 2, (zs + ze) / 2, conc); box(0.6, dep, z1 - zs2, x1, -dep / 2, (zs2 + z1) / 2, conc)
-      box(0.6, dep - floorH, ow, x1, -dep + (dep - floorH) / 2, oz, conc)           // unter der Öffnung (2. UG)
-      box(0.6, 0.6, ow, x1, -0.3, oz, conc)                                           // Sturz
-      box(0.3, 1, ow, x1 - 2, -floorH + 3.6, oz, new THREE.MeshBasicMaterial({ color: 0x22c55e }))  // grünes Schild „Tunnel“
-    }
-    // Außenwand im Erdgeschoss (Westen, Osten, Norden); Süden bleibt offen
-    for (const [w, d, x, z] of [[0.6, D, x0, (z0 + z1) / 2], [0.6, D, x1, (z0 + z1) / 2], [W, 0.6, (x0 + x1) / 2, z1]] as const) box(w, floorH, d, x, floorH / 2, z, steel)
-    // Einfahrt-Sturz mit P-Schild
-    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
-    const cg = cv.getContext('2d')!
-    cg.fillStyle = '#1d4ed8'; cg.fillRect(0, 0, 128, 128); cg.fillStyle = '#fff'; cg.font = 'bold 100px sans-serif'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.fillText('P', 64, 70)
-    const tex = new THREE.CanvasTexture(cv)
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }))
-    sign.position.set(x0 + laneW / 2, PARK_TOP + 5, z0 - 0.5); scene.add(sign)
-    box(0.5, 5, 0.5, x0 + laneW / 2, PARK_TOP + 2.5, z0 - 0.5, dark)
-  })
+  baked(THREE, scene, () => buildParkhaus(THREE, scene, night))
   stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) })
 
   // Brücken

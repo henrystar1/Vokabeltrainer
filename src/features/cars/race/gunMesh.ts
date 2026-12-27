@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { partKit } from './gfx/partKit'
 import { GUNS, type GunKind } from './guns'
+import { finger } from './menschMesh'
 import { reloadPose, type ReloadPose } from './reload'
 export type { GunKind } from './guns'
 
@@ -156,7 +157,7 @@ export function kickGun(m: T.Group, now: number): void { const g = m.userData.gu
 export function muzzleOf(m: T.Group, out: T.Vector3): T.Vector3 | null { const g = m.userData.gunMesh as T.Group | undefined; if (!g) return null; const i = g.userData.info as GunInfo; g.updateWorldMatrix(true, false); return out.set(0, i.muz[1], i.muz[0]).applyMatrix4(g.matrixWorld) }
 export function portOf(m: T.Group, out: T.Vector3): T.Vector3 | null { const g = m.userData.gunMesh as T.Group | undefined; if (!g) return null; const i = g.userData.info as GunInfo; g.updateWorldMatrix(true, false); return out.set(-0.03, i.port[1], i.port[0]).applyMatrix4(g.matrixWorld) }
 
-const UP = 0.29, FORE = 0.3
+const UP0 = 0.29, FORE0 = 0.3
 interface Tmp { a: T.Vector3; b: T.Vector3; c: T.Vector3; d: T.Vector3; e: T.Vector3; m1: T.Matrix4; m2: T.Matrix4; q: T.Quaternion; eu: T.Euler }
 let tmp: Tmp | null = null
 /** Hilfsgrößen aus den Klassen eines vorhandenen Objekts (three wird nur bei Bedarf geladen) */
@@ -169,7 +170,7 @@ const tools = (o: T.Object3D): Tmp => {
 export function reach(arm: T.Object3D, elbow: T.Object3D | undefined, t: T.Vector3, side: number): void {
   const k = tools(arm), dir = k.a.copy(t).sub(arm.position); let d = dir.length() || 1e-6; dir.divideScalar(d)
   if (!elbow) { arm.quaternion.setFromUnitVectors(k.b.set(0, -1, 0), dir); return }
-  d = Math.min(UP + FORE - 0.002, Math.max(0.12, d))
+  const UP = (arm.userData.up as number | undefined) ?? UP0, FORE = (arm.userData.fore as number | undefined) ?? FORE0; d = Math.min(UP + FORE - 0.002, Math.max(0.12, d))
   const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (UP * UP + FORE * FORE - d * d) / (2 * UP * FORE))))
   elbow.rotation.set(-bend, 0, 0)
   // lokale Achsen: Richtung Schulter→Hand, Ellbogenseite, Normale
@@ -209,7 +210,9 @@ export function armUp(m: T.Group): void {
     const h0 = tmp.e.set(two ? 0 : 0.028, info.fore[1] - (two ? 0.02 : 0.012), info.fore[0] + (two ? 0 : 0.012)); if (rl) h0.lerp(tmp.d.set(rl.hx, rl.hy, rl.hz), rl.hand); const h = h0.applyQuaternion(gun.quaternion).add(gun.position).clone()
     if (!rl && !two) h.lerp(tmp.d.set(0.24, 0.92, 0.06), 1 - Math.min(1, (s - 0.25) / 0.6))
     reach(armL, ell, h, 1)
-  } else armL.rotation.set(armL.rotation.x, 0, 0.07)
+    if (u.neu) finger(m, 'L', two ? 0.62 : 0.75)
+  } else if (!u.neu) armL.rotation.set(armL.rotation.x, 0, 0.07)
+  if (u.neu) finger(m, 'R', 0.72)
 }
 
 /** Nahkampf: 0 linke Gerade, 1 rechte Gerade, 2 Aufwärtshaken, 3 Tritt, 4 Schlagstock von oben. `p` läuft von 0 bis 1. */

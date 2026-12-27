@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { mergeLean, needsUv } from './merge'
+import { backen } from '../menschMesh'
 
 type THREE = typeof T
 
@@ -45,7 +46,7 @@ export function bakeStatic(THREE: THREE, objs: T.Object3D[], parent: T.Object3D)
   parent.updateMatrixWorld(true); inv.copy(parent.matrixWorld).invert()
   for (const o of objs) { o.updateMatrixWorld(true); o.traverse((c) => {
     const m = c as T.Mesh
-    if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh || !m.visible || m.userData.dynamic || Array.isArray(m.material)) return
+    if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh || (m as T.SkinnedMesh).isSkinnedMesh || (m.geometry as T.InstancedBufferGeometry).isInstancedBufferGeometry || !m.visible || m.userData.dynamic || Array.isArray(m.material)) return
     const k = matKey(m.material); if (!k) return
     const g = m.geometry.clone()
     for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a)
@@ -81,14 +82,17 @@ export function setShadow(o: T.Object3D, cast = true, receive = true): void {
 /** Fasst alle Meshes eines unbewegten Teilbaums zusammen, die dasselbe Material-Objekt benutzen (auch mit Textur) */
 export function mergeSame(THREE: THREE, root: T.Object3D): void {
   root.updateMatrixWorld(true)
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map<T.Material, T.BufferGeometry[]>(), gone: T.Object3D[] = [...root.children]
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map<T.Material, T.BufferGeometry[]>(), gone: T.Object3D[] = [...root.children], extra: T.Object3D[] = []
   root.traverse((o) => {
     const m = o as T.Mesh; if (!m.isMesh || Array.isArray(m.material)) return
     for (let q: T.Object3D | null = m; q && q !== root; q = q.parent) if (!q.visible) return
-    const g = m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+    // Haarschichten lassen sich nicht zusammenfassen: einzeln an derselben Stelle behalten
+    if ((m.geometry as T.InstancedBufferGeometry).isInstancedBufferGeometry) { const o = new THREE.Mesh(m.geometry, m.material); new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).decompose(o.position, o.quaternion, o.scale); extra.push(o); return }
+    const g = (m as T.SkinnedMesh).isSkinnedMesh ? backen(THREE, m as T.SkinnedMesh) : m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
     const l = by.get(m.material); if (l) l.push(g); else by.set(m.material, [g])
   })
   for (const c of gone) root.remove(c)
+  if (extra.length) root.add(...extra)
   for (const [mat, l] of by) { const g = mergeLean(THREE, l, needsUv(mat)); l.forEach((q) => q.dispose()); if (g) root.add(new THREE.Mesh(g, mat)) }
 }

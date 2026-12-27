@@ -14,13 +14,13 @@ export default function FunkLeiste({ offen, platz = 0 }: { offen: boolean; /** s
   return (
     <>
       {f.einladung && (
-        <div className="funk-karte" role="alertdialog" aria-label="Einladung zum Stadt-Anruf">
+        <div data-selbst className="funk-karte" role="alertdialog" aria-label="Einladung zum Stadt-Anruf">
           <p><b>Stadt-Anruf</b><br /><span translate="no">{f.einladung.name}</span> lädt alle ein.</p>
           <div className="mt-2 flex gap-2"><button type="button" onClick={() => f.ablehnen()} className="funk-knopf bg-white/15">Nein</button><button type="button" onClick={() => void f.setRuf(true)} className="funk-knopf bg-emerald-600">Beitreten</button></div>
         </div>
       )}
       {offen && (
-        <div className="funk-karte" role="group" aria-label="Sprechen">
+        <div data-selbst className="funk-karte" role="group" aria-label="Sprechen">
           <Schalter an={f.nah} warte={f.startet} titel="In der Nähe" text="Alle, die nah bei dir sind, hören dich." tu={() => void f.setNah(!f.nah)} />
           <Schalter an={f.ruf} warte={f.startet} titel="Stadt-Anruf" text={f.ruf ? `${im + 1} dabei` : im ? `${im} dabei, tippe zum Beitreten` : 'Mit allen in der Stadt sprechen.'} tu={() => void f.setRuf(!f.ruf)} />
           <Schalter an={f.hoeren} titel="Andere hören" text="Leute in deiner Nähe, auch wenn du nicht sprichst." tu={() => f.setHoeren(!f.hoeren)} />

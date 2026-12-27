@@ -4,7 +4,9 @@ import type { Voice } from './voice'
  *  Nichts davon landet in der Datenbank: Beim Neuladen der Seite ist der Verlauf weg. */
 export const TEXT_MAX = 300, KEEP = 200, RING_MS = 30000, BANNER_MS = 5200
 export const ALL = ''
-export interface Line { id: number; /** Gespräch: '' = alle, sonst Kennung des anderen */ chat: string; u: string; name: string; text: string; at: number; me: boolean }
+/** Verweis auf einen Clip: Kennung und Losung des Geräts, das ihn bereithält */
+export interface ClipInfo { id: string; los: string; n: number; s: number; t: 'video/mp4' | 'video/webm' }
+export interface Line { clip?: ClipInfo; id: number; /** Gespräch: '' = alle, sonst Kennung des anderen */ chat: string; u: string; name: string; text: string; at: number; me: boolean }
 export interface Person { id: string; name: string }
 export interface Banner { id: number; icon: string; title: string; text: string; /** Gespräch, das ein Tippen öffnet */ chat?: string; until: number }
 export interface Call { u: string; name: string; phase: 'ruft' | 'klingelt' | 'verbindet' | 'laeuft'; /** Hört man mich? */ mic: boolean; /** Will der andere sprechen? */ voice: boolean; at: number; peer?: string }
@@ -19,6 +21,8 @@ export interface Net {
 // eslint-disable-next-line no-control-regex
 export const clean = (s: unknown): string => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX) : '')
 
+/** Verweis eines anderen Geräts prüfen */
+export function liesClip(x: unknown): ClipInfo | null { const c = x as Partial<ClipInfo> | null; if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^vc[a-z0-9]{20,30}$/.test(c.id) || typeof c.los !== 'string' || !/^[a-z0-9]{20,30}$/.test(c.los) || (c.t !== 'video/mp4' && c.t !== 'video/webm') || !Number.isInteger(c.n) || c.n! < 1 || c.n! > 45_000_000 || !Number.isFinite(c.s)) return null; return { id: c.id, los: c.los, n: c.n!, s: Math.max(1, Math.min(300, Math.round(c.s!))), t: c.t } }
 /** Letzter passender Eintrag (ältere iPads kennen findLast nicht) */
 export function lastOf<T>(l: readonly T[], f: (x: T) => boolean): T | undefined { for (let i = l.length - 1; i >= 0; i--) if (f(l[i])) return l[i]; return undefined }
 
@@ -61,6 +65,11 @@ export class GameChat {
     if (!this.net.send(chat, 'tx', { u: this.net.me, to: chat, m: text })) return false
     this.push({ chat, u: this.net.me, name: this.name, text, me: true }); this.bump(); return true
   }
+  /** Clip ankündigen: Durch die Leitung geht nur der Verweis, das Video holt sich der andere direkt */
+  sayClip(chat: string, clip: ClipInfo): boolean {
+    if (!this.net) return false; const text = `🎬 Clip (${clip.s} s)`; if (!this.net.send(chat, 'tx', { u: this.net.me, to: chat, m: text, c: clip })) return false
+    this.push({ chat, u: this.net.me, name: this.name, text, me: true, clip }); this.bump(); return true
+  }
   private push(l: Omit<Line, 'id' | 'at'>): void { this.lines.push({ ...l, id: ++this.n, at: this.now() }); if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP) }
   /** Höchstens 8 Nachrichten in 10 Sekunden je Absender */
   private flood(u: string): boolean { const t = this.now(), l = (this.rate.get(u) ?? []).filter((x) => t - x < 10000); this.rate.set(u, l); if (l.length >= 8) return true; l.push(t); return false }
@@ -70,7 +79,7 @@ export class GameChat {
     if (event === 'ca') { this.onCall(u, p); return }
     const text = clean(p.m); if (!text || this.flood(u)) return
     const name = this.nameOf(u), chat = to ? u : ALL
-    this.push({ chat, u, name, text, me: false })
+    const clip = liesClip(p.c); this.push({ chat, u, name, text, me: false, ...(clip ? { clip } : {}) })
     if (this.open !== chat) { this.unread.set(chat, (this.unread.get(chat) ?? 0) + 1); this.banner({ icon: chat ? '💬' : '📢', title: chat ? name : `${name} an alle`, text, chat }) }
     this.net.sound?.('msg'); this.bump()
   }

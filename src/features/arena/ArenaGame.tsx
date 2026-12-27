@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useFocusMode } from '../koins/focusMode'
 import { setSfx, sfxOn } from '../cars/race/sfx'
 import { GEAR, GOAL, teamsFor, type Level, type Mode, type Unit } from './arena'
+import { ladeMenschen } from '../cars/race/menschDaten'
 import { TEAM, buildArena, type View } from './arenaMesh'
 import Lobby from './Lobby'
 import { openArena, type ArenaNet } from './arenaNet'
@@ -80,7 +81,7 @@ function Round({ cfg, me, net, bind, onDone, onLeave }: { cfg: Cfg; me: string; 
   useFocusMode(!hud.over)
   useEffect(() => {
     let dead = false, raf = 0, stop = () => {}
-    void import('three').then((THREE) => {
+    void Promise.all([import('three'), ladeMenschen()]).then(([THREE]) => {
       if (dead || !cv.current || !box.current) return
       const c = ctl.current, lite = touch, view: View = buildArena(THREE, mode, lite); let gl: T.WebGLRenderer
       try { gl = new THREE.WebGLRenderer({ canvas: cv.current, antialias: !lite, powerPreference: 'high-performance' }) } catch { setErr(true); return }

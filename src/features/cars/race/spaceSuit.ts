@@ -16,11 +16,13 @@ export function addSpaceSuit(THREE: THREE, m: T.Group, instant = false): void {
   const suit: SpaceSuit = { t0: performance.now() - (instant ? 1e6 : 0), pieces: [], visor: new THREE.Group(), done: false }
   const piece = (to: T.Object3D | undefined, start: number, f: (b: Batch) => void) => { if (!to) return; const g = new THREE.Group(), b = new Batch(THREE); f(b); b.build(g); g.visible = false; to.add(g); suit.pieces.push({ g, start }); g.traverse((o) => { if ((o as T.Mesh).isMesh) o.castShadow = true }) }
   const cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 6, 16)
+  const neu = !!m.userData.neu, masse = (m.userData.masse as { l2: number; kn: number } | undefined) ?? { l2: 0.45, kn: 0.08 }
   const w = human ? 1 : 1.35, s0 = human ? 0 : -0.1
   for (const [i, n] of (['L', 'R'] as const).entries()) {
     const d = i * 0.12, stripe = i ? red : blue
-    const thigh = (b: Batch) => { b.geo(cap(0.115 * w, 0.24), white, 0, -0.17, 0); b.geo(new THREE.TorusGeometry(0.117 * w, 0.016, 6, 20), stripe, 0, -0.12, 0, 0, Math.PI / 2) }
-    const shin = (b: Batch) => { b.geo(cap(0.098, 0.2), white, 0, -0.17, 0); for (const y of [-0.02, -0.06]) b.geo(new THREE.TorusGeometry(0.1, 0.012, 6, 20), grey, 0, y, 0, 0, Math.PI / 2); b.cyl(grey, 0.085, 0.092, 0.1, 0, -0.33, 0, 16); b.geo(new THREE.SphereGeometry(1, 16, 10), white, 0, -0.39, 0.05, 0, 0, 0, [0.075, 0.06, 0.15]); b.box(dark, 0.14, 0.035, 0.29, 0, -0.432, 0.05) }
+    // Skelett-Figuren haben längere und kräftigere Beine
+    const thigh = (b: Batch) => { if (neu) { b.geo(cap(0.128, 0.3), white, 0, -0.17, 0.004, 0, 0, 0, [1, 1, 1.08]); b.geo(new THREE.TorusGeometry(0.132, 0.016, 6, 20), stripe, 0, -0.2, 0.004, 0, Math.PI / 2); return } b.geo(cap(0.115 * w, 0.24), white, 0, -0.17, 0); b.geo(new THREE.TorusGeometry(0.117 * w, 0.016, 6, 20), stripe, 0, -0.12, 0, 0, Math.PI / 2) }
+    const shin = (b: Batch) => { if (neu) { b.geo(cap(0.1, 0.26), white, 0, -0.2, 0); for (const y of [-0.02, -0.06]) b.geo(new THREE.TorusGeometry(0.106, 0.012, 6, 20), grey, 0, y, 0, 0, Math.PI / 2); b.cyl(grey, 0.09, 0.1, 0.12, 0, -0.39, 0, 16); b.geo(new THREE.SphereGeometry(1, 18, 12), white, 0, -0.462, 0.055, 0, 0, 0, [0.078, 0.075, 0.18]); b.box(dark, 0.15, 0.035, 0.34, 0, -masse.l2 - masse.kn + 0.022, 0.055); return } b.geo(cap(0.098, 0.2), white, 0, -0.17, 0); for (const y of [-0.02, -0.06]) b.geo(new THREE.TorusGeometry(0.1, 0.012, 6, 20), grey, 0, y, 0, 0, Math.PI / 2); b.cyl(grey, 0.085, 0.092, 0.1, 0, -0.33, 0, 16); b.geo(new THREE.SphereGeometry(1, 16, 10), white, 0, -0.39, 0.05, 0, 0, 0, [0.075, 0.06, 0.15]); b.box(dark, 0.14, 0.035, 0.29, 0, -0.432, 0.05) }
     if (human) { piece(u[`knee${n}`], d, shin); piece(u[`leg${n}`], 0.3 + d, thigh) }
     else piece(u[`leg${n}`], d, (b) => { b.box(white, 0.28, 0.56, 0.28, 0, -0.28, 0); b.box(grey, 0.29, 0.14, 0.34, 0, -0.6, 0.03); b.box(stripe, 0.29, 0.05, 0.29, 0, -0.14, 0) })
     const up = (b: Batch) => { b.geo(cap(0.082, 0.17), white, 0, -0.12, 0); b.geo(new THREE.SphereGeometry(0.1, 16, 12), white, 0, 0, 0); b.geo(new THREE.TorusGeometry(0.084, 0.014, 6, 18), stripe, 0, -0.13, 0, 0, Math.PI / 2) }

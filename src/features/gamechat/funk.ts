@@ -1,3 +1,4 @@
+import { fernEingabe } from './fern'
 import type { MediaConnection, Peer } from 'peerjs'
 import { gameChat } from './store'
 
@@ -103,7 +104,7 @@ export class Funk {
   }
   private schluss(): void { this.lauf++; this.startet = false; for (const u of [...this.links.keys()]) this.trennen(u); this.warte.clear(); this.tk?.stop(); this.tk = null }
   async setMic(on: boolean): Promise<void> {
-    const t = this.tk; if (!t) return
+    const t = this.tk; if (!t || (on && fernEingabe())) return
     if (on && !t.hatMikro) { const ok = await t.mikroHolen(); if (this.tk !== t) return; if (!ok) { this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.'; this.bump(); return } for (const u of [...this.links.keys()]) this.trennen(u); this.hinweis = '' }
     this.mic = on; this.melden(); this.tick(); this.bump()
   }

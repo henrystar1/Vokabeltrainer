@@ -4,6 +4,7 @@ import { tickFalcon } from './falconSuit'
 import { tickSpaceSuit } from './spaceSuit'
 import { strike, strikeEnd } from './gunMesh'
 import { makeHuman, type Outfit } from './humanMesh'
+import { gang } from './menschGang'
 type THREE = typeof import('three')
 
 /** Spielfigur ohne eigenen Skin: menschliche Figur in der gewünschten Hemd- und Hosenfarbe */
@@ -23,7 +24,8 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   tickSuit(m); tickSpaceSuit(m); tickFalcon(m)
   const u = m.userData as Record<string, T.Group>
   const amp = Math.min(1, sp / 3.5), run = Math.max(0, Math.min(1, (sp - 4.6) / 3)), s0 = Math.sin(ph), sw = s0 * amp * 0.9
-  if (u.kneeL) {
+  const neu = !!m.userData.neu; if (neu) gang(m, ph, sp, stun > 0 || air ? 1 : 0)
+  else if (u.kneeL) {
     // Gehen/Rennen mit Gelenken: das Schwungbein beugt sich, die Arme pendeln angewinkelt gegen
     const k = (p: number) => Math.max(0, Math.cos(p)) * amp
     u.legL.rotation.x = -s0 * amp * (0.5 + 0.35 * run) - k(ph) * 0.15; u.legR.rotation.x = s0 * amp * (0.5 + 0.35 * run) - k(ph + Math.PI) * 0.15
@@ -35,23 +37,23 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   inner.rotation.order = 'YXZ'
   // Umgeworfen: in der Luft nach hinten geschleudert, am Boden liegend. Sprung aus eigener Kraft: aufrecht, Knie angezogen, Arme leicht zur Seite (weich ein- und ausgeblendet)
   const thrown = air && stun > 0, lie = liegen(m, stun > 0 ? Math.min(1, stun * 3) : 0), jp = (m.userData.jumpK as number | undefined) ?? 0, jk = (m.userData.jumpK = jp + ((air && !thrown ? 1 : 0) - jp) * 0.22)
-  inner.rotation.x = thrown ? -0.9 : -lie * 1.45 + (u.kneeL ? run * 0.13 : 0) + jk * 0.1
-  inner.position.y = lie * 0.18 + (u.kneeL && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
+  inner.rotation.x = thrown ? -0.9 : -lie * 1.45 + (u.kneeL && !neu ? run * 0.13 : 0) + jk * 0.1
+  inner.position.y = lie * 0.18 + (u.kneeL && !neu && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
   inner.rotation.y = 0
-  if (punch > 0 && punch < 1) strike(m, punch, (m.userData.punchKind as number | undefined) ?? 1); else { strikeEnd(m); u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
+  if (punch > 0 && punch < 1) strike(m, punch, (m.userData.punchKind as number | undefined) ?? 1); else { strikeEnd(m); if (!neu) u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
   if (jk > 0.01 && lie === 0) {
     const mix = (o: T.Object3D, v: number) => { o.rotation.x += (v - o.rotation.x) * jk }
     mix(u.legL, -0.75); mix(u.legR, u.kneeL ? 0.12 : 0.35)
     if (u.kneeL) { mix(u.kneeL, 1.15); mix(u.kneeR, 0.6); mix(u.elbowL, -0.7); mix(u.elbowR, -0.7) }
     if (!(punch > 0 && punch < 1)) { mix(u.armL, -0.35); mix(u.armR, 0.3); u.armL.rotation.z = (u.kneeL ? 0.07 : 0) + 0.45 * jk; u.armR.rotation.z = (u.kneeL ? -0.07 : 0) - 0.45 * jk }
-  } else if (m.userData.jumpZ) u.armL.rotation.z = u.kneeL ? 0.07 : 0
+  } else if (m.userData.jumpZ && !neu) u.armL.rotation.z = u.kneeL ? 0.07 : 0
   m.userData.jumpZ = jk > 0.01
   if (lie > 0) {
     // beim Kippen knicken die Knie ein und die Arme gehen hoch, am Boden liegt alles schlaff
     const mix = (o: T.Object3D | undefined, v: number) => { if (o) o.rotation.x += (v - o.rotation.x) * Math.min(1, lie * 1.6) }, knick = Math.sin(lie * Math.PI)
     mix(u.legL, 0.1 - knick * 0.7); mix(u.legR, -0.25 - knick * 0.4); mix(u.kneeL, 0.25 + knick * 1.1); mix(u.kneeR, 0.7 + knick * 0.8); mix(u.armL, lie > 0.9 ? -0.4 : -1.4); mix(u.armR, lie > 0.9 ? -2.1 : -1.2); u.armL.rotation.z = 0.07 + lie * 0.7; u.armR.rotation.z = -0.07 - lie * 0.35; inner.position.y -= knick * 0.18
     m.userData.jumpZ = true
-  } else if (u.kneeL && m.userData.lieZ) u.armR.rotation.z = -0.07
+  } else if (u.kneeL && m.userData.lieZ && !neu) u.armR.rotation.z = -0.07
   m.userData.lieZ = lie > 0
 }
 

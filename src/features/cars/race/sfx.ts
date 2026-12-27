@@ -20,6 +20,8 @@ function mix(c: AudioContext): DynamicsCompressorNode {
   for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate, k = 0.5 * Math.exp(-t * 8) + 0.05; low += ((Math.random() * 2 - 1) - low) * k; d[i] = low * Math.exp(-t * 4.2) * (t < 0.018 ? 0 : 1) } for (const [t, a] of [[0.07 + ch * 0.013, 0.5], [0.16 - ch * 0.017, 0.34], [0.29 + ch * 0.021, 0.2]] as const) { const o = Math.floor(t * c.sampleRate); for (let i = 0; i < 260; i++) d[o + i] += (Math.random() * 2 - 1) * a * (1 - i / 260) } }
   hall = c.createConvolver(); hall.buffer = b; hall.connect(master); return master
 }
+/** Tonspur der Geräusche für Clips (null, solange noch nichts zu hören war) */
+export function sfxSpur(): MediaStreamTrack | null { const c = ready(); if (!c || typeof c.createMediaStreamDestination !== 'function') return null; const d = c.createMediaStreamDestination(); mix(c).connect(d); return d.stream.getAudioTracks()[0] ?? null }
 /** Anteil Nachhall je Geräusch */
 const ECHO: Partial<Record<Snd, number>> = { pistol: 0.35, revolver: 0.5, smg: 0.25, shotgun: 0.55, rifle: 0.4, scout: 0.65, sniper: 0.8, heavy: 0.95, rocket: 0.5, boom: 0.7, bigboom: 0.9, crash: 0.3, glass: 0.15 }
 /** Rauschstoß durch einen Filter */

@@ -1,11 +1,14 @@
 import type * as T from 'three'
 import { Batch } from './gfx/meshKit'
-import type { Fit } from './outfit'
+import { menschDaten } from './menschDaten'
+import { bauMensch } from './menschMesh'
+import { mensch, type Fit } from './outfit'
 
 type THREE = typeof T
 /** Zieht einer Figur (makeHuman) die gewählte Kleidung an: Farben von Oberteil, Hose und Schuhen, Schnitt, Kopfbedeckung, Maske. `helm` = trägt schon einen Schutzhelm. */
 export function dressFit(THREE: THREE, m: T.Group, f: Fit, helm = false): void {
   const u = m.userData as Record<string, unknown>, mats = u.mats as Record<string, T.MeshStandardMaterial> | undefined, inner = m.children[0] as T.Group | undefined; if (!mats || !inner) return
+  if (u.neu && menschDaten()) { const hut = helm || f.helmet > 0 || f.mask === 1; bauMensch(THREE, { k: f.k ?? mensch([...(f.top + f.pants)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7)), kleid: { cut: f.cut, hose: f.hose ?? 0, schuh: f.schuh ?? 0 }, top: f.top, pants: f.pants, shoes: f.shoes, fein: true, hut }, m); kopfzeug(THREE, m, f, helm); return }
   mats.top.color.set(f.top); mats.pants.color.set(f.pants); mats.shoe.color.set(f.shoes)
   const S = (c: string | number, r = 0.85, me = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me }), b = new Batch(THREE), top = S(f.top, f.cut === 2 ? 0.38 : 0.9), dark = S(0x15171b, 0.6), white = S(0xf1f3f5, 0.8), steel = S(0xc5ccd4, 0.25, 0.9)
   const light = new THREE.Color(f.top).getHSL({ h: 0, s: 0, l: 0 }).l > 0.6, trim = light ? dark : white
@@ -25,6 +28,12 @@ export function dressFit(THREE: THREE, m: T.Group, f: Fit, helm = false): void {
   if (f.cut === 2 || f.cut === 3) for (const s of [-1, 1]) { b.geo(new THREE.SphereGeometry(1, 20, 14), top, s * 0.19, 1.42, 0, 0, 0, 0, [0.087, 0.084, 0.089]); b.geo(new THREE.SphereGeometry(1, 20, 14), top, s * 0.115, 1.447, -0.012, 0, 0, s * -0.3, [0.1, 0.048, 0.092]) }
   // Schuhe: helle Sohle und Schnürung
   for (const n of ['L', 'R']) { const k = u[`knee${n}`] as T.Group | undefined; if (!k) continue; const q = new Batch(THREE), sole = new THREE.Color(f.shoes).getHSL({ h: 0, s: 0, l: 0 }).l > 0.75 ? S(0x9aa3ad) : white; q.box(sole, 0.09, 0.02, 0.245, 0, -0.44, 0.045); for (let i = 0; i < 3; i++) q.box(sole, 0.045, 0.006, 0.009, 0, -0.37 - i * 0.007, 0.055 + i * 0.026, 0, 0.5); q.build(k) }
+  kopfzeug(THREE, m, f, helm, b)
+  b.build(inner)
+}
+/** Kopfbedeckung und Maske */
+function kopfzeug(THREE: THREE, m: T.Group, f: Fit, helm: boolean, b0?: Batch): void {
+  const b = b0 ?? new Batch(THREE), S = (c: string | number, r = 0.85, me = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me }), dark = S(0x15171b, 0.6), white = S(0xf1f3f5, 0.8), steel = S(0xc5ccd4, 0.25, 0.9), trim = new THREE.Color(f.top).getHSL({ h: 0, s: 0, l: 0 }).l > 0.6 ? dark : white
   const hc = S(f.helmetC, 0.3, 0.1), mc = S(f.maskC, 0.8), ball = (x = 22, y = 14) => new THREE.SphereGeometry(1, x, y), lens = new THREE.MeshPhysicalMaterial({ color: 0x10202c, roughness: 0.05, metalness: 0.7, clearcoat: 1 })
   if (!helm) {
     if (f.helmet === 1) { hc.roughness = 0.18; b.geo(ball(30, 22), hc, 0, 1.675, -0.004, 0, 0, 0, [0.128, 0.152, 0.15]); b.geo(new THREE.SphereGeometry(1, 28, 12, 0.35, Math.PI - 0.7, 1.12, 0.62), lens, 0, 1.678, 0.002, 0, 0, 0, [0.131, 0.155, 0.154]); b.box(hc, 0.15, 0.07, 0.07, 0, 1.575, 0.1, 0, 0.2); for (let i = 0; i < 3; i++) b.box(dark, 0.05, 0.007, 0.01, 0, 1.565 + i * 0.014, 0.139, 0, 0.2); b.box(trim, 0.03, 0.008, 0.2, 0, 1.827, -0.01); for (const s of [-1, 1]) b.cyl(dark, 0.022, 0.022, 0.012, s * 0.127, 1.69, 0.015, 16, 0, Math.PI / 2) }
@@ -37,7 +46,8 @@ export function dressFit(THREE: THREE, m: T.Group, f: Fit, helm = false): void {
   else if (f.mask === 3) { b.geo(new THREE.SphereGeometry(1, 26, 16, 0, Math.PI), mc, 0, 1.65, 0.012, 0, 0, 0, [0.093, 0.118, 0.112]); for (const s of [-1, 1]) { b.cyl(dark, 0.034, 0.034, 0.022, s * 0.04, 1.69, 0.102, 20, Math.PI / 2, 0); b.cyl(lens, 0.028, 0.028, 0.006, s * 0.04, 1.69, 0.115, 20, Math.PI / 2); b.cyl(dark, 0.035, 0.035, 0.05, s * 0.068, 1.585, 0.098, 20, Math.PI / 2, 0); b.cyl(steel, 0.028, 0.028, 0.006, s * 0.068, 1.585, 0.126, 20, Math.PI / 2) } b.cyl(dark, 0.026, 0.03, 0.04, 0, 1.6, 0.13, 18, Math.PI / 2); b.geo(new THREE.TorusGeometry(0.095, 0.007, 8, 28), dark, 0, 1.68, -0.004, 0, Math.PI / 2, 0, [1, 1.12, 1]) }
   else if (f.mask === 4) { b.geo(new THREE.SphereGeometry(1, 26, 16, 0, Math.PI), mc, 0, 1.665, 0.012, 0, 0, 0, [0.098, 0.124, 0.108]); b.geo(new THREE.ConeGeometry(0.045, 0.12, 20), mc, 0, 1.635, 0.15, 0, Math.PI / 2); b.geo(ball(12, 8), dark, 0, 1.637, 0.208, 0, 0, 0, [0.015, 0.012, 0.012]); for (const s of [-1, 1]) { b.geo(new THREE.ConeGeometry(0.038, 0.1, 4), mc, s * 0.066, 1.805, 0.035, Math.PI / 4, -0.1, -s * 0.25, [1, 1, 0.45]); b.geo(new THREE.ConeGeometry(0.02, 0.06, 4), dark, s * 0.066, 1.8, 0.049, Math.PI / 4, -0.1, -s * 0.25, [1, 1, 0.3]); b.geo(ball(14, 10), dark, s * 0.038, 1.69, 0.104, 0, 0, s * 0.35, [0.021, 0.011, 0.014]); b.geo(ball(16, 10), white, s * 0.04, 1.612, 0.092, 0, 0, 0, [0.038, 0.032, 0.03]) } }
   else if (f.mask === 5) { const bone = f.maskC === '#16181d' ? S(0xe9e4d6, 0.6) : mc; b.geo(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI), bone, 0, 1.68, 0.012, 0, 0, 0, [0.096, 0.112, 0.108]); b.box(bone, 0.09, 0.07, 0.06, 0, 1.582, 0.075); for (const s of [-1, 1]) b.geo(ball(16, 12), dark, s * 0.036, 1.685, 0.1, 0, 0, s * 0.2, [0.025, 0.027, 0.018]); b.geo(new THREE.ConeGeometry(0.012, 0.03, 3), dark, 0, 1.643, 0.117, 0, 0, 0, [1, 1, 0.6]); for (let i = 0; i < 6; i++) b.box(dark, 0.004, 0.036, 0.006, -0.032 + i * 0.0128, 1.592, 0.106) }
-  b.build(inner)
+  if (b0) return
+  const u = m.userData, alt = u.kopfzeug as T.Group | undefined; alt?.parent?.remove(alt); const q = new THREE.Group(); q.userData.kopf = true; q.scale.set(1.07, 1.03, 1.08); q.position.set(0, -0.048, 0.01); u.kopfzeug = q; b.build(q); m.children[0].add(q)
 }
 /** Zweite Ärmellage über dem Shirt */
 function sleeve(THREE: THREE, arm: T.Group | undefined, el: T.Group | undefined, m: T.Material, cuff: T.Material): void {

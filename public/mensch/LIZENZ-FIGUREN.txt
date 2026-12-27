@@ -1,0 +1,4 @@
+Die Spielfiguren (human.bin, human-face.png) wurden mit tools/human aus den Grundmodellen des
+MakeHuman-Projekts (www.makehumancommunity.org) erzeugt: Koerpermodell, Formvarianten, Skelett und Gewichte.
+Diese Assets stehen unter CC0 1.0 Universal (gemeinfrei). Kleidung, Haare, Gesichtsmasken und Bewegungen
+sind eigene Ergaenzungen dieses Projekts.

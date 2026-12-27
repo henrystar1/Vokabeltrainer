@@ -126,6 +126,7 @@ export function buildMotorbike(THREE: THREE, kind0: string, color: string): T.Gr
   if (hyper) { const neon = new THREE.MeshBasicMaterial({ color: 0x38f8ff }); for (const x of [-0.202, 0.202]) one(neon, new THREE.BoxGeometry(0.008, 0.018, 0.62).rotateX(-0.75).translate(x, 0.56, 0.24)); for (const w of wheels) w.children[0].add(new THREE.Mesh(new THREE.TorusGeometry(R - (w.name === 'front' ? s.front : s.rear) * 1.9, 0.006, 6, 40).rotateY(Math.PI / 2), neon)) }
   // Fahrer
   const rider = new THREE.Group(), man = makeWalkerModel(THREE, s.suit, cross ? '#1f2937' : s.suit, 'zivil', 5), u = man.userData as Record<string, T.Object3D>, hip = u.legL.position.y
+  ;(man.userData.haarWeg as (() => void) | undefined)?.() // unter dem Helm
   const glove = std(0x15171b, 0.8, 0.05); for (const k of ['armL', 'armR']) u[k].traverse((o) => { if ((o as T.Mesh).isMesh) (o as T.Mesh).material = cross ? std(s.suit, 0.8, 0) : glove })
   for (const k of ['elbowL', 'elbowR']) for (const o of u[k].children) if ((o as T.Mesh).isMesh) (o as T.Mesh).material = glove
   man.position.y = -hip; rider.add(man); rider.userData.man = u; lean.add(rider)

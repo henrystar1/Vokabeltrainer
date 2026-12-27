@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 230,
+    title: 'Update 230: Realistische Menschen, Clips und dicke Böden',
+    items: [
+      'Alle Menschen in der Stadt sehen jetzt viel echter aus: richtige Gesichter, Haare, Hände und Kleidung mit Falten. Beim Gehen und Rennen setzen sie die Füße richtig auf.',
+      'Im Klamottenladen kannst du dich ganz neu gestalten: Mann, Frau oder divers, Figur, Gesicht, Kopfform, Haut- und Augenfarbe, 16 Frisuren, Bärte, Brillen, neue Oberteile, Hosen und Schuhe. „Zufall“ würfelt alles aus.',
+      'Neuer Knopf „Clip“ unter „Mehr“: speichert ungefähr die letzte Minute als Video. Du kannst sie herunterladen oder an den Stadt-Chat schicken. Der Clip geht direkt von Gerät zu Gerät. Am iPad schaltet der erste Tipp die Aufnahme ein.',
+      'Der Admin kann beim Zuschauen jetzt auch steuern: laufen, umschauen, schießen und Waffen wechseln. Wer gesteuert wird, sieht das oben. Mit Esc geht es zurück.',
+      'Das Parkhaus ist neu: Fassade aus Metall-Lamellen, helle Decken mit Lichtröhren, Parkbuchten, Pfeile und eine eigene Farbe für jede Ebene.',
+      'In Häusern haben die Böden jetzt eine richtige Dicke. Die Treppen haben Holzstufen, Wangen und Geländer.',
+      'Kaputte Häuser sehen echter aus: Man sieht Beton und Stahlstäbe in der Bruchkante, und unten liegen Betonplatten.',
+    ],
+  },
+  {
     nr: 229,
     title: 'Update 229: Zuhören, Zuschauen und der Kern zum Putzen',
     items: [

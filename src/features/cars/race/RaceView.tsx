@@ -14,6 +14,8 @@ import { startReplay, type Replay, type ReplayUi } from './replayMesh'
 import { SNIPE, sniperHit, stepSniper, type Sniper } from './sniperHeli'
 import { HELI_POL, aimShooter } from './policeHeli'
 import { loadFit, packFit, readFit, saveFit, type Fit } from './outfit'
+import { ladeMenschen } from './menschDaten'
+import { tickMenschen } from './menschMesh'
 import { dressFit } from './outfitMesh'
 import { makeCockpit } from './cockpitMesh'
 import { makeMates, seating } from './cabinMates'
@@ -35,6 +37,8 @@ import { schoolSpotNear } from './schoolRooms'
 import type { HubApi } from '../../world/HubWindow'
 import Banners from '../../gamechat/Banners'
 import SideChat from '../../gamechat/SideChat'
+import ClipFenster from '../../gamechat/ClipFenster'
+import { Mitschnitt, clips } from '../../gamechat/clip'
 import FunkLeiste, { useFunk } from '../../gamechat/FunkLeiste'
 import { funk } from '../../gamechat/funk'
 import { Gezeigt, zuschauer } from '../../gamechat/zuschauen'
@@ -226,7 +230,7 @@ import { makeGunFx } from './gunFx'
 import { hallStep } from './hallNav'
 import { Wanted, searchRadius } from './wanted'
 import { DRILL_S, LOOT_MIN, LOOT_NAME } from './shopPlan'
-import { setSfx, sfx, sfxOn } from './sfx'
+import { setSfx, sfx, sfxOn, sfxSpur } from './sfx'
 import { HP_MAX, footConfig, pushAt, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { IRON } from './ironman'
 import { buildSpace } from './spaceMesh'
@@ -634,7 +638,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Stadt-Chat (T): geht über die Spielverbindung, nichts wird gespeichert
   const { locked: siteLocks } = useLocks(), chatOk = !!online && def.mode === 'city' && !siteLocks.has('chat'), [chatOpen, setChatOpen] = useState(false), chatKey = useRef<() => void>(() => undefined), chatOkRef = useRef(chatOk); chatOkRef.current = chatOk
   chatKey.current = () => { if (!chatOk) return; inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; setChatOpen(true) }
-  const [kernUi, setKernUi] = useState<{ halter: string | null } | null>(null), schauOn = useRef(false), [zugeschaut, setZugeschaut] = useState(false), [guckListe, setGuckListe] = useState<{ id: string; name: string }[] | null>(null), zuschauRef = useRef<(u: string, name: string) => void>(() => undefined)
+  const [kernUi, setKernUi] = useState<{ halter: string | null } | null>(null), schauOn = useRef(false), [zugeschaut, setZugeschaut] = useState<false | 'schaut' | 'steuert'>(false), [guckListe, setGuckListe] = useState<{ id: string; name: string }[] | null>(null), zuschauRef = useRef<(u: string, name: string) => void>(() => undefined)
   schauOn.current = !!kernUi
   const chatBox = useChat(), funkBox = useFunk(), [funkAuf, setFunkAuf] = useState(false), gesichtRef = useRef<{ a: string | null; c: string | null }>({ a: null, c: null })
   gesichtRef.current = { a: auth0?.cosmetics.avatar_id ?? null, c: auth0?.cosmetics.color_id ?? null }
@@ -681,7 +685,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       try {
         // alles gleichzeitig laden; auf die eigenen Autos des Admins wird höchstens 1,5 s gewartet
         const cars = Promise.race([carList().catch(() => []), new Promise((ok) => window.setTimeout(ok, 1500))])
-        const [t, sc] = await Promise.all([import('three').then((m) => { tell('load', 0.4); return m }), import('./scene').then((m) => { tell('load', 0.8); return m })]); THREE = t; build = sc.buildScene
+        const [t, sc] = await Promise.all([import('three').then((m) => { tell('load', 0.4); return m }), import('./scene').then((m) => { tell('load', 0.8); return m }), Promise.race([ladeMenschen(), new Promise((f) => setTimeout(f, 12000))])]); THREE = t; build = sc.buildScene
         await cars; tell('build', 0)
         // einmal zeichnen lassen, damit der Ladebildschirm zu sehen ist
         await new Promise((ok) => window.setTimeout(ok, 30))
@@ -3245,6 +3249,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } })
       }
       // ── Bordhubschrauber der Fregatte: steht auf dem Heckdeck und fährt mit ──
+      let menschAt = 0
       let bordHeli: Parked | null = null, bordHeliAb = 0
       const tickBordHeli = (nowT: number) => {
         const p = foot ?? car, F = SCHIFFE.fregatte, w = vomSchiff(F, 0, -46.5); if (!isCity || Math.hypot(p.x - F.x, p.z - F.z) > 700) return
@@ -4975,7 +4980,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (r.ev === 'finish') { const t = runTime(run, nowT), b = bestRun(run.a), rec = run.hit > n / 2 && (!b || t < b); if (rec) try { localStorage.setItem(`vt-ski-${run.a}`, t.toFixed(1)) } catch { /* egal */ } say(`Ziel! ${t.toFixed(1)} s mit ${run.hit}/${n} Toren.${rec ? ' Neue Bestzeit! 🏆' : b ? ` Bestzeit: ${b.toFixed(1)} s` : ''}`); skiDone = run.miss; run = null }
       }
       const tickFire = (dt: number, nowT: number) => {
-        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000, dt, camera.position); if (hof) hof.tick(dt, Date.now() / 1000); else hofBau(); if (meer) meer.tick(dt, Date.now() / 1000 % 86400); else meerBau(); rs.fluss?.tick(dt, Date.now() / 1000 % 86400, camera.position.x, camera.position.z); { const s = Date.now() / 1000 % 86400; if (insel) insel.tick(dt, s, camera.position); else neuBau(); bauS?.tick(dt, s); tickDellen(dt); villa?.tick(dt, s); kern?.tick(dt, s); if (mine) mine.tick(dt, s); else if (insel) neuMine(); tickVAutos(nowT); if (foot && kern?.aktiv() && footKo <= 0 && foot.hp > 0) foot = { ...foot, hp: Math.min(hpCfg.max, foot.hp + KRAFT.heilung * dt) } } tickTJets(nowT); tickBordHeli(nowT); tickTauch(); rs.marine?.fx.tick(dt, Date.now() / 1000 % 86400, camera.position); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000, dt, camera.position); if (hof) hof.tick(dt, Date.now() / 1000); else hofBau(); if (meer) meer.tick(dt, Date.now() / 1000 % 86400); else meerBau(); rs.fluss?.tick(dt, Date.now() / 1000 % 86400, camera.position.x, camera.position.z); { const s = Date.now() / 1000 % 86400; if (insel) insel.tick(dt, s, camera.position); else neuBau(); bauS?.tick(dt, s); tickDellen(dt); villa?.tick(dt, s); kern?.tick(dt, s); if (mine) mine.tick(dt, s); else if (insel) neuMine(); tickVAutos(nowT); if (foot && kern?.aktiv() && footKo <= 0 && foot.hp > 0) foot = { ...foot, hp: Math.min(hpCfg.max, foot.hp + KRAFT.heilung * dt) } } if (nowT - menschAt > 180) { menschAt = nowT; tickMenschen(THREE, camera.position, tablet || gfxRef.current === 'fluessig') } tickTJets(nowT); tickBordHeli(nowT); tickTauch(); rs.marine?.fx.tick(dt, Date.now() / 1000 % 86400, camera.position); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
         einsatz?.tick(dt); if (sonder?.im()) { if (jail || rescue || chase) sonder.stop(); else sonder.tick(dt) } if (nowT - einsatzT > 400) { einsatzT = nowT; const u = sonder?.ui() ?? einsatz?.ui() ?? ((q) => (q ? { ...q, frei: true } : null))(hof?.ui() ?? meer?.ui() ?? insel?.ui() ?? bauS?.ui() ?? kern?.ui() ?? mine?.ui() ?? null), k = JSON.stringify(u); setEinsatzUi((o) => (JSON.stringify(o) === k ? o : u)); const j = einsatz?.jetzt(), t = j ? `${TITEL[j.art]}, ${streetAt(j.x, j.z) ?? 'Stadt'}` : ''; if (t !== jobTxt) { jobTxt = t; setDutyState({ job: t }) } }
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const e = einsatz?.jetzt(), near = e?.art === 'kueche' && Math.hypot(e.x - car.x, e.z - car.z) < 30 && Math.abs(car.v) < 1 && einsatz!.im(), k = (myMesh.userData.ladK as number | undefined) ?? 0, nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk, e ? wrapA(Math.atan2(e.b ? e.b.x - car.x : 0, e.b ? e.b.z - car.z : 1) - car.h) : 0) }
@@ -5282,6 +5287,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       type Rocket = { m: import('three').Mesh; x: number; y: number; z: number; dx: number; dy: number; dz: number; t: number; mine: boolean; home: (() => { x: number; y: number; z: number } | null) | null; sp: number; turn: number; /** Verfolger im Weltall: hält sein Ziel nur, bis es ihm ausweicht */ all?: boolean; nah?: number; mega?: boolean; /** Nummer beim Schützen */ n: number; /** Geschoss eines Mitspielers: seine Kennung */ by?: string; /** fällt noch vom Flügel (s) */ fall?: number; vx?: number; vy?: number; vz?: number; h?: number; p?: number }
       const rockets: Rocket[] = []
       let rocketN = 0
+      // Zeile unten im Clip: hilft beim Fehlersuchen
+      let clipFps = 0, clipT = 0, clipN = 0; const clipZeile = () => { const t = performance.now(), n = renderer.info.render.frame; if (t - clipT > 1000) { clipFps = ((n - clipN) * 1000) / (t - clipT); clipT = t; clipN = n } const q = foot ?? car; return `Update ${APP_UPDATE}  ·  x ${Math.round(q.x)}  z ${Math.round(q.z)}  y ${(q.y ?? 0).toFixed(1)}  ·  ${foot ? (planeOn ? 'fliegt' : 'zu Fuß') : eff.kind}  ·  ${stars} Sterne  ·  ${Math.round(clipFps)} Bilder/s  ·  ${new Date().toLocaleTimeString('de-DE')}` }
       const shots = new ShotBox(), realPlayer = (r: Remote) => !/^(pk-|pb-|sw-|bot-)/.test(r.id) && !r.id.endsWith('w') && r.id !== online?.userId && fresh(r)
       if (online && isCity) {
         gameChat.connect({
@@ -5289,7 +5296,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
           sound: (k) => sfx(k === 'end' ? 'pick' : k),
         }); cleanups.push(() => gameChat.connect(null))
-        zuschauRef.current = (u, name) => void zuschauer.start(u, name, online.userId, (to, p) => (ready && net ? net.sendTo(to, 'gu', p) : false)); gezeigt.onAn = setZugeschaut; cleanups.push(() => { gezeigt.stop(); gezeigt.onAn = () => undefined; zuschauer.stop() })
+        clips.mitschnitt = new Mitschnitt(); clips.ton = sfxSpur; if (clips.an) { const t = window.setTimeout(() => { if (!dead && clips.an) clips.setAn(true, false) }, 9000); cleanups.push(() => window.clearTimeout(t)) } cleanups.push(() => clips.ende())
+        zuschauRef.current = (u, name) => void zuschauer.start(u, name, online.userId, (to, p) => (ready && net ? net.sendTo(to, 'gu', p) : false)); gezeigt.onAn = (an, st) => setZugeschaut(an ? (st ? 'steuert' : 'schaut') : false); cleanups.push(() => { gezeigt.stop(); gezeigt.onAn = () => undefined; zuschauer.stop() })
         const wo = (u: string): Remote | null => { const r = remotes.get(u); return r && realPlayer(r) ? (r.rd && remotes.get(r.rd)) || r : null }
         funk.connect({
           me: online.userId, name: me.name, send: (p) => { if (!ready || !net) return false; net.send('vo', p); return true }, wer: (u) => { const r = remotes.get(u); return r && realPlayer(r) ? r.name || 'Spieler' : null },
@@ -6510,8 +6518,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       const onLock = () => { locked = document.pointerLockElement === renderer.domElement; setMouseLock(locked); if (locked) setMouseSeen(true); fireHold = false; aimHold = false; if (locked) { footOrbit = 0; vOrbit = 0; vPitch = 0 } }
       const onLockFail = () => { if (!document.pointerLockElement) setMouseLock(false) }
-      const onMouseLook = (e: MouseEvent) => {
-        if (!locked) return
+      const onMouseLook = (e: { movementX: number; movementY: number }, fern = false) => {
+        if (!locked && !fern) return
         // Manche Browser melden bei gefangener Maus einzelne Riesen-Sprünge: verwerfen
         if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return
         const k = mouseSpeedRef.current * (zoomOn ? scopeF / 53 : aimHold ? 0.6 : 1), dx = Math.max(-160, Math.min(160, e.movementX)) * k, dy = Math.max(-160, Math.min(160, e.movementY)) * k
@@ -6523,12 +6531,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } else if (f && rkSeat < 0) { footOrbit = Math.max(-2.6, Math.min(2.6, footOrbit - dx * 0.0026)); lookRef.current(-dy * 0.0023) }
         else vDrag(dx * 0.45, -dy * 0.45)
       }
-      const onMouseBtn = (e: MouseEvent) => {
-        if (!locked) return
+      const onMouseBtn = (e: { type: string; button: number }, fern = false) => {
+        if (!locked && !fern) return
         const on = e.type === 'mousedown'
         if (e.button === 0) { fireHold = on; if (on) shootNow() }
         else if (e.button === 2) { if (on !== aimHold && isSniper(gunNow()) && foot && zoomOn !== on) zoomKey.current = true; aimHold = on }
       }
+      const hoerBlick = (e: MouseEvent) => onMouseLook(e), hoerKnopf = (e: MouseEvent) => onMouseBtn(e)
+      gezeigt.ziel = { blick: (dx, dy) => onMouseLook({ movementX: dx, movementY: dy }, true), knopf: (b, an) => onMouseBtn({ type: an ? 'mousedown' : 'mouseup', button: b }, true) }
       /** Im Fahrzeug schwenkt die Kamera nach kurzer Zeit von selbst wieder nach vorn */
       const tickLook = (dt: number) => {
         if (!locked && (!touchMode || ptrs.size > 0)) return
@@ -6538,8 +6548,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!foot && eff.kind !== 'tank' && idle && Math.abs(car.v) > 4 && !aimHold && !fireHold && performance.now() - aimT > 3500) { vOrbit *= k; vPitch *= k; if (Math.abs(vOrbit) < 0.004) vOrbit = 0; if (Math.abs(vPitch) < 0.004) vPitch = 0 }
         else if (foot && idle && (planeOn || drv || mount?.kind === 'tractor' || (meer?.lenkt() && meer.modus() !== 'geschuetz'))) { footOrbit *= k; lookPitch *= k }
       }
-      document.addEventListener('pointerlockchange', onLock); document.addEventListener('pointerlockerror', onLockFail); document.addEventListener('mousemove', onMouseLook); document.addEventListener('mousedown', onMouseBtn); document.addEventListener('mouseup', onMouseBtn)
-      cleanups.push(() => { document.removeEventListener('pointerlockchange', onLock); document.removeEventListener('pointerlockerror', onLockFail); document.removeEventListener('mousemove', onMouseLook); document.removeEventListener('mousedown', onMouseBtn); document.removeEventListener('mouseup', onMouseBtn); if (document.pointerLockElement === renderer.domElement) document.exitPointerLock() })
+      document.addEventListener('pointerlockchange', onLock); document.addEventListener('pointerlockerror', onLockFail); document.addEventListener('mousemove', hoerBlick); document.addEventListener('mousedown', hoerKnopf); document.addEventListener('mouseup', hoerKnopf)
+      cleanups.push(() => { document.removeEventListener('pointerlockchange', onLock); document.removeEventListener('pointerlockerror', onLockFail); document.removeEventListener('mousemove', hoerBlick); document.removeEventListener('mousedown', hoerKnopf); document.removeEventListener('mouseup', hoerKnopf); if (document.pointerLockElement === renderer.domElement) document.exitPointerLock() })
       const onPtrTapUp = (e: PointerEvent) => { const t0 = tapStart; tapStart = null; if (t0 && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) < 12 && performance.now() - t0.t < 400) { tapAt = performance.now(); lastPtr = { x: e.clientX, y: e.clientY, t: tapAt }; shootNow() } }
       const onCtx = (e: Event) => { if (!ride) e.preventDefault() }
       renderer.domElement.addEventListener('pointermove', onPtrLook); renderer.domElement.addEventListener('contextmenu', onCtx); window.addEventListener('pointerup', onPtrTapUp)
@@ -7997,7 +8007,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
         if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
         if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
-        if (!gfxLost && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); speicher?.tick(now / 1000) }
+        if (!gfxLost && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); clips.mitschnitt?.nimm(renderer.domElement, now, clipZeile); speicher?.tick(now / 1000) }
         memCheck(now)
         if (keep && fog0) { fog0.near = keep.n; fog0.far = keep.f; fog0.color.setHex(keep.c); scene.background = keep.b; rs.sky.visible = keep.s }
         rs.vis?.end()
@@ -8145,7 +8155,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         )
 
   return (
-    <div ref={rootEl} className={`select-none overflow-hidden bg-slate-900 ${gameUi || tunerUi ? 'vt-seated' : ''} ${hubUi ? 'vt-hub' : ''} ${replayUi ? 'vt-replay' : ''} ${full ? `fixed inset-0 ${hubUi || home ? 'z-[40]' : 'z-[70]'}` : 'relative rounded-2xl'}`} style={{ height: full ? '100dvh' : 'min(72vh, 640px)', touchAction: 'none' }}>
+    <div ref={rootEl} data-stadt className={`select-none overflow-hidden bg-slate-900 ${gameUi || tunerUi ? 'vt-seated' : ''} ${hubUi ? 'vt-hub' : ''} ${replayUi ? 'vt-replay' : ''} ${full ? `fixed inset-0 ${hubUi || home ? 'z-[40]' : 'z-[70]'}` : 'relative rounded-2xl'}`} style={{ height: full ? '100dvh' : 'min(72vh, 640px)', touchAction: 'none' }}>
       <div ref={mount} className="absolute inset-0" />
       {snipeUi > 0 && !replayUi && <div className="pointer-events-none absolute inset-0 z-20" role="status" style={{ boxShadow: `inset 0 0 ${60 + snipeUi * 120}px rgba(255,30,30,${0.25 + snipeUi * 0.5})` }}><p className="absolute left-1/2 top-[24%] w-64 -translate-x-1/2 rounded-xl bg-red-700/90 px-3 py-2 text-center text-sm font-black text-white">🎯 Scharfschütze zielt auf dich!<span className="mt-1 block h-1.5 overflow-hidden rounded bg-black/40"><span className="block h-full bg-white" style={{ width: `${snipeUi * 100}%` }} /></span></p></div>}
       {replayUi && <div className="vt-replay-ui absolute inset-0 z-[60]" role="dialog" aria-label="Wiederholung"><div className="absolute inset-x-0 top-0 h-[11%] bg-black" /><div className="absolute inset-x-0 bottom-0 h-[11%] bg-black" /><p className="absolute left-4 top-[13%] flex items-center gap-2 text-lg font-black italic text-white [text-shadow:0_2px_6px_#000]"><span className="h-3 w-3 animate-pulse rounded-full bg-red-500" />{replayUi.title}{replayUi.slow ? ' · Zeitlupe' : ''}</p>{replayUi.stamp && <p className="vt-stamp absolute left-1/2 top-[30%] border-[6px] border-red-500 px-6 py-2 text-4xl font-black italic text-red-500 sm:text-6xl">{replayUi.stamp}</p>}<button type="button" onClick={() => replaySkip.current()} className="absolute bottom-[13%] right-4 min-h-[44px] rounded-xl bg-white/90 px-4 text-sm font-bold text-slate-900">Überspringen</button></div>}
@@ -8219,9 +8229,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <div className="leiste" role="group" aria-label="Menü">
             <button type="button" onClick={() => setQuestOpen(true)} title="Aufträge (J)"><Icon n="liste" />Aufträge</button>
             <button type="button" onClick={() => setBigMap(true)} title="Karte (M)"><Icon n="karte" />Karte</button>
-            {chatOk && <button type="button" onClick={() => chatKey.current()} title="Chat (T)"><Icon n="chat" />Chat{(chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unread.get('')}</span>}</button>}
-            <button type="button" onClick={() => hubAsk.current('/handy')} title="Handy (Tab)"><Icon n="handy" />Handy{chatBox.unreadAll - (chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unreadAll - (chatBox.unread.get('') ?? 0)}</span>}</button>
-            {chatOk && <button type="button" onClick={() => { setMapPanel(false); setFunkAuf((o) => !o) }} aria-expanded={funkAuf} title="Sprechen" className={funkBox.an ? '!text-emerald-300' : ''}><Icon n={funkBox.an && !funkBox.mic ? 'stumm' : 'mikro'} />Sprechen</button>}
+            {chatOk && <button type="button" data-selbst onClick={() => chatKey.current()} title="Chat (T)"><Icon n="chat" />Chat{(chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unread.get('')}</span>}</button>}
+            <button type="button" data-selbst onClick={() => hubAsk.current('/handy')} title="Handy (Tab)"><Icon n="handy" />Handy{chatBox.unreadAll - (chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unreadAll - (chatBox.unread.get('') ?? 0)}</span>}</button>
+            {chatOk && <button type="button" data-selbst onClick={() => { setMapPanel(false); setFunkAuf((o) => !o) }} aria-expanded={funkAuf} title="Sprechen" className={funkBox.an ? '!text-emerald-300' : ''}><Icon n={funkBox.an && !funkBox.mic ? 'stumm' : 'mikro'} />Sprechen</button>}
             <button type="button" onClick={() => { setFunkAuf(false); setMapPanel((o) => !o) }} aria-expanded={mapPanel} title="Einstellungen"><Icon n="regler" />Optionen</button>
           </div>
           {chatOk && ready3d && !mapPanel && <FunkLeiste offen={funkAuf} platz={tunerUi || gameUi || replayUi || planeUi ? 0 : !footUi.on || driveUi ? 134 : dashUi.nav ? 50 : 0} />}
@@ -8339,6 +8349,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {assistOk && <Tile icon="🛣" name="Assistent" label="Fahrassistent (F)" on={assist} onClick={toggleAssist} />}
           {(isAdmin || kskOk) && <Tile icon="🪖" name="KSK" on={!!kskUi} onClick={() => kskRef.current()} />}
           {isAdmin && online && <Tile icon="🤖" name={`Bots ${botUi.n}`} on={botUi.open || botUi.n > 0} onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} />}
+          {chatOk && online && <Tile icon="🎬" name="Clip" label="Clip der letzten Minute speichern" onClick={() => void clips.knipsen()} />}
           {isAdmin && online && <Tile icon="👁" name="Zusehen" label="Jemandem zuschauen" on={!!guckListe} onClick={() => setGuckListe((o) => (o ? null : [...remoteListRef.current()]))} />}
           {isAdmin && <Tile icon="🕳️" name="Loch" on={!!holeUi} onClick={() => holeRef.current()} />}
           {isAdmin && holeUi && <Tile icon="💥" name="Wen?" on={holePick.open} onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} />}
@@ -8383,9 +8394,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </div></Movable>}
       {kernUi && <Suspense fallback={null}><KernSchau halter={kernUi.halter} onClose={() => { schauOn.current = false; setKernUi(null) }} /></Suspense>}
       {isAdmin && <ZuschauFenster />}
-      {zugeschaut && <p className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white" role="status">👁 Der Admin schaut zu</p>}
+      {zugeschaut && <p className={`pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 rounded-full ${zugeschaut === 'steuert' ? 'bg-rose-600' : 'bg-black/60'} px-3 py-1 text-xs font-bold text-white`} role="status">{zugeschaut === 'steuert' ? '🎮 Der Admin steuert mit' : '👁 Der Admin schaut zu'}</p>}
       {spielUi && <EinsatzSpiel art={spielUi.art} ok={spielUi.ok} />}
       {einsatzUi && (dutyUi || einsatzUi.frei) && ready3d && !jailUi && <EinsatzKarte e={einsatzUi} dienst={dutyUi || 'p'} onJa={() => einsatzRef.current.ja()} onNein={() => einsatzRef.current.nein()} onStop={() => einsatzRef.current.stop()} />}
+      {chatOk && online && <ClipFenster />}
       {chatOk && ready3d && <SideChat open={chatOpen} setOpen={setChatOpen} />}
       {def.mode === 'city' && ready3d && createPortal(<Banners hint={footUi.msg} onOpen={(c) => { if (c && chatOk) hubAsk.current(`/nachrichten/${c}`, true); else chatKey.current() }} />, document.body)}
       {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} phone={hubUi.phone} api={{ view: (v) => { phoneLive.current = v === 'handy' }, dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}

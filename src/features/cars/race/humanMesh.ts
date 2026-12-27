@@ -1,5 +1,8 @@
 import type * as T from 'three'
 import { Batch } from './gfx/meshKit'
+import { menschDaten } from './menschDaten'
+import { bauMensch } from './menschMesh'
+import { mensch } from './outfit'
 type THREE = typeof T
 
 /** Menschliche Figur (1,80 m, Blick nach +z, Ursprung an den Füßen) mit Ellbogen und Knien. Rechts = −x.
@@ -11,19 +14,20 @@ type PartName = 'torso' | 'head' | 'armU' | 'armF' | 'legU' | 'legF'
 const kits = new Map<string, Record<PartName, Array<[Slot, T.BufferGeometry]>>>()
 const HIP = 0.86, KNEE = 0.41, SHOULDER = 1.43, ELBOW = 0.29
 
-function kit(THREE: THREE, outfit: Outfit, hairStyle: number): Record<PartName, Array<[Slot, T.BufferGeometry]>> {
-  const key = `${outfit}|${hairStyle}`, ex = kits.get(key); if (ex) return ex
+/** `nurZeug`: nur die Ausrüstung (Weste, Helm, Funkgerät) für die Figuren mit Skelett */
+function kit(THREE: THREE, outfit: Outfit, hairStyle: number, nurZeug = false): Record<PartName, Array<[Slot, T.BufferGeometry]>> {
+  const key = `${outfit}|${hairStyle}|${nurZeug}`, ex = kits.get(key); if (ex) return ex
   const mats = new Map<Slot, T.Material>(), M = (s: Slot) => { let m = mats.get(s); if (!m) mats.set(s, (m = new THREE.MeshBasicMaterial())); return m }
   const part = (f: (b: Batch) => void) => { const g = new THREE.Group(), b = new Batch(THREE); f(b); return b.build(g).map((o) => [[...mats].find(([, m]) => m === o.material)![0], o.geometry] as [Slot, T.BufferGeometry]) }
   const ball = (r = 1, a = 16, c = 12) => new THREE.SphereGeometry(r, a, c)
   const lathe = (p: Array<[number, number]>) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 18)
   const tac = outfit === 'soldat' || outfit === 'swat', long = tac || outfit === 'medic' || outfit === 'polizei' || hairStyle % 2 === 0
   const out: Record<PartName, Array<[Slot, T.BufferGeometry]>> = {
-    torso: part((b) => {
+    torso: part((b) => { if (!nurZeug) {
       b.geo(lathe([[0.02, 0.84], [0.155, 0.86], [0.168, 0.93], [0.15, 1.06], [0.165, 1.2], [0.19, 1.34], [0.175, 1.43], [0.09, 1.49], [0.055, 1.5]]), M('top'), 0, 0, 0, 0, 0, 0, [1.12, 1, 0.72])
       b.geo(lathe([[0.02, 0.8], [0.15, 0.82], [0.172, 0.88], [0.165, 0.95]]), M('pants'), 0, 0, 0, 0, 0, 0, [1.1, 1, 0.76]); b.geo(new THREE.TorusGeometry(0.163, 0.017, 6, 22), M('dark'), 0, 0.955, 0, 0, Math.PI / 2, 0, [1.13, 0.78, 1])
       for (const s of [-1, 1]) b.geo(ball(), M('top'), s * 0.19, 1.42, 0, 0, 0, 0, [0.078, 0.075, 0.08])
-      b.cyl(M('skin'), 0.058, 0.054, 0.12, 0, 1.52, -0.005, 14)
+      b.cyl(M('skin'), 0.058, 0.054, 0.12, 0, 1.52, -0.005, 14) }
       if (tac) {
         // Plattenträger mit Taschen, Koppel, Funkgerät, Rucksack
         const g = M('gear'), d = M('dark')
@@ -33,16 +37,16 @@ function kit(THREE: THREE, outfit: Outfit, hairStyle: number): Record<PartName, 
         for (let k = 0; k < 7; k++) { const a = -1.9 + k * 0.63; b.box(g, 0.075, 0.09, 0.045, Math.sin(a) * 0.2, 0.93, Math.cos(a) * 0.15, a) }
         if (outfit === 'soldat') { b.box(g, 0.28, 0.36, 0.13, 0, 1.2, -0.235); b.cyl(g, 0.06, 0.06, 0.3, 0, 1.42, -0.23, 12, 0, Math.PI / 2) }
       } else if (outfit === 'medic' || outfit === 'polizei') {
-        for (const y of [1.02, 1.2]) b.geo(new THREE.TorusGeometry(0.168, 0.02, 6, 24), M('accent'), 0, y, 0, 0, Math.PI / 2, 0, [1.13, 0.78, 1.3])
+        for (const y of [1.02, 1.2]) b.geo(new THREE.TorusGeometry(nurZeug ? 0.172 : 0.168, nurZeug ? 0.014 : 0.02, 6, 28), M('accent'), 0, y, nurZeug ? 0.004 : 0, 0, Math.PI / 2, 0, nurZeug ? (y < 1.1 ? [1.0, 0.98, 1.6] : [1.02, 0.9, 1.6]) : [1.13, 0.78, 1.3])
         b.box(M('accent'), 0.2, 0.06, 0.01, 0, 1.33, -0.137); b.box(M('dark'), 0.07, 0.11, 0.05, 0.16, 0.93, 0.08); b.box(M('dark'), 0.06, 0.1, 0.05, -0.17, 0.92, 0.05)
-      } else { b.box(M('dark'), 0.012, 0.42, 0.006, 0, 1.2, 0.128); if (hairStyle > 2) for (const s of [-1, 1]) b.box(M('accent'), 0.05, 0.02, 0.09, s * 0.07, 1.475, 0.04, s * -0.5) }
+      } else if (!nurZeug) { b.box(M('dark'), 0.012, 0.42, 0.006, 0, 1.2, 0.128); if (hairStyle > 2) for (const s of [-1, 1]) b.box(M('accent'), 0.05, 0.02, 0.09, s * 0.07, 1.475, 0.04, s * -0.5) }
     }),
     head: part((b) => {
-      const sk = M('skin')
+      const sk = M('skin'); if (!nurZeug) {
       b.geo(ball(1, 24, 18), sk, 0, 1.665, 0.004, 0, 0, 0, [0.082, 0.115, 0.1]); b.geo(ball(), sk, 0, 1.6, 0.03, 0, 0, 0, [0.058, 0.055, 0.062])
       b.geo(ball(1, 10, 8), sk, 0, 1.655, 0.105, 0, 0, 0, [0.013, 0.024, 0.018]); for (const s of [-1, 1]) b.geo(ball(1, 10, 8), sk, s * 0.084, 1.66, -0.003, 0, 0, 0, [0.012, 0.028, 0.018])
       for (const s of [-1, 1]) { b.geo(ball(1, 10, 8), M('glass'), s * 0.032, 1.682, 0.088, 0, 0, 0, [0.014, 0.0085, 0.012]); b.geo(ball(1, 8, 6), M('dark'), s * 0.032, 1.682, 0.0965, 0, 0, 0, [0.0062, 0.0065, 0.005]); b.box(M('hair'), 0.034, 0.006, 0.012, s * 0.033, 1.706, 0.094, 0, 0, s * -0.12) }
-      b.box(M('accent'), 0.038, 0.007, 0.01, 0, 1.612, 0.092)
+      b.box(M('accent'), 0.038, 0.007, 0.01, 0, 1.612, 0.092) }
       if (tac) {
         // Kampfhelm mit Schirm, Schienen, Nachtsicht-Halter, Headset und Schutzbrille
         const g = M('gear'), d = M('dark')
@@ -51,7 +55,7 @@ function kit(THREE: THREE, outfit: Outfit, hairStyle: number): Record<PartName, 
         b.geo(ball(1, 18, 10), M('metal'), 0, 1.684, 0.07, 0, 0, 0, [0.074, 0.03, 0.045])
         if (outfit === 'swat') { b.geo(ball(1, 20, 14), d, 0, 1.655, 0.012, 0, 0, 0, [0.089, 0.115, 0.104]); }
       } else if (outfit === 'polizei') { b.cyl(M('top'), 0.105, 0.125, 0.055, 0, 1.775, -0.005, 24); b.cyl(M('dark'), 0.103, 0.103, 0.03, 0, 1.745, -0.005, 24); b.box(M('dark'), 0.15, 0.01, 0.075, 0, 1.735, 0.115, 0, 0.25); b.box(M('metal'), 0.035, 0.035, 0.01, 0, 1.775, 0.115) }
-      else {
+      else if (!nurZeug) {
         b.geo(new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), M('hair'), 0, 1.685, -0.012, 0, -0.18, 0, [0.091, 0.112, 0.108]); b.geo(ball(), M('hair'), 0, 1.655, -0.045, 0, 0, 0, [0.084, 0.095, 0.075])
         if (hairStyle % 4 === 1) b.geo(ball(), M('hair'), 0, 1.57, -0.065, 0, 0, 0, [0.085, 0.14, 0.055]); if (hairStyle % 4 === 3) b.geo(ball(), M('hair'), 0, 1.72, -0.125, 0, 0, 0, [0.04, 0.045, 0.045])
       }
@@ -83,7 +87,19 @@ function camoTex(THREE: THREE): T.CanvasTexture {
   camo = new THREE.CanvasTexture(c); camo.wrapS = camo.wrapT = THREE.RepeatWrapping; camo.colorSpace = THREE.SRGBColorSpace; camo.repeat.set(2, 2); return camo
 }
 
+/** Figur mit Skelett (sobald die Körpermodelle geladen sind) */
+function neuerMensch(THREE: THREE, look: HumanLook): T.Group {
+  const outfit = look.outfit ?? 'zivil', seed = Math.abs(Math.floor(look.seed ?? 3)), zivil = outfit === 'zivil', k = mensch(seed, !zivil), q = (seed * 7919) % 97
+  if (outfit === 'soldat' || outfit === 'swat') k.brille = 0
+  const m = bauMensch(THREE, { k, kleid: zivil ? { cut: [0, 0, 5, 6, 1, 4, 0, 9][q % 8], hose: [0, 0, 1, 4, 0, 2][q % 6], schuh: q % 9 === 0 ? 2 : 0 } : { cut: outfit === 'medic' ? 4 : 5, hose: outfit === 'polizei' ? 0 : 4, schuh: 1 }, top: outfit === 'swat' ? '#171b20' : outfit === 'medic' ? '#b4231c' : outfit === 'polizei' ? '#1c2f55' : outfit === 'soldat' ? '#6d6f4c' : look.shirt, pants: outfit === 'swat' ? '#14171b' : zivil ? look.pants ?? '#2b3442' : outfit === 'soldat' ? '#6d6f4c' : '#1a2230', shoes: zivil ? ['#f0f0f2', '#1c1d21', '#8a2f2a', '#3b4a66'][q % 4] : '#121316', hut: !zivil && outfit !== 'medic', tarn: outfit === 'soldat' ? camoTex(THREE) : null })
+  if (zivil) return m
+  const std = (c: string | number, r = 0.85, me = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me }), mats: Partial<Record<Slot, T.Material>> = { dark: std(0x121316, 0.6), gear: std(outfit === 'swat' ? 0x20252b : 0x55583b, 0.9), metal: new THREE.MeshStandardMaterial({ color: outfit === 'polizei' ? 0xc9ccd0 : 0x1a2a33, roughness: 0.08, metalness: 0.9 }), accent: std(outfit === 'swat' ? 0xd8d8d8 : 0xe6e05a, 0.6), top: std(outfit === 'polizei' ? 0x1c2f55 : 0x55583b) }
+  const kt = kit(THREE, outfit, 0, true), zeug = (p: PartName, kopf: boolean) => { for (const [s, geo] of kt[p]) { const o = new THREE.Mesh(geo, mats[s] ?? mats.dark); o.userData.kopf = kopf; if (!kopf) o.scale.set(1.05, 1, 1.04); else { o.scale.set(1.06, 1.02, 1.06); o.position.set(0, -0.036, 0.012) } m.children[0].add(o) } }; zeug('torso', false); zeug('head', true)
+  return m
+}
+
 export function makeHuman(THREE: THREE, look: HumanLook): T.Group {
+  if (menschDaten()) return neuerMensch(THREE, look)
   const outfit = look.outfit ?? 'zivil', seed = Math.abs(Math.floor(look.seed ?? 3)), std = (c: string | number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })
   const cloth = outfit === 'soldat' ? new THREE.MeshStandardMaterial({ map: camoTex(THREE), roughness: 0.95 }) : null
   const mats: Record<Slot, T.Material> = {
@@ -106,7 +122,7 @@ export function makeHuman(THREE: THREE, look: HumanLook): T.Group {
 
 /** Ausrüstung für die menschliche Figur: Weste (1), Helm (2), Feuerwehr (128), Spezialeinheit (256) */
 export function humanGear(THREE: THREE, inner: T.Object3D, bit: 1 | 2 | 128 | 256): void {
-  const b = new Batch(THREE), std = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })
+  const b = new Batch(THREE), std = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (bit !== 1) (inner.userData.haarWeg as (() => void) | undefined)?.()
   const dome = () => new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)
   if (bit === 1 || bit === 256) {
     const g = std(bit === 256 ? 0x2c3125 : 0x23282e, 0.92), d = std(0x101114, 0.6)

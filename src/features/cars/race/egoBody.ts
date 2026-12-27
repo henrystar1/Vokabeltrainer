@@ -17,14 +17,14 @@ export class EgoBody {
     if (m && m === this.on && m.children[0].children.length === this.n) return
     this.clear(); if (!m) return
     const { THREE } = this, u = m.userData as Record<string, T.Object3D | undefined>, inner = m.children[0], limbs = new Set([u.armL, u.armR, u.legL, u.legR]), b = new THREE.Box3(), v = new THREE.Vector3(); this.on = m; this.n = inner.children.length
-    for (const a of [u.armL, u.armR]) if (a?.visible) { a.visible = false; this.hid.push(a) }
+    for (const a of [u.armL, u.armR]) if (a?.visible) { a.visible = false; this.hid.push(a); if (m.userData.neu) a.scale.setScalar(0.001) } // Arme mit Skelett: Knochen zusammenziehen
     const high = (o: T.Object3D) => { let y = -1; o.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(); o.traverse((q) => { const g = (q as T.Mesh).geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox!).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, q.matrixWorld)); y = Math.max(y, b.getCenter(v).y) }); return y }
-    const walk = (o: T.Object3D) => { for (const c of o.children) { if (limbs.has(c) || !c.visible) continue; if ((c as T.Mesh).isMesh || c.children.length) { if ((c as T.Mesh).isMesh || !c.children.some((k) => limbs.has(k))) { if (high(c) > 1.46) { c.visible = false; this.hid.push(c) } } else walk(c) } } }
+    const walk = (o: T.Object3D) => { for (const c of o.children) { if (limbs.has(c) || !c.visible) continue; if ((c as T.Mesh).isMesh || c.children.length) { if ((c as T.Mesh).isMesh || !c.children.some((k) => limbs.has(k))) { if (c.userData.kopf || high(c) > 1.46) { c.visible = false; this.hid.push(c) } } else walk(c) } } }
     if (gun) { gun.visible = false; this.hid.push(gun) }
     walk(inner)
     for (const c of m.children) if (c !== inner && c.visible) { c.visible = false; this.hid.push(c) } // Namensschild
     m.traverse((o) => { const q = o as T.Mesh; if (!q.isMesh || Array.isArray(q.material)) return; this.was.push([q, q.material]); let k = this.mats.get(q.material); if (!k) this.mats.set(q.material, (k = nearCopy(q.material))); q.material = k })
   }
-  clear(): void { for (const o of this.hid) o.visible = true; for (const [m, k] of this.was) m.material = k; this.hid = []; this.was = []; this.on = null }
+  clear(): void { for (const o of this.hid) { o.visible = true; if (o.scale.x < 0.01) o.scale.setScalar(1) } for (const [m, k] of this.was) m.material = k; this.hid = []; this.was = []; this.on = null }
   dispose(): void { this.clear(); for (const m of this.mats.values()) m.dispose(); this.mats.clear() }
 }
