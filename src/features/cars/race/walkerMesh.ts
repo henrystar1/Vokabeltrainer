@@ -12,6 +12,12 @@ export function makeWalkerModel(THREE: THREE, shirt: string, pants = '#1f2937', 
   return makeHuman(THREE, { shirt, pants, outfit, seed: n })
 }
 
+/** Umfallen und Aufstehen mit Schwung statt Sprung: kippt beschleunigt um (etwa 0,5 s) und steht in 0,35 s wieder auf */
+function liegen(m: T.Group, soll: number): number {
+  const u = m.userData as { lieK?: number; lieV?: number; lieT?: number }, now = performance.now() / 1000, dt = Math.min(0.05, now - (u.lieT ?? now)); u.lieT = now
+  let k = u.lieK ?? soll, v = u.lieV ?? 0; if (soll > k) { v = Math.max(0.8, v) + dt * (3 + k * 14); k = Math.min(soll, k + v * dt) } else if (soll < k) { v = 0; k = Math.max(soll, k - dt / 0.35) } else v = 0
+  u.lieK = k; u.lieV = v; return k
+}
 /** Haltung: Laufphase `ph`, Tempo `sp` (m/s); umgeworfen (`stun` > 0) liegt die Figur, in der Luft (`air`) kippt sie nach hinten. */
 export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air: boolean, punch = 0): void {
   tickSuit(m); tickSpaceSuit(m); tickFalcon(m)
@@ -28,7 +34,7 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   const inner = m.children[0] as T.Group
   inner.rotation.order = 'YXZ'
   // Umgeworfen: in der Luft nach hinten geschleudert, am Boden liegend. Sprung aus eigener Kraft: aufrecht, Knie angezogen, Arme leicht zur Seite (weich ein- und ausgeblendet)
-  const thrown = air && stun > 0, lie = stun > 0 ? Math.min(1, stun * 3) : 0, jp = (m.userData.jumpK as number | undefined) ?? 0, jk = (m.userData.jumpK = jp + ((air && !thrown ? 1 : 0) - jp) * 0.22)
+  const thrown = air && stun > 0, lie = liegen(m, stun > 0 ? Math.min(1, stun * 3) : 0), jp = (m.userData.jumpK as number | undefined) ?? 0, jk = (m.userData.jumpK = jp + ((air && !thrown ? 1 : 0) - jp) * 0.22)
   inner.rotation.x = thrown ? -0.9 : -lie * 1.45 + (u.kneeL ? run * 0.13 : 0) + jk * 0.1
   inner.position.y = lie * 0.18 + (u.kneeL && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
   inner.rotation.y = 0
@@ -40,7 +46,13 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
     if (!(punch > 0 && punch < 1)) { mix(u.armL, -0.35); mix(u.armR, 0.3); u.armL.rotation.z = (u.kneeL ? 0.07 : 0) + 0.45 * jk; u.armR.rotation.z = (u.kneeL ? -0.07 : 0) - 0.45 * jk }
   } else if (m.userData.jumpZ) u.armL.rotation.z = u.kneeL ? 0.07 : 0
   m.userData.jumpZ = jk > 0.01
-  if (lie > 0) { u.legL.rotation.x = 0.4; u.legR.rotation.x = -0.3; u.armL.rotation.x = -2.2; u.armR.rotation.x = -1.8 }
+  if (lie > 0) {
+    // beim Kippen knicken die Knie ein und die Arme gehen hoch, am Boden liegt alles schlaff
+    const mix = (o: T.Object3D | undefined, v: number) => { if (o) o.rotation.x += (v - o.rotation.x) * Math.min(1, lie * 1.6) }, knick = Math.sin(lie * Math.PI)
+    mix(u.legL, 0.1 - knick * 0.7); mix(u.legR, -0.25 - knick * 0.4); mix(u.kneeL, 0.25 + knick * 1.1); mix(u.kneeR, 0.7 + knick * 0.8); mix(u.armL, lie > 0.9 ? -0.4 : -1.4); mix(u.armR, lie > 0.9 ? -2.1 : -1.2); u.armL.rotation.z = 0.07 + lie * 0.7; u.armR.rotation.z = -0.07 - lie * 0.35; inner.position.y -= knick * 0.18
+    m.userData.jumpZ = true
+  } else if (u.kneeL && m.userData.lieZ) u.armR.rotation.z = -0.07
+  m.userData.lieZ = lie > 0
 }
 
 /** Minecraft-Skin (64×64 oder altes 64×32, als PNG-Daten-URL) auf eine Figur legen. Liefert null, wenn das Bild nicht passt. */

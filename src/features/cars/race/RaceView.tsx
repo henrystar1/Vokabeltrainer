@@ -134,6 +134,7 @@ import GunIcon from './GunIcon'
 import { customKinds } from '../customCar'
 import { onTop, roofSurf } from './roofs'
 import { makeBoom } from './boom'
+import { aufstehen, fallen, tickFalls } from './falls'
 import { makeSeat, rocketGeo } from './rocketMesh'
 import { copyDents, dentCar, sweepDents, undent, wheelBit, wheelLoss } from './dents'
 import { feelOf, hasFeel } from './feel'
@@ -704,10 +705,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       cleanups.push(() => { for (const o of blLights) rs.scene.remove(o.l) })
       const blastAt = (x: number, y: number, z: number, color = '#ff7a1a', size = 1) => {
         boom.fire(x, y, z, size, isCity ? Math.max(camGround(x, z), waterLevel(x, z) > -90 && inWater(x, z) ? waterLevel(x, z) : -999) : 0, /^#(a5|c0|e8)/.test(color) ? 0.35 : 1)
+        boomAt.x = x; boomAt.z = z; boomAt.t = performance.now()
         const q = blLights[blN++ % 2]; q.t = 0; q.s = Math.min(3, size); q.l.color.set(color); q.l.position.set(x, y + 1.5, z)
         sfx(size >= 1.8 ? 'bigboom' : 'boom', Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z) / Math.max(1, size))
       }
       /** Brennende Wracks bleiben eine Weile liegen */
+      const boomAt = { x: 0, z: 0, t: -1e9 }
       const husks: Array<{ m: import('three').Group; x: number; y: number; z: number; vy: number; g: number; rx: number; rz: number; t: number; len: number }> = []
       const mkHusk = (m: import('three').Group, c: { x: number; y?: number; z: number; v?: number; h: number }) => {
         while (husks.length >= 8) { const o = husks.shift()!; scene.remove(o.m) }
@@ -719,7 +722,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       let sweepT = 0
       const tickBlasts = (dt: number) => {
-        boom.tick(dt, camera); for (const q of blLights) { if (q.t > 1.2) { if (q.l.intensity) q.l.intensity = 0; continue } q.t += dt; q.l.intensity = 90 * q.s * Math.max(0, 1 - q.t / 1.1) ** 2 }
+        tickLiegende(dt); boom.tick(dt, camera); for (const q of blLights) { if (q.t > 1.2) { if (q.l.intensity) q.l.intensity = 0; continue } q.t += dt; q.l.intensity = 90 * q.s * Math.max(0, 1 - q.t / 1.1) ** 2 }
         for (let i = husks.length - 1; i >= 0; i--) {
           const q = husks[i]; q.t += dt; if (q.t > 45) { scene.remove(q.m); husks.splice(i, 1); continue }
           if (q.y > q.g || q.vy > 0) { q.vy -= 17 * dt; q.y += q.vy * dt; q.m.rotation.x += q.rx * dt; q.m.rotation.z += q.rz * dt; if (q.y <= q.g) { q.y = q.g; if (q.vy < -5) { boom.sparks(q.x, q.y + 0.3, q.z, 0, 4, 0, 14); q.vy *= -0.22 } else q.vy = 0 } } else { q.m.rotation.x *= Math.exp(-dt * 9); q.m.rotation.z += (0.05 - q.m.rotation.z) * Math.min(1, dt * 9) }
@@ -1183,10 +1186,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (tg.id === online?.userId) hurtByShot(8, false)
         else if (ready) void ch?.send({ type: 'broadcast', event: 'sd', payload: { to: tg.id, d: 8, k: 'c' } }).catch(() => undefined)
       }
+      /** Figur fällt um: weg von dem, der sie getroffen hat (nahe Explosion schleudert stärker) */
+      const umhauen = (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => { const me = foot ?? car, st = performance.now() - boomAt.t < 250 && Math.hypot(boomAt.x - w.x, boomAt.z - w.z) < 14, o = st ? boomAt : me; fallen(m, { x: w.x, y: w.y, z: w.z, h: w.h }, w.x - o.x, w.z - o.z, st ? 2.8 : 1); if (st) boom.smoke(w.x, w.y + 0.3, w.z, 0.5, 0.6) }
+      /** Liegt noch eine Weile da und verschwindet dann, wenn niemand hinschaut */
+      const liegende: Array<{ m: import('three').Object3D; t: number }> = []
+      const liegt = (m: import('three').Object3D) => { while (liegende.length >= 12) scene.remove(liegende.shift()!.m); liegende.push({ m, t: 0 }) }
+      cleanups.push(() => { for (const q of liegende) scene.remove(q.m) })
+      const tickLiegende = (dt: number) => {
+        tickFalls(dt, (x, z, y) => (isCity ? groundAt(x, z, y + 0.3, 0) : 0), (x, z) => sfx('punch', Math.hypot(x - camera.position.x, z - camera.position.z)))
+        for (let i = liegende.length - 1; i >= 0; i--) { const q = liegende[i]; q.t += dt; const p = q.m.position, fern = Math.hypot(p.x - camera.position.x, p.z - camera.position.z); if (q.t > 90 || (q.t > 25 && fern > 60)) { scene.remove(q.m); liegende.splice(i, 1) } }
+      }
       /** Ein Polizist zu Fuß wurde ausgeschaltet: er bleibt liegen, und die Polizei ruft einen schnellen SWAT-Panzerwagen von der Wache (höchstens 4 je Jagd) */
       function killCop(pb: PBot, quiet = false, byMe = true) {
         if (!pb.w) return
-        pb.w = undefined; if (pb.wm) { scene.remove(pb.wm); pb.wm = undefined }
+        if (pb.wm) { umhauen(pb.wm, pb.w); liegt(pb.wm); pb.wm = undefined } pb.w = undefined
         // Der Wagen bleibt stehen, wo er ist: einsteigen, wegfahren, verkaufen
         const keep = !pb.carGone && !['heli', 'tank'].includes(pb.kind) && (pb.car.y ?? 0) < 8; pb.carGone = true; scene.remove(pb.mesh)
         if (keep) mkParked({ ...pb.car, v: 0, steer: 0, slip: 0 }, pb.kind, pb.color, pb.st, Math.round(pb.st.top * 3.6), undefined, true).hot = true
@@ -1203,7 +1216,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         window.setTimeout(() => { if (!dead && chase === c && !c.over) pbots.push(...fromStation([mkPbot(100 + n, true)])) }, 2500)
       }
       function killMan(pb: PBot, mn: SwatMan) {
-        scene.remove(mn.m)
+        umhauen(mn.m, mn.w); liegt(mn.m)
         pb.men = (pb.men ?? []).filter((x) => x !== mn)
       }
       /** Streifenwagen: fahren (nur bei mir, nicht synchronisiert) durch die Straßen; wer einen rammt, wird von der Polizei verfolgt */
@@ -1892,7 +1905,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const killPed = (pd: Ped) => {
         if (pd.st === 'dead') return
         pd.st = 'dead'; pd.t = 6; pd.hp = 0
-        pd.m.rotation.x = -Math.PI / 2; pd.m.position.set(pd.w.x, pd.w.y + 0.25, pd.w.z)
+        umhauen(pd.m, pd.w); pd.t = 14
         if (stars < 2) addStar(1)
         say('Passant getötet!')
         if (stars >= 2 && !chase) startWanted('ped', 'Zeugen haben die Polizei gerufen – hau ab und versteck dich!')
@@ -1963,7 +1976,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       const killSoldier = (q: Soldier) => {
         if (q.dead > 0) return
-        q.dead = 25; q.m.rotation.x = -Math.PI / 2; q.m.position.set(q.w.x, q.w.y + 0.25, q.w.z)
+        q.dead = 25; umhauen(q.m, q.w)
         addStar(1); say('Soldat ausgeschaltet!')
       }
       const tickSoldiers = (dt: number) => {
@@ -1971,7 +1984,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const me = foot ?? car, my = foot ? foot.y : (car.y ?? 0)
         if (Math.hypot(me.x - ARMY.cx, me.z - ARMY.cz) > 300) return
         for (const q of soldiers) {
-          if (q.dead > 0) { q.dead -= dt; if (q.dead <= 0) { const P = q.g.post ? q.w : ARMY.patrol[q.wp]; q.w = newWalker(P.x, P.z, 0, 0); q.m.rotation.x = 0; q.g = newGuard(q.g.post) } continue }
+          if (q.dead > 0) { q.dead -= dt; if (q.dead <= 0) { const P = q.g.post ? q.w : ARMY.patrol[q.wp]; q.w = newWalker(P.x, P.z, 0, 0); aufstehen(q.m); q.g = newGuard(q.g.post) } continue }
           const d = Math.hypot(me.x - q.w.x, me.z - q.w.z), dv = wrapA(Math.atan2(me.x - q.w.x, me.z - q.w.z) - q.fh)
           const inBase = Math.abs(me.x - ARMY.cx) < ARMY.half + 0.5 && Math.abs(me.z - ARMY.cz) < ARMY.half + 0.5
           if (inBase && performance.now() - lastShot < 400) armyAlarm = { x: me.x, z: me.z, t: performance.now() }
@@ -3003,7 +3016,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (let k = 0; kskReq.n < want; kskReq.n++, k++) { const n = kskReq.n; window.setTimeout(() => { if (!dead && chase === c && !c.over) mkKskBot(n) }, 2000 + 1500 * k) }
         if (announce) say('Die KSK rückt an – Elitesoldaten mit Sturmgewehren und Panzerfäusten!')
       }
-      const killKskBot = (kb: KskBot) => { if (kb.dead > 0) return; kb.dead = 20; kb.m.rotation.x = -Math.PI / 2; kb.m.position.set(kb.w.x, kb.w.y + 0.25, kb.w.z); say('KSK-Soldat ausgeschaltet!') }
+      const killKskBot = (kb: KskBot) => { if (kb.dead > 0) return; kb.dead = 20; umhauen(kb.m, kb.w); say('KSK-Soldat ausgeschaltet!') }
       /** Flughafen: Fracht/Bordraketen stehlen löst die Flugwache aus (gelbe Wachleute mit Pistole, kommen vom Terminal) */
       const airStolen = new Map<string, number>()
       /** Fester Jet am Flughafen (Parkposition 0–3) */
