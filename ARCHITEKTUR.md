@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 221 – Verkehr, Kunstflug, Hafen, Meer, Martinshof
+- **Verkehr** (`race/verkehr.ts`, rein und getestet): `Fahrt` = Stück (Gerade oder Kreuzungsbogen) + Weg `s`; `Verkehr.tick` hält Abstand (IDM), reserviert Kreuzungen und weicht festen Hindernissen seitlich aus. `RaceView` sammelt mit `sammleHind()` einmal je Schritt alle Hindernisse; `fahre(q, dt, …)` bewegt Verkehr und Streifen. Stöße landen in `ex/ez/eh` und klingen ab. Verfolger (`copDrive`) lenken stufenlos (`Input.lenk`), fahren rechts und setzen im Sichtfeld zurück (`mem.back`), statt versetzt zu werden.
+- **Kunstflug** (`race/flight.ts`): Flugzeuge mit `kunst` rechnen im Flug mit Achsen (`achsen`/`lage`) statt mit begrenzter Querlage. `AirIn.roll` = freies Rollen, `turn` = einfache Kurve mit Aufrichten, `hebel` = Stellung des Schubhebels, `auto` = Autopilot (alte Steuerung). `figur` meldet Looping/Schraube. Kamera: `kunstCam`.
+
 ## Update 220 – Scharfschütze mit freier Sicht
 - `sniperPlatz` in `sonder.ts` wählt Haus und Tatort nur, wenn `sniperSicht` stimmt: freie Linie (`shotBlocked`) vom Stand auf dem Dach zu jeder Person auf ihrem ganzen Weg, niemand unter oder nahe an einer Brücke. Passt es nicht, rückt der Tatort die Straße entlang oder das nächste Haus ist dran.
 

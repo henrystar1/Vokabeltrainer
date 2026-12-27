@@ -36,7 +36,7 @@ export function clearLine(ax: number, az: number, bx: number, bz: number): boole
   return true
 }
 
-export interface BotMem { stuck: number; fix?: number; px?: number; pz?: number; pt?: number }
+export interface BotMem { stuck: number; fix?: number; px?: number; pz?: number; pt?: number; /** eigene Spur: Versatz quer (m) */ off?: number; /** im Bild des Spielers: nicht versetzen, sondern zurücksetzen */ sicht?: boolean; back?: number; tries?: number }
 export interface BotDrive { inp: Input; reset?: { x: number; z: number; h: number }; repair?: boolean }
 export const BOT_REPAIR_DMG = 55
 export const BOT_REPAIR_SEC = 2
@@ -226,7 +226,13 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
       if (Math.abs(tgt.z - cj * P) < 11) { wx = tgt.x; wz = tgt.z } else { wx = toward(car.x, tgt.x); wz = cj * P }
     }
   }
-  const diff = wrap(Math.atan2(wx - car.x, wz - car.z) - car.h)
+  // Auf der Straße rechts fahren und weich auf einen Punkt ein Stück voraus zulenken statt auf die ferne Kreuzung
+  let ax = wx, az = wz
+  if (lvl === 0 && !carOut && !entDirect && !(wx === tgt.x && wz === tgt.z)) {
+    const o = 5 + (mem.off ?? 0), dx = wx - car.x, dz = wz - car.z, v = 14 + car.v * 0.7
+    if (Math.abs(dz) > 26 && Math.abs(dx) < 14) { ax = wx - Math.sign(dz) * o; az = car.z + Math.sign(dz) * v } else if (Math.abs(dx) > 26 && Math.abs(dz) < 14) { az = wz + Math.sign(dx) * o; ax = car.x + Math.sign(dx) * v }
+  }
+  const diff = wrap(Math.atan2(ax - car.x, az - car.z) - car.h)
   const dist = Math.hypot(wx - car.x, wz - car.z)
   const sharp = Math.abs(diff) > 0.55
   // vor Kreuzungen (Zwischenziel) runter auf Abbiege-Tempo, sonst fliegt der Bot aus der Kurve
@@ -242,7 +248,9 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
   if (pk?.hold) { mem.stuck = 0; mem.pt = 0; return { inp: { gas: false, brake: true, left: false, right: false } } }
   const slow = (cornerWp && dist < 150 && car.v > 17) || (nodeWp && dist < 55 && car.v > 21) || exitBrake || (parkSlow && car.v > 11) || (gApproach && dist < 60 && car.v > 12) || (cross !== undefined && cross < 90 && car.v > 17)
   const brake = car.v > 9 && ((cornerWp && dist < 120 && car.v > 24) || (parkSlow && car.v > 15) || (gApproach && dist < 40 && car.v > 9) || (cross !== undefined && cross < 60 && car.v > 20) || Math.abs(diff) > 1.0 || (sharp && dist < 38 && car.v > 15) || (nodeWp && dist < 45 && car.v > 26) || (exitBrake && car.v > 28))
-  const inp: Input = { gas: !brake && !slow && (Math.abs(diff) < 1.3 || car.v < 6), brake, left: diff > 0.07, right: diff < -0.07 }
+  const inp: Input = { gas: !brake && !slow && (Math.abs(diff) < 1.3 || car.v < 6), brake, left: diff > 0.07, right: diff < -0.07, lenk: Math.max(-1, Math.min(1, diff * 2.4)) }
+  // festgefahren: ein Stück zurück und dabei gegenlenken
+  if ((mem.back ?? 0) > 0) { mem.back = (mem.back ?? 0) - dt; mem.stuck = 0; mem.pt = 0; mem.px = undefined; return { inp: { gas: false, brake: true, left: false, right: false, lenk: diff > 0 ? -1 : 1 } } }
   // Selbstreparatur: bei Schaden kurz stehen bleiben, dann ist das Auto wieder heil
   if ((mem.fix ?? 0) > 0) {
     mem.fix = (mem.fix ?? 0) - dt
@@ -260,6 +268,8 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
   } else if (mem.px === undefined) { mem.px = car.x; mem.pz = car.z }
   if (mem.stuck > 1.6 || far) {
     mem.stuck = 0
+    if (mem.sicht && (mem.tries ?? 0) < 3) { mem.tries = (mem.tries ?? 0) + 1; mem.back = 1.3; return { inp } }
+    mem.tries = 0
     // neu auf die nächste Kreuzung setzen, Blick zum Ziel entlang der Straße
     const alongX = Math.abs(tgt.x - ci * P) > Math.abs(tgt.z - cj * P)
     const h = alongX ? (tgt.x >= ci * P ? Math.PI / 2 : -Math.PI / 2) : (tgt.z >= cj * P ? 0 : Math.PI)

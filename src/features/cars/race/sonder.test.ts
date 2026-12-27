@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fluchtRoute, sniperHaus, sniperPlatz, sniperSicht } from './sonder'
+import { fluchtRoute, parkplatzNahe, sniperHaus, sniperPlatz, sniperSicht } from './sonder'
 import { shotBlocked } from './shoot'
 import { stelle } from './einsatz'
 import { bridgeAt, cityPush } from './city'
@@ -16,4 +16,7 @@ describe('Sonderaufträge', () => {
     const p = sniperPlatz({ x: 0, z: 0 }, frei)!; expect(sniperSicht({ ...p, sx: 100, sz: 240 }, frei)).toBe(false)
   })
   it('findet Häuser mit Flachdach für Scharfschützen', () => { const b = sniperHaus({ x: 0, z: 0 }); expect(b).not.toBeNull(); expect(b!.h).toBeLessThanOrEqual(22) })
+  it('das Polizeiauto steht frei am Straßenrand in der Nähe', () => {
+    for (const [x, z] of [[30, 40], [-420, 300], [300, -100], [0, 0], [470, 470]]) { const p = parkplatzNahe({ x, z })!; expect(p).not.toBeNull(); expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(130); expect(Math.min(...[p.x, p.z].map((v) => Math.abs(Math.abs(v - Math.round(v / 120) * 120) - 9.6)))).toBeLessThan(0.01) }
+  })
 })

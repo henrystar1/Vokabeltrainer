@@ -3,6 +3,15 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 221,
+    title: 'Update 221: Kunstflug, Hafen, Meer und Martinshof',
+    items: [
+      'Mit den Jets kannst du echte Loopings, Schrauben und Rückenflug machen. Am PC: W/S Schub, Pfeile hoch/runter Nase, Pfeile links/rechts Rollen, A/D einfache Kurve. Am iPad: rechts ein Schubhebel, links ein Steuerknüppel wie im echten Jet (ziehen = Nase hoch, umstellbar). Dazu gibt es einen künstlichen Horizont.',
+      'Der Verkehr fährt viel besser: Autos halten Abstand, geben sich an Kreuzungen Vorfahrt, lenken in sauberen Bögen und fahren um stehende Autos herum. Auch die Polizei lenkt bei der Verfolgung ruhiger und setzt zurück, wenn sie festhängt.',
+      'Beim Scharfschützen-Auftrag steht jetzt ein Polizeiauto für dich am Straßenrand bereit.',
+    ],
+  },
+  {
     nr: 220,
     title: 'Update 220: Scharfschütze mit freier Sicht',
     items: [

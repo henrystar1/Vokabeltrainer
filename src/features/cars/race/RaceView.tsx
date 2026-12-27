@@ -20,7 +20,8 @@ import { makeMates, seating } from './cabinMates'
 import { cabinOf as cabSpec, placesOf, rearPlace, type Place } from './cabinSpec'
 import { duckUnder, easeBack, enclosed, freeBack } from './chaseCam'
 import { BRIDGES, ARMY, CASINO, CASINO_COPS, HEHLER, TUNER, CITY, FIRE, GARAGES, HOSPITAL, POLICE, yardH, bridgeAt, bridgeH, city, inPark, roofH, tunnelClamp, tunnelD, tunnelRamp } from './city'
-import { driveToward, entryPoint, exitPoint, nodePos, planNext, type TDir, type TNode } from './traffic'
+import { nodePos, type TDir, type TNode } from './traffic'
+import { Verkehr, neueFahrt, ort, type Fahrt, type Hindernis } from './verkehr'
 import { hillH, hillSlope } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
 import { makeRamp } from './shipMesh'
@@ -91,7 +92,7 @@ interface Props {
   home?: { open: { path: string; n: number } | null; leave: () => void }
 }
 
-export interface AirUi { kmh: number; alt: number; thr: number; climb: number; stall: boolean; gear: boolean; ground: boolean; ship: boolean; auto: boolean }
+export interface AirUi { kmh: number; alt: number; thr: number; climb: number; stall: boolean; gear: boolean; ground: boolean; ship: boolean; auto: boolean; /** Kunstflugzeug: künstlicher Horizont */ kunst: boolean }
 interface Remote { /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragene Kleidung (auch im Auto) */ fit?: string; /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; /** Panzerturm: Drehung und Rohr */ tw?: [number, number]; vx?: number; vz?: number; ug?: string; lean?: LeanRig; zz?: number; gr?: number; /** sitzt am Geschütz des Fahrzeugs `rd` */ gs?: boolean; /** Kunststück, Rutschen oder Tauchen (tricks.ts) */ tk?: number[]; /** Fallhöhe bis zum Eintauchen */ fallY?: number; bomb?: boolean; /** Sterne aus: Polizei-Bots lassen ihn in Ruhe */ ns?: boolean; /** Rückstoß nach einem Panzerschuss */ kickAt?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
 
 import { buildingAt, layoutOf, walkNav } from './interior'
@@ -112,7 +113,7 @@ import { PORT, applyYard, hullPush, portPush, portSpotNear, setYardSync, type Sh
 import { isBicycle } from '../bicycles'
 import { stepHeli } from './heli'
 import { addGear, gearFromList, gearMask, NO_GEAR, PLANE_BIT, PLANE_LEG, SPACE_BIT, planeKindOf, type FlyKind, type GearSet } from './gear'
-import { PLANES, autoLand, climbOf, newHover, parkAir, stepAir, stepHover, type Air, type AirWorld, type Crash, type Hover, type HoverIn, type PlaneKind } from './flight'
+import { PLANES, achsen, autoLand, climbOf, newHover, parkAir, stepAir, stepHover, type Air, type AirIn, type AirWorld, type Crash, type Hover, type HoverIn, type PlaneKind } from './flight'
 import { ROVER_SPEC, TRACTOR_SPEC, stepWheeled, wheeledAt, type Wheeled } from './wheeled'
 import { newGuard, thinkGuard, type Guard } from './guardAi'
 import { bindKeys } from './keys'
@@ -144,7 +145,7 @@ import DriveHud, { type NavUi } from './DriveHud'
 import { guide, streetRoute, type Pt } from './route'
 import { playerColor } from './playerColor'
 import { PLACES, paintStreets, paintWorld } from './worldMap'
-import { AirPanel, Tile } from './Hud'
+import { AirPanel, Schubhebel, Tile } from './Hud'
 import BigMap, { type BigMapData } from './BigMap'
 import { MAX_BOTS, SKILLS, makeBots, type BotCtx } from './adminBots'
 import { makeSafeNav } from './walkSafe'
@@ -192,7 +193,7 @@ import { COINS, GOALS, GOAL_TEXT, goldCoins, loadGold, saveGold } from './goldCo
 import { buildGold } from './goldMesh'
 import { BAG_VALUE, BANK_VALUE, CASINO_VALUE, MAX_PAY, bankShare, fencePrice } from './lootValue'
 import { SHOT, ShotBox, incoming as shotNear, readShots, splash } from './shotNet'
-import { NPC_CLASS, curveV, inSight, nextClass, type NpcClass } from './patrol'
+import { NPC_CLASS, inSight, nextClass, type NpcClass } from './patrol'
 import { LeanRig, leanSide, winOf } from './driveBy'
 import { buildVent, ventAt, ventLen, VENT } from './vent'
 import { QuestHud, QuestPanel, type QuestUi } from './QuestPanel'
@@ -331,6 +332,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
     joyRef.current = { x: dx, y: dy }; setKnob({ x: dx, y: dy })
   }
   useEffect(() => { if (!footUi.on) { joyRef.current = { x: 0, y: 0 }; setKnob({ x: 0, y: 0 }) } }, [footUi.on])
+  /** Schubhebel im Flugzeug: gewünschte Stellung 0–1 (null = Tasten bestimmen) */
+  const hebelRef = useRef<number | null>(null), rollKey = useRef(0), horRef = useRef<HTMLDivElement>(null)
+  /** Steuerknüppel wie im echten Jet: ziehen = Nase hoch */
+  const [stickEcht, setStickEcht] = useState(() => { try { return localStorage.getItem('vt-race-stick') !== 'um' } catch { return true } })
+  const stickRef = useRef(stickEcht); stickRef.current = stickEcht
   const joyEnd = () => { joyRef.current = { x: 0, y: 0 }; setKnob({ x: 0, y: 0 }) }
   const exitRef = useRef<() => void>(() => undefined)
   const spawnRef = useRef<(o?: RaceCarOption, nth?: number) => void>(() => undefined)
@@ -881,6 +887,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       })
       const botMeshes = botList.map((b) => { const m = rs.makeCar(b.kind, b.color, b.name, false); scene.add(m); return m })
       const remotes = new Map<string, Remote>()
+      const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler(), vUp = new THREE.Vector3(0, 1, 0)
       const pendingHk = new Map<string, number>()
       if (online) online.players.forEach((p, i) => { if (p.id !== online.userId) { const c = startCar(track, i); const oc = online.cars?.[p.id]; const r: Remote = { id: p.id, name: p.name, kind: oc?.kind ?? 'kleinwagen', color: oc?.color ?? '#94a3b8', x: c.x, z: c.z, h: c.h, v: 0, tx: c.x, tz: c.z, th: c.h, total: c.total, ft: null, seen: 0, dmg: 0, slip: 0, fl: 0 }; if (oc) { r.mesh = rs.makeCar(r.kind, r.color, r.name, false); r.mesh.position.set(c.x, 0, c.z); r.mesh.rotation.y = c.h; scene.add(r.mesh) } remotes.set(p.id, r) } })
 
@@ -904,10 +911,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (k === 'r') return (foot && (planeOn || ironOn || holeOn)) || (!foot && eff.kind === 'heli') ? 'down' : null
           if (air && k === 'ArrowUp') return 'fly'
           if (air && k === 'ArrowDown') return 'down'
+          if (air && (k === 'ArrowLeft' || k === 'ArrowRight')) return k === 'ArrowLeft' ? 'rollL' : 'rollR'
           if (k === 'f') return (foot && !drv) || driveArmed() || (!foot && (swatArmed() || !!crew()) && ['tank', 'heli', 'swat'].includes(gk())) ? 'shoot' : null
           return HOLD[k] ?? null
         },
-        set: (f, on) => { if (f === 'dive') { diveKey = on; if (on) riseOn = false } else if (f === 'mg') mgHold.current = on; else if (f === 'down') heliDown.current = on; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
+        set: (f, on) => { if (f === 'dive') { diveKey = on; if (on) riseOn = false } else if (f === 'mg') mgHold.current = on; else if (f === 'down') heliDown.current = on; else if (f === 'rollL' || f === 'rollR') rollKey.current = on ? (f === 'rollL' ? 1 : -1) : 0; else if (f === 'wheelie') wheelieKey.current = on; else if (f === 'run') runRef.current = on; else if (f === 'shoot') shootKey.current = on; else inp.current[f as Key] = on },
         tap: (k) => {
           if (covered.current) return false
           if (hubOn.current) return false
@@ -1295,8 +1303,28 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         pb.men = (pb.men ?? []).filter((x) => x !== mn)
       }
       /** Streifenwagen: fahren (nur bei mir, nicht synchronisiert) durch die Straßen; wer einen rammt, wird von der Polizei verfolgt */
-      interface Patrol { id: number; car: Car; st: CarStats; mem: BotMem; mesh: import('three').Group; goal: { x: number; z: number }; sleep: number; nav: { node: TNode; dir: TDir; wp: Array<{ x: number; z: number }>; /** drängelt sich noch so lange vorbei */ push?: number } }
+      interface Patrol { id: number; car: Car; st: CarStats; mem: BotMem; mesh: import('three').Group; goal: { x: number; z: number }; sleep: number; /** Fahrt im Verkehrsmodell */ f: Fahrt }
       const patrols: Patrol[] = []
+      /** Gemeinsames Verkehrsmodell (verkehr.ts) für Verkehr und Streifen; die Hindernisse werden einmal je Schritt gesammelt */
+      const verkehr = new Verkehr(CITY.pitch); let hind: Hindernis[] = []
+      const masse = (k: string) => { const d = kindDims(k); return { len: d.len, wid: d.wid } }
+      const sammleHind = () => {
+        const me = foot ?? car, l: Hindernis[] = [], add = (o: object, c: { x: number; z: number; h: number; v?: number }, len: number, wid: number, fest = false) => { l.push({ x: c.x, z: c.z, h: c.h, v: c.v ?? 0, len, wid, o, fest }) }
+        if ((me.y ?? 0) < 4 && (me.lvl ?? 0) === 0) { if (foot) add(me, { x: foot.x, z: foot.z, h: foot.h, v: 0 }, 0.9, 0.9, true); else add(me, car, myStats.len, myStats.wid, true) }
+        for (const q of npcs) add(q, q.car, q.f.len, q.f.wid, !!q.hurt || !!q.stop); for (const q of patrols) if (q.sleep <= 0) add(q, q.car, q.f.len, q.f.wid); for (const q of pbots) if (!q.carGone && (q.car.y ?? 0) < 4) add(q, q.car, 4.9, 2, true)
+        const da = (x: number, z: number) => Math.abs(x - me.x) < 300 && Math.abs(z - me.z) < 300
+        for (const q of parked) if (da(q.car.x, q.car.z) && (q.car.y ?? 0) < 3) { const d = masse(q.kind); add(q, q.car, d.len, d.wid, true) } for (const q of cvCars()) add(q, q, 7, 2.6); for (const q of einsatzWagen()) { const d = masse(q.kind); add(q, q, d.len, d.wid, true) } for (const q of wracks()) add(q, q, 4.6, 2, true)
+        for (const q of remotes.values()) if (!q.rd && !q.id.startsWith('pk-') && fresh(q) && (q.yy ?? 0) < 4 && (q.lv ?? 0) === 0 && da(q.x, q.z)) { if (q.wk) add(q, { x: q.x, z: q.z, h: q.h, v: 0 }, 0.9, 0.9, true); else { const d = masse(q.kind); add(q, q, d.len, d.wid, true) } }
+        for (const q of peds) if (q.st !== 'dead' && da(q.w.x, q.w.z)) add(q, { x: q.w.x, z: q.w.z, h: q.w.h, v: 0 }, 0.8, 0.8)
+        hind = l
+      }
+      /** Ein Schritt Fahrt; Stöße (das Auto wurde weggeschoben) werden übernommen und weich ausgeglichen */
+      const fahre = (q: { car: Car; f: Fahrt }, dt: number, o: { v0: number; halt?: boolean; ziel?: TNode; a?: number }) => {
+        const f = q.f, p = ort(f), dx = q.car.x - p.x, dz = q.car.z - p.z
+        if (Math.hypot(dx, dz) > 0.02) { f.ex += dx; f.ez += dz; f.v = Math.max(0, Math.min(f.v, q.car.v)) } { const dh = wrapA(q.car.h - p.h); if (Math.abs(dh) > 0.01) f.eh = wrapA(f.eh + dh) }
+        verkehr.tick(f, dt, hind, npcOk, { ...o, ich: q }); const n = ort(f)
+        q.car = { ...q.car, x: n.x, z: n.z, h: n.h, v: f.v, steer: Verkehr.lenkung(f), slip: 0, lvl: 0, y: 0, dmg: Math.min(q.car.dmg, 90) }
+      }
       const rndNode = (): { x: number; z: number } => { for (let i = 0; i < 30; i++) { const n = rndNode0(); if (!inLakeArea(n.x, n.z, -2)) return n } return { x: 0, z: 0 } }
       const rndNode0 = (): { x: number; z: number } => { const K = CITY.K, P = CITY.pitch; return { x: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P, z: (Math.floor(Math.random() * (2 * K - 1)) - (K - 1)) * P } }
       /** Zwei Drittel der Streifen drehen ihre Runden in der Nähe des Spielers, der Rest irgendwo in der Stadt */
@@ -1306,35 +1334,31 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         return rndNode()
       }
       /** Streife auf die rechte Spur einer Straße setzen, außer Sicht des Spielers */
-      const seatPatrol = (id: number, me0: { x: number; z: number }): { car: { x: number; z: number; h: number }; nav: Patrol['nav'] } => {
+      const seatPatrol = (id: number, me0: { x: number; z: number }): { car: { x: number; z: number; h: number }; f: Fahrt } => {
         const P = CITY.pitch
         for (let k = 0; k < 60; k++) {
           const g = k < 40 && id % 3 ? nearNode(3, 110) : rndNode(), n0: TNode = { i: Math.round(g.x / P), j: Math.round(g.z / P) }, dir = Math.floor(Math.random() * 4) as TDir, n1: TNode = { i: n0.i + [0, 1, 0, -1][dir], j: n0.j + [1, 0, -1, 0][dir] }
-          if (!npcOk(n0, n1)) continue; const a = exitPoint(n0, dir, P, PATROL_LANE); if (Math.hypot(a.x - me0.x, a.z - me0.z) < 100 || patrols.some((q) => Math.hypot(q.car.x - a.x, q.car.z - a.z) < 16)) continue
-          return { car: { x: a.x, z: a.z, h: Math.atan2([0, 1, 0, -1][dir], [1, 0, -1, 0][dir]) }, nav: { node: n1, dir, wp: [entryPoint(n1, dir, P, PATROL_LANE)] } }
+          if (!npcOk(n0, n1)) continue; const f = neueFahrt(n0, dir, PATROL_LANE, P, 4.9, 2, 0, Math.random() * 60), a = ort(f); if (Math.hypot(a.x - me0.x, a.z - me0.z) < 100 || npcs.some((q) => Math.hypot(q.car.x - a.x, q.car.z - a.z) < 14) || patrols.some((q) => Math.hypot(q.car.x - a.x, q.car.z - a.z) < 16)) continue
+          return { car: a, f }
         }
-        return { car: { x: POLICE.lot.x0 + 8 + id * 6.4, z: POLICE.lot.z0 + 36, h: Math.PI }, nav: { node: { i: Math.round(POLICE.cx / P), j: Math.round(POLICE.cz / P) }, dir: 0, wp: [] } }
+        const f = neueFahrt({ i: 0, j: -1 }, 0, PATROL_LANE, P, 4.9, 2, 0, 20 + id * 8); return { car: ort(f), f }
       }
       const beatGoal = (id: number) => (id % 3 ? nearNode(3) : rndNode())
       const tickPatrols = (dt: number) => {
         for (const pt of patrols) {
-          if (pt.sleep > 0) { pt.sleep -= dt; pt.mesh.visible = false; if (pt.sleep <= 0) { const sp = seatPatrol(pt.id, foot ?? car); pt.car = { ...startCar(track, 0), ...sp.car, v: 0 }; pt.nav = sp.nav; pt.goal = beatGoal(pt.id); pt.mesh.visible = true }; continue }
+          if (pt.sleep > 0) { verkehr.weg(pt.f); pt.sleep -= dt; pt.mesh.visible = false; if (pt.sleep <= 0) { const sp = seatPatrol(pt.id, foot ?? car); pt.car = { ...startCar(track, 0), ...sp.car, v: 0 }; verkehr.weg(pt.f); pt.f = sp.f; pt.goal = beatGoal(pt.id); pt.mesh.visible = true }; continue }
           if (Math.hypot(pt.goal.x - pt.car.x, pt.goal.z - pt.car.z) < 16) pt.goal = beatGoal(pt.id)
-          // Auf Streife wie der übrige Verkehr: rechte Spur, Abstand halten, in Kurven langsam
-          const w = pt.nav, me0 = foot ?? car, P = CITY.pitch
-          if (!w.wp.length || (w.wp.length === 1 && Math.hypot(w.wp[0].x - pt.car.x, w.wp[0].z - pt.car.z) < 40)) { const pl = planNext(w.node, w.dir, npcOk, P, undefined, { i: Math.round(pt.goal.x / P), j: Math.round(pt.goal.z / P) }, PATROL_LANE); w.dir = pl.dir; w.node = pl.node; w.wp.push(...pl.points) }
-          const tg = w.wp[0], off = Math.abs(wrapA(Math.atan2(tg.x - pt.car.x, tg.z - pt.car.z) - pt.car.h)), lim = packLimit(pt.car, [{ x: me0.x, z: me0.z, v: foot ? 0 : car.v }, ...npcs.map((o) => o.car), ...patrols.filter((q) => q !== pt && q.sleep <= 0).map((q) => q.car), ...parked.map((q) => q.car)], 2.4)
-          pt.mem.stuck = pt.car.v < 0.4 ? (pt.mem.stuck ?? 0) + dt : 0; w.push = pt.mem.stuck > 4 ? 3 : Math.max(0, (w.push ?? 0) - dt); const vt = Math.max(0, Math.min(off > 0.3 ? 6.5 : 12.5, w.push ? Math.max(5, lim) : lim)), v = pt.car.v + Math.max(-14 * dt, Math.min(4 * dt, vt - pt.car.v)), r = driveToward(pt.car, tg.x, tg.z, Math.max(0, v), dt)
-          pt.car = { ...pt.car, steer: Math.max(-0.6, Math.min(0.6, wrapA(r.h - pt.car.h) / Math.max(dt, 0.004) * 0.35)), x: r.x, z: r.z, h: r.h, v, slip: 0, lvl: 0, y: 0, dmg: Math.min(pt.car.dmg, 90) }
-          if (r.reached) w.wp.shift()
+          // Auf Streife wie der übrige Verkehr: rechte Spur, Vorfahrt, Abstand halten
+          const P = CITY.pitch, v = pt.f.v; pt.f.wartet = v < 0.4 ? pt.f.wartet : 0; fahre(pt, dt, { v0: 12.5, ziel: { i: Math.round(pt.goal.x / P), j: Math.round(pt.goal.z / P) } })
+          if (pt.f.wartet > 25 && Math.hypot(pt.car.x - camera.position.x, pt.car.z - camera.position.z) > 160) pt.sleep = 0.1
         }
       }
       /** NPC-Verkehr: Autos fahren im Rechtsverkehr durch die Straßen (nur bei mir, nicht synchronisiert). Sie haben eine Hitbox (Zusammenstoß, Überfahren), halten Abstand und bremsen für Autos und Leute vor ihnen. */
-      interface Npc { car: Car; st: CarStats; mesh: import('three').Group; node: TNode; dir: TDir; wp: Array<{ x: number; z: number }>; vmax: number; wait: number; cls: NpcClass; steer: number; kind: string; color: string; /** eigenes Fahrziel */ goal: TNode; /** wird gerade geklaut */ stop?: boolean; /** fährt gerade an einem Hindernis vorbei: Versatz zur Seite (m, + = links) und Restzeit */ off?: number; passT?: number; /** Unfall: steht so lange */ hurt?: number; /** passt gerade nicht auf */ nap?: number }
+      interface Npc { car: Car; st: CarStats; mesh: import('three').Group; /** Fahrt im Verkehrsmodell */ f: Fahrt; vmax: number; wait: number; cls: NpcClass; steer: number; kind: string; color: string; /** eigenes Fahrziel */ goal: TNode; /** wird gerade geklaut */ stop?: boolean; /** Unfall: steht so lange */ hurt?: number }
       const npcs: Npc[] = []
       let convoyTargets: () => Array<{ x: number; y: number; z: number; r: number; hit: (d: number) => void }> = () => [], convoyBlast: (x: number, y: number, z: number, rad: number) => void = () => undefined
-      /** Streifen fahren zwischen den gemütlichen und den schnellen Autos */
-      const PATROL_LANE = 5.6
+      /** Streifen fahren auf der rechten Spur */
+      const PATROL_LANE = 7.4
       const NPC_MAX = 28, rndGoal = (): TNode => { const K = CITY.K - 1, q = () => Math.floor(Math.random() * (2 * K + 1)) - K; return { i: q(), j: q() } }
       const NPC_COLORS = ['#e2e8f0', '#1e293b', '#b91c1c', '#1d4ed8', '#15803d', '#ca8a04', '#7c3aed', '#64748b', '#f97316', '#0e7490']
       /** Freie Straße? Röhren liegen darunter (nur ihre Rampen stören), unter hohen Brücken fährt man quer hindurch (`under`) */
@@ -1354,24 +1378,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const dir = Math.floor(Math.random() * 4) as TDir
         const n1: TNode = { i: n0.i + [0, 1, 0, -1][dir], j: n0.j + [1, 0, -1, 0][dir] }
         if (!npcOk(n0, n1)) return
-        const cls = nextClass(npcs.map((o) => o.cls)), C = NPC_CLASS[cls], a = exitPoint(n0, dir, P, C.lane)
-        if (Math.hypot(a.x - px, a.z - pz) < 60) return
-        for (const o of npcs) if (Math.hypot(o.car.x - a.x, o.car.z - a.z) < 14) return
+        const cls = nextClass(npcs.map((o) => o.cls)), C = NPC_CLASS[cls]
         // selbst gebaute Autos fahren auch mit: je schneller, desto seltener
         const own = Math.random() < 0.16 ? pickCustom() : null, kind = own ?? C.kinds[Math.floor(Math.random() * C.kinds.length)], color = NPC_COLORS[Math.floor(Math.random() * NPC_COLORS.length)]
+        const dm = masse(kind), f = neueFahrt(n0, dir, C.lane, P, dm.len, dm.wid, 6, Math.random() * 50), a = ort(f)
+        if (Math.hypot(a.x - px, a.z - pz) < 70 || hind.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 9 + (o.len + dm.len) / 2)) return
         const mesh = rs.makeCar(kind, color, '', false); scene.add(mesh)
-        const h = Math.atan2([0, 1, 0, -1][dir], [1, 0, -1, 0][dir])
-        npcs.push({ car: { ...startCar(track, 0), x: a.x, z: a.z, h, v: 6, y: 0, lvl: 0 }, st: statsFor(kind, 110), mesh, node: n1, dir, wp: [entryPoint(n1, dir, P, C.lane)], vmax: C.v[0] + Math.random() * (C.v[1] - C.v[0]), wait: 0, cls, steer: 0, kind, color, goal: rndGoal() })
+        npcs.push({ car: { ...startCar(track, 0), ...a, v: 6, y: 0, lvl: 0 }, st: statsFor(kind, 110), mesh, f, vmax: C.v[0] + Math.random() * (C.v[1] - C.v[0]), wait: 0, cls, steer: 0, kind, color, goal: rndGoal() })
       }
       /** Richtung zum nächsten Auto, sonst geradeaus: dort sitzt die Delle */
       const crashDir = (): { x: number; z: number } | null => { let b: { x: number; z: number } | null = null, bd = 6.5; const see = (x: number, z: number) => { const d = Math.hypot(x - car.x, z - car.z); if (d < bd && d > 0.1) { bd = d; b = { x: x - car.x, z: z - car.z } } }; for (const q of npcs) see(q.car.x, q.car.z); for (const q of patrols) if (q.sleep <= 0) see(q.car.x, q.car.z); for (const q of pbots) if (!q.carGone) see(q.car.x, q.car.z); for (const q of remotes.values()) if (!q.wk) see(q.x, q.z); for (const q of parked) see(q.car.x, q.car.z); return b }
-      const removeNpc = (n: Npc) => { scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
+      const removeNpc = (n: Npc) => { verkehr.weg(n.f); scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
       const npcV = new THREE.Vector3()
       /** Steht das Auto gerade im Bild und nah genug, dass man es bemerkt? */
-      const npcSeen = (n: Npc) => { if (Math.hypot(n.car.x - camera.position.x, n.car.z - camera.position.z) > 160) return false; npcV.set(n.car.x, 1, n.car.z).project(camera); return npcV.z < 1 && Math.abs(npcV.x) < 1.15 && Math.abs(npcV.y) < 1.3 }
-      const headFix = (h: number) => Math.round(h / (Math.PI / 2)) * (Math.PI / 2)
-      /** Abstand zur eigenen Spur quer zur Fahrtrichtung (+ = links) */
-      const laneOff = (n: Npc) => { const q = n.wp[0], h = headFix(n.car.h); return (n.car.x - q.x) * Math.cos(h) - (n.car.z - q.z) * Math.sin(h) }
+      const npcSeen = (n: { car: Car }) => { if (Math.hypot(n.car.x - camera.position.x, n.car.z - camera.position.z) > 160) return false; npcV.set(n.car.x, 1, n.car.z).project(camera); return npcV.z < 1 && Math.abs(npcV.x) < 1.15 && Math.abs(npcV.y) < 1.3 }
       const pickCustom = (): string | null => { const l = customKinds(); if (!l.length) return null; const w = l.map((q) => 1 / Math.max(60, q.top) ** 1.4), sum = w.reduce((a, b) => a + b, 0); let r = Math.random() * sum; for (let i = 0; i < l.length; i++) { r -= w[i]; if (r <= 0) return l[i].kind } return l[0].kind }
       /** Unfälle: Wer nicht aufpasst, fährt auf. Es kracht, beide stehen kurz und fahren dann beschädigt weiter */
       let einsatzWagen: () => Array<{ x: number; z: number; h: number; v: number; mesh: import('three').Group; kind: string }> = () => []
@@ -1381,7 +1401,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const la = Math.abs(dx * Math.sin(a.car.h) + dz * Math.cos(a.car.h)), sa = Math.sqrt(Math.max(0, d * d - la * la)); if (sa > 1.9) continue
           const rv = Math.hypot(Math.sin(a.car.h) * a.car.v - Math.sin(b.car.h) * b.car.v, Math.cos(a.car.h) * a.car.v - Math.cos(b.car.h) * b.car.v), p = (4.6 - d) / 2 / d
           a.car = { ...a.car, x: a.car.x - dx * p, z: a.car.z - dz * p }; b.car = { ...b.car, x: b.car.x + dx * p, z: b.car.z + dz * p }
-          if (rv > 5 && !a.hurt && !b.hurt) { for (const q of [a, b]) { q.car = { ...q.car, v: 0, dmg: Math.min(80, q.car.dmg + 14 + rv * 2) }; q.hurt = 5 + Math.random() * 5; q.nap = 0; const e = q === a ? 1 : -1; q.car.wl = crumple(q.mesh, q.car, 6 + rv, { x: dx * e, z: dz * e }, q.kind) } if (Math.hypot(a.car.x - camera.position.x, a.car.z - camera.position.z) < 0) sfx('punch') }
+          if (rv > 5 && !a.hurt && !b.hurt) { for (const q of [a, b]) { q.car = { ...q.car, v: 0, dmg: Math.min(80, q.car.dmg + 14 + rv * 2) }; q.hurt = 5 + Math.random() * 5; const e = q === a ? 1 : -1; q.car.wl = crumple(q.mesh, q.car, 6 + rv, { x: dx * e, z: dz * e }, q.kind) } if (Math.hypot(a.car.x - camera.position.x, a.car.z - camera.position.z) < 0) sfx('punch') }
         }
       }
       const tickNpcs = (dt: number) => {
@@ -1389,31 +1409,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const me = foot ?? car
         if (npcs.length < (booting ? 10 : NPC_MAX)) spawnNpc(me.x, me.z)
         npcCrashes()
-        const others: Array<{ x: number; z: number; v: number }> = [{ x: me.x, z: me.z, v: foot ? 0 : car.v }, ...npcs.map((o) => o.car), ...patrols.filter((q) => q.sleep <= 0).map((q) => q.car), ...parked.map((q) => q.car), ...cvCars(), ...einsatzWagen(), ...wracks()]
+        sammleHind(); verkehr.uhr(dt)
         for (const n of [...npcs]) {
           if (Math.hypot(n.car.x - me.x, n.car.z - me.z) > 250 || inLakeArea(n.car.x, n.car.z, 0)) { removeNpc(n); continue }
-          // die nächste Kreuzung steht schon vorher fest, damit man rechtzeitig bremst
-          if (!n.wp.length || (n.wp.length === 1 && Math.hypot(n.wp[0].x - n.car.x, n.wp[0].z - n.car.z) < 48)) { if (Math.abs(n.node.i - n.goal.i) + Math.abs(n.node.j - n.goal.j) < 2) n.goal = rndGoal(); const pl = planNext(n.node, n.dir, npcOk, CITY.pitch, undefined, n.goal, NPC_CLASS[n.cls].lane); n.dir = pl.dir; n.node = pl.node; n.wp.push(...pl.points) }
-          const tg0 = n.wp[0]
-          // Steht vorn etwas dauerhaft im Weg (parkendes Auto, Fußgänger, Unfall), fährt man daran vorbei
-          const rest = others.filter((o) => o !== n.car)
-          n.passT = Math.max(0, (n.passT ?? 0) - dt)
-          if (n.wait > 1.1 && !n.passT && !n.stop && !n.hurt) { const s = NPC_CLASS[n.cls].lane > 5 ? 1 : -1, lx = Math.cos(n.car.h) * s * 3.9, lz = -Math.sin(n.car.h) * s * 3.9; if (packLimit({ ...n.car, x: n.car.x + lx, z: n.car.z + lz }, rest, 2.2) > 6) { n.passT = 4.5; n.off = s * 3.9 } else if (n.wait > 5) { n.passT = 3; n.off = -s * 2.4 } }
-          if (n.passT && Math.hypot(tg0.x - n.car.x, tg0.z - n.car.z) < 14) n.passT = 0
-          const side = n.passT ? n.off ?? 0 : 0, hf = headFix(n.car.h), go1 = side ? side - laneOff(n) : 0, tg = side ? { x: n.car.x + Math.sin(hf) * 11 + Math.cos(hf) * go1, z: n.car.z + Math.cos(hf) * 11 - Math.sin(hf) * go1 } : tg0
-          n.nap = Math.max(0, (n.nap ?? 0) - dt); if (!n.nap && Math.random() < dt / 150) n.nap = 2.2
-          const lim = n.passT ? Math.max(packLimit(n.car, rest, 1.7), n.passT > 3.4 ? 3 : 0) : n.nap ? Math.max(9, packLimit(n.car, rest)) : packLimit(n.car, rest)
-          // vor Kreuzungen und in Kurven langsamer
-          const turning = n.wp.length === 2 || Math.abs(Math.atan2(tg.x - n.car.x, tg.z - n.car.z) - n.car.h) > 0.35
-          const off = Math.abs(wrapA(Math.atan2(tg.x - n.car.x, tg.z - n.car.z) - n.car.h)), nx = n.wp.length > 2 ? n.wp[1] : null, bend = !!nx && Math.abs(wrapA(Math.atan2(nx.x - tg.x, nx.z - tg.z) - n.car.h)) > 0.5
-          const vc = n.cls === 'norm' ? n.vmax * (turning ? 0.55 : 1) : off > 0.35 ? 8 : bend ? curveV(Math.hypot(tg.x - n.car.x, tg.z - n.car.z)) : n.vmax
+          if (Math.abs(n.f.node.i - n.goal.i) + Math.abs(n.f.node.j - n.goal.j) < 2) n.goal = rndGoal()
           if (n.hurt) n.hurt = Math.max(0, n.hurt - dt)
-          const vt = n.stop || n.hurt ? 0 : Math.max(0, Math.min(n.passT ? 8 : vc, n.vmax, lim))
-          const v = n.car.v + Math.max(-(n.stop ? 26 : 14) * dt, Math.min((n.cls === 'norm' ? 4 : 7) * dt, vt - n.car.v))
-          const r = driveToward(n.car, tg.x, tg.z, Math.max(0, v), dt)
-          n.steer += (Math.max(-0.6, Math.min(0.6, (wrapA(r.h - n.car.h) / Math.max(dt, 0.004)) * 0.35)) - n.steer) * Math.min(1, dt * 6)
-          n.car = { ...n.car, x: r.x, z: r.z, h: r.h, v, hit: Math.max(0, n.car.hit - dt * 2) }
-          if (r.reached && !side) n.wp.shift()
+          fahre(n, dt, { v0: n.vmax, halt: !!n.stop || !!n.hurt, ziel: n.goal, a: n.cls === 'norm' ? 2.4 : 4 }); n.steer += (n.car.steer - n.steer) * Math.min(1, dt * 8); n.car.hit = Math.max(0, n.car.hit - dt * 2)
+          const v = n.car.v
           n.wait = v < 0.3 ? n.wait + dt : 0
           if (n.wait > 14 && !n.stop && !npcSeen(n)) removeNpc(n) // nie vor den Augen verschwinden lassen
         }
@@ -1424,7 +1426,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const cc = chaseCar('cop', false, true)
           const st = statsFor(cc.kind, Math.min(cc.top, 150)), mesh = rs.makeCar(cc.kind, cc.color, 'Streife', false)
           rs.addSiren(mesh); scene.add(mesh)
-          const sp = seatPatrol(i, car); patrols.push({ id: i, car: { ...startCar(track, 0), ...sp.car, v: 0 }, st, mem: { stuck: 0 }, mesh, goal: beatGoal(i), sleep: 0, nav: sp.nav })
+          const sp = seatPatrol(i, car); patrols.push({ id: i, car: { ...startCar(track, 0), ...sp.car, v: 0 }, st, mem: { stuck: 0 }, mesh, goal: beatGoal(i), sleep: 0, f: sp.f })
         }
         cleanups.push(() => { for (const pt of patrols) scene.remove(pt.mesh) })
       }
@@ -2959,7 +2961,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         solid: (x, z, y) => (y < hillH(x, z) + 9 && !!(treePush(x, z) ?? stationPush(x, z, y))) || (y < 32 && !!portPush(x, z, Math.max(0, y))),
       }
       /** Flugzeug verlassen, ohne es abzustellen (Absturz, Tod, Fahrzeugwechsel) */
-      let flyH = 0, flyP = 0
+      let flyH = 0, flyP = 0, camB: { f: [number, number, number]; u: [number, number, number] } | null = null
       const dropPlane = () => { if (!planeOn) return; planeOn = 0; air = null; hover = newHover(); egoOn = false; setEgoUi(false); setPlaneUi(false); setAirUi(null); auto = null; if (footMesh && foot) makeFootMesh() }
       /** Alles ablegen, was sich mit einem Fahrzeug oder Flugzeug beißt: Loch, Anzug, KSK, Pferd, Rover, Sitzmöbel */
       const shed = () => { if (holeOn) toggleHole(); if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } if (mount) mountStop(); driveStop(); if (seat) standUp(); if (chute) { chute.parent?.remove(chute); chute = null } }
@@ -2977,7 +2979,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         foot = { ...foot, ...at, vx: 0, vy: 0, vz: 0, sp: 0, stun: 0, lvl: 0, sw: false }
         egoOn = kind === 'ship'; setEgoUi(egoOn); camResetRef.current(); flyH = at.h; flyP = 0
         setPlaneUi(true); setJetUi(kind === 'jet'); mgHold.current = false; makeFootMesh()
-        if (kind === 'jet') say('Q oder Klick: Maschinengewehr · F: Rakete')
+        hebelRef.current = null; rollKey.current = 0; camB = null
+        if (kind !== 'ship') say(finePointer ? `W/S: Schub · Pfeile hoch/runter: Nase · Pfeile links/rechts: Rollen · A/D: Kurve${kind === 'jet' ? ' · Q: MG · F: Rakete' : ''}` : 'Rechts der Schubhebel, links der Steuerknüppel. Ziehen = Nase hoch.')
       }
       let farmCd = 0
       /** Raumschiff wieder aufs Dach stellen (nach Tod im Schiff), setzt die Hausverwaltung unten */
@@ -3239,11 +3242,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         exN++; pilotStop(); dropPlane(); foot = { ...f0, hp: 0, y: Math.max(f0.y, 0) }
         say(why === 'wasser' ? 'Ins Meer gestürzt!' : why === 'haus' ? 'In ein Haus geflogen!' : why === 'hindernis' ? 'Gegen ein Hindernis geflogen!' : 'Zu hart aufgeschlagen – sanfter sinken (unter 10 m/s) und gerade aufsetzen!')
       }
+      /** Kunstflug: gleiche Figuren kurz hintereinander zählen zusammen */
+      let figN = 0, figT = 0, figK = ''
+      const nowFig = (k: string) => { const t = performance.now(), n = k === figK && t - figT < 9000 ? figN + 1 : 1; figK = k; figT = t; return n }
       /** Ein Flugschritt mit Eingaben von Tasten, Knüppel oder Autopilot */
       const flyStep = (w: Walker, dt: number): Walker => {
-        const m = inp.current, joy = joyRef.current, kind = planeKind()!, turn = Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(joy.x)))
-        const lift = Math.max(-1, Math.min(1, (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0) + (kind === 'ship' ? 0 : Math.abs(joy.y) > 0.15 ? joy.y : 0)))
-        const manual = turn !== 0 || lift !== 0 || m.brake || (kind === 'ship' && joy.y < -0.3)
+        const m = inp.current, joy = joyRef.current, kind = planeKind()!, turn = Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - (kind === 'ship' ? joyTurnCurve(joy.x) : 0)))
+        const lift = Math.max(-1, Math.min(1, (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0) + (kind === 'ship' || Math.abs(joy.y) < 0.12 ? 0 : (stickRef.current ? -1 : 1) * Math.sign(joy.y) * ((Math.abs(joy.y) - 0.12) / 0.88) ** 1.3)))
+        const rollIn = kind === 'ship' ? 0 : Math.max(-1, Math.min(1, rollKey.current - joyTurnCurve(joy.x)))
+        const manual = turn !== 0 || rollIn !== 0 || lift !== 0 || m.brake || (kind === 'ship' && joy.y < -0.3)
         if (kind === 'ship') {
           const cmd = autoTick(w, manual)
           const i = cmd ? { fwd: cmd.fwd ? 1 : 0, turn: (cmd.left ? 1 : 0) - (cmd.right ? 1 : 0), lift: (cmd.up ? 1 : 0) - (cmd.down ? 1 : 0) } : { fwd: (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + (Math.abs(joy.y) > 0.2 ? joy.y : 0), turn, lift }
@@ -3254,7 +3261,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         if (!air) return w
         const spec = PLANES[kind as PlaneKind]
-        let i = { up: m.gas, down: m.brake, turn, pull: lift }
+        if (m.gas || m.brake) hebelRef.current = null
+        let i: AirIn = { up: m.gas, down: m.brake || (hebelRef.current === 0 && air.thr < 0.02), turn, pull: lift, roll: rollIn, hebel: hebelRef.current ?? undefined }
         if (auto) {
           if (manual) { auto = null; autoSync(); say('Autopilot aus – du fliegst wieder selbst.') }
           else { const rw = AIRPORT.runway, r = autoLand(air, spec, { x0: rw.x0, x1: rw.x1, z: rw.z, y: hillH(rw.x1, rw.z) }, approach); approach = r.ap; i = r.inp; autoText = r.text; autoSync(); if (r.done) { auto = null; autoSync(); say('Gelandet. Aussteigen mit X.') } }
@@ -3263,7 +3271,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const out = { ...w, x: air.x, y: air.y, z: air.z, h: air.h, sp: air.v, vx: 0, vy: 0, vz: 0 }
         foot = out
         if (r.crash) { crashPlane(r.crash); return foot }
-        if (r.landed) { for (const q of [-1, 1]) fx.emit('smoke', air.x + Math.cos(air.h) * q, air.y + 0.2, air.z - Math.sin(air.h) * q, 0, 1, 0, 0.9); say('Aufgesetzt! Schub weg (S) und bremsen.') }
+        if (r.figur) { figN = nowFig(r.figur); say(figN > 1 ? `${figN}× ${r.figur === 'looping' ? 'Looping' : 'Schraube'}!` : r.figur === 'looping' ? 'Looping!' : 'Schraube!') }
+        if (r.landed) { for (const q of [-1, 1]) fx.emit('smoke', air.x + Math.cos(air.h) * q, air.y + 0.2, air.z - Math.sin(air.h) * q, 0, 1, 0, 0.9); say(finePointer ? 'Aufgesetzt! Schub weg (S) und bremsen.' : 'Aufgesetzt! Schubhebel ganz nach unten: Das bremst.') }
         return out
       }
       let approach: { leg: 0 | 1 | 2 } = { leg: 0 }, autoText = ''
@@ -3633,12 +3642,24 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           }
         }
       }
+      /** Verfolgerkamera beim Kunstflug: fliegt im Looping mit über Kopf, bleibt bei Schrauben aber gerade, damit man das Drehen sieht */
+      const kunstCam = (dt: number, back: number, up: number) => {
+        if (!air || !foot) return
+        const { f, u } = achsen(air); if (!camB || air.ground) camB = { f, u: air.ground ? [0, 1, 0] : u }
+        const k = Math.min(1, dt * 5), nrm = (v: number[]): [number, number, number] => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n] }
+        const cf = nrm(camB.f.map((q, i) => q + (f[i] - q) * k)), d = camB.u[0] * cf[0] + camB.u[1] * cf[1] + camB.u[2] * cf[2]; let cu = nrm(camB.u.map((q, i) => q - cf[i] * d))
+        // wieder zum Himmel ausrichten, solange nicht gezogen wird
+        const cl = [cu[1] * cf[2] - cu[2] * cf[1], cu[2] * cf[0] - cu[0] * cf[2], cu[0] * cf[1] - cu[1] * cf[0]], fehl = Math.atan2(cl[1], cu[1]) * (1 - Math.min(1, Math.abs(cf[1]) * 1.05)) * (Math.abs(air.wq ?? 0) > 0.45 ? 0 : 1), a = Math.max(-2.4 * dt, Math.min(2.4 * dt, fehl * dt * 3))
+        cu = nrm(cu.map((q, i) => q * Math.cos(a) + cl[i] * Math.sin(a))); camB = { f: cf, u: cu }
+        const c = Math.cos(footOrbit), s = Math.sin(footOrbit), cp = Math.cos(lookPitch), sp = Math.sin(lookPitch), b = [0, 1, 2].map((i) => (cf[i] * c + cl[i] * s) * cp + cu[i] * sp), y = foot.y + PLANE_LEG[planeKind()!]
+        const x = foot.x - b[0] * back + cu[0] * up, z = foot.z - b[2] * back + cu[2] * up; camera.position.set(x, Math.max(y - b[1] * back + cu[1] * up, camGround(x, z) + 1.5), z)
+      }
       const hoverOn = () => !!foot && foot.y > groundAt(foot.x, foot.z, foot.y, 0) + 0.3
       /** Fluglage zeigen: Flugzeug nickt und legt sich in die Kurve; im Anzug liegt der Körper bei Tempo waagerecht in der Luft */
       const flyPose = (dt: number, now: number) => {
         if (!foot || !footMesh) return
         const pg = footMesh.userData.planeG as import('three').Object3D | undefined
-        if (pg && planeOn) { const a = air ?? hover; pg.rotation.set(-a.pitch, 0, -a.roll); animatePlane(pg, air ? air.gear : 1, air ? air.thr : Math.min(1, foot.sp / 120), now / 1000); footMesh.rotation.x = 0; footMesh.rotation.z = 0; return }
+        if (pg && planeOn) { const a = air ?? hover; pg.rotation.set(-a.pitch, 0, -a.roll); const hz = horRef.current?.firstElementChild as HTMLElement | null | undefined; if (hz) hz.style.transform = `rotate(${(a.roll * 57.3).toFixed(1)}deg) translateY(${(a.pitch * 57.3 * 0.62).toFixed(1)}px)`; animatePlane(pg, air ? air.gear : 1, air ? air.thr : Math.min(1, foot.sp / 120), now / 1000); footMesh.rotation.x = 0; footMesh.rotation.z = 0; return }
         const f = ironOn && hoverOn(), k = f ? Math.min(1, (foot.sp * Math.sign(hover.vx * Math.sin(foot.h) + hover.vz * Math.cos(foot.h) || 1)) / 55) : 0
         footMesh.rotation.order = 'YXZ'; footMesh.userData.falconFly = f
         const ez = Math.min(1, dt * 5); footMesh.rotation.x += (Math.max(-0.25, k) * 1.25 - footMesh.rotation.x) * ez; footMesh.rotation.z += ((f ? -hover.roll * 1.3 : 0) - footMesh.rotation.z) * ez
@@ -4464,6 +4485,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           Object.assign(q, { x: p.x, z: p.z, h: p.h, tx: p.x, tz: p.z, th: p.h, v: p.v, vx: 0, vz: 0, seen: performance.now(), lv: 0, yy: 0 }); if (q.mesh) rs.tickSiren(q.mesh, performance.now())
         },
         swatParken: (x, z, h) => { mkParked({ ...startCar(track, 0), x, z, h, v: 0 }, 'swat', '#0b1220', statsFor('swat', 220), 220, undefined, true) },
+        streifeParken: (x, z, h) => { const cc = chaseCar('cop', false, true); mkParked({ ...startCar(track, 0), x, z, h, v: 0 }, cc.kind, cc.color, statsFor(cc.kind, 260), 260, undefined, true) },
         setFuss: (p) => { if (foot) foot = { ...foot, ...p, vx: 0, vy: 0, vz: 0, ...(p.h === undefined ? { sp: 0 } : { sp: 1.6, ph: foot.ph + 0.09 }), stun: 0 } }, dach: (b, x, z) => roofSurf(b, x, z), leih: (w) => { if (w) { borrowed.add(w); pickWeapon(w) } else { borrowed.delete('scout'); borrowed.delete('rifle'); zoomOn = false; setSniperUi(false); weaponUi() } },
         spur: (ax, ay, az, bx, by, bz) => tracer(ax, ay, az, bx, by, bz), frei: (ax, ay, az, bx, by, bz) => !shotBlocked(ax, ay, az, bx, by, bz), sperren: () => [], funken: (x, y, z, n) => boom.sparks(x, y, z, 0, 3, 0, n), say, ton: (k, d) => sfx(k, d),
         lohn: () => { void raceDutyPay('police').then((q) => { if (dead || !q.coins) return; say(`Auftrag geschafft: +${q.coins} Coins`); if (q.koins !== null) walletRef.current?.setBalance(q.koins) }).catch(() => undefined) }, darfSniper: () => lsGet('vt-sniper', '') === '1', bestanden: () => { lsSet('vt-sniper', '1'); setDutyState({ sniper: true }) },
@@ -7076,7 +7098,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
                 pb.wm = rs.makeWalker('#1d4ed8', '#0f172a', pb.name, undefined, 'polizei'); addBaton(THREE, pb.wm); scene.add(pb.wm)
                 continue
               }
+              pb.mem.off ??= Math.random() * 4 - 1.5; pb.mem.sicht = Math.hypot(pb.car.x - camera.position.x, pb.car.z - camera.position.z) < 130 && npcSeen(pb)
               const d = copDrive(pb.car, tg, pb.mem, dt)
+              // nicht in Kollegen oder den Verkehr vor sich fahren
+              if (pb.kind !== 'tank' && !(pb.mem.back! > 0)) { const lim = packLimit(pb.car, [...pbots.filter((q) => q !== pb && !q.carGone && (q.car.y ?? 0) < 4).map((q) => q.car), ...npcs.map((q) => q.car), ...patrols.filter((q) => q.sleep <= 0).map((q) => q.car)], 2.1); if (pb.car.v > lim) d.inp = { ...d.inp, gas: false, brake: d.inp.brake || pb.car.v > Math.max(0, lim) + 5 } }
               if (d.reset) pb.car = { ...pb.car, x: d.reset.x, z: d.reset.z, h: d.reset.h, v: 0, steer: 0, slip: 0, dmg: 0, hold: 0, lvl: 0, y: 0 }
               if (d.repair) pb.car = { ...pb.car, dmg: 0, hold: 0 }
               // Bots fliegen hoch, wenn der Bandit höher ist, und lassen sich sinken, wenn er tiefer ist
@@ -7374,7 +7399,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           r.mesh.visible = now - r.seen < (r.ro === 'b' ? 9000 : r.id.startsWith('pk-') ? 14000 : 6000) && !r.rd && !(cockOn && r.id === ride) && (!r.hd || !!adminRef.current || r.ro === 'b') && (!rrRef.current || Math.hypot(r.x - car.x, r.z - car.z) < rrRef.current)
           if (r.ro === 'c' && !r.wk) rs.tickSiren(r.mesh, now)
           for (const ch of r.mesh.children) if ((ch as { isSprite?: boolean }).isSprite) ch.visible = !r.hd || r.ro === 'b'
-          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.3 && !(r.tk && r.tk[0] !== 2) && inWater(r.x, r.z), rdv = rsw && r.tk?.[0] === 2; if (isCity) { const y = r.yy ?? 0; if (r.tk?.[0] === 1) r.fallY = 1.5; else if (!rsw && y > 0.8 && inWater(r.x, r.z)) r.fallY = Math.max(r.fallY ?? 0, y); if (r.tk?.[0] === 0) r.bomb = (r.tk[3] ?? 0) > 0.5; if (rsw && (r.fallY ?? 0) > 0) { const l = waterLevel(r.x, r.z) + 0.02; wsp.hit(r.x, l, r.z, Math.min(3, (0.45 + (r.fallY ?? 0) * 0.13) * (r.bomb ? 1.9 : 1))); wsp.bubbles(r.x, l - 0.5, r.z, 12, l); if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 40) sfx('splash'); r.fallY = 0; r.bomb = false } } r.mesh.position.set(r.x, rdv ? r.yy ?? 0 : rsw ? waterLevel(r.x, r.z) - 0.08 + waveHere(r.x, r.z) : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { pg.rotation.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)); animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } { const ix = r.mesh.children[0]; if (r.mesh.userData.spin) { r.mesh.userData.spin = false; ix.position.x = ix.position.z = 0; ix.rotation.z = 0; const u = r.mesh.userData as Record<string, import('three').Object3D | undefined>; for (const o of [u.armL, u.armR, u.legL, u.legR]) if (o) { o.rotation.y = 0; o.rotation.z = 0 } } if (rsw && !rdv) { swimPose(r.mesh, now / 300, r.v); r.mesh.userData.spin = true } else if (r.tk && !(r.gr && planeKindOf(r.gr))) { netPose(r.mesh, r.tk, now / 300, r.v); r.mesh.userData.spin = true } } if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh); if (r.z > 780 && (r.yy ?? 0) > 1) { const q = cabinOf(r); if (q) { const c = cabinState(Date.now(), q.k, q.area), s = cabinSeat(c, q.seat); r.mesh.position.set(s.x, cabinFloorY(c), s.z); r.mesh.rotation.y = s.h; if (s.sit) sitOn(r.mesh, cabinFloorY(c) + SEAT_Y) } } } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
+          if (r.wk) { const rsw = isCity && (r.yy ?? 0) < 0.3 && !(r.tk && r.tk[0] !== 2) && inWater(r.x, r.z), rdv = rsw && r.tk?.[0] === 2; if (isCity) { const y = r.yy ?? 0; if (r.tk?.[0] === 1) r.fallY = 1.5; else if (!rsw && y > 0.8 && inWater(r.x, r.z)) r.fallY = Math.max(r.fallY ?? 0, y); if (r.tk?.[0] === 0) r.bomb = (r.tk[3] ?? 0) > 0.5; if (rsw && (r.fallY ?? 0) > 0) { const l = waterLevel(r.x, r.z) + 0.02; wsp.hit(r.x, l, r.z, Math.min(3, (0.45 + (r.fallY ?? 0) * 0.13) * (r.bomb ? 1.9 : 1))); wsp.bubbles(r.x, l - 0.5, r.z, 12, l); if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 40) sfx('splash'); r.fallY = 0; r.bomb = false } } r.mesh.position.set(r.x, rdv ? r.yy ?? 0 : rsw ? waterLevel(r.x, r.z) - 0.08 + waveHere(r.x, r.z) : isCity ? feetY(r.x, r.z, r.yy ?? 0) : r.yy ?? 0, r.z); r.mesh.rotation.y = r.h; r.mesh.userData.falconFly = (r.yy ?? 0) > 1.5; poseWalker(r.mesh, now / 140, r.v, 0, isCity && !rsw && (r.yy ?? 0) < SPACE_Y - 100 && !(r.gr ?? 0) && (r.lv ?? 0) === 0 && (r.yy ?? 0) > groundAt(r.x, r.z, r.yy ?? 0, 0) + 0.3 && (r.yy ?? 0) < groundAt(r.x, r.z, r.yy ?? 0, 0) + 2.5, (now - (r.pcAt ?? -1e9)) / STRIKE_MS); armUp(r.mesh); { const pg = r.mesh.userData.planeG as import('three').Object3D | undefined; if (pg) { { qA.setFromAxisAngle(vUp, r.th).multiply(qB.setFromEuler(eA.set(-(r.pt ?? 0), 0, -(r.rl ?? 0)))); const w = (pg.userData.lage ??= qA.clone()) as import('three').Quaternion; w.slerp(qA, Math.min(1, dt * 7)); pg.quaternion.setFromAxisAngle(vUp, -r.h).multiply(w) } animatePlane(pg, (r.yy ?? 0) < hillH(r.x, r.z) + 45 ? 1 : 0, Math.min(1, r.v / 90), now / 1000) } } { const ix = r.mesh.children[0]; if (r.mesh.userData.spin) { r.mesh.userData.spin = false; ix.position.x = ix.position.z = 0; ix.rotation.z = 0; const u = r.mesh.userData as Record<string, import('three').Object3D | undefined>; for (const o of [u.armL, u.armR, u.legL, u.legR]) if (o) { o.rotation.y = 0; o.rotation.z = 0 } } if (rsw && !rdv) { swimPose(r.mesh, now / 300, r.v); r.mesh.userData.spin = true } else if (r.tk && !(r.gr && planeKindOf(r.gr))) { netPose(r.mesh, r.tk, now / 300, r.v); r.mesh.userData.spin = true } } if (r.zz && performance.now() - r.zz < 8000) lyingPose(r.mesh); if (r.z > 780 && (r.yy ?? 0) > 1) { const q = cabinOf(r); if (q) { const c = cabinState(Date.now(), q.k, q.area), s = cabinSeat(c, q.seat); r.mesh.position.set(s.x, cabinFloorY(c), s.z); r.mesh.rotation.y = s.h; if (s.sit) sitOn(r.mesh, cabinFloorY(c) + SEAT_Y) } } } else place(r.mesh, r.x, r.z, r.h, r.v, 0, r.dmg, r.slip, r.fl, r.lv ?? 0, r.yy ?? 0, r.pt ?? 0)
           if (!r.wk && r.tw && !(r.id === ride && tankOn())) { const u = r.mesh.userData as { ta?: Aim }; u.ta = stepAim(u.ta ?? { y: r.tw[0], p: r.tw[1] }, r.tw[0], r.tw[1], dt, r.kind === 'swat' ? 5 : 2.2, r.kind === 'swat' ? SWAT_GUN : undefined); { const k = Math.max(0, 1 - (performance.now() - (r.kickAt ?? -1e9)) / 385); aimRig(r.mesh)?.aim(u.ta.y, u.ta.p, k * k) } }
           if (online?.open && now - r.seen > 15000) { scene.remove(r.mesh); remotes.delete(r.id) }
           if (r.mesh.visible && !r.wk) carFx(r.kind, r.x, r.z, r.h, r.v, r.slip, r.fl, r.v > 5, dt, isCity && (r.lv ?? 0) === 0 && (r.yy ?? 0) > camGround(r.x, r.z) + 1 ? r.yy ?? 0 : 0)
@@ -7533,8 +7558,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const kd = planeKind()!, back = (kd === 'airliner' ? 50 : 21) * footZoom, up = kd === 'airliner' ? 13 : 5.5, cy0 = Math.cos(flyP + lookPitch), sy0 = Math.sin(flyP + lookPitch)
             const px1 = foot.x - Math.sin(camH) * back * cy0, pz1 = foot.z - Math.cos(camH) * back * cy0
             camera.position.set(px1, Math.max(foot.y + up - sy0 * back, camGround(px1, pz1) + 1.5), pz1)
+            if (PLANES[kd as PlaneKind].kunst) kunstCam(dt, back, up)
           }
-          camera.up.set(0, 1, 0)
+          camera.up.set(0, 1, 0); if (camB && air && !air.ground) camera.up.set(...camB.u)
           // Raumschiff: immer Blick aus dem Cockpit (Figur und Rumpf ausblenden), Blick bis gerade nach oben
           if (planeOn !== SHIP_KIND && lookPitch > LOOK_MAX) lookPitch = LOOK_MAX
           const ego = egoNow() || (zoomOn && isSniper(gunNow()))
@@ -7543,7 +7569,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const kd = planeKind()!, at = air ?? hover, hh = foot.h, pp = at.pitch + lookPitch, cp = Math.cos(pp), ey = foot.y + PLANE_LEG[kd] + (kd === 'airliner' ? 2.2 : 1.3), fw = kd === 'airliner' ? 19 : kd === 'ship' ? 3 : 4.5
             camera.position.set(foot.x + Math.sin(hh) * fw, ey + Math.sin(at.pitch) * fw, foot.z + Math.cos(hh) * fw)
             camera.up.set(Math.cos(hh) * Math.sin(at.roll), Math.cos(at.roll), -Math.sin(hh) * Math.sin(at.roll))
-            camera.lookAt(camera.position.x + Math.sin(hh) * 10 * cp, camera.position.y + Math.sin(pp) * 10, camera.position.z + Math.cos(hh) * 10 * cp)
+            if (air) { const { f, u } = achsen(air), c = Math.cos(lookPitch), s = Math.sin(lookPitch); camera.position.set(foot.x + f[0] * fw + u[0] * 1.3, foot.y + PLANE_LEG[kd] + f[1] * fw + u[1] * 1.3, foot.z + f[2] * fw + u[2] * 1.3); camera.up.set(...u); camera.lookAt(camera.position.x + (f[0] * c + u[0] * s) * 10, camera.position.y + (f[1] * c + u[1] * s) * 10, camera.position.z + (f[2] * c + u[2] * s) * 10) }
+            else camera.lookAt(camera.position.x + Math.sin(hh) * 10 * cp, camera.position.y + Math.sin(pp) * 10, camera.position.z + Math.cos(hh) * 10 * cp)
           } else if (ego) {
             // Schwimmend liegt das Auge knapp über dem Wasser, getaucht darunter
             eyeUp += ((foot.sw ? (foot.dv ? 0.3 : 0.42) : 1.62) - eyeUp) * Math.min(1, dt * (foot.sw ? 9 : 14))
@@ -7560,6 +7587,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const t = performance.now() / 1000, ang = foot.h + Math.sin(t * 0.9) * 0.55
             camera.position.set(foot.x + Math.sin(ang) * 3.6, foot.y + 1.5, foot.z + Math.cos(ang) * 3.6)
             camera.lookAt(foot.x, foot.y + 1.1, foot.z)
+          } else if (air && camB) { const { f } = achsen(air), y = foot.y + PLANE_LEG[planeKind()!]; camera.lookAt(foot.x + f[0] * 7 + camB.u[0] * 2, y + f[1] * 7 + camB.u[1] * 2, foot.z + f[2] * 7 + camB.u[2] * 2)
           } else if (air) camera.lookAt(foot.x + Math.sin(foot.h) * 9, foot.y + PLANE_LEG[planeKind()!] + 1.5 + Math.sin(air.pitch) * 9, foot.z + Math.cos(foot.h) * 9)
           else if (locked && !planeOn && !drv && !mount && !trn && !seat && (foot.lvl ?? 0) === 0 && footKo <= 0 && !rescue) {
             // Schulterblick: Kamera hinter der rechten Schulter, die Bildmitte ist das Ziel; weicht Wänden aus
@@ -7726,7 +7754,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if (pn?.kind === 'vault' && now - lastBankPoll > 4000) { lastBankPoll = now; void raceBankStatus().then((w) => { if (!dead) setBankWait(w) }).catch(() => undefined) }
             setAirUi((o) => {
               if (!planeOn || !f) return o ? null : o
-              const n: AirUi = { kmh: Math.round((air ? air.v : f.sp) * 3.6), alt: Math.max(0, Math.round(f.y - (f.y > 1000 ? 0 : airWorld.ground(f.x, f.z)))), thr: Math.round((air?.thr ?? 0) * 100), climb: Math.round(air ? (air.ground ? 0 : climbOf(air)) : hover.vy), stall: !!air?.stall, gear: (air?.gear ?? 1) > 0.5, ground: air ? air.ground : false, ship: !air, auto: !!auto }
+              const n: AirUi = { kmh: Math.round((air ? air.v : f.sp) * 3.6), alt: Math.max(0, Math.round(f.y - (f.y > 1000 ? 0 : airWorld.ground(f.x, f.z)))), thr: Math.round((air?.thr ?? 0) * 100), climb: Math.round(air ? (air.ground ? 0 : climbOf(air)) : hover.vy), stall: !!air?.stall, gear: (air?.gear ?? 1) > 0.5, ground: air ? air.ground : false, ship: !air, auto: !!auto, kunst: !!air && !!PLANES[planeKind() as PlaneKind]?.kunst }
               return o && (Object.keys(n) as (keyof AirUi)[]).every((q) => o[q] === n[q]) ? o : n
             })
             setDriveUi((o) => { const kmh = drv ? Math.round(Math.abs(drv.c.v) * 3.6) : -1; return kmh < 0 ? (o ? null : o) : o?.kmh === kmh ? o : { kmh } })
@@ -7748,7 +7776,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, patrols, tur, vPitch, board: board?.t ?? null, pbots, flight, evidence, fabJob, jailCells: cells, bars: () => barEl.current?.style.opacity, tools: toolsRef.current, leaveDoor: leaveDoor?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, einsatz, aliens, spaceFx, suitOn, trn, msg: footMsg }),
-        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, rakete: (id: string) => { rkSeat = 0; rkGo(id) }, rkZeit: (t: number) => { if (rkFly) rkFly.t = t }, rkT: () => rkFly?.t, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.passT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
+        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, rakete: (id: string) => { rkSeat = 0; rkGo(id) }, rkZeit: (t: number) => { if (rkFly) rkFly.t = t }, rkT: () => rkFly?.t, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.f.ziel, res: n.f.res, bt: n.f.blockT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
         setCar: (p: Partial<Car>) => { car = { ...car, ...p } },
         veh: (k: string) => { setVehicle(k, k === 'swat' ? '#0b1220' : '#c81e1e', null, undefined, false); if (foot) intoCar() },
         setFoot: (p: Partial<Walker>) => { if (foot) foot = { ...foot, ...p } },
@@ -8021,7 +8049,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </div>}
       <div ref={wetRef} aria-hidden style={{ opacity: 0, background: 'radial-gradient(ellipse at 50% 30%, rgba(120,220,240,.10), rgba(8,70,100,.42) 90%)' }} className="pointer-events-none absolute inset-0 z-0" />
       {(mouseLock ? footUi.on || (wheelUi && wheelUi.ammo >= 0) : !finePointer && !footUi.on && footUi.ride && wheelUi && wheelUi.ammo >= 0) && !sniperUi && !planeUi && !driveUi && <div ref={xhair} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 opacity-90 [filter:drop-shadow(0_0_1px_#000)]">{(wheelUi && wheelUi.ammo >= 0) || ironUi ? <div className="relative h-[2px] w-[2px]"><i className="absolute -left-[0.5px] -top-[0.5px] h-[3px] w-[3px] rounded-full bg-white" />{[0, 90, 180, 270].map((a) => <i key={a} className="absolute left-0 top-0 h-[8px] w-[2px] bg-white" style={{ transform: `rotate(${a}deg) translateY(calc(-9px - var(--gap, 0px)))`, transition: 'transform .09s' }} />)}</div> : <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="2.4" fill="#fff" /></svg>}</div>}
-      {def.mode === 'city' && finePointer && ready3d && !mouseLock && !mouseSeen && !mouseBusy && <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 mt-24 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1.5 text-center text-sm text-white">Klick ins Bild: Maus steuern · Esc: Maus frei</p>}
+      {def.mode === 'city' && finePointer && ready3d && !planeUi && !mouseLock && !mouseSeen && !mouseBusy && <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 mt-24 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1.5 text-center text-sm text-white">Klick ins Bild: Maus steuern · Esc: Maus frei</p>}
       {bigMap && <BigMap data={() => bigDataRef.current()} onPick={(t) => navSetRef.current(t)} onClose={() => setBigMap(false)} />}
       {resTask && def.mode === 'city' && <div className="absolute bottom-28 left-1/2 z-40 w-[min(92vw,340px)] -translate-x-1/2 rounded-2xl border border-amber-300/60 bg-slate-900/95 p-3 text-white shadow-xl" role="dialog" aria-label="Forschungsaufgabe">
         <form onSubmit={(e) => { e.preventDefault(); const v = Number(new FormData(e.currentTarget).get('ans')); resAnswerRef.current(Number.isFinite(v) ? v : NaN) }}>
@@ -8070,7 +8098,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {dutyUi && <div className="pointer-events-none  rounded-full px-3 py-0.5 text-xs font-bold text-white" style={{ background: dutyUi === 'p' ? '#2563eb' : dutyUi === 'f' ? '#ea580c' : '#dc2626' }} role="status">{dutyUi === 'p' ? '👮 Im Dienst: Polizei' : dutyUi === 'f' ? '🚒 Im Dienst: Feuerwehr' : '🚑 Im Dienst: Sanitäter'}</div>}
       {starsUi > 0 && <div className="pointer-events-none  rounded-full bg-black/60 px-3 py-0.5 text-lg font-black tracking-widest text-amber-300" role="status" aria-label={`Fahndungsstufe ${starsUi} von ${Math.max(5, starsUi)}`}>{starsUi > 7 ? `★ ${starsUi}` : '★'.repeat(starsUi)}<span className="text-white/30">{'★'.repeat(Math.max(0, 5 - starsUi))}</span></div>}
       {missionTxt && !camUi && <div className="pointer-events-none  max-w-[80%] rounded-lg bg-red-700/80 px-3 py-1 text-center text-xs font-bold text-white">🎯 {missionTxt}</div>}
-        {airUi && <AirPanel a={airUi} />}
+        {airUi && <AirPanel a={airUi} hor={horRef} />}
       {planeUi && def.mode === 'city' && <div className="flex w-full flex-col items-center gap-2">
         <div className="pointer-events-auto flex gap-2">
           <button type="button" onClick={() => autoRef.current('land')} className={`rounded-lg border border-white/30 px-3 py-2 text-xs font-bold text-white ${airUi?.auto && !autoUi.on?.startsWith('Flug') ? 'bg-amber-600' : 'bg-slate-800/80'}`}>{autoUi.ship ? '🛬 LANDEN (L)' : '🛬 AUTOPILOT-LANDUNG (L)'}</button>
@@ -8187,8 +8215,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
               <button type="button" aria-label={planeUi && jetUi ? 'Rakete abwerfen (F)' : 'Feuer'} {...press(() => { punchReq.current = true })} className={`${btn} h-20 w-20 text-sm !bg-rose-600/65`}>{planeUi && jetUi ? 'RAKETE' : 'FEUER'}</button>
               {planeUi && !autoUi.ship ? (
                 <>
-                  <button type="button" aria-label="Schub weg und bremsen" {...hold('brake')} className={`${btn} h-20 w-20 text-sm !bg-amber-700/65`}>SCHUB −<br />Bremse</button>
-                  <button type="button" aria-label="Schub geben" {...hold('gas')} className={`${btn} h-28 w-28 text-lg !bg-emerald-600/65`}>SCHUB +</button>
+                  <button type="button" onClick={() => { const n = !stickEcht; setStickEcht(n); lsSet('vt-race-stick', n ? 'echt' : 'um') }} aria-label="Steuerknüppel umdrehen" className={`${btn} h-20 w-20 text-[11px] leading-tight !bg-slate-800/75`}>Nase hoch:<br />{stickEcht ? '▼ ziehen' : '▲ drücken'}</button>
+                  <Schubhebel wert={airUi?.thr ?? 0} onStell={(v) => { hebelRef.current = v }} />
                 </>
               ) : (
                 <>

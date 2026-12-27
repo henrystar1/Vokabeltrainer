@@ -29,7 +29,7 @@ export const statsFor = (kind: string, kmh?: number | null, up?: Up | null): Car
 }
 export const STATS: Record<string, CarStats> = Object.fromEntries(['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen'].map((k) => [k, statsFor(k)]))
 
-export interface Input { gas: boolean; brake: boolean; left: boolean; right: boolean; /** Flug starten (nur Roadster) */ fly?: boolean; /** Polizeijagd läuft: Häuser sind solide Wände (nicht auf Dächer landen), niedrigere Flughöhengrenze */ chase?: boolean; /** Auto-Drift des Fahrassistenten: driftet ohne Bremsen und ohne Tempoverlust */ drift?: boolean; /** Gewünschte Drehrate der Fahrtrichtung (rad/s) beim Auto-Drift */ turn?: number }
+export interface Input { gas: boolean; brake: boolean; left: boolean; right: boolean; /** stufenloser Lenkeinschlag −1…1 (+ = links), statt left/right */ lenk?: number; /** Flug starten (nur Roadster) */ fly?: boolean; /** Polizeijagd läuft: Häuser sind solide Wände (nicht auf Dächer landen), niedrigere Flughöhengrenze */ chase?: boolean; /** Auto-Drift des Fahrassistenten: driftet ohne Bremsen und ohne Tempoverlust */ drift?: boolean; /** Gewünschte Drehrate der Fahrtrichtung (rad/s) beim Auto-Drift */ turn?: number }
 export interface Car {
   /** Pause bis zum nächsten Sprung (Fahrrad, Ski) */ hop?: number
   x: number; z: number
@@ -144,7 +144,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   const wg = c.wl && !flying ? wheelsGone(c.wl) : null, feel = cityMode && !flying ? st.feel : undefined
   const top = (wg ? wg.top : 1) * Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
   const acc = st.acc * (1 - 0.55 * d)
-  const target = (inp.right ? -1 : 0) + (inp.left ? 1 : 0)
+  const target = inp.lenk ?? (inp.right ? -1 : 0) + (inp.left ? 1 : 0)
   const auto = !!inp.drift
   const drifting = drift && can && (auto ? v > 14 : brake && target !== 0 && v > 14)
   if (gas) v += acc * (1 - Math.max(0, v) / (st.top * 1.08)) * dt

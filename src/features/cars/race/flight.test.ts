@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { PLANES, autoLand, climbOf, newHover, parkAir, stepAir, stepHover, type Air, type AirWorld } from './flight'
+import { PLANES, achsen, autoLand, lage, climbOf, newHover, parkAir, stepAir, stepHover, type Air, type AirWorld } from './flight'
 
 const flat: AirWorld = { ground: () => 0, water: () => false, roof: () => 0 }
 const none = { up: false, down: false, turn: 0, pull: 0 }
 const dt = 1 / 60
 const run = (a: Air, inp: typeof none, sec: number, w = flat, s = PLANES.jet) => { let c = a, crash: string | null = null; for (let i = 0; i < sec / dt && !crash; i++) { const r = stepAir(c, inp, s, dt, w); c = r.a; crash = r.crash } return { a: c, crash } }
 
+describe('Kunstflug', () => {
+  const start = (): Air => ({ ...parkAir(0, 250, 0, 0.7), v: 130, thr: 1, ground: false })
+  const flug = (inp: Parameters<typeof stepAir>[1], sec: number, a = start(), s = PLANES.jet) => { const fig: string[] = []; let max = 0; for (let i = 0; i < sec / dt; i++) { const r = stepAir(a, inp, s, dt, flat); expect(r.crash).toBeNull(); const n = achsen(r.a), o = achsen(a); expect(Math.hypot(n.f[0] - o.f[0], n.f[1] - o.f[1], n.f[2] - o.f[2])).toBeLessThan(0.09); expect(Math.hypot(n.u[0] - o.u[0], n.u[1] - o.u[1], n.u[2] - o.u[2])).toBeLessThan(0.14); a = r.a; if (r.figur) fig.push(r.figur); max = Math.max(max, Math.abs(a.roll)) } return { a, fig, max } }
+  it('Achsen und Lage passen zusammen', () => { for (const h of [0, 2, -3]) for (const pitch of [-1.4, 0, 1.2]) for (const roll of [-3, 0, 1, 2.5]) { const x = achsen({ h, pitch, roll }), q = lage(x.f, x.u, 0); expect(q.h).toBeCloseTo(h); expect(q.pitch).toBeCloseTo(pitch); expect(q.roll).toBeCloseTo(roll) } })
+  it('Ziehen fliegt einen ganzen Looping, ohne Sprung in der Lage', () => { const r = flug({ ...none, pull: 1 }, 9); expect(r.fig).toContain('looping'); expect(r.a.v).toBeGreaterThan(60) })
+  it('Knüppel zur Seite fliegt Schrauben und bleibt auf Kurs', () => { const r = flug({ ...none, roll: 1 }, 5); expect(r.fig.filter((f) => f === 'schraube').length).toBeGreaterThan(1); expect(Math.abs(r.a.h - 0.7)).toBeLessThan(0.5) })
+  it('A/D fliegt nur eine Kurve, das Passagierflugzeug macht keinen Kunstflug', () => { expect(flug({ ...none, turn: 1 }, 5).max).toBeLessThan(1.5); expect(flug({ ...none, roll: 1, pull: 1 }, 6, start(), PLANES.airliner).fig).toEqual([]) })
+  it('losgelassen bleibt die Rückenlage, der Schubhebel stellt den Schub', () => { const b = { ...start(), roll: 3 }; expect(Math.abs(flug(none, 2, b).a.roll)).toBeGreaterThan(2.5); expect(flug({ ...none, hebel: 0.3 }, 2).a.thr).toBeCloseTo(0.3) })
+})
 describe('Flugphysik', () => {
   it('hebt nicht ab, bevor die Abhebegeschwindigkeit erreicht ist', () => {
     const r = run(parkAir(0, 0, 0, 0), { ...none, pull: 1 }, 3); expect(r.a.ground).toBe(true); expect(r.a.y).toBe(0)

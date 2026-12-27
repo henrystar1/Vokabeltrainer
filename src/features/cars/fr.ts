@@ -4,6 +4,9 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 221
+  'Looping!': 'Looping !', 'Schraube!': 'Tonneau !', 'Aufgesetzt! Schubhebel ganz nach unten: Das bremst.': 'Atterri ! Manette des gaz tout en bas : ça freine.', 'Rechts der Schubhebel, links der Steuerknüppel. Ziehen = Nase hoch.': 'À droite la manette des gaz, à gauche le manche. Tirer = nez vers le haut.',
+  'Geiselnahme! Dein Polizeiauto steht am Straßenrand. Fahr zum markierten Haus und kletter aufs Dach.': "Prise d'otages ! Ta voiture de police t'attend au bord de la route. Va à la maison marquée et grimpe sur le toit.", 'Dein Polizeiauto steht am Straßenrand bereit.': "Ta voiture de police t'attend au bord de la route.",
   // Update 219
   'Die Druckwelle hat dich getroffen!': "L'onde de choc t'a touché !", 'Du brennst! Raus aus dem Feuer!': "Tu brûles ! Sors du feu !", 'Das Wasser hat dich gelöscht.': "L'eau a éteint les flammes.",
   // Update 218
