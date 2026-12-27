@@ -4,10 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
-  // Update 219
+  // Update 217, Teil 3
   'Dein Auto brennt! Steig aus (X), gleich explodiert es.': 'Ta voiture brûle ! Sors (X), elle va exploser.', 'Ein Rad ist ab! Das Auto zieht zur Seite.': 'Une roue est partie ! La voiture tire sur le côté.', 'Schleudersitz!': 'Siège éjectable !', 'Der Fallschirm trägt dich nach unten.': 'Le parachute te porte vers le bas.',
   'Q oder Klick: Maschinengewehr · F: Rakete': 'Q ou clic : mitrailleuse · F : missile',
-  // Update 218
+  // Update 217, Teil 2
   'Optionen': "Options", 'Stadt-Chat': "Chat de la ville", 'niemand sonst da': "personne d’autre ici",
   'Schreib etwas an alle in der Stadt. Nachrichten werden nicht gespeichert.': "Écris à tout le monde en ville. Les messages ne sont pas enregistrés.", 'Nachricht an alle': "Message à tous", 'ruft dich an': "t'appelle",
   'ruft an und hört nur zu': "appelle, écoute seulement", 'Es klingelt …': "Ça sonne …", 'Verbinden …': "Connexion …",

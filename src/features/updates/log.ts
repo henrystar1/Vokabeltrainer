@@ -3,8 +3,8 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
-    nr: 219,
-    title: 'Update 219: Explosionen, Dellen, Räder ab und neuer Kampfjet',
+    nr: 217,
+    title: 'Update 217: Das große Update – Stadt, Handy, Explosionen, Kampfjet',
     items: [
       'Explosionen sind neu: Feuerball, Rauch, Funken, Trümmer und Brandflecken. Die Kamera wackelt, und aus der Nähe blendet es dich.',
       'Autos bekommen echte Dellen, genau dort, wo es gekracht hat.',
@@ -15,12 +15,6 @@ export const UPDATE_LOG: UpdateEntry[] = [
       'Kampfjet: Maschinengewehr mit Q oder Mausklick. Mit F fällt eine Rakete vom Flügel und zündet dann.',
       'Schleudersitz: Haube weg, Sitz schießt raus, Fallschirm auf. Der Jet fliegt leer weiter und stürzt irgendwo ab.',
       'Aus dem Kampfjet kletterst du jetzt über die Leiter heraus. Abstürze machen eine riesige Explosion mit Schallwelle.',
-    ],
-  },
-  {
-    nr: 218,
-    title: 'Update 218: Neues Handy, Nachrichten, Anrufe und Stadt-Chat',
-    items: [
       'Das Handy hat einen neuen Startbildschirm mit Uhr, Guthaben und Seiten zum Wischen.',
       'Halte eine App lange gedrückt: Dann wählst du aus, welche 4 Apps unten in der Leiste liegen.',
       'App „Nachrichten“: Schreib allen oder einer Person, die gerade in der Stadt ist. Nichts davon wird gespeichert.',
@@ -30,12 +24,6 @@ export const UPDATE_LOG: UpdateEntry[] = [
       'Nervt jemand, kannst du ihn im Gespräch blockieren.',
       'Aufträge, Karte, Chat, Handy und Optionen sind jetzt eine aufgeräumte Leiste unter der Karte.',
       'Iron Man: Teleport liegt jetzt auf der Taste 0, weil T den Chat öffnet.',
-    ],
-  },
-  {
-    nr: 217,
-    title: 'Update 217: Flache Stadt, feste Dächer, Scheiben zum Einschießen',
-    items: [
       'Die Höhenunterschiede in der Stadt sind weg.',
       'Auf jedem Dach kannst du laufen, auch auf Schrägen und Gauben. Du steckst nicht mehr fest und fällst nicht mehr ins Haus.',
       'Fensterscheiben zerspringen, wenn du darauf schießt. Nur du siehst das, und nach 4 Minuten sind sie wieder ganz.',
