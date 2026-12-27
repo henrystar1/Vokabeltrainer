@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { helmHalter } from './ironSuit'
 type THREE = typeof T
 export const FALCON_BIT = 1048576
 interface Falcon { t0: number; parts: Array<{ g: T.Object3D; at: number }>; wings: T.Group[]; flames: T.Mesh[]; k: number; last: number; done: boolean }
@@ -9,7 +10,8 @@ export function addFalconSuit(THREE: THREE, m: T.Group): void {
   const u = m.userData as Record<string, T.Object3D>, inner = (m.children[0] as T.Group | undefined) ?? m, human = !!m.userData.human
   const plate = new THREE.MeshPhysicalMaterial({ color: 0xe9e4d6, roughness: 0.28, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.15 }), navy = new THREE.MeshStandardMaterial({ color: 0x14223d, roughness: 0.55, metalness: 0.35 }), steel = new THREE.MeshStandardMaterial({ color: 0x5b6675, roughness: 0.3, metalness: 0.9 }), teal = new THREE.MeshBasicMaterial({ color: 0x35f0c8 })
   const f: Falcon = { t0: performance.now(), parts: [], wings: [], flames: [], k: 0, last: performance.now(), done: false }
-  if (human) m.traverse((o) => { const q = o as T.Mesh; if (q.isMesh) q.material = navy }) // Unteranzug
+  ;(m.userData.haarWeg as (() => void) | undefined)?.(); if (human) m.traverse((o) => { const q = o as T.Mesh; if (q.isMesh && !q.userData.kopf) q.material = navy }) // Unteranzug
+  const helm = helmHalter(THREE, m, navy)
   const add = (to: T.Object3D, mat: T.Material, geo: T.BufferGeometry, x: number, y: number, z: number, at: number, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; q.scale.setScalar(0.001); to.add(q); f.parts.push({ g: q, at }); return q }
   /** gewölbte Platte: Ausschnitt einer Kugelschale, in Form gezogen */
   const shell = (w: number, h: number, d: number, open = 2.5) => new THREE.SphereGeometry(1, 22, 14, Math.PI / 2 - open / 2, open, 0.35, 2.44).scale(w, h, d)
@@ -37,10 +39,10 @@ export function addFalconSuit(THREE: THREE, m: T.Group): void {
   add(inner, teal, new THREE.BoxGeometry(0.018, 0.24, 0.012), 0.045, 1.3, 0.182, 1.35, -0.1, 0.25, -0.62)
   add(inner, plate, new THREE.TorusGeometry(0.085, 0.022, 10, 26).rotateX(Math.PI / 2), 0, 1.47, -0.005, 0.9)
   // Helm: glatte Schale, spitze Wangen, schmaler geknickter Sehschlitz, drei Federn nach hinten
-  add(inner, plate, new THREE.SphereGeometry(1, 28, 20).scale(0.122, 0.148, 0.146), 0, 1.645, -0.004, 1.3)
-  for (const s of [1, -1]) { add(inner, teal, new THREE.BoxGeometry(0.088, 0.016, 0.02), s * 0.047, 1.648, 0.132, 1.55, 0, s * 0.5, s * 0.3); add(inner, navy, cut([[0, 0.012], [0.1, 0.05], [0.108, -0.02], [0, -0.03]], 0.014).rotateY(s > 0 ? 0 : Math.PI), 0, 1.65, 0.124, 1.42, 0, s * 0.42); add(inner, steel, cut([[0, 0], [0.055, 0.04], [0.045, -0.06], [0.0, -0.085]], 0.014).rotateY(s > 0 ? 0 : Math.PI), s * 0.012, 1.585, 0.118, 1.45, 0.18, s * 0.6) }
-  add(inner, steel, new THREE.ConeGeometry(0.026, 0.1, 4).rotateX(1.9), 0, 1.615, 0.15, 1.5)
-  for (const [x, l, y] of [[0, 0.3, 1.77], [0.05, 0.22, 1.745], [-0.05, 0.22, 1.745]] as const) add(inner, x ? steel : plate, cut([[0, 0], [-l, 0.07], [-l * 0.8, 0.02], [-l * 0.3, -0.03]], 0.014).rotateY(-Math.PI / 2), x, y, 0.06, 1.55)
+  add(helm, plate, new THREE.SphereGeometry(1, 28, 20).scale(0.122, 0.148, 0.146), 0, 1.645, -0.004, 1.3)
+  for (const s of [1, -1]) { add(helm, teal, new THREE.BoxGeometry(0.088, 0.016, 0.02), s * 0.047, 1.648, 0.132, 1.55, 0, s * 0.5, s * 0.3); add(helm, navy, cut([[0, 0.012], [0.1, 0.05], [0.108, -0.02], [0, -0.03]], 0.014).rotateY(s > 0 ? 0 : Math.PI), 0, 1.65, 0.124, 1.42, 0, s * 0.42); add(helm, steel, cut([[0, 0], [0.055, 0.04], [0.045, -0.06], [0.0, -0.085]], 0.014).rotateY(s > 0 ? 0 : Math.PI), s * 0.012, 1.585, 0.118, 1.45, 0.18, s * 0.6) }
+  add(helm, steel, new THREE.ConeGeometry(0.026, 0.1, 4).rotateX(1.9), 0, 1.615, 0.15, 1.5)
+  for (const [x, l, y] of [[0, 0.3, 1.77], [0.05, 0.22, 1.745], [-0.05, 0.22, 1.745]] as const) add(helm, x ? steel : plate, cut([[0, 0], [-l, 0.07], [-l * 0.8, 0.02], [-l * 0.3, -0.03]], 0.014).rotateY(-Math.PI / 2), x, y, 0.06, 1.55)
   // Rücken: Flügelgelenk und je vier Klingen
   add(inner, steel, new THREE.BoxGeometry(0.17, 0.24, 0.07), 0, 1.3, -0.17, 0.9)
   for (const s of [1, -1]) { const w = new THREE.Group(); w.position.set(s * 0.07, 1.36, -0.19); inner.add(w); f.wings.push(w); for (let i = 0; i < 4; i++) { const b = new THREE.Group(); w.add(b); const L = 1.15 - i * 0.2; add(b, i % 2 ? navy : plate, cut([[0, -0.035], [L * 0.75, -0.05], [L, 0.03], [L * 0.6, 0.05], [0, 0.035]], 0.012).rotateY(s > 0 ? 0 : Math.PI), 0, 0, -0.012 * i, 1.0 + i * 0.1); add(b, teal, new THREE.BoxGeometry(L * 0.5, 0.006, 0.016), s * L * 0.42, -0.044, -0.012 * i, 1.6) } }

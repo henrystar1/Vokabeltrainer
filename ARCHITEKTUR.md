@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 231 – Lumi, Helm-Anzeige, Anzug „Nordlicht“, Waffenkammer
+- **Lumi** (`race/stimme.ts`): `neues(alt, neu)` vergleicht viermal je Sekunde die Lage und liefert Sprüche mit Vorrang und Pause; gesprochen wird mit `speechSynthesis`, der Text steht immer auch in der Helm-Anzeige. `befehl(satz)` versteht Sprachbefehle: mit „Lumi“ davor immer, ohne Namen nur ein bis zwei Wörter. Zuhören startet nur die Person selbst (`fernEingabe` sperrt den Admin).
+- **Helm-Anzeige** (`HelmHud.tsx`): eine Zeichenfläche, Werte kommen aus `helmRef` in `RaceView`. Kompass: Norden = +z, Osten = −x, deshalb `h: -f.h`.
+- **Anzüge** (`ironSuit.ts`, `falconSuit.ts`): eigene Entwürfe. `helmHalter` hängt geschlossene Helme an den Kopf und blendet das Gesicht darunter aus.
+- **Waffenkammer** (`kammerMesh.ts`, `KAMMER` in `villa.ts`): Anbau an der Nordwand; die Waffen gelten wie geliehene (`borrowed`) bis zum nächsten Tod.
+
 ## Update 230 – Figuren mit Skelett, Clips, Eingreifen, Parkhaus, Decken
 - **Figuren** (`race/mensch*.ts`): Körpermodelle aus `public/mensch/human.bin` (MakeHuman, CC0, aus Henrys Sporthalle, siehe `LIZENZ-FIGUREN.txt`). `menschDaten` liest, `menschForm` baut Körper, Kleidung und Frisuren als reine Rechnung (testbar), `menschStoff` malt Haut, Stoff und Haar, `menschMesh` hängt das Skelett an die alten Gelenkgruppen (`armL`, `kneeL` …), `menschGang` bewegt. Kleidung entsteht aus den Körperflächen: `dick` = nach außen setzen, `schneide` = abschneiden, `anschmiegen` = ohne Stufe an eine andere Fläche legen. Ohne Datei (offline, alter Browser) bleibt die einfache Figur aus `humanMesh.ts`.
 - **Feinheit**: `tickMenschen` schaltet nach Entfernung und Rang zwischen drei Stufen (höchstens 6 volle Figuren, bei „Flüssig“ 2).

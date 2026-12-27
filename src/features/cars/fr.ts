@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 231
+  'Alle Waffen nehmen (G)': 'Prendre toutes les armes (G)', 'Scan': 'Scan', 'Befehle': 'Commandes', 'Lumi hört zu': 'Lumi écoute', 'Verfolger scannen': 'Scanner les poursuivants',
   // Update 230
   'Körper': 'Corps', 'Gesicht': 'Visage', 'Bart, Brille': 'Barbe, lunettes', 'Mann': 'Homme', 'Frau': 'Femme', 'Divers': 'Non binaire', 'Figur': 'Silhouette', 'Schlank': 'Mince', 'Kräftig': 'Robuste', 'Kopfform': 'Forme de tête', 'Hautfarbe': 'Couleur de peau', 'Augenfarbe': 'Couleur des yeux', 'Haarfarbe': 'Couleur des cheveux', 'Frisur': 'Coiffure', '🎲 Zufall': '🎲 Au hasard', 'Glatze': 'Chauve', 'Pferdeschwanz': 'Queue de cheval', 'Locken': 'Boucles', 'Zwei Zöpfe': 'Deux nattes', 'Rastas': 'Dreadlocks', 'Kopftuch': 'Foulard', 'Vollbart': 'Barbe complète', 'Schnurrbart': 'Moustache', 'Sonnenbrille': 'Lunettes de soleil', 'Jogginghose': 'Jogging', 'Weite Hose': 'Pantalon large', '🎮 Der Admin steuert mit': "🎮 L'admin prend les commandes", 'Herunterladen': 'Télécharger', 'An den Stadt-Chat schicken': 'Envoyer dans le chat de la ville', 'Dein Clip': 'Ton clip',
   // Update 228 und 229

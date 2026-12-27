@@ -2,97 +2,75 @@ import type * as T from 'three'
 type THREE = typeof T
 
 interface Piece { g: T.Group; home: T.Vector3; off: T.Vector3; spin: T.Vector3; start: number; dur: number }
-interface Suit { t0: number; list: Piece[]; face: T.Group; reactor: T.Mesh[]; done: boolean }
+interface Suit { t0: number; list: Piece[]; face: T.Group; puls: T.MeshBasicMaterial; done: boolean }
 
 export const SUIT_MS = 2900
 
-/** Iron-Man-Rüstung (Mark III): rot-goldene Teile fliegen nacheinander heran und rasten am Körper ein – Stiefel, Beine, Rumpf, Arme, Helm, zuletzt klappt die Gesichtsplatte zu. */
+/** Halter für einen geschlossenen Helm: sitzt am Kopf (dreht sich mit), rechnet aber in Koordinaten der ganzen Figur. Das Gesicht darunter wird ausgeblendet. */
+export function helmHalter(THREE: THREE, m: T.Group, hals: T.Material): T.Object3D {
+  const u = m.userData as Record<string, T.Object3D>, inner = (m.children[0] as T.Group | undefined) ?? m; if (!m.userData.neu || !u.kopf) return inner
+  const g = new THREE.Group(); g.position.copy(u.kopf.position).negate(); u.kopf.add(g); inner.traverse((o) => { if (o.userData.kopf && (o as T.Mesh).isMesh) { o.visible = false; o.userData.weg = true } }); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.075, 0.16, 18), hals); h.position.set(0, 1.5, -0.02); g.add(h); return g
+}
+/** Fluganzug „Nordlicht“ (eigener Entwurf): graphitgraue Schalen mit violett schimmernden Schuppen und Lichtadern, die langsam von Mint nach Violett wandern. Breites, rundum laufendes Visierband statt Augen.
+ *  Die Teile fliegen nacheinander heran und rasten ein: Stiefel, Beine, Rumpf, Arme, Helm, zuletzt klappt das Visier zu. */
 export function addIronSuit(THREE: THREE, m: T.Group): void {
   if (m.userData.suit) return
-  const u = m.userData as Record<string, T.Group>
-  const inner = (m.children[0] as T.Group | undefined) ?? m
-  const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, metalness: 0.6, emissive: 0x3b0505 })
-  const gold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.7, emissive: 0x3a2a00 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.6 })
-  const glow = new THREE.MeshBasicMaterial({ color: 0x9be7ff })
-  const suit: Suit = { t0: performance.now(), list: [], face: new THREE.Group(), reactor: [], done: false }
-  let n = 0
-  const rnd = (a: number) => { const s = Math.sin((n + 1) * 91.7 + a * 17.3) * 43758.5453; return s - Math.floor(s) }
-  const add = (parent: T.Object3D, geo: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number, start: number, dur = 0.55, rx = 0, ry = 0, rz = 0) => {
-    const g = new THREE.Group(); const mesh = new THREE.Mesh(geo, mat); g.add(mesh)
-    const home = new THREE.Vector3(x, y, z)
-    const sgn = x < 0 ? -1 : 1
-    const off = new THREE.Vector3(sgn * (1.6 + rnd(1) * 2.2), 1.2 + rnd(2) * 3.2, (rnd(3) - 0.5) * 4)
-    const spin = new THREE.Vector3((rnd(4) - 0.5) * 9, (rnd(5) - 0.5) * 9, (rnd(6) - 0.5) * 9)
-    g.position.copy(home); g.rotation.set(rx, ry, rz); g.visible = false
-    parent.add(g); suit.list.push({ g, home, off, spin, start, dur }); n++
-    return mesh
+  const u = m.userData as Record<string, T.Object3D>, inner = (m.children[0] as T.Group | undefined) ?? m, human = !!m.userData.human
+  const graphit = new THREE.MeshPhysicalMaterial({ color: 0x4a5266, roughness: 0.34, metalness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide }), violett = new THREE.MeshPhysicalMaterial({ color: 0x7a68e6, roughness: 0.28, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1, side: THREE.DoubleSide }), stoff = new THREE.MeshStandardMaterial({ color: 0x15171d, roughness: 0.85 }), stahl = new THREE.MeshStandardMaterial({ color: 0x8d97a8, roughness: 0.28, metalness: 0.95 }), licht = new THREE.MeshBasicMaterial({ color: 0x5ff2c4 })
+  const suit: Suit = { t0: performance.now(), list: [], face: new THREE.Group(), puls: licht, done: false }; (m.userData.haarWeg as (() => void) | undefined)?.()
+  if (human) m.traverse((o) => { const q = o as T.Mesh; if (q.isMesh && !q.userData.kopf) q.material = stoff })
+  const helm = helmHalter(THREE, m, stoff)
+  let n = 0; const rnd = (a: number) => { const s = Math.sin((n + 1) * 91.7 + a * 17.3) * 43758.5453; return s - Math.floor(s) }
+  /** Bauteil aus mehreren Formen, das als Ganzes heranfliegt */
+  const teil = (to: T.Object3D | undefined, start: number, dur: number, f: (add: (mat: T.Material, geo: T.BufferGeometry, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number) => void) => void) => {
+    if (!to) return; const g = new THREE.Group(); f((mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = mat !== licht; g.add(q) })
+    g.visible = false; to.add(g); suit.list.push({ g, home: new THREE.Vector3(), off: new THREE.Vector3((rnd(5) < 0.5 ? -1 : 1) * (1.4 + rnd(1) * 2), 1 + rnd(2) * 3, (rnd(3) - 0.5) * 4), spin: new THREE.Vector3((rnd(4) - 0.5) * 7, (rnd(6) - 0.5) * 7, (rnd(7) - 0.5) * 7), start, dur }); n++
   }
-  const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-  const C = (r: number, h: number, seg = 14) => new THREE.CylinderGeometry(r, r, h, seg)
-  // Beine (Halter am Hüftgelenk, Bein reicht 0 … −0,77)
-  for (const [k, s] of [['legL', -1], ['legR', 1]] as const) {
-    const leg = u[k]; const t = k === 'legL' ? 0 : 0.12
-    add(leg, B(0.24, 0.14, 0.34), red, 0, -0.7, 0.04, 0.0 + t, 0.5)
-    add(leg, C(0.075, 0.04), glow, 0, -0.78, 0.04, 0.15 + t, 0.4)
-    add(leg, B(0.23, 0.34, 0.26), gold, 0, -0.5, 0, 0.3 + t, 0.55)
-    add(leg, B(0.2, 0.08, 0.29), red, 0, -0.34, 0.01, 0.45 + t, 0.5)
-    add(leg, B(0.25, 0.3, 0.27), red, 0, -0.16, 0, 0.6 + t, 0.55)
-    void s
+  /** Schale: Stück einer Kugel, in Form gezogen */
+  const schale = (w: number, h: number, d: number, auf = 6.283, oben = 0.3, unten = 2.5) => new THREE.SphereGeometry(1, 26, 16, Math.PI / 2 - auf / 2, auf, oben, unten).scale(w, h, d)
+  /** nach unten spitze Schuppe, leicht gewölbt */
+  const schuppe = (w: number, h: number) => { const s = new THREE.Shape(); s.moveTo(-w, h * 0.4); s.quadraticCurveTo(0, h * 0.62, w, h * 0.4); s.quadraticCurveTo(w * 0.9, -h * 0.25, 0, -h * 0.6); s.quadraticCurveTo(-w * 0.9, -h * 0.25, -w, h * 0.4); return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 2, curveSegments: 8 }) }
+  const ader = (p: Array<[number, number, number]>, r = 0.005) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q))), 20, r, 6)
+  const M = (m.userData.masse as { l1: number; l2: number; kn: number } | undefined) ?? { l1: 0.4, l2: 0.38, kn: 0.08 }
+  for (const [k, sd] of [['L', 1], ['R', -1]] as const) {
+    const leg = u[`leg${k}`], knee = u[`knee${k}`], arm = u[`arm${k}`], el = u[`elbow${k}`], t = sd > 0 ? 0 : 0.12, uK = knee ? 0 : -M.l1, uE = el ? 0 : -0.28
+    // Stiefel mit Düse in der Sohle, Wade mit Lamellen
+    teil(knee ?? leg, t, 0.5, (a) => { a(graphit, new THREE.CapsuleGeometry(0.066, 0.15, 6, 16).rotateX(Math.PI / 2).scale(1, 0.85, 1), 0, uK - M.l2 - 0.01, 0.055); a(stahl, new THREE.CylinderGeometry(0.05, 0.058, 0.03, 18), 0, uK - M.l2 - M.kn + 0.02, 0.01); a(licht, new THREE.CylinderGeometry(0.036, 0.036, 0.034, 18), 0, uK - M.l2 - M.kn + 0.018, 0.01) })
+    teil(knee ?? leg, 0.3 + t, 0.55, (a) => { a(graphit, schale(0.088, 0.24, 0.1), 0, uK - 0.2, -0.004); a(violett, schuppe(0.052, 0.24), 0, uK - 0.2, 0.09, 0.05); for (const y of [-0.12, -0.17, -0.22]) a(stahl, new THREE.BoxGeometry(0.07, 0.014, 0.03), 0, uK + y, -0.098, 0.4); a(licht, ader([[sd * 0.07, uK - 0.05, 0.05], [sd * 0.088, uK - 0.16, 0.02], [sd * 0.07, uK - 0.32, 0.03]]), 0, 0, 0) })
+    teil(knee ?? leg, 0.45 + t, 0.5, (a) => { a(stahl, new THREE.SphereGeometry(1, 18, 12).scale(0.062, 0.06, 0.05), 0, uK + 0.005, 0.06); a(violett, new THREE.TorusGeometry(0.045, 0.009, 8, 22), 0, uK + 0.005, 0.1) })
+    teil(leg, 0.6 + t, 0.55, (a) => { a(graphit, schale(0.115, 0.24, 0.13), 0, -0.2, 0.004); for (let i = 0; i < 3; i++) a(i % 2 ? graphit : violett, schuppe(0.066 - i * 0.008, 0.13), sd * 0.01, -0.1 - i * 0.085, 0.112 - i * 0.004, 0.12); a(licht, ader([[sd * 0.1, -0.04, 0.03], [sd * 0.12, -0.18, 0.0], [sd * 0.1, -0.34, 0.02]]), 0, 0, 0) })
+    // Arme: geschichtete Schulterschuppen, Unterarm mit Finne
+    teil(arm, 1.3 + t, 0.5, (a) => { for (let i = 0; i < 3; i++) a(i % 2 ? violett : graphit, schale(0.105 - i * 0.008, 0.075, 0.115 - i * 0.008, 6.283, 0, 1.75), sd * (0.012 + i * 0.012), 0.03 - i * 0.052, 0, 0, 0, -sd * (0.35 + i * 0.1)) })
+    teil(arm, 1.4 + t, 0.5, (a) => { a(graphit, schale(0.07, 0.15, 0.076), 0, -0.2, 0); a(licht, ader([[sd * 0.055, -0.1, 0.04], [sd * 0.072, -0.2, 0.01], [sd * 0.06, -0.29, 0.03]]), 0, 0, 0) })
+    teil(el ?? arm, 1.5 + t, 0.5, (a) => { a(graphit, schale(0.066, 0.17, 0.072), 0, uE - 0.13, 0); a(violett, schuppe(0.036, 0.19), sd * 0.066, uE - 0.13, 0, 0, (sd * Math.PI) / 2); a(stahl, new THREE.TorusGeometry(0.05, 0.012, 8, 22).rotateX(Math.PI / 2), 0, uE - 0.255, 0) })
+    teil(u[`hand${k}`] ?? el ?? arm, 1.65 + t, 0.45, (a) => { const y = u[`hand${k}`] ? -0.045 : uE - 0.33; a(graphit, schuppe(0.034, 0.09), sd * 0.032, y, 0, 0, (sd * Math.PI) / 2); a(licht, new THREE.CylinderGeometry(0.017, 0.017, 0.012, 16).rotateZ(Math.PI / 2), -sd * 0.026, y - 0.005, 0.005) })
   }
-  // Rumpf (im inneren Teil)
-  add(inner, B(0.46, 0.22, 0.3), gold, 0, 0.9, 0, 0.85, 0.5)
-  add(inner, B(0.52, 0.08, 0.32), red, 0, 0.78, 0, 0.95, 0.45)
-  add(inner, B(0.6, 0.42, 0.36), red, 0, 1.2, 0, 1.05, 0.55)
-  suit.reactor.push(add(inner, C(0.085, 0.06), glow, 0, 1.2, 0.19, 1.45, 0.4, Math.PI / 2))
-  add(inner, B(0.4, 0.34, 0.14), dark, 0, 1.15, -0.25, 1.15, 0.55)
-  for (const x of [-0.1, 0.1]) add(inner, C(0.06, 0.05), glow, x, 1.0, -0.33, 1.5, 0.4, Math.PI / 2)
-  add(inner, B(0.76, 0.1, 0.32), gold, 0, 1.43, 0, 1.2, 0.5)
-  // Arme (Halter an der Schulter, Arm reicht 0 … −0,62)
-  for (const [k, s] of [['armL', -1], ['armR', 1]] as const) {
-    const arm = u[k]; const t = k === 'armL' ? 0 : 0.1
-    add(arm, B(0.28, 0.2, 0.28), red, s * 0.04, 0.03, 0, 1.3 + t, 0.5)
-    add(arm, B(0.19, 0.3, 0.2), red, 0, -0.2, 0, 1.4 + t, 0.5)
-    add(arm, B(0.2, 0.3, 0.22), gold, 0, -0.46, 0, 1.5 + t, 0.5)
-    add(arm, B(0.16, 0.13, 0.18), red, 0, -0.66, 0, 1.6 + t, 0.45)
-    add(arm, C(0.065, 0.04), glow, 0, -0.74, 0, 1.7 + t, 0.4)
-  }
-  // Helm: Hinterkopf rot, Gesichtsplatte gold (klappt zuletzt zu), leuchtende Augen
-  add(inner, B(0.38, 0.38, 0.38), red, 0, 1.63, -0.01, 1.7, 0.55)
-  add(inner, B(0.34, 0.07, 0.3), gold, 0, 1.84, 0.02, 1.85, 0.45)
-  suit.face.position.set(0, 1.76, 0.19); inner.add(suit.face)
-  const plate = new THREE.Mesh(B(0.3, 0.28, 0.06), gold); plate.position.set(0, -0.14, 0); suit.face.add(plate)
-  for (const x of [-0.085, 0.085]) { const eye = new THREE.Mesh(B(0.09, 0.03, 0.02), glow); eye.position.set(x, -0.08, 0.035); suit.face.add(eye) }
-  const chin = new THREE.Mesh(B(0.12, 0.05, 0.05), red); chin.position.set(0, -0.28, 0.01); suit.face.add(chin)
-  suit.face.rotation.x = -1.25
-  if (m.userData.skinned) for (const pc of suit.list) if (pc.g.parent === u.legL || pc.g.parent === u.legR) { pc.home.y *= 0.86; pc.g.scale.y = 0.86 } // Skin-Beine sind kürzer
+  // Rumpf: Bauch aus Querschuppen, Brust mit drei übereinander liegenden Lichtwinkeln, Rückenflosse mit zwei Schlitzdüsen
+  teil(inner, 0.85, 0.5, (a) => { a(graphit, new THREE.CylinderGeometry(0.165, 0.178, 0.13, 28, 1, true).scale(1, 1, 0.8), 0, 0.93, 0); a(stahl, new THREE.TorusGeometry(0.172, 0.014, 8, 30).rotateX(Math.PI / 2).scale(1, 1, 0.8), 0, 0.99, 0); for (const s of [-1, 1]) a(violett, schuppe(0.05, 0.17), s * 0.155, 0.88, 0.02, 0, (s * Math.PI) / 2) })
+  teil(inner, 0.95, 0.5, (a) => { for (let i = 0; i < 3; i++) a(i % 2 ? violett : graphit, new THREE.CylinderGeometry(0.168 + i * 0.004, 0.158 + i * 0.004, 0.075, 28, 1, true).scale(1, 1, 0.8), 0, 1.03 + i * 0.062, 0.004) })
+  teil(inner, 1.05, 0.55, (a) => { a(graphit, schale(0.205, 0.2, 0.158), 0, 1.3, 0.004); for (const s of [-1, 1]) a(violett, schuppe(0.075, 0.2), s * 0.095, 1.34, 0.142, -0.12, s * 0.42, -s * 0.18) })
+  teil(inner, 1.45, 0.4, (a) => { for (let i = 0; i < 3; i++) { const w = 0.085 - i * 0.02, y = 1.36 - i * 0.055; a(licht, ader([[-w, y + 0.03, 0.166], [0, y - 0.012, 0.186], [w, y + 0.03, 0.166]], 0.0065), 0, 0, 0) } })
+  teil(inner, 1.15, 0.55, (a) => { a(graphit, schuppe(0.11, 0.36), 0, 1.28, -0.175, 0, Math.PI); a(violett, new THREE.BoxGeometry(0.022, 0.3, 0.09), 0, 1.3, -0.2); for (const s of [-1, 1]) { a(stahl, new THREE.BoxGeometry(0.05, 0.16, 0.05), s * 0.075, 1.2, -0.185); a(licht, new THREE.BoxGeometry(0.03, 0.012, 0.03), s * 0.075, 1.116, -0.19) } })
+  teil(inner, 1.2, 0.5, (a) => { a(graphit, new THREE.TorusGeometry(0.092, 0.026, 10, 28).rotateX(Math.PI / 2), 0, 1.475, -0.004) })
+  // Helm: runde Glocke mit flachem Mittelgrat; das Visierband läuft von Ohr zu Ohr und klappt zuletzt herunter
+  teil(helm, 1.7, 0.55, (a) => { a(graphit, new THREE.SphereGeometry(1, 30, 22).scale(0.128, 0.156, 0.156), 0, 1.65, -0.004); a(violett, new THREE.TorusGeometry(0.146, 0.011, 8, 30, 2.3).rotateY(Math.PI / 2), 0, 1.652, -0.008, -0.35); for (const s of [-1, 1]) { a(stahl, new THREE.CylinderGeometry(0.036, 0.04, 0.02, 20).rotateZ(Math.PI / 2), s * 0.122, 1.65, -0.02); a(licht, new THREE.TorusGeometry(0.024, 0.004, 6, 20).rotateY(Math.PI / 2), s * 0.134, 1.65, -0.02) } a(stahl, schuppe(0.05, 0.07), 0, 1.545, 0.105, 0.35) })
+  suit.face.position.set(0, 1.65, -0.02); helm.add(suit.face)
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.062, 34, 1, true, -1.35, 2.7).scale(0.128, 1, 0.168), new THREE.MeshPhysicalMaterial({ color: 0x0c0f16, roughness: 0.05, metalness: 0.4, clearcoat: 1, side: THREE.DoubleSide })), rand = (y: number) => { const q = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 6, 34, 2.7).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 1.35 - Math.PI).scale(0.13, 0.13, 0.17), licht); q.position.y = y; return q }
+  suit.face.add(band, rand(0.034), rand(-0.034)); suit.face.rotation.x = -1.1; suit.face.visible = false
   m.userData.suit = suit
 }
 
 const ease = (k: number) => 1 - Math.pow(1 - k, 3)
-/** Einen Schritt der Anzieh-Animation (Zeit aus performance.now); danach nichts mehr zu tun. */
+/** Einen Schritt der Anzieh-Animation (Zeit aus performance.now); danach wandert nur noch die Farbe der Lichtadern. */
 export function tickSuit(m: T.Group): void {
-  const s = m.userData.suit as Suit | undefined
-  if (!s || s.done) return
-  const t = (performance.now() - s.t0) / 1000
-  let all = true
+  const s = m.userData.suit as Suit | undefined; if (!s) return
+  const jetzt = performance.now(), w = Math.sin(jetzt / 2600) * 0.5 + 0.5; s.puls.color.setHSL(0.44 + 0.27 * w, 0.88, 0.62); if (s.done) return
+  const t = (jetzt - s.t0) / 1000; let all = true
   for (const p of s.list) {
-    const k = Math.max(0, Math.min(1, (t - p.start) / p.dur))
-    if (k < 1) all = false
-    const back = k <= 0 ? 1 : 1 - ease(k)
-    p.g.visible = k > 0
-    p.g.position.set(p.home.x + p.off.x * back, p.home.y + p.off.y * back, p.home.z + p.off.z * back)
-    p.g.scale.setScalar(0.5 + 0.5 * ease(k))
-    p.g.userData.spin = p.spin
+    const k = Math.max(0, Math.min(1, (t - p.start) / p.dur)), back = k <= 0 ? 1 : 1 - ease(k); if (k < 1) all = false
+    p.g.visible = k > 0; p.g.position.set(p.off.x * back, p.off.y * back, p.off.z * back); p.g.rotation.set(p.spin.x * back, p.spin.y * back, p.spin.z * back); p.g.scale.setScalar(0.5 + 0.5 * ease(k))
   }
-  // Gesichtsplatte schließt sich nach dem Helm
-  const f = Math.max(0, Math.min(1, (t - 2.3) / 0.4))
-  s.face.rotation.x = -1.25 * (1 - ease(f))
-  for (const r of s.reactor) r.scale.setScalar(1 + (t > 1.45 && t < 2.2 ? Math.sin((t - 1.45) * 12) * 0.4 : 0))
-  if (all && t > SUIT_MS / 1000) {
-    s.done = true
-    for (const p of s.list) { p.g.position.copy(p.home); p.g.scale.setScalar(1); p.g.visible = true }
-    s.face.rotation.x = 0
-  }
+  const f = Math.max(0, Math.min(1, (t - 2.3) / 0.4)); s.face.visible = t > 2.2; s.face.rotation.x = -1.1 * (1 - ease(f))
+  if (all && t > SUIT_MS / 1000) { s.done = true; s.face.rotation.x = 0 }
 }
 export const suitReady = (m: T.Group | null | undefined): boolean => !m || !m.userData.suit || (m.userData.suit as Suit).done

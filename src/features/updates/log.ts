@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 231,
+    title: 'Update 231: Lumi spricht, neuer Anzug und Waffenkammer',
+    items: [
+      'Neu ist Lumi, die Stimme der Stadt. Sie sagt Bescheid, wenn die Polizei dich verfolgt, eine Rakete kommt, du wenig Leben hast oder entkommen bist. Unter „Mehr“ kannst du sie ausschalten.',
+      'Neuer Fluganzug „Nordlicht“ in Graphit und Violett mit leuchtenden Adern. Der weiße „Sturmfalke“ ist noch da: Tippe auf „Aussehen“.',
+      'Im Anzug siehst du eine durchsichtige Helm-Anzeige mit Kompass, Tempo, Höhe, Leben, Zielen und allem, was Lumi sagt. „Scan“ zeigt Verfolger auch weit weg.',
+      'Sprachbefehle (unter „Mehr“ einschalten): „Lumi, Status“, „Lumi, scannen“, „Lumi, landen“, „Lumi, Karte“, „Lumi, stumm“ oder „Lumi, Clip senden“. Das geht nur, wenn dein Browser Sprache erkennen kann.',
+      'Die Admin-Villa hat neben der Küche eine Waffenkammer. Mit G nimmst du dort alle Waffen und eine Schutzweste mit.',
+    ],
+  },
+  {
     nr: 230,
     title: 'Update 230: Realistische Menschen, Clips und dicke Böden',
     items: [

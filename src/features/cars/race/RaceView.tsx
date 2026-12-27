@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { checkGameDbs, gameClientFor, gameDbBlocked, gameDbsLoaded, onGameDbsChange, slotForKey, whenGameDbsReady } from '../../../lib/gameRealtime'
 import { DMG_MAX, botInput, crash, packLimit, startCar, statsFor, stepCar, type Bot, type Car, type CarStats, type Input } from './physics'
@@ -38,6 +38,8 @@ import type { HubApi } from '../../world/HubWindow'
 import Banners from '../../gamechat/Banners'
 import SideChat from '../../gamechat/SideChat'
 import ClipFenster from '../../gamechat/ClipFenster'
+import HelmHud, { type HelmWerte, type HelmZiel } from './HelmHud'
+import { LAGE0, Lumi, bericht, lumi, type Befehl, type Lage } from './stimme'
 import { Mitschnitt, clips } from '../../gamechat/clip'
 import FunkLeiste, { useFunk } from '../../gamechat/FunkLeiste'
 import { funk } from '../../gamechat/funk'
@@ -370,6 +372,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const spawnArm = useRef(0)
   const punchReq = useRef(false)
   const heliDown = useRef(false)
+  const helmRef = useRef<() => HelmWerte | null>(() => null), scanRef = useRef<() => void>(() => undefined); useSyncExternalStore(lumi.subscribe, lumi.snapshot, lumi.snapshot)
   const suitRef = useRef<() => void>(() => undefined)
   const ironRef = useRef<() => void>(() => undefined)
   const holeRef = useRef<() => void>(() => undefined)
@@ -406,10 +409,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [robUi, setRobUi] = useState<number | null>(null), [eraseUi, setEraseUi] = useState<number | null>(null)
   const strikeRemoteRef = useRef<(x: number, z: number, sid: string) => void>(() => undefined)
   const [ironUi, setIronUi] = useState(false), [seeUi, setSeeUi] = useState<Modus>(''), blendeRef = useRef<HTMLDivElement>(null)
-  /** Aussehen des Fluganzugs: eigener Entwurf „Sturmfalke“ oder der bisherige */
-  const [falcon, setFalcon] = useState(() => { try { return localStorage.getItem('vt-race-falcon') !== '0' } catch { return true } })
+  /** Aussehen des Fluganzugs: „Nordlicht“ oder „Sturmfalke“, beides eigene Entwürfe */
+  const [falcon, setFalcon] = useState(() => { try { return localStorage.getItem('vt-anzug-falke') === '1' } catch { return false } })
   const falconRef = useRef(falcon)
-  const swapSuit = () => { const v = !falconRef.current; falconRef.current = v; setFalcon(v); try { localStorage.setItem('vt-race-falcon', v ? '1' : '0') } catch { /* egal */ } remakeFoot.current() }
+  const swapSuit = () => { const v = !falconRef.current; falconRef.current = v; setFalcon(v); try { localStorage.setItem('vt-anzug-falke', v ? '1' : '0') } catch { /* egal */ } remakeFoot.current() }
   const [holeUi, setHoleUi] = useState(false)
   const [planeUi, setPlaneUi] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
@@ -4693,6 +4696,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         villa = makeVilla({
           THREE, scene, bau: rs.villa, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, v: foot ? foot.sp : car.v, fuss: !!foot, len: myStats.len, ok: gesundU() && !ride && wreck <= 0, ko: footKo > 0 || !!rescue || wreck > 0, hoch: (p.y ?? 0) > 26 } }, admin: () => adminRef.current,
           andere: () => [...remotes.values()].filter((r) => realPlayer(r) && !r.rd).map((r) => ({ id: r.id, name: r.name, x: r.x, y: r.yy ?? 0, z: r.z, auto: !r.wk })),
+          waffen: () => { for (const k of GUN_ORDER) borrowed.add(k); mag.stop(); batonRef.current = true; if (!gearRef.current.vest) { tempVest = true; applyGear({ ...gearRef.current, vest: true }) } pickWeapon('rifle'); weaponUi(); sfx('reload'); say('Du hast jetzt alle Waffen und eine Schutzweste. Sie bleiben bis zu deinem nächsten Tod.') },
           figur: (a, i) => (a === 'waerter' ? figurN('#1e3a5f', '#111827', 'Wärter Otto', 63) : figurN('#15181d', '#0c0e11', undefined, 300 + i * 7, 'zivil', a === 'sniper' ? GUNS.sniper.bit | 1 | 2 : GUNS.rifle.bit | 1)), pose: pose0, say, ton: (k, dd) => sfx(k, dd),
           schuss: (ax, ay, az, bx, by, bz, art) => { gunFx.shot(ax, ay, az, bx, by, bz, true); const p = foot ?? car; sfx(art, Math.hypot(ax - p.x, az - p.z) * 0.7) }, treffer: (n) => hurtByShot(n, !!foot), senden: (p) => { if (online && ready) void ch?.send({ type: 'broadcast', event: 'va', payload: { ...p, u: online.userId } }).catch(() => undefined) },
           bremse: (k) => { if (!foot) { car = { ...car, v: car.v * k, dmg: Math.min(DMG_MAX - 5, car.dmg + 12) }; camKick = 1.4 } }, funken: (x, y, z, n) => boom.sparks(x, y, z, 0, 5, 0, n),
@@ -6316,6 +6320,39 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         say('Dein Quad steht bereit. X = aufsteigen (nur KSK, höchstens 2 Personen).')
       }
       ironOffRef.current = () => { if (ironOn) toggleIron() }
+      // ── Lumi: Ansagen, Helm-Anzeige und Sprachbefehle ──
+      if (isCity) {
+        let vorher: Lage = LAGE0, scanAb = -1e9, senkt = false, hoeheAlt = 0, steigt = 0; const vek = new THREE.Vector3()
+        const boden = () => (foot ? Math.max(0, foot.y - groundAt(foot.x, foot.z, foot.y, 0)) : 0)
+        const feinde = (): Array<{ x: number; y: number; z: number; art: HelmZiel['art']; name: string }> => [
+          ...(hunted() ? patrols.filter((q) => q.sleep <= 0).map((q) => ({ x: q.car.x, y: (q.car.y ?? 0) + 1, z: q.car.z, art: 'polizei' as const, name: 'Streife' })) : []),
+          ...pbots.flatMap((q) => [...(q.carGone ? [] : [{ x: q.car.x, y: (q.car.y ?? 0) + 1, z: q.car.z, art: 'polizei' as const, name: q.kind === 'heli' ? 'Heli' : q.kind === 'tank' ? 'Panzer' : 'Polizei' }]), ...(q.men ?? []).map((n) => ({ x: n.w.x, y: n.w.y + 1, z: n.w.z, art: 'polizei' as const, name: 'SWAT' }))]),
+          ...airBots.filter((q) => q.dead <= 0).map((q) => ({ x: q.x, y: q.y, z: q.z, art: 'heli' as const, name: 'Jet' }))]
+        const lageJetzt = (): Lage => { const p = foot ?? car, y = foot?.y ?? car.y ?? 0; return { sterne: stars, sucht: hunted() && wanted.searching, hp: foot ? foot.hp : 100, anzug: ironOn, bereit: ironOn && suitReady(footMesh), hoehe: boden(), rakete: rockets.some((r) => !r.mine && Math.hypot(r.x - p.x, r.y - y - 1, r.z - p.z) < 90 && (p.x - r.x) * r.dx + (y + 1 - r.y) * r.dy + (p.z - r.z) * r.dz > 0), ko: footKo > 0 || !!rescue, knast: !!jail } }
+        const nah = (r: number) => { const p = foot ?? car; return feinde().filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < r).length }
+        scanRef.current = () => { scanAb = performance.now(); sfx('pick'); const n = nah(500); lumi.frei('scan', n ? `Scan läuft. ${n} Verfolger im Umkreis.` : 'Scan läuft. Keine Verfolger im Umkreis.', 2) }
+        helmRef.current = () => {
+          if (!ironOn || !foot || !suitReady(footMesh) || footKo > 0 || rescue || replay) return null; const f = foot, jetzt = performance.now(), sc = (jetzt - scanAb) / 1000, weit = sc < 12 ? 500 : 110, ziele: HelmZiel[] = []
+          const rein = (x: number, y: number, z: number, art: HelmZiel['art'], name: string, r: number) => { const d = Math.hypot(x - f.x, y - f.y, z - f.z); if (d > r || d < 2) return; vek.set(x, y, z).project(camera); if (vek.z > 1 || Math.abs(vek.x) > 0.98 || Math.abs(vek.y) > 0.98) return; ziele.push({ x: (vek.x + 1) / 2, y: (1 - vek.y) / 2, d, art, name }) }
+          for (const q of feinde()) rein(q.x, q.y, q.z, q.art, q.name, weit); for (const r of remotes.values()) if (realPlayer(r) && !r.rd) rein(r.x, (r.yy ?? 0) + 1, r.z, 'person', r.name || 'Spieler', sc < 12 ? 900 : 260)
+          const hh = boden(); steigt += ((hh - hoeheAlt) * 20 - steigt) * 0.2; hoeheAlt = hh
+          return { h: -f.h, pitch: lookPitch, kmh: (hoverOn() ? Math.hypot(hover.vx, hover.vz) : f.sp) * 3.6, hoehe: hh, steigt, hp: f.hp, sterne: stars, sucht: hunted() && wanted.searching, ziele: ziele.sort((a, b) => a.d - b.d).slice(0, 14), scan: sc < 1.6 ? sc / 1.6 : -1, meldung: jetzt < footMsgT ? footMsg : '', zeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }
+        }
+        const uhrL = window.setInterval(() => {
+          if (dead || booting || document.hidden) return; const l = lageJetzt(); if (sfxOn()) lumi.sieh(vorher, l); vorher = l
+          if (senkt) { if (!ironOn || !hoverOn() || boden() < 1) { senkt = false; heliDown.current = false } else heliDown.current = true }
+        }, 250)
+        const tuBefehl = (b: Befehl) => {
+          const ok = (t: string) => lumi.frei(`b-${b}`, t, 2)
+          if (b === 'stumm') { void funk.setMic(false); ok('Du bist stumm.') } else if (b === 'mikro') { if (funk.an) { void funk.setMic(true); ok('Dein Mikrofon ist an.') } else ok('Schalte zuerst oben rechts das Sprechen ein.') }
+          else if (b === 'clip') { ok('Clip wird gespeichert.'); void clips.knipsen() } else if (b === 'clipsenden') { void clips.knipsen().then(() => (clips.offen?.blob ? clips.senden() : false)).then((g) => { if (g) { clips.zu(); ok('Clip ist im Stadt-Chat.') } else ok('Das hat nicht geklappt.') }) }
+          else if (b === 'karte') { setBigMap((o) => !o); ok('Karte.') } else if (b === 'scan') { if (ironOn) scanRef.current(); else ok('Dafür brauchst du den Anzug.') } else if (b === 'status') ok(bericht(lageJetzt(), nah(150)))
+          else if (b === 'anzug') { if (ironOn) ok('Du trägst ihn schon.'); else ironRef.current() } else if (b === 'anzugaus') { if (ironOn) ironRef.current() } else if (b === 'landen') { if (ironOn && hoverOn()) { senkt = true; ok('Ich bringe dich runter.') } else ok('Du bist schon am Boden.') }
+          else if (b === 'ruhe') lumi.still(); else ok('Sag zum Beispiel: Lumi, Status. Lumi, scannen. Lumi, landen. Lumi, Clip senden. Oder: Lumi, stumm.')
+        }
+        lumi.onBefehl = (b) => { if (!dead) tuBefehl(b) }; lumi.onHinweis = (t) => say(t)
+        cleanups.push(() => { window.clearInterval(uhrL); lumi.ende(); helmRef.current = () => null })
+      }
       let tpIdx = 0
       ironTpRef.current = () => {
         if (!ironOn || !foot || !suitReady(footMesh)) return
@@ -8339,6 +8376,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         {def.mode === 'city' && !footUi.on && tools.reparatur > 0 && <Tile icon="🧰" name={`Set ${tools.reparatur}`} label="Reparatur-Set benutzen (R)" onClick={() => { resetReq.current = true }} />}
         {def.mode === 'city' && packs > 0 && <Tile icon="🩹" name={`Paket ${packs}`} label="Gesundheitspaket benutzen (B)" onClick={() => packUse.current()} />}
         {ironUi && <Tile icon="🦅" name="Aussehen" label="Aussehen des Anzugs wechseln" on={falcon} onClick={swapSuit} />}
+        {ironUi && <Tile icon="📡" name="Scan" label="Verfolger scannen" onClick={() => scanRef.current()} />}
         {ironUi && <Tile icon="⚡" name="Teleport" label="Teleport (0)" onClick={() => ironTpRef.current()} />}
         {footUi.on && !planeUi && !ironUi && !driveUi && <Tile icon="🧑‍🚀" name="Weltraum" label="Raumanzug an/aus (K)" on={suitUi} onClick={() => suitRef.current()} />}
         {kskUi && <Tile icon="🛞" name="Quad" onClick={() => quadCallRef.current()} />}
@@ -8350,6 +8388,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {(isAdmin || kskOk) && <Tile icon="🪖" name="KSK" on={!!kskUi} onClick={() => kskRef.current()} />}
           {isAdmin && online && <Tile icon="🤖" name={`Bots ${botUi.n}`} on={botUi.open || botUi.n > 0} onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} />}
           {chatOk && online && <Tile icon="🎬" name="Clip" label="Clip der letzten Minute speichern" onClick={() => void clips.knipsen()} />}
+          {def.mode === 'city' && <Tile icon="🗣️" name="Lumi" label={lumi.an ? 'Ansagen von Lumi ausschalten' : 'Ansagen von Lumi einschalten'} on={lumi.an} onClick={() => lumi.setAn(!lumi.an)} />}
+          {def.mode === 'city' && Lumi.hoerbar() && <Tile icon="🎙️" name="Befehle" label="Sprachbefehle an Lumi" on={lumi.hoert} onClick={() => { if (lumi.hoert) lumi.hoer(false); else { lumi.hoer(true); gameChat.banner({ icon: '🎙️', title: 'Lumi hört zu', text: 'Sag „Lumi, Status“ oder „Lumi, Clip senden“. Dein Browser schickt das Gesprochene zur Erkennung an seinen Hersteller.' }) } }} />}
           {isAdmin && online && <Tile icon="👁" name="Zusehen" label="Jemandem zuschauen" on={!!guckListe} onClick={() => setGuckListe((o) => (o ? null : [...remoteListRef.current()]))} />}
           {isAdmin && <Tile icon="🕳️" name="Loch" on={!!holeUi} onClick={() => holeRef.current()} />}
           {isAdmin && holeUi && <Tile icon="💥" name="Wen?" on={holePick.open} onClick={() => setHolePick((o) => ({ open: !o.open, list: [...remoteListRef.current()] }))} />}
@@ -8370,6 +8410,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         <p className="my-1 text-lg tracking-widest" aria-label={`${jailUi.pins} von ${jailUi.need} Stiften gesetzt`}>{'🔓'.repeat(jailUi.pins)}{'🔒'.repeat(jailUi.need - jailUi.pins)}{jailUi.tool ? ' 🗝️' : ''}</p>
         <p className={`text-xs font-bold ${jailUi.guard === 'schaut' ? 'text-rose-300' : jailUi.guard === 'kommt' ? 'text-amber-200' : 'text-emerald-300'}`}>{jailUi.guard === 'schaut' ? 'Der Wärter schaut – nichts anfassen!' : jailUi.guard === 'kommt' ? 'Schritte … gleich schaut er' : 'Luft ist rein: G drücken, wenn der Zeiger im grünen Feld ist'}</p>
       </div>}
+      {def.mode === 'city' && ironUi && !planeUi && !driveUi && <HelmHud lese={() => helmRef.current()} />}
       <div ref={wetRef} aria-hidden style={{ opacity: 0, background: 'radial-gradient(ellipse at 50% 30%, rgba(120,220,240,.10), rgba(8,70,100,.42) 90%)' }} className="pointer-events-none absolute inset-0 z-0" />
       {(mouseLock ? footUi.on || (wheelUi && wheelUi.ammo >= 0) : !finePointer && !footUi.on && footUi.ride && wheelUi && wheelUi.ammo >= 0) && !sniperUi && !planeUi && !driveUi && <div ref={xhair} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 opacity-90 [filter:drop-shadow(0_0_1px_#000)]">{(wheelUi && wheelUi.ammo >= 0) || ironUi ? <div className="relative h-[2px] w-[2px]"><i className="absolute -left-[0.5px] -top-[0.5px] h-[3px] w-[3px] rounded-full bg-white" />{[0, 90, 180, 270].map((a) => <i key={a} className="absolute left-0 top-0 h-[8px] w-[2px] bg-white" style={{ transform: `rotate(${a}deg) translateY(calc(-9px - var(--gap, 0px)))`, transition: 'transform .09s' }} />)}</div> : <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="2.4" fill="#fff" /></svg>}</div>}
       {def.mode === 'city' && finePointer && ready3d && !planeUi && !mouseLock && !mouseSeen && !mouseBusy && <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 mt-24 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1.5 text-center text-sm text-white">Klick ins Bild: Maus steuern · Esc: Maus frei</p>}

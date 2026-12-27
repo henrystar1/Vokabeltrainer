@@ -33,9 +33,11 @@ const quer = (z: number, x0: number, x1: number, y0: number, y1: number, art: Wa
 export const TUEREN_O: Array<[number, number]> = [[112.4, 117.6]], TUEREN_W: Array<[number, number]> = [[94, 98], [112.6, 117.4], [132, 136]], DURCH: Array<[number, number]> = [[-1112, -1107.6]], BALKON_T: Array<[number, number]> = [[96, 99], [113, 117], [131, 134]]
 /** Versteckter Lift hinter dem Weinregal in der Küche */
 export const GEHEIM = { x0: -1103.4, x1: -1100.2, z0: 143.9, z1: 148.2 }
+/** Waffenkammer: Anbau an der Küche, Tür in der Nordwand */
+export const KAMMER = { x0: -1098, x1: -1085, z0: 145, z1: 153.5, t0: -1093.6, t1: -1090.6, h: 3.5 }
 export const V_WAENDE: ReadonlyArray<VWand> = [
   // Erdgeschoss
-  ...laengs(H.x1, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_O), ...laengs(H.x0, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_W), ...quer(H.z0, H.x0, H.x1, 0, H.dach, 'putz'), ...quer(H.z1, H.x0, H.x1, 0, 3, 'putz', [[GEHEIM.x0, GEHEIM.x1]]), ...quer(H.z1, H.x0, H.x1, 3, H.dach, 'putz'),
+  ...laengs(H.x1, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_O), ...laengs(H.x0, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_W), ...quer(H.z0, H.x0, H.x1, 0, H.dach, 'putz'), ...quer(H.z1, H.x0, H.x1, 0, 3, 'putz', [[GEHEIM.x0, GEHEIM.x1], [KAMMER.t0, KAMMER.t1]]), ...laengs(KAMMER.x0, KAMMER.z0, KAMMER.z1, 0, KAMMER.h, 'putz'), ...laengs(KAMMER.x1, KAMMER.z0, KAMMER.z1, 0, KAMMER.h, 'putz'), ...quer(KAMMER.z1, KAMMER.x0, KAMMER.x1, 0, KAMMER.h, 'putz'), ...quer(H.z1, H.x0, H.x1, 3, H.dach, 'putz'),
   { x0: GEHEIM.x0 - 0.3, x1: GEHEIM.x0, z0: H.z1, z1: GEHEIM.z1, y0: 0, y1: 3.3, art: 'putz' }, { x0: GEHEIM.x1, x1: GEHEIM.x1 + 0.3, z0: H.z1, z1: GEHEIM.z1, y0: 0, y1: 3.3, art: 'putz' }, { x0: GEHEIM.x0 - 0.3, x1: GEHEIM.x1 + 0.3, z0: GEHEIM.z1, z1: GEHEIM.z1 + 0.3, y0: 0, y1: 3.3, art: 'putz' },
   ...quer(H.h0, H.x0, H.x1, H.y0, H.d0, 'innen', DURCH), ...quer(H.h1, H.x0, H.x1, H.y0, H.d0, 'innen', DURCH),
   // Obergeschoss
@@ -48,14 +50,16 @@ export const V_WAENDE: ReadonlyArray<VWand> = [
   ...laengs(VILLA.x1, VILLA.z0, VILLA.z1, 0, 3.3, 'mauer', [[TOR.z0, TOR.z1]], 0.6), ...laengs(VILLA.x0, VILLA.z0, VILLA.z1, 0, 3.3, 'mauer', [], 0.6), ...quer(VILLA.z0, VILLA.x0, VILLA.x1, 0, 3.3, 'mauer', [], 0.6), ...quer(VILLA.z1, VILLA.x0, VILLA.x1, 0, 3.3, 'mauer', [], 0.6),
   { ...PFORTE, y0: 0, y1: 3.1, art: 'stein' }, ...TUERME.map((t) => ({ x0: t.x - 1.7, x1: t.x + 1.7, z0: t.z - 1.7, z1: t.z + 1.7, y0: 0, y1: TURM_Y - 0.3, art: 'stein' as const })),
 ]
+/** Einrichtung der Waffenkammer, an der man nicht vorbei kommt: Werkbank in der Mitte, Regale an den Seiten */
+export const KAMMER_FEST: ReadonlyArray<R4> = [{ x0: -1093.4, x1: -1089.6, z0: 148.7, z1: 150 }, { x0: KAMMER.x0, x1: KAMMER.x0 + 0.65, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x1 - 0.65, x1: KAMMER.x1, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x0, x1: KAMMER.x1, z0: KAMMER.z1 - 0.55, z1: KAMMER.z1 }]
 /** Boden zum Stehen; y1 = Rampe entlang x */
 export interface VFlaeche extends R4 { y: number; y1?: number }
 export const V_FLAECHEN: ReadonlyArray<VFlaeche> = [
-  { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: H.y0 }, { x0: GEHEIM.x0, x1: GEHEIM.x1, z0: H.z1 - 0.2, z1: GEHEIM.z1, y: H.y0 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: 118.8, y: H.y1 }, { x0: H.x0, x1: -1102.4, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1089, x1: H.x1, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1102.4, x1: -1089, z0: H.h1, z1: H.z1, y: H.y1 },
+  { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: H.y0 }, { x0: GEHEIM.x0, x1: GEHEIM.x1, z0: H.z1 - 0.2, z1: GEHEIM.z1, y: H.y0 }, { x0: KAMMER.x0, x1: KAMMER.x1, z0: KAMMER.z0 - 0.2, z1: KAMMER.z1, y: H.y0 }, { x0: KAMMER.x0 - 0.3, x1: KAMMER.x1 + 0.3, z0: KAMMER.z0, z1: KAMMER.z1 + 0.3, y: KAMMER.h + 0.3 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: 118.8, y: H.y1 }, { x0: H.x0, x1: -1102.4, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1089, x1: H.x1, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1102.4, x1: -1089, z0: H.h1, z1: H.z1, y: H.y1 },
   { x0: -1102.4, x1: -1090, z0: 119.2, z1: 122.7, y: H.y1, y1: H.y0 }, { x0: -1130, x1: H.x0, z0: 90, z1: 140, y: H.y1 }, { x0: H.x0 - 0.6, x1: H.x1 + 1.4, z0: H.z0 - 0.6, z1: H.z1 + 0.6, y: H.dach }, { x0: GARAGE.x0, x1: GARAGE.x1, z0: GARAGE.z0, z1: GARAGE.z1, y: GARAGE.h + 0.3 },
   ...TUERME.map((t) => ({ x0: t.x - 2.4, x1: t.x + 2.4, z0: t.z - 2.4, z1: t.z + 2.4, y: TURM_Y })),
 ]
-export const V_RAEUME: ReadonlyArray<R4 & { y0: number; y1: number }> = [{ x0: H.x0, x1: H.x1, z0: H.z0, z1: H.h0, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.h0, z1: H.h1, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.h1, z1: H.z1, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y0: H.y1, y1: H.d1 }, { ...GARAGE, y0: 0, y1: GARAGE.h }]
+export const V_RAEUME: ReadonlyArray<R4 & { y0: number; y1: number }> = [{ x0: H.x0, x1: H.x1, z0: H.z0, z1: H.h0, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.h0, z1: H.h1, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.h1, z1: H.z1, y0: H.y0, y1: H.d0 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y0: H.y1, y1: H.d1 }, { x0: KAMMER.x0, x1: KAMMER.x1, z0: KAMMER.z0, z1: KAMMER.z1, y0: H.y0, y1: KAMMER.h }, { ...GARAGE, y0: 0, y1: GARAGE.h }]
 
 /** Möbel: r = Vierteldrehungen, `s` = kein Hindernis */
 export interface VMoebel { k: string; x: number; z: number; o?: boolean; r?: number; w?: number; d?: number; h?: number; s?: boolean }
@@ -106,6 +110,7 @@ export function villaPush(x: number, z: number, y: number, r = 0.35): { nx: numb
   const auto = y <= -90, fy = auto ? 0 : y
   if (!vStand.kaputt && vStand.tor < 0.7 && fy < 2.9) { const s = G4(x, z, { x0: TOR.x - 0.3, x1: TOR.x + 0.3, z0: TOR.z0, z1: TOR.z1 }, r); if (s) return s }
   for (const w of V_WAENDE) if (fy < w.y1 - 0.4 && fy > w.y0 - 1.6) { const s = G4(x, z, w, r); if (s) return s }
+  if (fy < 1.2 && fy > -0.5) for (const q of KAMMER_FEST) { const s = G4(x, z, q, r); if (s) return s }
   if (kStand.regal < 0.7 && fy < 3) { const s = G4(x, z, { x0: GEHEIM.x0 - 0.2, x1: GEHEIM.x1 + 0.2, z0: GEHEIM.z0, z1: H.z1 }, r); if (s) return s }
   if (vStand.rollo > 0.5) { for (const [zz, X, y0] of [...TUEREN_O.map((q) => [q, H.x1, 0] as const), ...TUEREN_W.map((q) => [q, H.x0, 0] as const), ...BALKON_T.map((q) => [q, H.x0, H.y1] as const)]) if (Math.abs(fy - y0) < 3) { const s = G4(x, z, { x0: X - 0.2, x1: X + 0.2, z0: zz[0], z1: zz[1] }, r); if (s) return s } if (fy < 4) { const s = G4(x, z, { x0: GARAGE.x0, x1: GARAGE.x1, z0: GARAGE.z0 - 0.2, z1: GARAGE.z0 + 0.2 }, r); if (s) return s } }
   if (!auto) for (const m of moebelR) if (y < m.y1 - 0.3 && y > m.y0 - 0.8) { const s = G4(x, z, m, r * 0.8); if (s) return s }
