@@ -87,6 +87,13 @@ export class RaceNet {
     this.direct(event, m, false)
     if (this.need && this.d.sbUp()) { this.count++; this.d.sendSb(event, m) }
   }
+  /** Nur für einen Menschen: Steht die Direktleitung, sieht niemand sonst die Nachricht. Ohne sie geht es als Rundruf über Supabase, und nur der Gemeinte zeigt sie an. */
+  sendTo(u: string, event: string, payload: Msg): boolean {
+    const m: Msg = { ...payload, _f: this.d.me, _n: ++this.n }, l = this.mode === 'peer' ? this.members.get(u)?.link : undefined
+    if (this.alive(l)) { this.post(l, JSON.stringify({ e: event, p: m })); return true }
+    if (!this.d.sbUp()) return false
+    this.count++; this.d.sendSb(event, m); return true
+  }
   /** Eigene Position: direkt immer, über Supabase nur im sparsamen Takt (`sbDue`); Angehängtes (`q`) sammelt sich bis dahin */
   sendPos(payload: Msg, sbDue: boolean): void {
     const m: Msg = { ...payload, _f: this.d.me, _n: ++this.n }

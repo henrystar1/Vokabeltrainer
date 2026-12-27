@@ -1,0 +1,138 @@
+import type { Voice } from './voice'
+
+/** Nachrichten und Anrufe zwischen Leuten, die gerade in der Stadt sind. Alles geht über dieselbe Leitung wie das Spiel (direkt von Gerät zu Gerät, sonst als Rundruf).
+ *  Nichts davon landet in der Datenbank: Beim Neuladen der Seite ist der Verlauf weg. */
+export const TEXT_MAX = 300, KEEP = 200, RING_MS = 30000, BANNER_MS = 5200
+export const ALL = ''
+export interface Line { id: number; /** Gespräch: '' = alle, sonst Kennung des anderen */ chat: string; u: string; name: string; text: string; at: number; me: boolean }
+export interface Person { id: string; name: string }
+export interface Banner { id: number; icon: string; title: string; text: string; /** Gespräch, das ein Tippen öffnet */ chat?: string; until: number }
+export interface Call { u: string; name: string; phase: 'ruft' | 'klingelt' | 'verbindet' | 'laeuft'; /** Hört man mich? */ mic: boolean; /** Will der andere sprechen? */ voice: boolean; at: number; peer?: string }
+type Msg = Record<string, unknown>
+export interface Net {
+  me: string; name: string
+  /** `to` = '' geht an alle */ send: (to: string, event: string, payload: Msg) => boolean
+  people: () => Person[]
+  sound?: (k: 'msg' | 'ring' | 'end') => void
+}
+/** Text säubern: keine Steuerzeichen, keine Zeilenflut, höchstens TEXT_MAX Zeichen */
+// eslint-disable-next-line no-control-regex
+export const clean = (s: unknown): string => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX) : '')
+
+/** Letzter passender Eintrag (ältere iPads kennen findLast nicht) */
+export function lastOf<T>(l: readonly T[], f: (x: T) => boolean): T | undefined { for (let i = l.length - 1; i >= 0; i--) if (f(l[i])) return l[i]; return undefined }
+
+export class GameChat {
+  lines: Line[] = []
+  banners: Banner[] = []
+  call: Call | null = null
+  /** ungelesen je Gespräch */
+  unread = new Map<string, number>()
+  muted = new Set<string>()
+  /** gerade offenes Gespräch (kein Banner, zählt als gelesen); null = keins */
+  open: string | null = null
+  /** Hinweis zum letzten Anruf */
+  note = ''
+  version = 0
+  private n = 0
+  private net: Net | null = null
+  private subs = new Set<() => void>()
+  private rate = new Map<string, number[]>()
+  private ringAt = 0
+  private voice: Voice | null = null
+  constructor(private now: () => number = () => Date.now(), private makeVoice?: () => Promise<Voice>) {}
+
+  subscribe = (f: () => void): (() => void) => { this.subs.add(f); return () => { this.subs.delete(f) } }
+  snapshot = (): number => this.version
+  private bump(): void { this.version++; for (const f of [...this.subs]) f() }
+
+  connect(net: Net | null): void { if (!net) this.hangup(); this.net = net; if (net) this.name = net.name; this.bump() }
+  private name = ''
+  get online(): boolean { return !!this.net }
+  people(): Person[] { return this.net?.people() ?? [] }
+  private nameOf(u: string): string { return this.people().find((p) => p.id === u)?.name ?? lastOf(this.lines, (l) => l.u === u)?.name ?? 'Spieler' }
+
+  /** Uhr eines laufenden Anrufs weiterzeigen */
+  beat(): void { this.bump() }
+
+  // — Nachrichten —
+  say(chat: string, raw: string): boolean {
+    const text = clean(raw); if (!text || !this.net) return false
+    if (!this.net.send(chat, 'tx', { u: this.net.me, to: chat, m: text })) return false
+    this.push({ chat, u: this.net.me, name: this.name, text, me: true }); this.bump(); return true
+  }
+  private push(l: Omit<Line, 'id' | 'at'>): void { this.lines.push({ ...l, id: ++this.n, at: this.now() }); if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP) }
+  /** Höchstens 8 Nachrichten in 10 Sekunden je Absender */
+  private flood(u: string): boolean { const t = this.now(), l = (this.rate.get(u) ?? []).filter((x) => t - x < 10000); this.rate.set(u, l); if (l.length >= 8) return true; l.push(t); return false }
+  receive(event: string, p: Msg): void {
+    const u = typeof p.u === 'string' ? p.u : '', to = typeof p.to === 'string' ? p.to : ''
+    if (!this.net || !u || u === this.net.me || (to && to !== this.net.me) || this.muted.has(u)) return
+    if (event === 'ca') { this.onCall(u, p); return }
+    const text = clean(p.m); if (!text || this.flood(u)) return
+    const name = this.nameOf(u), chat = to ? u : ALL
+    this.push({ chat, u, name, text, me: false })
+    if (this.open !== chat) { this.unread.set(chat, (this.unread.get(chat) ?? 0) + 1); this.banner({ icon: chat ? '💬' : '📢', title: chat ? name : `${name} an alle`, text, chat }) }
+    this.net.sound?.('msg'); this.bump()
+  }
+  view(chat: string | null): void { this.open = chat; if (chat !== null) { this.unread.delete(chat); this.banners = this.banners.filter((b) => b.chat !== chat) } this.bump() }
+  get unreadAll(): number { let k = 0; for (const v of this.unread.values()) k += v; return k }
+  mute(u: string, on: boolean): void { if (on) { this.muted.add(u); if (this.call?.u === u) this.hangup() } else this.muted.delete(u); this.bump() }
+  banner(b: Omit<Banner, 'id' | 'until'>): void { this.banners = [...this.banners.filter((x) => this.now() < x.until && !(x.title === b.title && x.text === b.text)), { ...b, id: ++this.n, until: this.now() + BANNER_MS }].slice(-3); this.bump() }
+  closeBanner(id: number): void { this.banners = this.banners.filter((b) => b.id !== id); this.bump() }
+
+  // — Anrufe —
+  private signal(u: string, k: string, extra: Msg = {}): void { this.net?.send(u, 'ca', { u: this.net.me, to: u, k, ...extra }) }
+  private async startVoice(mic: boolean): Promise<Voice | null> {
+    try {
+      const v = await (this.makeVoice ? this.makeVoice() : import('./voice').then((m) => new m.Voice())); this.voice = v
+      const got = await v.open(mic); if (this.voice !== v) { v.close(); return null }
+      if (mic && !got && this.call) { this.call = { ...this.call, mic: false }; this.note = 'Kein Mikrofon erlaubt: Du hörst nur zu.' }
+      v.onLive = () => { if (this.voice === v && this.call) { this.call = { ...this.call, phase: 'laeuft', at: this.now() }; this.bump() } }
+      v.onEnd = () => { if (this.voice === v) this.finish('Verbindung beendet.') }
+      return v
+    } catch { return null }
+  }
+  /** `mic` = selbst sprechen; ohne hört man nur zu */
+  async ring(u: string, mic: boolean): Promise<void> {
+    if (!this.net || this.call || !u) return
+    const own: Call = { u, name: this.nameOf(u), phase: 'ruft', mic, voice: false, at: this.now() }; this.call = own; this.note = ''; this.bump()
+    const v = await this.startVoice(mic); if (this.call?.u !== u || this.call.phase !== 'ruft') { v?.close(); return }
+    if (!v) { this.finish('Anrufen klappt gerade nicht.'); return }
+    v.expect(u); this.ringAt = this.now(); this.call = { ...this.call, peer: v.id }; this.signal(u, 'ring', { p: v.id, v: this.call.mic ? 1 : 0 }); this.bump()
+  }
+  private onCall(u: string, p: Msg): void {
+    const c = this.call, k = p.k
+    if (k === 'ring') {
+      const id = typeof p.p === 'string' && /^vt[a-z0-9]{8,40}$/.test(p.p) ? p.p : ''; if (!id) return
+      if (c) { if (c.u !== u) this.signal(u, 'no', { b: 1 }); return }
+      if (this.flood(u)) return
+      this.call = { u, name: this.nameOf(u), phase: 'klingelt', mic: false, voice: p.v === 1, at: this.now(), peer: id }; this.note = ''; this.net?.sound?.('ring'); this.bump(); return
+    }
+    if (!c || c.u !== u) return
+    if (k === 'ok' && c.phase === 'ruft') { this.call = { ...c, phase: 'verbindet', voice: p.v === 1, at: this.now() }; this.bump() }
+    else if (k === 'no') this.finish(p.b ? `${c.name} telefoniert gerade.` : `${c.name} geht nicht ran.`)
+    else if (k === 'end') this.finish('Anruf beendet.')
+  }
+  async accept(mic: boolean): Promise<void> {
+    const c = this.call; if (!c || c.phase !== 'klingelt' || !this.net || !c.peer) return
+    this.call = { ...c, phase: 'verbindet', mic, at: this.now() }; this.bump()
+    const v = await this.startVoice(mic); if (this.call?.u !== c.u) { v?.close(); return }
+    if (!v) { this.signal(c.u, 'end'); this.finish('Anrufen klappt gerade nicht.'); return }
+    this.signal(c.u, 'ok', { v: this.call.mic ? 1 : 0 }); v.dial(c.peer, this.net.me)
+  }
+  decline(): void { if (this.call?.phase === 'klingelt') { this.signal(this.call.u, 'no'); this.finish('') } }
+  hangup(): void { if (!this.call) return; if (this.call.phase === 'klingelt') { this.decline(); return } this.signal(this.call.u, 'end'); this.finish('') }
+  toggleMic(): void { if (!this.call || !this.voice?.hasMic) return; const mic = !this.call.mic; this.voice.setMic(mic); this.call = { ...this.call, mic }; this.bump() }
+  private finish(note: string): void { const v = this.voice; this.voice = null; v?.close(); if (this.call) this.net?.sound?.('end'); this.call = null; if (note) this.banner({ icon: '📞', title: 'Telefon', text: note }); this.bump() }
+
+  /** Zweimal je Sekunde: Banner ausblenden, Klingeln wiederholen und beenden */
+  tick(): void {
+    const t = this.now(), l = this.banners.filter((b) => b.until > t); if (l.length !== this.banners.length) { this.banners = l; this.bump() }
+    const c = this.call; if (!c) return
+    if (c.phase === 'ruft' && c.peer) { if (t - c.at > RING_MS) { this.signal(c.u, 'end'); this.finish(`${c.name} geht nicht ran.`) } else if (t - this.ringAt > 3000) { this.ringAt = t; this.signal(c.u, 'ring', { p: c.peer, v: c.mic ? 1 : 0 }); this.net?.sound?.('ring') } }
+    else if (c.phase === 'klingelt') { if (t - c.at > RING_MS + 4000) this.finish(`Verpasster Anruf von ${c.name}.`); else if (t - this.ringAt > 3000) { this.ringAt = t; this.net?.sound?.('ring') } }
+    else if (c.phase === 'verbindet' && t - c.at > 20000) { this.signal(c.u, 'end'); this.finish('Keine Verbindung. Vielleicht sperrt das WLAN Anrufe.') }
+    if (this.call && !this.people().some((p) => p.id === c.u) && t - c.at > 15000 && c.phase !== 'laeuft') this.finish(`${c.name} ist nicht mehr da.`)
+  }
+}
+export const gameChat = new GameChat()

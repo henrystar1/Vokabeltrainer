@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 218,
+    title: 'Update 218: Neues Handy, Nachrichten, Anrufe und Stadt-Chat',
+    items: [
+      'Das Handy hat einen neuen Startbildschirm mit Uhr, Guthaben und Seiten zum Wischen.',
+      'Halte eine App lange gedrückt: Dann wählst du aus, welche 4 Apps unten in der Leiste liegen.',
+      'App „Nachrichten“: Schreib allen oder einer Person, die gerade in der Stadt ist. Nichts davon wird gespeichert.',
+      'App „Telefon“: Ruf jemanden an, mit Mikrofon oder nur zum Zuhören.',
+      'Stadt-Chat an der Seite: T öffnet ihn, Enter sendet und schließt, Esc schließt.',
+      'Neue Nachrichten, Anrufe und Hinweise aus dem Spiel kommen oben am Bildschirm rein wie auf einem Handy.',
+      'Nervt jemand, kannst du ihn im Gespräch blockieren.',
+      'Aufträge, Karte, Chat, Handy und Optionen sind jetzt eine aufgeräumte Leiste unter der Karte.',
+      'Iron Man: Teleport liegt jetzt auf der Taste 0, weil T den Chat öffnet.',
+    ],
+  },
+  {
     nr: 217,
     title: 'Update 217: Flache Stadt, feste Dächer, Scheiben zum Einschießen',
     items: [

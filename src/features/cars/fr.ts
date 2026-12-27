@@ -4,6 +4,15 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 218
+  'Optionen': "Options", 'Stadt-Chat': "Chat de la ville", 'niemand sonst da': "personne d’autre ici",
+  'Schreib etwas an alle in der Stadt. Nachrichten werden nicht gespeichert.': "Écris à tout le monde en ville. Les messages ne sont pas enregistrés.", 'Nachricht an alle': "Message à tous", 'ruft dich an': "t'appelle",
+  'ruft an und hört nur zu': "appelle, écoute seulement", 'Es klingelt …': "Ça sonne …", 'Verbinden …': "Connexion …",
+  'Tippe auf Apps: Bis zu 4 kommen unten in die Leiste.': "Touche des applis : jusqu’à 4 vont dans la barre du bas.", 'Orte in der Stadt': "Lieux en ville", 'Alle in der Stadt': "Toute la ville",
+  'Nachrichten gehen nur an Leute, die online sind, und werden nicht gespeichert.': "Les messages ne vont qu’aux personnes en ligne et ne sont pas enregistrés.", 'Gerade ist niemand sonst in der Stadt.': "Personne d’autre en ville pour le moment.", 'Noch keine Nachrichten.': "Pas encore de messages.",
+  'Blockieren': "Bloquer", 'Wieder zulassen': "Débloquer", 'Du hast diese Person blockiert.': "Tu as bloqué cette personne.",
+  'Diese Person ist nicht mehr online.': "Cette personne n’est plus en ligne.", 'Gerade ist niemand da, den du anrufen kannst.': "Personne à appeler pour le moment.", 'Grün: anrufen und sprechen. Grau: anrufen ohne Mikrofon, du hörst nur zu.': "Vert : appeler et parler. Gris : appeler sans micro, tu écoutes seulement.",
+  'Das geht nur, wenn du online in der Stadt bist.': "Possible seulement en ligne dans la ville.",
   // Update 217
   'Jetzt nicht – häng erst die Polizei ab! Das Handy geht aber (Tab).': "Pas maintenant – sème d'abord la police ! Le téléphone marche quand même (Tab).",
   // Update 216

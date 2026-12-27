@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 218 – Handy, Nachrichten, Anrufe
+- **`features/gamechat/store.ts`**: `gameChat` (ein Objekt je Seite) hält Verlauf, Banner, Ungelesenes, Blockierte und den Anruf. Nichts geht in die Datenbank. `RaceView` verbindet es mit dem Netz (`connect`), Ereignisse `tx` (Text) und `ca` (Anruf: `ring`, `ok`, `no`, `end`). Namen kommen immer aus der Spielerliste, nie aus der Nachricht. Höchstens 8 Nachrichten in 10 s je Absender.
+- **Privat**: `RaceNet.sendTo` schickt nur über die Direktleitung zu dieser Person. Steht keine, geht es als Rundruf über Supabase Realtime (nicht gespeichert), und nur der Empfänger zeigt es an.
+- **Sprache** (`voice.ts`): eigene PeerJS-Kennung je Anruf, unabhängig von der Betriebsart des Spiels. Ohne Mikrofon wird Stille gesendet. Der Anrufer nimmt nur die Leitung der angerufenen Person an.
+- **Oberfläche**: `SideChat.tsx` (Taste T), `Banners.tsx` (oben, auch Spielhinweise `footUi.msg`), `apps.tsx` (`/nachrichten`, `/telefon` in `HubPages`). Die Sperre `chat` aus der Verwaltung schaltet alles ab.
+- **Startbildschirm** (`PhoneDevice.tsx`): Seiten mit Scroll-Snap, Leiste in `vt-handy-dock`, Querformat in `vt-handy-quer`.
+
 ## Update 217 – Flache Stadt, Dächer, Scheiben, Verkehr
 - **Flach** (`gfx/lift.ts`): `cityLift` ist überall 0, `installLift` und `liftCamera` tun nichts mehr. Die Mini-Hügel aus Update 188 gibt es nicht mehr.
 - **Dächer** (`roofs.ts`): `scene.ts` übergibt je Fassade alle Dreiecke über der Dachkante (`setRoof`). `foot.ts` steht darauf (`roofGround`) und schiebt an hohen Kanten weg (`roofPush`). Wer `onTop` ist, gilt nie als „im Haus“ (sonst wird die Fassade ausgeblendet). Von außen kommt man oberhalb von 3 m nicht durch die Wand (`pushAt(…, outside)`).

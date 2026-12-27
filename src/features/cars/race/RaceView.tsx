@@ -32,6 +32,13 @@ import { lernSpotNear } from './customData'
 import { loadCustomWorld } from './customWorld'
 import { schoolSpotNear } from './schoolRooms'
 import type { HubApi } from '../../world/HubWindow'
+import Banners from '../../gamechat/Banners'
+import SideChat from '../../gamechat/SideChat'
+import { Icon } from '../../gamechat/icons'
+import { gameChat } from '../../gamechat/store'
+import { useChat } from '../../gamechat/useChat'
+import { createPortal } from 'react-dom'
+import { useLocks } from '../../locks/LocksProvider'
 import type { PlaceId } from '../../world/places'
 import { CHASE_MAX_MS, chaseCar, clearLine, copDrive, type BotMem, type Role } from './chase'
 import ChasePanel, { type ChaseApi, type ChaseUi, type Peer } from './ChasePanel'
@@ -581,6 +588,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   assistToggleRef.current = toggleAssist
   const [hud, setHud] = useState({ alt: 0, speed: 0, lap: 1, pos: 1, of: 1 + bots.length + (online ? online.players.length - 1 : 0), ms: 0, count: 4, wrong: false, curve: 0, curveDist: 0, offroad: false, best: 0, dmg: 0, drift: false, dp: 0, dc: 0, db: 0, fly: 0, cool: 0 })
   const wallet = useWalletOptional()
+  // Stadt-Chat (T): geht über die Spielverbindung, nichts wird gespeichert
+  const { locked: siteLocks } = useLocks(), chatOk = !!online && def.mode === 'city' && !siteLocks.has('chat'), [chatOpen, setChatOpen] = useState(false), chatKey = useRef<() => void>(() => undefined), chatOkRef = useRef(chatOk); chatOkRef.current = chatOk
+  chatKey.current = () => { if (!chatOk) return; inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; setChatOpen(true) }
+  const chatBox = useChat()
   useEffect(() => { void raceGearList().then((l) => applyGear(gearFromList(l))).catch(() => undefined) }, [applyGear])
   const walletRef = useRef(wallet); walletRef.current = wallet
   const [reward, setReward] = useState<{ coins: number; capped: boolean } | null>(null)
@@ -588,7 +599,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Admin-Supercar fliegt in der Stadt nicht (in der Jagd fährt es als Roadster)
   const flyer = canFly(chaseKind ?? me.kind) && !(def.mode === 'city' && !chaseKind && me.kind === 'supercar' && !supFly)
   /** Offene Fenster brauchen den Mauszeiger: gefangene Maus loslassen */
-  const mouseBusy = !!(netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
+  const mouseBusy = !!(chatOpen || netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false), [gfxLostUi, setGfxLost] = useState(false)
@@ -803,7 +814,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const HOLD: Record<string, string> = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'gas', w: 'gas', ArrowDown: 'brake', s: 'brake', e: 'fly', Shift: 'run' }
       const TAP: Record<string, () => void> = {
         x: () => exitRef.current(), j: () => { if (isCity) setQuestOpen((o) => !o) }, g: () => poiKey.current(), l: () => autoRef.current('land'), p: () => autoRef.current('menu'), z: () => { zoomKey.current = true }, r: () => { resetReq.current = true },
-        c: () => { if (foot) egoRef.current(); else toggleRef.current() }, v: () => egoRef.current(), f: () => assistToggleRef.current(), h: () => toggleHide.current(), i: () => ironRef.current(), k: () => suitRef.current(), o: () => holeRef.current(), t: () => ironTpRef.current(),
+        c: () => { if (foot) egoRef.current(); else toggleRef.current() }, v: () => egoRef.current(), f: () => assistToggleRef.current(), h: () => toggleHide.current(), i: () => ironRef.current(), k: () => suitRef.current(), o: () => holeRef.current(), t: () => chatKey.current(), '0': () => ironTpRef.current(),
         Tab: () => { if (isCity) hubAsk.current('/handy') }, b: () => packUse.current(), m: () => { if (isCity) { inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; setBigMap((o) => !o) } }, u: () => rocketRef.current(), y: () => lockRef.current(), q: () => { punchReq.current = true }, n: () => { if (isCity) spawnRef.current() }, PageUp: () => lookRef.current(0.1), PageDown: () => lookRef.current(-0.1),
       }
       cleanups.push(bindKeys(window, {
@@ -975,6 +986,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         on('hs', ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
         on('hk', ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
         on('rv', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
+        on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) })
         on('sd', ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
           if (typeof p.to === 'string' && p.to.startsWith('bot-')) { botHitLocal('sd', p.to, Number(p.d) || 5); return }
@@ -4917,6 +4929,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const rockets: Rocket[] = []
       let rocketN = 0
       const shots = new ShotBox(), realPlayer = (r: Remote) => !/^(pk-|pb-|sw-|bot-)/.test(r.id) && !r.id.endsWith('w') && r.id !== online?.userId && fresh(r)
+      if (online && isCity) {
+        gameChat.connect({
+          me: online.userId, name: me.name, people: () => [...remotes.values()].filter(realPlayer).map((r) => ({ id: r.id, name: r.name || 'Spieler' })).sort((a, b) => a.name.localeCompare(b.name)),
+          send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
+          sound: (k) => sfx(k === 'end' ? 'pick' : k),
+        }); cleanups.push(() => gameChat.connect(null))
+      }
       const tickShotNet = (now: number) => {
         const p = foot ?? car; let near = false; for (const r of remotes.values()) if (realPlayer(r) && Math.hypot(r.x - p.x, r.z - p.z) < SHOT.near) { near = true; break }
         const m = shots.flush(now, !!net && net.live > 0 && !net.need, near && ready); if (m && online) void ch?.send({ type: 'broadcast', event: 'sh', payload: { u: online.userId, ...m } }).catch(() => undefined)
@@ -7697,10 +7716,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {def.mode === 'city' && (
         <div data-hud className="absolute right-2 z-20 text-right" style={{ top: (mapUi.on ? mapPx : 0) + 12 }}>
           {street && <p className="pointer-events-none absolute -top-5 right-0 whitespace-nowrap rounded bg-black/50 px-1.5 text-xs font-bold text-white [text-shadow:0_1px_3px_#000]">{street}</p>}
-          <button type="button" onClick={() => setQuestOpen(true)} className="mr-1 rounded-lg bg-amber-500/90 px-2.5 py-1 text-xs font-bold text-slate-950">📋 Aufträge</button>
-          <button type="button" onClick={() => setBigMap(true)} className="mr-1 rounded-lg bg-sky-600/80 px-2.5 py-1 text-xs text-white">🗺 Karte (M)</button>
-          <button type="button" onClick={() => hubAsk.current('/handy')} className="mr-1 min-h-[34px] rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 px-3 py-1 text-sm font-black text-slate-950">📱 Handy (Tab)</button>
-          <button type="button" onClick={() => setMapPanel((o) => !o)} aria-expanded={mapPanel} className="rounded-lg bg-black/45 px-2.5 py-1 text-xs text-white">⚙ Einstellungen</button>
+          <div className="leiste" role="group" aria-label="Menü">
+            <button type="button" onClick={() => setQuestOpen(true)} title="Aufträge (J)"><Icon n="liste" />Aufträge</button>
+            <button type="button" onClick={() => setBigMap(true)} title="Karte (M)"><Icon n="karte" />Karte</button>
+            {chatOk && <button type="button" onClick={() => chatKey.current()} title="Chat (T)"><Icon n="chat" />Chat{(chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unread.get('')}</span>}</button>}
+            <button type="button" onClick={() => hubAsk.current('/handy')} title="Handy (Tab)"><Icon n="handy" />Handy{chatBox.unreadAll - (chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unreadAll - (chatBox.unread.get('') ?? 0)}</span>}</button>
+            <button type="button" onClick={() => setMapPanel((o) => !o)} aria-expanded={mapPanel} title="Einstellungen"><Icon n="regler" />Optionen</button>
+          </div>
           {mapPanel && (
             <div className="mt-1 max-h-[60vh] w-60 space-y-2 overflow-y-auto rounded-xl bg-slate-900/95 p-3 text-left text-xs text-white" role="group" aria-label="Karten-Einstellungen">
               <label className="flex items-center justify-between"><span>Karte anzeigen</span><input type="checkbox" className="h-5 w-5" checked={mapUi.on} onChange={(e) => setMap({ on: e.target.checked })} /></label>
@@ -7804,7 +7826,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         {def.mode === 'city' && !footUi.on && tools.reparatur > 0 && <Tile icon="🧰" name={`Set ${tools.reparatur}`} label="Reparatur-Set benutzen (R)" onClick={() => { resetReq.current = true }} />}
         {def.mode === 'city' && packs > 0 && <Tile icon="🩹" name={`Paket ${packs}`} label="Gesundheitspaket benutzen (B)" onClick={() => packUse.current()} />}
         {ironUi && <Tile icon="🦅" name="Aussehen" label="Aussehen des Anzugs wechseln" on={falcon} onClick={swapSuit} />}
-        {ironUi && <Tile icon="⚡" name="Teleport" label="Teleport (T)" onClick={() => ironTpRef.current()} />}
+        {ironUi && <Tile icon="⚡" name="Teleport" label="Teleport (0)" onClick={() => ironTpRef.current()} />}
         {footUi.on && !planeUi && !ironUi && !driveUi && <Tile icon="🧑‍🚀" name="Weltraum" label="Raumanzug an/aus (K)" on={suitUi} onClick={() => suitRef.current()} />}
         {kskUi && <Tile icon="🛞" name="Quad" onClick={() => quadCallRef.current()} />}
         <Tile icon={toolsOpen ? '▴' : '⋯'} name={toolsOpen ? 'Weniger' : 'Mehr'} on={toolsOpen} onClick={() => setToolsOpen((o) => !o)} />
@@ -7853,6 +7875,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div>}
         {!spaceUi.busy && <button type="button" onClick={() => spaceLeaveRef.current()} className="mt-2 w-full rounded-lg border border-white/30 bg-slate-700 px-2 py-1.5 text-xs font-bold">Aussteigen (X)</button>}
       </div></Movable>}
+      {chatOk && ready3d && <SideChat open={chatOpen} setOpen={setChatOpen} />}
+      {def.mode === 'city' && ready3d && createPortal(<Banners hint={footUi.msg} onOpen={(c) => { if (c && chatOk) hubAsk.current(`/nachrichten/${c}`, true); else chatKey.current() }} />, document.body)}
       {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} phone={hubUi.phone} api={{ view: (v) => { phoneLive.current = v === 'handy' }, dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}
       {home && !ready3d && <button type="button" onClick={home.leave} className="absolute bottom-6 left-1/2 z-50 min-h-[44px] -translate-x-1/2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white">Lieber zur normalen Website</button>}
       {isAdmin && holeUi && holePick.open && def.mode === 'city' && <div className="absolute left-48 top-14 z-30 max-h-64 w-52 space-y-1 overflow-y-auto rounded-xl bg-slate-900/95 p-2 text-xs text-white" role="group" aria-label="Spieler wählen"><div className="px-1 font-bold">Wer explodiert?</div>{holePick.list.length === 0 && <div className="px-1 text-white/70">Niemand online.</div>}{holePick.list.map((p) => <button key={p.id} type="button" onClick={() => holeKillRef.current(p.id)} className="block w-full rounded-lg bg-rose-700/80 px-2 py-2 text-left font-semibold">💥 {p.name || 'Spieler'}</button>)}</div>}
@@ -7903,7 +7927,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           <p className="mt-0.5">Schwimmen: Kraft {swimUi.pct}%</p>
         </div>
       )}
-      {footUi.msg && <p className="pointer-events-none  rounded-lg bg-black/60 px-3 py-1 text-sm text-white">{footUi.msg}</p>}
       </div>
       {bunkerUi === 'tune' && <QuadTunePanel isAdmin={isAdmin} coins={wallet?.balance ?? null} loadout={loadout} onLoadout={applyLoadout} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setBunkerUi(null)} />}
       {bunkerUi === 'drone' && <DronePanel getData={() => droneRef.current()} onClose={() => setBunkerUi(null)} onCams={() => { setBunkerUi(null); xRef.current('cam', 'open') }} />}
