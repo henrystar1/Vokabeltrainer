@@ -32,6 +32,8 @@ function gearLeg(THREE: THREE, len: number, r: number, twin: boolean, mats: { st
 const facet = (g: T.BufferGeometry): T.BufferGeometry => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f }
 /** Kampfjet „Nachtfalke“ (eigener Entwurf): kantiger Rumpf, Vorflügel, gepfeilte Tragflächen, schräge Leitwerke, goldene Haube.
  *  Länge 14 m, Nase bei +z, Rumpfmitte bei y = 0, Räder bei y = −1,75. userData: gear, burner, lights, leg, pilot und open(k, Seite) für Haube und Leiter. */
+/** Aufhängepunkte der vier Lenkflugkörper (außen zuerst) */
+export const JET_SLOTS: ReadonlyArray<readonly [number, number, number]> = [[3.55, -0.42, -1.5], [-3.55, -0.42, -1.5], [2.45, -0.42, -1.5], [-2.45, -0.42, -1.5]]
 export function makeJet(THREE: THREE): T.Group {
   const g = new THREE.Group(), b = new Batch(THREE), std = (color: number, roughness: number, metalness: number, o: T.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o })
   const skin = std(0x343b44, 0.42, 0.55), panel = std(0x20252c, 0.5, 0.5), edge = std(0x5b6672, 0.4, 0.6), black = std(0x0b0d10, 0.8, 0.1), accent = std(0xff6a1a, 0.4, 0.2, { emissive: 0xff4a08, emissiveIntensity: 0.12 }), cyan = std(0x67e8f9, 0.3, 0.1, { emissive: 0x22d3ee, emissiveIntensity: 1.6 })
@@ -63,20 +65,22 @@ export function makeJet(THREE: THREE): T.Group {
     // Düsen: Lamellenkranz, gezackter Rand, glühender Kern
     b.cyl(burnt, 0.52, 0.62, 1.0, s * 0.66, 0.02, -6.05, 14, Math.PI / 2); b.cyl(hot, 0.42, 0.42, 0.06, s * 0.66, 0.02, -6.55, 14, Math.PI / 2)
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; b.geo(new THREE.ConeGeometry(0.13, 0.42, 3).rotateX(-Math.PI / 2), i % 2 ? steel : burnt, s * 0.66 + Math.cos(a) * 0.5, 0.02 + Math.sin(a) * 0.5, -6.7) }
-    // Lenkflugkörper unter den Flächen
-    for (const x of [2.45, 3.55]) { b.cyl(edge, 0.085, 0.085, 2.3, s * x, -0.42, -1.5, 8, Math.PI / 2); b.cyl(accent, 0.085, 0.01, 0.4, s * x, -0.42, -0.15, 8, Math.PI / 2); b.box(panel, 0.06, 0.32, 0.9, s * x, -0.2, -1.6); for (const r of [0.78, -0.78]) b.box(panel, 0.46, 0.02, 0.3, s * x, -0.42, -2.5, 0, 0, r) }
+    // Halter der Lenkflugkörper unter den Flächen; die Flugkörper selbst sind eigene Teile und fallen beim Abschuss herunter
+    for (const x of [2.45, 3.55]) b.box(panel, 0.06, 0.32, 0.9, s * x, -0.2, -1.6)
   }
   // Cockpit: Schleudersitz, Konsole mit drei Schirmen, Blickfeldanzeige, Knüppel
   b.box(black, 0.86, 0.04, 2.3, 0, 0.36, 2.75); b.box(panel, 0.46, 0.14, 0.5, 0, 0.42, 2.3); b.box(panel, 0.48, 0.8, 0.14, 0, 0.8, 2.0, 0, -0.18); b.box(black, 0.34, 0.24, 0.16, 0, 1.12, 1.96, 0, -0.18); for (const s of [-1, 1]) { b.box(accent, 0.05, 0.62, 0.03, s * 0.12, 0.82, 2.09, 0, -0.18); b.box(edge, 0.05, 0.86, 0.05, s * 0.2, 0.86, 1.9, 0, -0.18) }
   b.box(black, 0.8, 0.3, 0.34, 0, 0.52, 3.34); for (const x of [-0.25, 0, 0.25]) b.box(cyan, 0.2, 0.15, 0.02, x, 0.58, 3.16, 0, -0.2); b.box(edge, 0.03, 0.2, 0.03, 0, 0.5, 2.72)
   b.build(g)
+  const mg = new THREE.Group(), mb = new Batch(THREE); mb.cyl(edge, 0.085, 0.085, 2.3, 0, 0, 0, 8, Math.PI / 2); mb.cyl(accent, 0.085, 0.01, 0.4, 0, 0, 1.35, 8, Math.PI / 2); for (const r of [0.78, -0.78]) mb.box(panel, 0.46, 0.02, 0.3, 0, 0, -1, 0, 0, r); mb.build(mg)
+  const slots = JET_SLOTS.map((q) => { const m = mg.clone(); m.position.set(...q); g.add(m); return m }); g.userData.missiles = slots
   // Pilot (nur im Flug): Helm mit Visier und Schultern
   const pilot = new THREE.Group(), pb = new Batch(THREE); pb.box(panel, 0.44, 0.42, 0.26, 0, 0.72, 2.24); pb.geo(new THREE.SphereGeometry(0.16, 16, 12), edge, 0, 1.06, 2.28); pb.geo(new THREE.SphereGeometry(0.135, 14, 10), glass, 0, 1.05, 2.335); pb.box(accent, 0.05, 0.02, 0.28, 0, 1.215, 2.28); pb.build(pilot); pilot.visible = false; g.add(pilot); g.userData.pilot = pilot
   // Haube: klappt hinten auf
   const hood = new THREE.Group(), hb = new Batch(THREE), HY = 0.6, HZ = 1.5
   hb.geo(fuselage(THREE, [[0, 0.49, 0.62, 0], [0.55, 0.5, 0.7, 0], [1.2, 0.46, 0.64, -0.03], [1.9, 0.36, 0.42, -0.08], [2.65, 0.1, 0.06, -0.2]], 20), glass)
   for (const [z, r] of [[0.02, 0.62], [1.2, 0.62]] as const) hb.geo(new THREE.TorusGeometry(r, 0.035, 6, 16, Math.PI), panel, 0, z ? -0.03 : 0, z, 0, 0, 0, [z ? 0.76 : 0.8, z ? 1.04 : 1.02, 1])
-  hb.build(hood); hood.position.set(0, HY, HZ); g.add(hood)
+  hb.build(hood); hood.position.set(0, HY, HZ); g.add(hood); g.userData.hood = hood
   // Einstiegsleiter: fährt seitlich aus dem Rumpf
   const lad = new THREE.Group(), lb = new Batch(THREE); for (const z of [-0.2, 0.2]) lb.box(steel, 0.05, 2.15, 0.05, 0, -1.07, z); for (let i = 0; i < 6; i++) lb.box(accent, 0.07, 0.045, 0.4, 0, -0.18 - i * 0.36, 0); lb.build(lad); lad.visible = false; g.add(lad)
   g.userData.open = (k: number, side: 1 | -1 = 1) => {

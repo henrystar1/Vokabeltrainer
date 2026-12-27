@@ -13,11 +13,12 @@ import { PARK, PARK_TOP, PARK_TUNNEL, inParkXZ, parkPush, parkShaft, parkSurface
 import { CITY, bridgeH, cityPush, onDeck, roofH, tunnelAt, tunnelClamp, tunnelD, tunnelRamp } from './city'
 import { G, STUNT, arenaPush, groundH, loopPoint } from './stunt'
 import { upFactors, type Up } from '../tuning'
+import { slideOf, steerRate, wheelsGone, type Feel } from './feel'
 import { boxHit, corners, impactDamage, type Box } from './collide'
 import { botSteer, type RaceLine } from './line'
 
 /** Fahrwerte eines Autos: Höchstgeschwindigkeit (m/s), Beschleunigung, Lenkung, Bremse. */
-export interface CarStats { top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number; /** größte Steigung, die das Fahrzeug schafft (climb.ts) */ climb?: number; /** Fahrrad und Ski: rollen leicht, springen über Schanzen und mit E */ light?: boolean }
+export interface CarStats { /** Fahrgefühl nach Gewicht (nur eigene Autos in der Stadt, feel.ts) */ feel?: Feel; top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number; /** größte Steigung, die das Fahrzeug schafft (climb.ts) */ climb?: number; /** Fahrrad und Ski: rollen leicht, springen über Schanzen und mit E */ light?: boolean }
 /** Werte je Art; mit `kmh` (eigener Höchstwert des Autos) wird Tempo und Beschleunigung entsprechend skaliert. */
 export const statsFor = (kind: string, kmh?: number | null, up?: Up | null): CarStats => {
   const k = kindStats(kind)
@@ -64,6 +65,7 @@ export interface Car {
   lp?: { x: number; z: number; h: number; lat: number; v0: number }
   /** Wartezeit bis zum nächsten Flug (s) */
   cool: number
+  /** abgerissene Räder (Bits: 1 vorne links, 2 vorne rechts, 4 hinten links, 8 hinten rechts) */ wl?: number
 }
 
 export const CAR_R = 2.2
@@ -139,24 +141,25 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   // steile Bergabfahrt: Schwerkraft darf bis ca. 200 km/h beschleunigen
   const dsl = city && !flying && (c.lvl ?? 0) === 0 && v > 5 ? hillSlope(c.x, c.z, c.h) : 0
   const steepDown = dsl < -0.18 ? Math.min(1, (-dsl - 0.18) / 0.5) : 0
-  const top = Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
+  const wg = c.wl && !flying ? wheelsGone(c.wl) : null, feel = cityMode && !flying ? st.feel : undefined
+  const top = (wg ? wg.top : 1) * Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
   const acc = st.acc * (1 - 0.55 * d)
   const target = (inp.right ? -1 : 0) + (inp.left ? 1 : 0)
   const auto = !!inp.drift
   const drifting = drift && can && (auto ? v > 14 : brake && target !== 0 && v > 14)
   if (gas) v += acc * (1 - Math.max(0, v) / (st.top * 1.08)) * dt
   if (brake) v -= (v > 0 ? st.brake * (drifting && !auto ? 0.3 : 1) : st.acc * 0.6) * dt
-  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), ((st.light && city ? 0.7 : 4) + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
+  if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), ((st.light && city ? 0.7 : 4 / (feel ? Math.max(0.8, feel.mass / 1.5) ** 0.4 : 1) + (wg ? 5 : 0)) + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
   if (waiting) v -= Math.sign(v) * Math.min(Math.abs(v), 40 * dt)
   if (v > top) v -= (v - top) * Math.min(1, (steepDown > 0 ? 0.6 : 2.4) * dt)
   if (gravel && !flying) v -= v * Math.min(1, 0.5 * dt)
   v = Math.max(-10, v)
   // Lenkung läuft sanft auf den Zielwert (weniger Zappeln mit Tasten)
-  const steer = c.steer + (target - c.steer) * Math.min(1, 7 * dt)
+  const steer = c.steer + (target - c.steer) * Math.min(1, (feel ? steerRate(feel) : 7) * dt)
   const grip = Math.min(1, Math.abs(v) / 9)
-  const speedFactor = 1 / (1 + Math.abs(v) * 0.022)
+  const speedFactor = (1 / (1 + Math.abs(v) * 0.022 * (feel ? (feel.mass / 1.5) ** 0.3 / feel.grip ** 0.6 : 1))) * (wg ? wg.steer : 1)
   // Driftwinkel: baut sich beim Driften auf, sonst bekommen die Reifen wieder Halt
-  const slipTarget = drifting ? (auto ? Math.max(-0.62, Math.min(0.62, (inp.turn ?? 0) * 0.24)) : Math.sign(target) * Math.min(0.7, 0.22 + v / 140)) : 0
+  const slipTarget = drifting ? (auto ? Math.max(-0.62, Math.min(0.62, (inp.turn ?? 0) * 0.24)) : Math.sign(target) * Math.min(0.7, 0.22 + v / 140)) : feel && v > 9 && !auto ? Math.sign(steer) * slideOf(feel, steer * st.turn * speedFactor * 1.35 * v, gas) : 0
   const slip = c.slip + (slipTarget - c.slip) * Math.min(1, (drifting ? 3.2 : 2.4) * dt)
   const autoDrift = auto && drifting
   let h = c.h + steer * st.turn * grip * speedFactor * Math.sign(v || 1) * dt * 1.35 * (1 + Math.abs(slip) * (auto ? 3.4 : 0.9))
@@ -168,6 +171,8 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   }
   // beschädigtes Auto zieht zur Seite
   if (d > 0.3) h += c.pull * (d - 0.3) * 0.5 * Math.min(1, Math.abs(v) / 25) * dt
+  // Rad ab: Das Auto zieht zur Seite des fehlenden Rads und schlingert
+  if (wg) h += (wg.pull * 0.42 * Math.min(1, Math.abs(v) / 10) + Math.sin((c.x + c.z) * 0.9) * 0.12 * Math.min(1, Math.abs(v) / 14)) * Math.sign(v || 1) * dt
   // Seitenrutschen in schnellen Kurven und beim Driften: Tempo geht verloren
   v -= Math.abs(steer) * Math.abs(v) * 0.16 * dt * (Math.abs(v) / st.top) * (auto ? 0.3 : 1)
   v -= Math.abs(slip) * Math.abs(v) * 0.22 * dt * (auto ? 0.25 : 1)
@@ -327,7 +332,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   }
   const total = free ? c.total : advance(c.total, pr2.s, t.length)
   const pull = c.dmg === 0 && dmg > 0 ? (Math.random() < 0.5 ? -1 : 1) : c.pull
-  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, hop: hopT, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool }
+  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, hop: hopT, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool, wl: c.wl }
 }
 
 /** Zusammenstoß zweier Autos (Hitboxen): verschiebt `me` (Anteil `share` der Eindringtiefe), bremst und beschädigt.

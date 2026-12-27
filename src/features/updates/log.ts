@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 219,
+    title: 'Update 219: Explosionen, Dellen, Räder ab und neuer Kampfjet',
+    items: [
+      'Explosionen sind neu: Feuerball, Rauch, Funken, Trümmer und Brandflecken. Die Kamera wackelt, und aus der Nähe blendet es dich.',
+      'Autos bekommen echte Dellen, genau dort, wo es gekracht hat.',
+      'Bei schweren Unfällen reißen Räder ab. Dann fährst du langsamer, das Auto zieht zur Seite und sprüht Funken.',
+      'Das Auto explodiert nach seinem eigenen Schaden, nicht mehr nach deinen Herzen. Erst brennt es, und du hast ein paar Sekunden zum Aussteigen.',
+      'Ausgebrannte Wracks bleiben eine Weile liegen.',
+      'Jedes Auto fährt sich anders: Schwere lenken träge und wanken, Sportwagen kleben, Muscle-Cars schieben mit dem Heck.',
+      'Kampfjet: Maschinengewehr mit Q oder Mausklick. Mit F fällt eine Rakete vom Flügel und zündet dann.',
+      'Schleudersitz: Haube weg, Sitz schießt raus, Fallschirm auf. Der Jet fliegt leer weiter und stürzt irgendwo ab.',
+      'Aus dem Kampfjet kletterst du jetzt über die Leiter heraus. Abstürze machen eine riesige Explosion mit Schallwelle.',
+    ],
+  },
+  {
     nr: 218,
     title: 'Update 218: Neues Handy, Nachrichten, Anrufe und Stadt-Chat',
     items: [

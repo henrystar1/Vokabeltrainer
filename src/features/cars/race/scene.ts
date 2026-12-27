@@ -148,7 +148,7 @@ export interface RaceScene {
   focus?: (x: number, z: number) => void
   /** nach einem Verlust der Grafik: Himmelslicht neu berechnen */ regen?: () => void
   /** Schaden (0–100), Driftwinkel und Zeit sichtbar machen: dunkler, verbeult, Rauch, Reifenqualm. */
-  damageCar: (g: T.Group, dmg: number, slip: number, v: number, time: number) => void
+  damageCar: (g: T.Group, dmg: number) => void
   /** Blaulicht aufs Dach setzen (Polizei). */
   addSiren: (g: T.Group) => void
   /** Blaulicht blinken lassen (Zeit in ms). */
@@ -400,7 +400,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     const ln = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(P.map(([px, pz]) => new THREE.Vector3(px, 0.06, pz))), new THREE.LineBasicMaterial({ color: 0xf8fafc }))
     scene.add(ln)
   }
-  const makeCar = (kind: string, color: string, name: string, isMe: boolean) => { const g = buildCar(THREE, kind, color, name, isMe); setShadow(g); return g }
+  const makeCar = (kind: string, color: string, name: string, isMe: boolean) => { const g = buildCar(THREE, kind, color, name, isMe); setShadow(g); g.userData.kind0 ??= kind; return g }
   // Tag-Nacht-Übergang: Himmel, Nebel, Licht, Boden, Fenster
   let tiler: Tiler | null = null, farCull: FarCull | null = null
   let shadowN = 0
@@ -464,7 +464,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     if (stages.done) cityNight(nightN)
     return true
   }
-  const out: RaceScene = { regen: () => { envN = -1; pm = null; sun.shadow.map?.dispose(); sun.shadow.map = null }, grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
+  const out: RaceScene = { regen: () => { envN = -1; pm = null; sun.shadow.map?.dispose(); sun.shadow.map = null }, grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar, addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
     const g = makeWalkerModel(THREE, shirt, pants, outfit, seed)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     setShadow(g)
@@ -821,47 +821,12 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
 }
 
 /** Zeigt Beschädigung (dunkler Lack, schiefe Karosserie, Rauch, Feuer) und Reifenqualm beim Driften. */
-function damageCar(THREE: THREE, g: T.Group, dmg: number, slip: number, v: number, time: number): void {
+function damageCar(g: T.Group, dmg: number): void {
   const d = Math.min(1, dmg / 100)
   const paint = g.userData.paint as T.MeshStandardMaterial | undefined
   const body = g.userData.body as T.Mesh | undefined
-  if (paint && body) {
-    paint.color.copy(g.userData.paint0 as T.Color).lerp(new THREE.Color(0x1c1c1c), d * 0.7)
-    body.rotation.z = Math.sin(g.id * 12.9) * d * 0.09
-    body.rotation.x = d * 0.05
-    body.scale.set(1 - d * 0.06, 1 - d * 0.1, 1 - d * 0.08)
-  }
-  type Puff = T.Mesh & { userData: { ph: number } }
-  let puffs = g.userData.puffs as Puff[] | undefined
-  if (!puffs) {
-    const geo = new THREE.SphereGeometry(0.45, 8, 6)
-    puffs = Array.from({ length: 14 }, (_, k) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0, depthWrite: false })) as unknown as Puff
-      m.userData.ph = k / 14; m.visible = false; g.add(m); return m
-    })
-    g.userData.puffs = puffs
-  }
-  const len = (g.userData.len as number) ?? 4.5, wid = (g.userData.wid as number) ?? 1.9
-  const smoke = d > 0.4, fire = d > 0.85, tyre = Math.abs(slip) > 0.2 && v > 10
-  puffs.forEach((m, k) => {
-    const on = smoke || tyre
-    m.visible = on
-    if (!on) return
-    const ph = (time * (fire ? 1.6 : 1) + m.userData.ph) % 1
-    const mat = m.material as T.MeshBasicMaterial
-    if (smoke && (k % 2 === 0 || !tyre)) {
-      m.position.set((Math.sin(k * 3.1) * 0.3), 0.8 + ph * 2.6, len / 2 - 0.4 - ph * 1.2)
-      m.scale.setScalar(0.6 + ph * 1.8)
-      mat.color.set(fire ? (ph < 0.4 ? 0xff7a1a : 0x2a2a2a) : 0x555555)
-      mat.opacity = (1 - ph) * (fire ? 0.85 : 0.55)
-    } else {
-      const side = k % 4 < 2 ? -1 : 1
-      m.position.set(side * wid * 0.45, 0.25 + ph * 0.5, -len / 2 + 0.3 - ph * 1.4)
-      m.scale.setScalar(0.5 + ph * 1.6)
-      mat.color.set(0xdddddd)
-      mat.opacity = (1 - ph) * 0.5
-    }
-  })
+  // Nur der Lack wird stumpf und dunkel: Dellen (dents.ts), Rauch und Feuer (boom.ts) kommen vom Spiel
+  if (paint && body && g.userData.dmgSeen !== d) { g.userData.dmgSeen = d; paint.color.copy(g.userData.paint0 as T.Color).multiplyScalar(1 - (d >= 1 ? 0.93 : d * 0.45)) }
 }
 
 

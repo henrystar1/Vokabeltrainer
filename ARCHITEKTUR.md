@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 219 – Explosionen, Dellen, Fahrgefühl, Kampfjet
+- **`boom.ts`**: Feuer, Rauch, Funken, Trümmer, rollende Räder, Brandflecken und Schallwelle als Instanz-Gruppen mit festem Vorrat. `blastAt(x, y, z, farbe, größe)` ist der einzige Einstieg; zwei feste Lichter, nie neue zur Laufzeit. `shake()` und `flash()` steuern Kamera und Blendung.
+- **`dents.ts`**: `dentCar` verschiebt Ecken rund um den Aufprall. Autos teilen sich Geometrien, daher bekommt ein Auto erst bei der ersten Delle eine Kopie. `sweepDents` gibt Kopien frei, `copyDents` überträgt Dellen beim Ein- und Aussteigen. `Car.wl` = fehlende Räder als Bits (1 vl, 2 vr, 4 hl, 8 hr), geht als `wl` ans Netz.
+- **`feel.ts`**: Masse, Halt, Wanken und Heck je Auto. Gilt nur für eigene Autos in der Stadt (`CarStats.feel`), Rennstrecken bleiben unverändert.
+- **Schaden**: Ab 85 % brennt das Auto, nach 7 s explodiert es, auch geparkt. `mkHusk` lässt das Wrack 45 s liegen.
+- **Jet**: `dropMissile` (fällt 0,55 s, dann Antrieb; `Rocket.fall`), `jetGun`, `lostJets` (leerer Jet nach dem Schleudersitz), `startLeave` (Einsteigen rückwärts, `Board.rev`).
+
 ## Update 218 – Handy, Nachrichten, Anrufe
 - **`features/gamechat/store.ts`**: `gameChat` (ein Objekt je Seite) hält Verlauf, Banner, Ungelesenes, Blockierte und den Anruf. Nichts geht in die Datenbank. `RaceView` verbindet es mit dem Netz (`connect`), Ereignisse `tx` (Text) und `ca` (Anruf: `ring`, `ok`, `no`, `end`). Namen kommen immer aus der Spielerliste, nie aus der Nachricht. Höchstens 8 Nachrichten in 10 s je Absender.
 - **Privat**: `RaceNet.sendTo` schickt nur über die Direktleitung zu dieser Person. Steht keine, geht es als Rundruf über Supabase Realtime (nicht gespeichert), und nur der Empfänger zeigt es an.
