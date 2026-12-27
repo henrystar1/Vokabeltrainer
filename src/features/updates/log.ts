@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 219,
+    title: 'Update 219: Druckwellen und brennendes Öl',
+    items: [
+      'Explodiert ein Auto, trifft die Druckwelle alles in der Nähe: dich, Passanten, Polizisten und andere Autos. Steht ein Auto direkt daneben, geht es kurz danach auch hoch.',
+      'Manchmal läuft Öl aus. Das Feuer wandert dann die Ölspur entlang und brennt noch eine Weile weiter.',
+      'Läufst du durchs Feuer, brennst du kurz und verlierst Leben. Wasser löscht dich sofort, und mit einem Sprung kommst du über kleine Flammen.',
+      'Auch Passanten und Polizisten können Feuer fangen. Im Feuerwehr-Dienst und im Iron-Man-Anzug tut Feuer viel weniger weh.',
+    ],
+  },
+  {
     nr: 218,
     title: 'Update 218: Stadtmuseum und feste Wracks',
     items: [

@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 219 – Druckwellen und brennendes Öl
+- `autoKnall` in `RaceView.tsx` ist der gemeinsame Weg für jedes explodierende Auto: `blastAt` (Bild), `druck` (Schaden im Umkreis über `splash`, Wände schützen) und `oelAn`. Direkt daneben stehende Autos kommen in `kette` und explodieren kurz danach; `schuld` entscheidet, ob es Sterne gibt.
+- Mitspieler bekommen das Ereignis `xp` mit Ort und Zufallszahl: gleiche Ölspur bei allen, Schaden rechnet jeder für sich selbst und seine eigenen Autos. `n: 1` = nur das Öl (die Explosion kommt schon über `ex`).
+- `brand.ts`: `lachen` (reine Daten), `glut` (Stärke über die Zeit), `makeBrand` (Öl, Bodenschein und Flammen als Instanzen, keine neuen Lichter). `tickBrand` lässt Figuren `NACHBRENNEN` Sekunden weiterbrennen.
+
 ## Update 218 – Stadtmuseum und feste Wracks
 - **Museum**: `museum.ts` (Grundriss, Beute, Laser, Wachen, gemeinsamer Stand als reine Daten), `museumMesh.ts` (Haus, Ausstellung, bewegliche Teile), `museumSys.ts` (Ablauf). Das Haus hängt als `update218()` ganz hinten an der Hausliste.
 - Der Stand (`MuStand`: fehlende Stücke, Strom, Gitter, Alarm) wächst nur und geht als Ereignis `mu` an alle in der Stadt; nach 12 Minuten (`RUNDE`) ist alles wieder da. Die eingesteckte Beute gehört nur dem eigenen Gerät und wird beim Hehler mit `race_loot_pay('museum', …)` bezahlt (Migration 0141; fehlt sie, gibt es die alte kleine Belohnung).

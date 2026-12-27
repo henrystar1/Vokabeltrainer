@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 219
+  'Die Druckwelle hat dich getroffen!': "L'onde de choc t'a touché !", 'Du brennst! Raus aus dem Feuer!': "Tu brûles ! Sors du feu !", 'Das Wasser hat dich gelöscht.': "L'eau a éteint les flammes.",
   // Update 218
   'Stadtmuseum': "Musée de la ville", 'Nachts im Museum': "Une nuit au musée", 'Schalte die Laser aus, hol den Blauen Diamanten aus der Schatzkammer und bring alles zum Hehler. Bis zu 2000 Coins.': "Coupe les lasers, prends le Diamant bleu dans la salle du trésor et apporte tout au receleur. Jusqu'à 2000 coins.",
   'Schalte im Technikraum des Museums die Laser aus (G am Kasten)': "Coupe les lasers dans la salle technique du musée (G au boîtier)", 'Nimm mindestens zwei Stücke mit': "Emporte au moins deux pièces", 'Bring die Beute zu Rudi, dem Hehler': "Apporte le butin à Rudi, le receleur",
