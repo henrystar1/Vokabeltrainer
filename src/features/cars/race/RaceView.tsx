@@ -35,6 +35,8 @@ import { schoolSpotNear } from './schoolRooms'
 import type { HubApi } from '../../world/HubWindow'
 import Banners from '../../gamechat/Banners'
 import SideChat from '../../gamechat/SideChat'
+import FunkLeiste, { useFunk } from '../../gamechat/FunkLeiste'
+import { funk } from '../../gamechat/funk'
 import { Icon } from '../../gamechat/icons'
 import { gameChat } from '../../gamechat/store'
 import { useChat } from '../../gamechat/useChat'
@@ -629,7 +631,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Stadt-Chat (T): geht über die Spielverbindung, nichts wird gespeichert
   const { locked: siteLocks } = useLocks(), chatOk = !!online && def.mode === 'city' && !siteLocks.has('chat'), [chatOpen, setChatOpen] = useState(false), chatKey = useRef<() => void>(() => undefined), chatOkRef = useRef(chatOk); chatOkRef.current = chatOk
   chatKey.current = () => { if (!chatOk) return; inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; runRef.current = false; shootKey.current = false; setChatOpen(true) }
-  const chatBox = useChat()
+  const chatBox = useChat(), funkBox = useFunk(), [funkAuf, setFunkAuf] = useState(false), gesichtRef = useRef<{ a: string | null; c: string | null }>({ a: null, c: null })
+  gesichtRef.current = { a: auth0?.cosmetics.avatar_id ?? null, c: auth0?.cosmetics.color_id ?? null }
+  useEffect(() => { if (!chatOk) funk.aus() }, [chatOk])
   useEffect(() => { void raceGearList().then((l) => applyGear(gearFromList(l))).catch(() => undefined) }, [applyGear])
   const walletRef = useRef(wallet); walletRef.current = wallet
   const [reward, setReward] = useState<{ coins: number; capped: boolean } | null>(null)
@@ -1112,7 +1116,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         on('hs', ({ payload }) => { const p = payload as { x?: unknown; z?: unknown; sid?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (!f?.ad || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.sid !== 'string') return; strikeRemoteRef.current(p.x, p.z, p.sid) })
         on('hk', ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
         on('rv', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
-        on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) })
+        on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) }); on('vo', ({ payload }) => { if (chatOkRef.current) funk.receive(payload) })
         on('cp', ({ payload }) => onCopFar(payload))
         on('sd', ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
@@ -3238,9 +3242,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let bordHeli: Parked | null = null, bordHeliAb = 0
       const tickBordHeli = (nowT: number) => {
         const p = foot ?? car, F = SCHIFFE.fregatte, w = vomSchiff(F, 0, -46.5); if (!isCity || Math.hypot(p.x - F.x, p.z - F.z) > 700) return
-        if (bordHeli && (!parked.includes(bordHeli) || Math.hypot(bordHeli.car.x - w.x, bordHeli.car.z - w.z) > 7)) { bordHeli = null; bordHeliAb = nowT + 45000 }
-        if (!bordHeli) { if (nowT < bordHeliAb || Math.hypot(p.x - w.x, p.z - w.z) < 14 && (p.y ?? 0) > 4) return; bordHeli = mkParked({ ...startCar(track, 0), x: w.x, z: w.z, h: F.h, v: 0, y: 5.25 }, 'heli', '#5d6a73', statsFor('heli'), undefined, undefined, false); return }
-        bordHeli.car = { ...bordHeli.car, x: w.x, z: w.z, h: F.h, y: 5.25, v: 0 }
+        if (bordHeli && (!parked.includes(bordHeli) || Math.hypot(bordHeli.car.x - w.x, bordHeli.car.z - w.z) > 7)) { bordHeli = null; bordHeliAb = nowT + 25000 }
+        if (!bordHeli) { if (nowT < bordHeliAb || Math.hypot(p.x - w.x, p.z - w.z) < 7 && (p.y ?? 0) > 4) return; for (const q of [...parked]) if (q.kind === 'heli' && Math.hypot(q.car.x - w.x, q.car.z - w.z) < 9 && Math.abs((q.car.y ?? 0) - 5.25) < 2) { bordHeli = q; return } bordHeli = mkParked({ ...startCar(track, 0), x: w.x, z: w.z, h: F.h, v: 0, y: 5.25 }, 'heli', '#5d6a73', statsFor('heli'), undefined, undefined, false); return }
+        bordHeli.car = { ...bordHeli.car, x: w.x, z: w.z, h: F.h, y: 5.25, v: 0, vy: 0 }
       }
       /** Abgestellte (geklaute) Flugzeuge: bleiben stehen, man kann wieder einsteigen (wie bei Autos) */
       const parkedPlanes: Array<{ kind: number; x: number; y: number; z: number; h: number; mesh: import('three').Group }> = []
@@ -5228,6 +5232,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         tickTracers(dt)
         tickDuty(performance.now())
         for (const p of parked) {
+          // auf einem Schiffsdeck: stehen bleiben (stepCar kennt nur das Gelände und zieht alles ins Wasser)
+          if (p === bordHeli) continue
+          if (p.car.x > 830 && !isBoat(p.kind) && (p.car.y ?? 0) > 2) { const d = deckHoch(p.car.x, p.car.z); if (d > 2 && (p.car.y ?? 0) > d - 1.2 && (p.car.y ?? 0) < d + 1.5) { p.car = { ...p.car, y: d + 0.05, v: 0, vy: 0 }; continue } }
           if (Math.abs(p.car.v) > 0.05 || (p.car.y ?? 0) > hillHeight(p.car.x, p.car.z) + 0.3) p.car = stepCar(p.car, idleIn, dt, track, p.st, true)
           else if (p.car.v !== 0) p.car = { ...p.car, v: 0 }
         }
@@ -5275,6 +5282,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
           sound: (k) => sfx(k === 'end' ? 'pick' : k),
         }); cleanups.push(() => gameChat.connect(null))
+        const wo = (u: string): Remote | null => { const r = remotes.get(u); return r && realPlayer(r) ? (r.rd && remotes.get(r.rd)) || r : null }
+        funk.connect({
+          me: online.userId, name: me.name, send: (p) => { if (!ready || !net) return false; net.send('vo', p); return true }, wer: (u) => { const r = remotes.get(u); return r && realPlayer(r) ? r.name || 'Spieler' : null },
+          dist: (u) => { const q = wo(u), p = foot ?? car; if (!q) return null; if (q === remotes.get(u) && q.rd === online.userId) return 0; return Math.hypot(q.x - p.x, (q.yy ?? 0) - (foot ? foot.y : (car.y ?? 0)), q.z - p.z) },
+          gesicht: () => gesichtRef.current, ton: () => sfx('ring'),
+        }); cleanups.push(() => funk.connect(null))
       }
       const tickShotNet = (now: number) => {
         const p = foot ?? car; let near = false; for (const r of remotes.values()) if (realPlayer(r) && Math.hypot(r.x - p.x, r.z - p.z) < SHOT.near) { near = true; break }
@@ -8198,8 +8211,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             <button type="button" onClick={() => setBigMap(true)} title="Karte (M)"><Icon n="karte" />Karte</button>
             {chatOk && <button type="button" onClick={() => chatKey.current()} title="Chat (T)"><Icon n="chat" />Chat{(chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unread.get('')}</span>}</button>}
             <button type="button" onClick={() => hubAsk.current('/handy')} title="Handy (Tab)"><Icon n="handy" />Handy{chatBox.unreadAll - (chatBox.unread.get('') ?? 0) > 0 && <span className="app-punkt">{chatBox.unreadAll - (chatBox.unread.get('') ?? 0)}</span>}</button>
-            <button type="button" onClick={() => setMapPanel((o) => !o)} aria-expanded={mapPanel} title="Einstellungen"><Icon n="regler" />Optionen</button>
+            {chatOk && <button type="button" onClick={() => { setMapPanel(false); setFunkAuf((o) => !o) }} aria-expanded={funkAuf} title="Sprechen" className={funkBox.an ? '!text-emerald-300' : ''}><Icon n={funkBox.an && !funkBox.mic ? 'stumm' : 'mikro'} />Sprechen</button>}
+            <button type="button" onClick={() => { setFunkAuf(false); setMapPanel((o) => !o) }} aria-expanded={mapPanel} title="Einstellungen"><Icon n="regler" />Optionen</button>
           </div>
+          {chatOk && ready3d && !mapPanel && <FunkLeiste offen={funkAuf} platz={tunerUi || gameUi || replayUi || planeUi ? 0 : !footUi.on || driveUi ? 134 : dashUi.nav ? 50 : 0} />}
           {mapPanel && (
             <div className="mt-1 max-h-[60vh] w-60 space-y-2 overflow-y-auto rounded-xl bg-slate-900/95 p-3 text-left text-xs text-white" role="group" aria-label="Karten-Einstellungen">
               <label className="flex items-center justify-between"><span>Karte anzeigen</span><input type="checkbox" className="h-5 w-5" checked={mapUi.on} onChange={(e) => setMap({ on: e.target.checked })} /></label>

@@ -176,7 +176,7 @@ export class RaceNet {
     if (typeof o?.e !== 'string' || !o.p || typeof o.p !== 'object') return
     const p = o.p as Msg
     // Absender ist, wer am anderen Ende der Leitung sitzt
-    if (o.e === 'r' && p.u !== l.u) return
+    if (['r', 'tx', 'ca', 'vo'].includes(o.e) && p.u !== l.u) return
     if (this.dup(l.u, p._n)) return
     this.d.deliver(o.e, p)
   }

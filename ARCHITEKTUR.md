@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 228 – Sprechen in der Stadt
+- **`gamechat/funk.ts`**: `Funk` = Regeln (rein, getestet), `Rtc` = PeerJS, Mikrofon, Lautsprecher. Zwei Arten: `nah` (Abstand, `laut()`) und `ruf` (Stadt-Anruf, höchstens `FUNK.rufMax`). Jeder mit jedem verbunden, es ruft die kleinere Nutzer-ID an.
+- **Meldung `vo`** (nur wer mitmacht, alle 5 s): PeerJS-Kennung, Fingerabdruck des Schlüssels, Mikrofon, Profilbild. Angenommen wird nur, wessen Kennung gemeldet wurde und wer nach eigener Ansicht nah oder im Anruf ist. Stimmt der Fingerabdruck nicht, wird getrennt, bevor eigener Ton fließt.
+- **Lautstärke**: am Audio-Element; auf iPad und iPhone ist sie dort fest, deshalb dort über einen `GainNode`. Während eines Einzelanrufs ruht der Funk (`pause`).
+- **Anzeige**: `FunkLeiste.tsx`. Die Sperre „chat“ schaltet auch das Sprechen ab.
+- **Fahrzeuge auf Schiffsdecks**: `stepCar` kennt nur das Gelände. Abgestelltes auf einem Deck wird deshalb auf `deckHoch` festgehalten.
+
 ## Update 227 – Zerstörbare Häuser, Krater, Einbruch, Jets
 - **Schäden** (`race/schaden.ts` = Rechnung, `ruineMesh.ts` = Bild, `bauSys.ts` = Reparatur): Ein getroffenes Haus wird einmal kopiert, die Löcher schneidet der Shader heraus (`uL`). Höchstens `RUINEN_MAX` Häuser gleichzeitig (iPad weniger). `einsturz` kürzt `b.h`, `heil` stellt die alte Höhe wieder her. Einrichtung und Wände sind eine einzige Form mit Eckfarben; Möbelstoffe mit Bild tragen ihre Farbe in `userData.farbe`.
 - **Krater** (`krater.ts`, `kraterMesh.ts`): höchstens 10, je 95 s. `kraterTief` wird in `hillH` abgezogen, damit Figuren und Autos hineinfahren.

@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 228,
+    title: 'Update 228: Sprechen in der Stadt',
+    items: [
+      'Neuer Knopf „Sprechen“ oben rechts. Mit „In der Nähe“ hören dich alle, die nah bei dir sind und das auch anhaben. Je weiter weg, desto leiser, ab 45 Metern hört man nichts mehr.',
+      'Der Stadt-Anruf ist ein Gruppenanruf für alle in der Stadt, bis zu 16 Leute. Starte ihn über „Sprechen“ oder die Telefon-App. Die anderen bekommen eine Einladung und können beitreten.',
+      'Rechts siehst du die Profilbilder der Leute, mit denen du sprichst, sonst den Anfangsbuchstaben. Wer gerade redet, leuchtet grün. Tippe auf ein Bild, um die Person stumm zu stellen, oder auf dein eigenes, um dein Mikrofon auszuschalten.',
+      'Das Mikrofon geht nie von allein an. Der Ton ist verschlüsselt, geht nicht über unsere Datenbank und wird vom Spiel nicht aufgenommen.',
+      'Der Hubschrauber auf dem Armeeschiff steht jetzt heil auf dem Deck. Vorher ist er durchs Deck gesunken und lag kaputt hinter dem Schiff.',
+    ],
+  },
+  {
     nr: 227,
     title: 'Update 227: Häuser richtig zerstören, Einbruch und bessere Jets',
     items: [
