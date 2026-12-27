@@ -114,7 +114,7 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
   // ── Bildschirme (Canvas) ──
   const mkScreen = (kind: Screen['kind'], w: number, h: number, seed: number): T.Mesh => {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.max(64, Math.round(256 * h / w))
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
+    const tex = new THREE.CanvasTexture(cv); tex.userData.live = true; tex.colorSpace = THREE.SRGBColorSpace
     screens.push({ cv, tex, kind, seed }); disposables.push(tex)
     const geo = new THREE.PlaneGeometry(w, h); disposables.push(geo)
     return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex }))

@@ -66,7 +66,7 @@ export function buildTransit(THREE: THREE, scene: T.Scene): { tick: (ms: number)
       ballast.side = THREE.DoubleSide; steel.side = THREE.DoubleSide
       ribbon(l, [[2.5, 0.02], [1.75, 0.3], [-1.75, 0.3], [-2.5, 0.02]], ballast)
       for (const s of [-0.75, 0.75]) ribbon(l, [[s + 0.045, 0.32], [s + 0.045, 0.5], [s - 0.045, 0.5], [s - 0.045, 0.32]], steel)
-      const n = Math.floor(L / 0.9), im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.14, 0.26), sleeper, n), o = new THREE.Object3D()
+      const n = Math.floor(L / 0.9), im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.14, 0.26), sleeper, n), o = new THREE.Object3D(); im.userData.kachel = true; im.userData.near = 420
       for (let i = 0; i < n; i++) { const p = pointOn(l, i * 0.9); o.position.set(p.x, hillH(p.x, p.z) + 0.33, p.z); o.rotation.y = Math.atan2(p.ex, p.ez); o.updateMatrix(); im.setMatrixAt(i, o.matrix) }
       im.computeBoundingSphere(); im.receiveShadow = true; root.add(im)
       // Fahrleitung: Masten mit Ausleger und Draht

@@ -31,6 +31,10 @@ export function waterMaterial(THREE: THREE, o: { deep: number; shallow: number; 
         float sh1 = pow(clamp(vShore, 0.0, 1.0), 1.6);
         diffuseColor.rgb = mix(uDeep, uShal, sh1);
         float foam = smoothstep(0.80, 0.97, vShore + 0.09 * sin(uTime * 0.9 + (vWp.x + vWp.y) * 0.11) + (w1.x - 0.5) * 0.25) * smoothstep(0.38, 0.62, w2.y);
+        #ifdef VT_SPAR
+          // ohne Spiegelung: Himmelsfarbe fest dazu, Wellen als leichte Helligkeit
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.42, 0.55), 0.38 + 0.3 * far) * (0.8 + 0.4 * w2.y);
+        #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), foam * 0.75);
         diffuseColor.a = mix(${(o.alpha?.[0] ?? 0.97).toFixed(2)}, ${(o.alpha?.[1] ?? 0.72).toFixed(2)}, sh1);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

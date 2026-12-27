@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { Batch } from './gfx/meshKit'
+import { baueRov } from './rovMesh'
 import { FB, KATAPULT, PLAN, RB, TB, halbBreite, type SchiffArt } from './meer'
 type THREE = typeof T
 type G = T.Group
@@ -201,11 +202,7 @@ export function schiffBau(THREE: THREE) {
     const haut = E(0xb98a67, 0.8), stoff = E(0x26282c, 0.95); for (const [x, z] of [[0, -0.6], [0, 2.3]]) { b.box(stoff, 0.5, 0.7, 0.32, x, 2.05, z); b.geo(new THREE.SphereGeometry(0.16, 12, 10), stoff, x, 2.58, z); b.box(haut, 0.2, 0.07, 0.05, x, 2.6, z + 0.14); for (const s of [-1, 1]) b.box(stoff, 0.14, 0.14, 0.6, x + s * 0.28, 2.15, z + 0.3) } nahm(b, g); return g
   }
   /** Ferngesteuerter Tauchroboter */
-  const rov = (): G => {
-    const g = new THREE.Group(), b = new Batch(THREE), auf = E(0xf0b51e, 0.45); b.box(auf, 1.5, 0.55, 2.2, 0, 0.5, 0); b.box(dunkel, 1.52, 0.1, 2.22, 0, 0.35, 0); for (const s of [-1, 1]) { for (const z of [-1, 1]) b.box(dunkel, 0.08, 1, 0.08, s * 0.68, -0.2, z); b.box(dunkel, 0.1, 0.1, 2.3, s * 0.68, -0.68, 0); b.cyl(dunkel, 0.22, 0.22, 0.3, s * 0.45, -0.1, -0.95, 18, Math.PI / 2); b.cyl(licht, 0.12, 0.12, 0.06, s * 0.5, 0.1, 1.14, 16, Math.PI / 2); b.cyl(stahl, 0.15, 0.13, 0.12, s * 0.5, 0.1, 1.1, 16, Math.PI / 2) } b.geo(new THREE.SphereGeometry(0.24, 18, 12), glas, 0, 0.05, 1.0); b.box(stahl, 1.1, 0.5, 1.2, 0, -0.35, -0.1); nahm(b, g)
-    const arm = new THREE.Group(), ab = new Batch(THREE); ab.cyl(stahl, 0.05, 0.05, 0.9, 0, 0, 0.45, 10, Math.PI / 2); for (const s of [-1, 1]) ab.box(dunkel, 0.05, 0.08, 0.3, s * 0.07, 0, 1.0, s * 0.25); ab.build(arm); arm.position.set(0.42, -0.5, 0.95); g.add(arm); g.userData.arm = arm
-    const kegel = new THREE.Mesh(new THREE.ConeGeometry(4.2, 14, 26, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 7.4), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.03, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); kegel.position.set(0, 0.1, 1); g.add(kegel); g.userData.kegel = kegel; return g
-  }
+  const rov = () => baueRov(THREE)
   const mine = (): G => { const g = new THREE.Group(), b = new Batch(THREE), m = E(0x3a3229, 0.7, 0.45); b.geo(new THREE.SphereGeometry(0.85, 24, 18), m, 0, 0, 0); b.geo(new THREE.TorusGeometry(0.86, 0.05, 6, 30), dunkel, 0, 0, 0, 0, Math.PI / 2); for (let i = 0; i < 13; i++) { const y = 1 - (i / 12) * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, v = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), c = new THREE.CylinderGeometry(0.05, 0.09, 0.32, 10); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v)); b.geo(c, stahl, v.x * 0.97, v.y * 0.97, v.z * 0.97) } b.cyl(dunkel, 0.03, 0.03, 9, 0, -5.3, 0, 6); nahm(b, g); return g }
   const torpedo = (): G => { const g = new THREE.Group(), b = new Batch(THREE); b.cyl(gruenD, 0.27, 0.27, 5, 0, 0, 0, 18, Math.PI / 2); b.geo(new THREE.SphereGeometry(0.27, 16, 10), orange, 0, 0, 2.5); for (const r of [0, Math.PI / 2]) b.box(dunkel, 0.05, 1, 0.5, 0, 0, -2.4, 0, 0, r); b.build(g); return g }
   const mach = (a: SchiffArt, n = 0): G => (a === 'traeger' ? traeger() : a === 'schmuggler' ? schmuggler(n) : a === 'fregatte' ? fregatte() : a === 'uboot' ? uboot() : a === 'forschung' ? forschung() : a === 'frachter' ? frachter(n) : schnellboot(n))

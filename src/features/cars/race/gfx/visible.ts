@@ -39,38 +39,42 @@ export class Occlusion {
   }
 }
 
-interface Unit { o: T.Object3D; /** Umkreis; feste Teile mit Mittelpunkt, bewegliche um ihre Position */ r: number; x: number; y: number; z: number; fixed: boolean; /** große Teile (> 95 m) werden einzeln geprüft */ seen: boolean; slot: number }
+interface Unit { o: T.Object3D; /** Umkreis; feste Teile mit Mittelpunkt, bewegliche um ihre Position */ r: number; x: number; y: number; z: number; fixed: boolean; /** flach am Boden (Gehweg, Markierung) */ flach?: boolean; /** große Teile (> 95 m) werden einzeln geprüft */ seen: boolean; slot: number }
 /** Sichtbarkeit eines Blocks für niedrige, mittlere und hohe Teile */
 interface Cell { i: number; j: number; top: number; low: boolean; mid: boolean; high: boolean; slot: number }
 export interface VisStats { units: number; hidden: number }
-export interface Visibility { /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
+export interface Visibility { /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; /** größer = Kleinteile verschwinden früher */ fein: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
 
 export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: ReadonlyArray<Occluder>, skip: ReadonlySet<T.Object3D>): Visibility {
   const occ = new Occlusion(occluders), cells = new Map<number, Cell>(), units = new Map<T.Object3D, Unit | null>(), hidden: T.Object3D[] = [], stats: VisStats = { units: 0, hidden: 0 }
   let list: Unit[] = [], loose: T.Object3D[] = [], known = -1, age = 0, frame = 0, nextSlot = 0
   const box = new THREE.Box3(), sph = new THREE.Sphere(), v = new THREE.Vector3()
   const atZero = (o: T.Object3D) => o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.w === 1 && o.scale.x === 1
+  /** hängt nur an unbewegten Gruppen */
+  const fest = (o: T.Object3D): boolean => { for (let p = o.parent; p && p !== scene; p = p.parent) if (!atZero(p)) return false; return true }
   const measure = (o: T.Object3D): Unit | null => {
     const m = o as T.InstancedMesh
     if (!o.frustumCulled && m.isMesh) return null
+    if ((o as T.Sprite).isSprite) { o.updateWorldMatrix(true, false); v.setFromMatrixPosition(o.matrixWorld); return { o, r: Math.max(o.scale.x, o.scale.y) * 0.7, x: v.x, y: v.y, z: v.z, fixed: !o.parent || o.parent === scene || fest(o), seen: true, slot: 0 } }
     o.updateWorldMatrix(true, true); box.makeEmpty(); let free = false
     o.traverse((c) => { const q = c as T.InstancedMesh; if (!q.isMesh) return; if (!q.frustumCulled) { free = true; return } if (q.isInstancedMesh) { if (!q.boundingSphere) q.computeBoundingSphere(); sph.copy(q.boundingSphere!) } else { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); sph.copy(q.geometry.boundingSphere!) } if (sph.radius >= 0) { sph.applyMatrix4(q.matrixWorld); box.union(sph.getBoundingBox(new THREE.Box3())) } })
     if (free || box.isEmpty()) return null
-    box.getBoundingSphere(sph)
+    box.getBoundingSphere(sph); const flach = box.max.y - box.min.y < 1.2
     const fixed = atZero(o) && !isCar(o); o.getWorldPosition(v)
     // bewegliche Teile: etwas Luft für Türen, Rotoren, Arme
-    return fixed ? { o, r: (m.isInstancedMesh || m.isMesh ? sph.radius : sph.radius + 1), x: sph.center.x, y: sph.center.y, z: sph.center.z, fixed, seen: true, slot: nextSlot++ % SLOTS } : { o, r: sph.radius * 1.15 + v.distanceTo(sph.center) + 0.5, x: 0, y: 0, z: 0, fixed, seen: true, slot: 0 }
+    return fixed ? { o, r: (m.isInstancedMesh || m.isMesh ? sph.radius : sph.radius + 1), x: sph.center.x, y: sph.center.y, z: sph.center.z, fixed, flach, seen: true, slot: nextSlot++ % SLOTS } : { o, r: sph.radius * 1.15 + v.distanceTo(sph.center) + 0.5, x: 0, y: 0, z: 0, fixed, flach, seen: true, slot: 0 }
   }
   /** Fahrzeug: gehört immer als Ganzes zusammen, auch wenn es beim Zählen noch im Ursprung steht */
   const isCar = (o: T.Object3D) => !!o.userData.wheels || !!o.userData.body
   const collect = (o: T.Object3D, depth: number) => {
+    if (o.userData.fern || o.userData.wenn) ferne.push(o)
     if (skip.has(o) || (o as T.Light).isLight || (o as T.Camera).isCamera) { loose.push(o); return }
     if (!(o as T.Mesh).isMesh && o.children.length && atZero(o) && !isCar(o) && depth < 4) { groups.push(o); for (const c of o.children) collect(c, depth + 1); return }
     let u = units.get(o); if (u === undefined) { u = measure(o); units.set(o, u) }
     if (u && u.r < (o.userData.lod ? 400 : 170)) list.push(u); else loose.push(o)
   }
-  let groups: T.Object3D[] = []
-  const rebuild = () => { list = []; loose = []; groups = []; for (const o of scene.children) collect(o, 0); known = scene.children.length; age = 0; stats.units = list.length }
+  let groups: T.Object3D[] = [], ferne: T.Object3D[] = []
+  const rebuild = () => { list = []; loose = []; groups = []; ferne = []; for (const o of scene.children) collect(o, 0); known = scene.children.length; age = 0; stats.units = list.length }
   const cellOf = (x: number, z: number): Cell => {
     const i = Math.floor(x / P), j = Math.floor(z / P), k = Occlusion.key(i, j); let c = cells.get(k)
     if (!c) { c = { i, j, top: LOW, low: true, mid: true, high: true, slot: nextSlot++ % SLOTS }; cells.set(k, c) }
@@ -83,24 +87,28 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   }
   const hide = (o: T.Object3D) => { if (o.visible) { o.visible = false; hidden.push(o) } }
   return {
-    stats, rebuild, far: 1e9,
+    stats, rebuild, far: 1e9, fein: 1,
     begin(cam) {
       const far = this.far
       frame++; age++
       if (age > 90 || Math.abs(scene.children.length - known) > 6) rebuild()
       const x = cam.position.x, z = cam.position.z, y = cam.position.y, street = y - cityLift(x, z) < 45 && Math.abs(x) < 2400 && Math.abs(z) < 2600
-      const px = Math.tan((cam.fov * Math.PI) / 360) * 0.0105 // Umkreis unter ~5 Pixel
+      const px = Math.tan((cam.fov * Math.PI) / 360) * 0.0105 * this.fein // Umkreis unter ~5 Pixel
       if (street) for (const c of cells.values()) if (c.slot === frame % SLOTS) {
         const cx = (c.i + 0.5) * P - x, cz = (c.j + 0.5) * P - z
         if (Math.hypot(cx, cz) < 125) { c.low = c.mid = c.high = true; continue }
         c.high = seen(c, c.top, x, y, z); c.mid = c.high && (c.top <= MID || seen(c, MID, x, y, z)); c.low = c.mid && seen(c, LOW, x, y, z)
       }
       hidden.length = 0
+      // Weit entfernte Gegenden (Flughafen, Hof, Hafen …) ganz weglassen; aus der Luft sieht man weiter
+      const spar = this.fein > 2, weit = (y > 45 ? 2.6 : 1) * (spar ? 0.7 : 1), nahK = spar ? 0.42 : 1
+      for (const o of ferne) { if (!o.visible) continue; const f = o.userData.fern as [number, number, number] | undefined, w = o.userData.wenn as ((x: number, y: number, z: number) => boolean) | undefined; if ((f && Math.hypot(f[0] - x, f[1] - z) > f[2] * weit) || (w && !w(x, y, z))) hide(o) }
       for (const u of list) {
         const o = u.o; if (!o.visible || !o.parent) continue
         const ux = u.fixed ? u.x : o.position.x, uy = u.fixed ? u.y : o.position.y, uz = u.fixed ? u.z : o.position.z, d = Math.hypot(ux - x, uy - y, uz - z)
         if (d - u.r > far) { hide(o); continue }
         if (d - u.r > NEAR) {
+          if (spar && u.flach && d - u.r > 260 && y < 45) { hide(o); continue }
           if (u.r < d * px) { hide(o); continue }
           if (street && u.fixed && u.r >= 95) {
             if (u.slot === frame % SLOTS) {
@@ -122,7 +130,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
           }
         }
         const lod = o.userData.lod as [number, number, number, number] | undefined // [ab, bis, Kachelmitte x, z]
-        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < lod[0] || e >= lod[1]) { hide(o); continue } }
+        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1])) { hide(o); continue } }
         if (!u.fixed && u.r < 13) liftObject(o, !!o.userData.wheels); else o.updateMatrixWorld()
       }
       for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()

@@ -70,7 +70,7 @@ function makeCanvas(kind: Surface): HTMLCanvasElement {
 }
 export function surfaceTex(THREE: THREE, kind: Surface): T.CanvasTexture {
   let t = cache.get(kind)
-  if (!t) { t = new THREE.CanvasTexture(makeCanvas(kind)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; cache.set(kind, t) }
+  if (!t) { t = new THREE.CanvasTexture(makeCanvas(kind)); t.userData.live = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; cache.set(kind, t) }
   return t
 }
 
@@ -105,11 +105,13 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
         diffuseColor.rgb *= mix(1.0, 0.35 + 1.3 * sfh, ${(o.tint ?? 0.55).toFixed(2)} * (0.35 + 0.65 * sfd)) * mix(1.0, 0.5 + sfm, ${(o.macro ?? 0.35).toFixed(2)});
         ${o.snow ? 'float sfs = sfSnow * smoothstep(0.55, 0.85, normalize(vSfN).y + (sfm - 0.5) * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), sfs);' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifndef VT_SPAR
         { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           float hx = sfH(sfp + dFdx(sfp)) - sfh, hy = sfH(sfp + dFdy(sfp)) - sfh;
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1);
           vec3 gr = sign(dt) * (hx * r1 + hy * r2) * ${(o.bump ?? 0.03).toFixed(3)} * sfd;
-          if (abs(dt) > 1e-9) normal = normalize(abs(dt) * normal - gr); }`)
+          if (abs(dt) > 1e-9) normal = normalize(abs(dt) * normal - gr); }
+        #endif`)
   }
   mat.customProgramCacheKey = () => `sf|${kind}|${JSON.stringify(o)}`
   return mat

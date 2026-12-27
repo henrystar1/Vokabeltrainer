@@ -247,6 +247,7 @@ import { usePlusOptional } from '../../plus/PlusProvider'
 import { cityPush } from './city'
 import LangToggle from '../LangToggle'
 import { errorMessage } from '../../../lib/errors'
+import { makeSpeicher } from './gfx/speicher'
 import { AutoQuality, DynRes, QUALITY, loadQuality, saveQuality, type Quality, type QualityPick } from './gfx/quality'
 import { hillH as hillHeight } from './mountains'
 
@@ -673,12 +674,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       if (dead) return
       const scene = rs.scene
       if (def.mode === 'city') rs.stages.onDone(() => { if (!dead) void loadCustomWorld(THREE, scene).then((undo) => { if (dead) undo(); else cleanups.push(undo) }).catch(() => undefined) })
-      const renderer = new THREE.WebGLRenderer({ antialias: true })
-      const autoQ = new AutoQuality('hoch'), dynRes = new DynRes()
       /** Handy und Tablet haben wenig Speicher: nie mit doppelter Auflösung zeichnen */
       const tablet = window.matchMedia?.('(pointer: coarse)').matches ?? false
+      const renderer = new THREE.WebGLRenderer({ antialias: gfxRef.current !== 'fluessig' })
+      const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27), dynRes = new DynRes(), dynSpar = new DynRes(1 / 42, 1 / 50, 0.7)
+      const speicher = tablet || gfxRef.current === 'fluessig' ? makeSpeicher(scene, renderer) : null; rs.klein = !!speicher; rs.stages.knapp = () => speicher?.notfall(performance.now() / 1000)
       let gfx: Quality = 'hoch', bootFrames = 0, bootWait = 0, bootSlow = 1 / 60
-      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (gfxRef.current === 'auto' ? dynRes.scale : 1)
+      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (gfxRef.current === 'auto' ? dynRes.scale : gfxRef.current === 'fluessig' ? dynSpar.scale : 1)
       const applyGfx = (q: Quality) => { gfx = q; renderer.setPixelRatio(pixelRatio()); rs.setQuality(renderer, q); resize() }
       // Start: kleiner Umkreis und grobe Grafik; hoch geht es erst, wenn die Welt steht und es flüssig läuft
       /** Ladebildschirm wegnehmen, erst jetzt geht es los */
@@ -686,20 +688,24 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let booting = city3d, warmed = false
       const settle = new Settle()
       if (rs.vis && booting) rs.vis.far = 170
-      gfxApply.current = () => { const p = gfxRef.current; if (booting) { applyGfx(p === 'niedrig' ? 'niedrig' : 'start'); return } if (p === 'auto') { autoQ.level = 'hoch'; applyGfx('hoch') } else applyGfx(p) }
+      gfxApply.current = () => { const p = gfxRef.current; if (booting) { applyGfx(p === 'niedrig' || p === 'fluessig' ? p : 'start'); return } if (p === 'auto') { autoQ.level = beste; applyGfx(beste) } else applyGfx(p) }
       // Speicher voll (vor allem iPad): Der Browser wirft die Grafik weg. Sparsamer neu aufbauen, statt halb leer weiterzufahren
       let gfxLost = false, saver = false
       const onLost = (e: Event) => { e.preventDefault(); gfxLost = true; saver = true; setGfxLost(true) }
-      const onBack = () => { gfxLost = false; setGfxLost(false); rs.regen?.(); if (!booting) { autoQ.level = 'niedrig'; applyGfx('niedrig') } else gfxApply.current() }
+      const onBack = () => { gfxLost = false; setGfxLost(false); rs.regen?.(); if (!booting && gfxRef.current !== 'fluessig') { autoQ.level = 'fluessig'; applyGfx('fluessig') } else gfxApply.current() }
       renderer.domElement.addEventListener('webglcontextlost', onLost); renderer.domElement.addEventListener('webglcontextrestored', onBack)
       /** Hat die Grafikkarte einen Fehler „kein Speicher“ gemeldet, fehlt irgendwo ein Teil: Grafik kleiner stellen und alles noch einmal hochladen */
-      let memAt = 0
+      let memAt = 0, nachN = 0
       const memCheck = (now: number) => {
         if (!tablet || now - memAt < 4000 || gfxLost) return; memAt = now
         const gl = renderer.getContext(); let bad = false; for (let i = 0; i < 4; i++) { const e = gl.getError(); if (!e) break; if (e === gl.OUT_OF_MEMORY) bad = true }
-        if (!bad || saver) return
-        saver = true; if (!booting) { autoQ.level = 'niedrig'; applyGfx('niedrig') }
-        scene.traverse((o) => { const m = o as import('three').Mesh; if (m.isMesh && !(m as unknown as import('three').InstancedMesh).isInstancedMesh) m.geometry.dispose() })
+        // gescheiterte Bauteile nachholen, sobald wieder Platz ist
+        if (!booting && nachN < 6 && rs.stages.nachholen()) { nachN++; speicher?.notfall(now / 1000); rs.grow(30) }
+        if (!bad) return
+        saver = true; if (!booting && gfx !== 'fluessig') { autoQ.level = gfx === 'niedrig' ? 'fluessig' : 'niedrig'; applyGfx(autoQ.level) }
+        speicher?.notfall(now / 1000)
+        // was gerade geladen wurde, kann unvollständig sein: alles noch einmal
+        scene.traverse((o) => { const m = o as import('three').InstancedMesh; if (m.isMesh) { m.geometry.dispose(); if (m.isInstancedMesh) m.dispatchEvent({ type: 'dispose' } as never) } })
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92
@@ -718,7 +724,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       cleanups.push(() => fx.dispose())
       // Explosionen (boom.ts): Feuer, Rauch, Funken, Trümmer, Schallwelle; zwei feste Lichter blitzen dazu auf
       const boom = makeBoom(THREE, rs.scene); cleanups.push(() => boom.dispose())
-      const blLights = [0, 1].map(() => { const l = new THREE.PointLight('#ff7a1a', 0, 110); rs.scene.add(l); return { l, t: 9, s: 1 } }); let blN = 0
+      const blLights = [0, 1].map(() => { const l = new THREE.PointLight('#ff7a1a', 0, 110); l.visible = gfxRef.current !== 'fluessig'; rs.scene.add(l); return { l, t: 9, s: 1 } }); let blN = 0
       cleanups.push(() => { for (const o of blLights) rs.scene.remove(o.l) })
       const blastAt = (x: number, y: number, z: number, color = '#ff7a1a', size = 1) => {
         boom.fire(x, y, z, size, isCity ? Math.max(camGround(x, z), waterLevel(x, z) > -90 && inWater(x, z) ? waterLevel(x, z) : -999) : 0, /^#(a5|c0|e8)/.test(color) ? 0.35 : 1)
@@ -7746,18 +7752,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             rs.grow(bootFrames++ < 2 ? 0 : covered.current ? 90 : 45)
             if (rs.vis) rs.vis.far = Math.min(9000, rs.vis.far * (1 + Math.min(rawDt, 0.3) * 1.6) + Math.min(rawDt, 0.3) * 220)
             tell('world', worldPart(rs.stages.progress, rs.stages.done, rs.vis?.far ?? 9000))
-            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.6) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = saver || bootSlow > 1 / 22 ? 'niedrig' : bootSlow > 1 / 38 ? 'mittel' : 'hoch'; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
+            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.6) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = saver || bootSlow > 1 / 22 ? (tablet ? 'fluessig' : 'niedrig') : bootSlow > 1 / 38 ? (tablet ? 'niedrig' : 'mittel') : beste; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
           } else if (covered.current) {
             // Welt steht, endgültige Grafikstufe ist gesetzt: alles einmal vorbereiten (Shader, Texturen), dann warten, bis die Bilder gleichmäßig kommen
             if (!warmed) {
               warmed = true; settle.hold = true
-              const seen = new Set<unknown>(); scene.traverse((o) => { const m = (o as import('three').Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (!seen.has(x)) { seen.add(x); for (const v of Object.values(x)) if ((v as import('three').Texture | null)?.isTexture && (v as import('three').Texture).image && !seen.has(v)) { seen.add(v); renderer.initTexture(v as import('three').Texture) } } })
+              const seen = new Set<unknown>(); if (!speicher) scene.traverse((o) => { const m = (o as import('three').Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (!seen.has(x)) { seen.add(x); for (const v of Object.values(x)) if ((v as import('three').Texture | null)?.isTexture && (v as import('three').Texture).image && !seen.has(v)) { seen.add(v); renderer.initTexture(v as import('three').Texture) } } })
               void renderer.compileAsync(scene, camera).catch(() => undefined).then(() => { settle.hold = false })
             }
             tell('settle', settle.tick(rawDt)); if (settle.done) reveal()
           }
           const q = booting || hubOn.current ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
-          else if (!booting && !hubOn.current && gfxRef.current === 'auto' && dynRes.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
+          else if (!booting && !hubOn.current && (gfxRef.current === 'auto' ? dynRes : gfxRef.current === 'fluessig' ? dynSpar : null)?.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
         }
         fx.update(dt)
         { const rr = rrRef.current, far = rr ? rr + 60 : spaceVoid ? 200000 : camera.position.y > 300 ? 16000 : isCity ? 6500 : 4000, near = spaceVoid ? 3 : 0.3; if (camera.far !== far || camera.near !== near) { camera.far = far; camera.near = near; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 || spaceVoid ? 1e6 : (isCity ? CITY_FOG : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 || spaceVoid ? 9e5 : isCity ? 500 : 200 } renderer.setPixelRatio(pixelRatio()); resize() } }
@@ -7791,7 +7797,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
         if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
         if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
-        if (!gfxLost && (!hubOn.current || phoneLive.current)) renderer.render(scene, camera)
+        if (!gfxLost && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); speicher?.tick(now / 1000) }
         memCheck(now)
         if (keep && fog0) { fog0.near = keep.n; fog0.far = keep.f; fog0.color.setHex(keep.c); scene.background = keep.b; rs.sky.visible = keep.s }
         rs.vis?.end()
@@ -7873,7 +7879,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       // Nur in der Entwicklung: Zustand auslesen/setzen (für Browser-Tests); im fertigen Build entfällt der Block
       if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = {
-        renderer, scene, camera, rs, THREE, entries, lookUp: (v: number) => { lookPitch = v }, water: () => ({ dv: foot?.dv, sw: foot?.sw, y: foot?.y, air: airS, trick, slide, live: wsp.live() }), slideGo: (id: SlideId) => { slide = { id, m: 0.4, v: 1.8 } }, trickGo, hunt: () => ({ on: hunted(), cuff: wanted.cuff, search: wanted.searching, garage: safe.garage, sees: copSees() }), chaseNow: (x: string) => startWanted(x, 'Test'), noStar: (v: boolean) => { noStarRef.current = v; setStars(stars) }, addStar, armyBot: (k: 'tank' | 'heli') => pbots.push(mkArmy(k, 0)),
+        speicher, renderer, scene, camera, rs, THREE, entries, lookUp: (v: number) => { lookPitch = v }, water: () => ({ dv: foot?.dv, sw: foot?.sw, y: foot?.y, air: airS, trick, slide, live: wsp.live() }), slideGo: (id: SlideId) => { slide = { id, m: 0.4, v: 1.8 } }, trickGo, hunt: () => ({ on: hunted(), cuff: wanted.cuff, search: wanted.searching, garage: safe.garage, sees: copSees() }), chaseNow: (x: string) => startWanted(x, 'Test'), noStar: (v: boolean) => { noStarRef.current = v; setStars(stars) }, addStar, armyBot: (k: 'tank' | 'heli') => pbots.push(mkArmy(k, 0)),
         star: (n: number) => { setStars(n); armyWave() }, museum, wracks, brand, brennt: () => brennt, knall: autoKnall, oel: oelAn, park: (kind: string, x: number, z: number) => mkParked({ ...startCar(track, 0), x, z, h: 0, v: 0, y: 0 }, kind, '#3366aa', statsFor(kind, 100), 100, undefined, false), parkedN: () => parked.map((q) => [q.car.x, q.car.z, q.car.dmg]), husk: (kind: string, x: number, z: number, h: number) => { const m = rs.makeCar(kind, '#884422', '', false); mkHusk(m, { x, y: 0, z, h }, kind) }, cs: () => ({ cs, csVal, csN, crawl: csCrawl, needle: csNeedle, spot: foot ? csSpot(foot) : null }), csAct: () => foot && csAct(foot), csStart: (p: PlanId) => csStart.current(p), guards: () => guards?.men.map((q) => q && { u: q.u, v: q.v, hot: q.hot }), table: () => table, api: () => gameApi.current, pbots: () => pbots.map((q) => ({ x: q.car.x, z: q.car.z, w: q.w && [q.w.x, q.w.z], n: q.men?.length ?? 0 })), csSet: (q: Partial<CasinoJob>) => { if (cs) cs = { ...cs, ...q } }, hot: (v: boolean) => { hotCar = v }, sellCar, canSell, gold, rig: (m: import('three').Object3D) => openRig(THREE, m), convoy: () => ({ heist, pose: cvRoute ? cvPose(0) : null, live: cvLive(), bag: cvBag, cv, n: cvLoops.length }), cvPut, cvHit, crew: () => crew()?.id ?? null, gunner: () => gunnerIn(), rockets, shots, launch: launchRocket, look: (o: number, p: number) => { vOrbit = o; vPitch = p }, net, remotes, wire: () => ch, joined: () => sb?.state,
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
@@ -8042,9 +8048,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
                 <button type="button" onClick={() => applyWc('')} className="rounded bg-white/15 px-2 py-1">Auto</button></span></p>
             {supercarCtl}
             <p className="mb-1 mt-2">Grafik</p>
-            <div className="flex gap-1" role="group" aria-label="Grafikstufe">
-              {([['auto', 'Auto'], ['niedrig', 'Niedrig'], ['mittel', 'Mittel'], ['hoch', 'Hoch']] as const).map(([q, n]) => <button key={q} type="button" onClick={() => pickGfx(q)} aria-pressed={gfxPick === q} className={`flex-1 rounded py-1 ${gfxPick === q ? 'bg-cyan-500 font-bold text-slate-950' : 'bg-white/15'}`}>{n}</button>)}
+            <div className="grid grid-cols-3 gap-1" role="group" aria-label="Grafikstufe">
+              {([['auto', 'Auto'], ['fluessig', 'Flüssig'], ['niedrig', 'Niedrig'], ['mittel', 'Mittel'], ['hoch', 'Hoch']] as const).map(([q, n]) => <button key={q} type="button" onClick={() => pickGfx(q)} aria-pressed={gfxPick === q} className={`flex-1 rounded py-1 ${gfxPick === q ? 'bg-cyan-500 font-bold text-slate-950' : 'bg-white/15'}`}>{n}</button>)}
             </div>
+            {gfxPick === 'fluessig' && <p className="mt-1 text-xs text-white/80">Einfaches Licht ohne Schatten und Spiegelungen. Am besten für ältere iPads.</p>}
             <div className="mt-2 flex gap-1">
               <button type="button" onClick={() => setFpsOn((v) => !v)} aria-pressed={fpsOn} className={`flex-1 rounded py-1.5 ${fpsOn ? 'bg-emerald-500 font-bold text-slate-950' : 'bg-white/15'}`}>FPS anzeigen</button>
               <button type="button" onClick={() => { setHudEdit(true); setMapPanel(false) }} className="flex-1 rounded bg-white/15 py-1.5">Knöpfe verschieben</button>

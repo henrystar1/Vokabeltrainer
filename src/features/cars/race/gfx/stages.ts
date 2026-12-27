@@ -8,6 +8,11 @@ export class Stages {
   private tries = new Map<Job, number>()
   /** vor jedem Auftrag: liefert, wie man halb Gebautes wieder wegräumt */
   snap: (() => () => void) | null = null
+  /** wird vor einem neuen Versuch gerufen: Platz schaffen */
+  knapp: (() => void) | null = null
+  private spaet: Job[] = []
+  /** gescheiterte Aufträge noch einmal einreihen (später, wenn wieder Platz ist); true, wenn es welche gab */
+  nachholen(): boolean { if (!this.spaet.length) return false; for (const j of this.spaet) this.tries.set(j, 2); this.q.push(...this.spaet); this.all += this.spaet.length; this.failed -= this.spaet.length; this.spaet = []; return true }
   /** Aufträge, die auch nach drei Versuchen nicht gingen (Anzeige im Protokoll) */
   failed = 0
   add(...j: Job[]): void { this.q.push(...j); this.all += j.length }
@@ -26,8 +31,8 @@ export class Stages {
         if (more?.length) { this.q.unshift(...more); this.all += more.length }
       } catch (e) {
         // z. B. Speicher knapp (iPad): Reste weg und am Ende noch einmal – sonst fehlte das Teil, und man führe gegen etwas Unsichtbares
-        undo?.(); const n = (this.tries.get(job) ?? 0) + 1; this.tries.set(job, n)
-        if (n < 3) this.q.push(job); else { this.made++; this.failed++; console.warn('Bauauftrag ging nicht', e) }
+        undo?.(); const n = (this.tries.get(job) ?? 0) + 1; this.tries.set(job, n); this.knapp?.()
+        if (n < 3) this.q.push(job); else { this.made++; this.failed++; this.spaet.push(job); console.warn('Bauauftrag ging nicht', e) }
       }
     } while (this.q.length && clock() - t < ms)
     if (!this.q.length) { const l = this.end; this.end = []; for (const f of l) f() }

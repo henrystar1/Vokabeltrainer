@@ -1,16 +1,18 @@
 /** Grafikstufen: „auto“ startet hoch und schaltet herunter, wenn das Gerät nicht flüssig läuft. */
-export type Quality = 'start' | 'niedrig' | 'mittel' | 'hoch'
+export type Quality = 'start' | 'fluessig' | 'niedrig' | 'mittel' | 'hoch'
 export type QualityPick = Quality | 'auto'
-export interface QualityCfg { pixel: number; shadow: number; shadowR: number; envMap: boolean }
+export interface QualityCfg { pixel: number; shadow: number; shadowR: number; envMap: boolean; /** einfaches Licht ohne Glanz und Struktur */ spar?: boolean; /** Kleinteile verschwinden um diesen Faktor früher */ fein: number }
 export const QUALITY: Record<Quality, QualityCfg> = {
   // Startphase: grob, aber mit denselben Shadern wie „hoch“ (sonst müssten beim Hochschalten alle neu übersetzt werden)
-  start: { pixel: 0.75, shadow: 512, shadowR: 45, envMap: true },
-  niedrig: { pixel: 1, shadow: 0, shadowR: 0, envMap: true },
-  mittel: { pixel: 1.5, shadow: 1024, shadowR: 70, envMap: true },
-  hoch: { pixel: 2, shadow: 2048, shadowR: 95, envMap: true },
+  start: { pixel: 0.75, shadow: 512, shadowR: 45, envMap: true, fein: 1 },
+  // für ältere Tablets: alles ist da, sieht aber schlichter aus
+  fluessig: { pixel: 1, shadow: 0, shadowR: 0, envMap: false, spar: true, fein: 3 },
+  niedrig: { pixel: 1, shadow: 0, shadowR: 0, envMap: true, fein: 1.4 },
+  mittel: { pixel: 1.5, shadow: 1024, shadowR: 70, envMap: true, fein: 1 },
+  hoch: { pixel: 2, shadow: 2048, shadowR: 95, envMap: true, fein: 1 },
 }
 const KEY = 'vt-race-gfx'
-export const loadQuality = (): QualityPick => { try { const v = localStorage.getItem(KEY); return v === 'niedrig' || v === 'mittel' || v === 'hoch' ? v : 'auto' } catch { return 'auto' } }
+export const loadQuality = (): QualityPick => { try { const v = localStorage.getItem(KEY); return v === 'fluessig' || v === 'niedrig' || v === 'mittel' || v === 'hoch' ? v : 'auto' } catch { return 'auto' } }
 export const saveQuality = (q: QualityPick): void => { try { localStorage.setItem(KEY, q) } catch { /* ignorieren */ } }
 
 /** Misst die Bildrate und schlägt eine niedrigere Stufe vor, wenn sie dauerhaft unter `min` liegt (Ladezeit wird übersprungen). */
@@ -23,9 +25,9 @@ export class AutoQuality {
     if (dt > 0.5) return null // Tab war im Hintergrund
     if (this.wait > 0) { this.wait -= dt; return null }
     this.slow = Math.max(0, this.slow + (dt > 1 / this.min ? dt : -dt * 1.5))
-    if (this.slow < 3 || this.level === 'niedrig') return null
+    if (this.slow < 3 || this.level === 'fluessig') return null
     this.slow = 0; this.wait = 5
-    this.level = this.level === 'hoch' ? 'mittel' : 'niedrig'
+    this.level = this.level === 'hoch' ? 'mittel' : this.level === 'mittel' ? 'niedrig' : 'fluessig'
     return this.level
   }
 }

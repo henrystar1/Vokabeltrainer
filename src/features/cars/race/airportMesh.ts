@@ -15,7 +15,7 @@ function schrift(THREE: THREE, t: string, o: { w?: number; h?: number; px?: numb
 
 /** Flughafen „Martinsfeld“: lange Bahn mit echten Markierungen und Feuern, geschwungene Rollwege mit Haltelinien und Schildern, Vorfelder aus Betonplatten, Terminal mit Glasfront und gewölbtem Dach, Tower, zwei begehbare Hangars, Tanklager, Feuerwache und Bodenfahrzeuge. Alles steht in wenigen großen Meshes. */
 export function buildAirport(THREE: THREE, scene: T.Scene): { dispose: () => void } {
-  const root = new THREE.Group(); root.name = 'Flughafen'; scene.add(root)
+  const root = new THREE.Group(); root.name = 'Flughafen'; root.userData.fern = [800, 1985, 1500]; scene.add(root)
   const M = (c: number, r = 0.75, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), L = (c: number) => new THREE.MeshBasicMaterial({ color: c })
   /** Farbe auf dem Boden: liegt immer sichtbar über dem Belag, auch aus großer Höhe */
   const farbe = (c: number, o: Partial<T.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, ...o })

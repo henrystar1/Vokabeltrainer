@@ -53,6 +53,8 @@ import { buildSky } from './gfx/sky'
 import { withSurface } from './gfx/surfaces'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
+import { sparLicht } from './gfx/spar'
+import { schrumpfTafeln } from './gfx/speicher'
 import { buildFarm, type FarmView } from './farmMesh'
 import { baueMarine, type MarineFx } from './marineMesh'
 import { schiffBau } from './schiffe'
@@ -185,6 +187,8 @@ export interface RaceScene {
   shops?: ShopFx
   /** Rest der Welt, der nach dem Start stückweise dazukommt */
   stages: Stages
+  /** Tablet: Schrifttafeln nach dem Bauen verkleinern (Safari begrenzt Zeichenflächen) */
+  klein: boolean
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
   tickLake: (ms: number) => void
   /** Garten und Balkone eines Hauses aus-/einblenden */
@@ -411,14 +415,14 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   // Tag-Nacht-Übergang: Himmel, Nebel, Licht, Boden, Fenster
   let tiler: Tiler | null = null, farCull: FarCull | null = null
   let shadowN = 0
-  let nightN = 0, envN = -1, cloud = 0.45
+  let nightN = 0, envN = -1, cloud = 0.45, sparOn = false
   let env: T.WebGLRenderTarget | null = null, pm: T.PMREMGenerator | null = null
   const cDay = new THREE.Color(th.ground), cNight = new THREE.Color(THEMES.nacht.ground)
   const setNight = (n: number) => {
     nightN = Math.max(0, Math.min(1, n))
     sky.update(nightN, 0, cloud)
     ;(scene.background as T.Color).copy(sky.horizon); (scene.fog as T.Fog).color.copy(sky.horizon)
-    hemi.intensity = 0.3 + 0.5 * nightN; hemi.color.set(0xcfe0f2).lerp(new THREE.Color(0x5a6fae), nightN)
+    hemi.intensity = (sparOn ? 1.35 - 0.6 * nightN : 0.3) + 0.5 * nightN; hemi.color.set(0xcfe0f2).lerp(new THREE.Color(0x5a6fae), nightN)
     sun.color.set(0xfff0d8).lerp(new THREE.Color(0x93a9e8), nightN); sun.intensity = 3.1 - 2.2 * nightN
     if (!isCity) (ground.material as T.MeshStandardMaterial).color.copy(cDay).lerp(cNight, nightN)
     cityNight(nightN)
@@ -434,7 +438,12 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       c.left = c.bottom = -R; c.right = c.top = R; c.near = 20; c.far = 620; c.updateProjectionMatrix()
       sun.shadow.mapSize.set(cfg.shadow, cfg.shadow); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.map?.dispose(); sun.shadow.map = null
     }
-    if (shadowOn !== cfg.shadow > 0) scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
+    if (vis) vis.fein = cfg.fein
+    const spar = !!cfg.spar, wechsel = spar !== sparOn
+    if (wechsel) { sparOn = spar; sparLicht(THREE, spar); envN = -1; if (spar) scene.environment = null; setNight(nightN) }
+    // viele kleine Lichter kosten auf jedem Bildpunkt
+    scene.traverse((o) => { const l = o as T.Light; if (l.isLight && ((l as T.SpotLight).isSpotLight || (l as T.PointLight).isPointLight)) l.visible = !spar })
+    if (shadowOn !== cfg.shadow > 0 || wechsel) scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
     shadowOn = cfg.shadow > 0
   }
   const frame: RaceScene['frame'] = (r, x, y, z, sec, fov = 66) => {
@@ -443,9 +452,9 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     sky.update(nightN, sec, cloud)
     // auf Schattenpixel einrasten, sonst flimmern die Kanten beim Fahren
     const g = cfg.shadow > 0 ? (2 * cfg.shadowR) / cfg.shadow * 8 : 1, sx = Math.round(x / g) * g, sz = Math.round(z / g) * g, sy = Math.round(y / 4) * 4
-    tiler?.tick(sx, sz, y < 12 && fov > 50 ? 0.6 : 1); farCull?.tick(sx, sy, sz, fov)
+    tiler?.tick(sx, sz, (y < 12 && fov > 50 ? 0.6 : 1) / (cfg.fein > 2 ? 2.5 : 1)); farCull?.tick(sx, sy, sz, fov, cfg.fein)
     const ly = sy + (isCity ? cityLift(sx, sz, sy) : 0); sun.position.set(sx + sky.sunDir.x * 300, ly + sky.sunDir.y * 300, sz + sky.sunDir.z * 300); sun.target.position.set(sx, ly, sz); sun.target.updateMatrixWorld()
-    if (envN < 0 || Math.abs(nightN - envN) > 0.14) {
+    if (!sparOn && (envN < 0 || Math.abs(nightN - envN) > 0.14)) {
       envN = nightN; pm ??= new THREE.PMREMGenerator(r)
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62
     }
@@ -455,7 +464,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))
-  const tileUp = (l: T.Object3D[]) => { for (const o of l as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile) { const box = o.geometry.type === 'BoxGeometry'; tiler!.add(o, (o.userData.near as number | undefined) ?? (box && o.userData.fine ? 520 : 1700), o.castShadow && !o.userData.fine) } }
+  const tileUp = (l0: T.Object3D[]) => { const l = l0.flatMap((o) => ((o as T.Group).isGroup ? [o, ...o.children.filter((c) => c.userData.kachel)] : [o])); for (const o of l as T.InstancedMesh[]) if (o.isInstancedMesh && o.count > 900 && !o.userData.noTile && !o.userData.lod) { const box = o.geometry.type === 'BoxGeometry'; tiler!.add(o, (o.userData.near as number | undefined) ?? (box && o.userData.fine ? 520 : 1700), o.castShadow && !o.userData.fine) } }
   if (isCity) { tiler = makeTiler(THREE, scene, 120); tileUp([...scene.children]) }
   const lit = <G extends T.Object3D>(o: G): G => { setShadow(o); return o }
   const vis = isCity ? makeVisibility(THREE, scene, city().buildings.filter((b) => !b.hid && b.kind !== 'bank' && b.lo === undefined && b.w > 6 && b.d > 6 && b.h > 4), new Set<T.Object3D>([follow, sun, sun.target])) : undefined
@@ -464,14 +473,17 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   if (vis) { scene.matrixWorldAutoUpdate = false; vis.rebuild() }
   stages.snap = () => { const was = new Set(scene.children); return () => { for (const o of [...scene.children]) if (!was.has(o)) scene.remove(o) } }
   /** Neue Teile aus einem Aufbauschritt genauso behandeln wie die ersten */
+  const fertig = new WeakSet<object>(); let kleinDa = false
   const grow = (ms: number): boolean => {
+    if (out.klein && !kleinDa) { kleinDa = true; schrumpfTafeln(scene.children, fertig) }
     const before = new Set(scene.children); if (!stages.step(ms)) return false
     const add = scene.children.filter((o) => !before.has(o)); for (const o of add) dress(THREE, o)
     if (add.length) { farCull?.add(add.filter((o) => !(o as T.Light).isLight)); tileUp(add); flatNoCast(add); vis?.rebuild() }
+    if (out.klein) schrumpfTafeln(add, fertig)
     if (stages.done) cityNight(nightN)
     return true
   }
-  const out: RaceScene = { regen: () => { envN = -1; pm = null; sun.shadow.map?.dispose(); sun.shadow.map = null }, grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar, addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
+  const out: RaceScene = { regen: () => { envN = -1; pm = null; sun.shadow.map?.dispose(); sun.shadow.map = null }, klein: false, grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar, addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
     const g = makeWalkerModel(THREE, shirt, pants, outfit, seed)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     setShadow(g)
@@ -1227,7 +1239,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     }
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
-    const lining = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: night ? 0x1f2937 : 0x3b4250, roughness: 0.95, side: THREE.DoubleSide })); lining.name = 'Tunnel'; lining.userData.noCast = true; scene.add(lining)
+    const lining = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: night ? 0x1f2937 : 0x3b4250, roughness: 0.95, side: THREE.DoubleSide })); lining.name = 'Tunnel'; lining.userData.wenn = (x: number, y: number, z: number) => y < 0.6 || TUNNELS.some((tu) => { const a = tu.dir === 'x' ? x : z, p = tu.dir === 'x' ? z : x; return Math.min(Math.hypot(a - tu.a0, p - tu.c), Math.hypot(a - tu.a1, p - tu.c)) < 220 }); lining.userData.noCast = true; scene.add(lining)
     // Lampen an der Decke und Einfahrtsschilder
     const lampM = new THREE.MeshBasicMaterial({ color: night ? 0xfde68a : 0xfff7d6 })
     for (const tu of TUNNELS) {

@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 223 – iPad-Speicher, Grafikstufe „Flüssig“, Tauchroboter
+- **Speicher** (`race/gfx/speicher.ts`): `makeSpeicher` läuft auf Tablets und bei „Flüssig“. Es liest nach dem Zeichnen `renderer.renderLists` und gibt über `Vorrat` (Budget, am längsten nicht gesehen zuerst) Formen, Instanzen und Texturen auf der Grafikkarte frei; three lädt sie beim nächsten Blick neu. `schrumpfTafeln` verkleinert fertige Schrifttafeln, weil Safari Zeichenflächen begrenzt. Texturen, die später noch bemalt werden, brauchen `userData.live = true`.
+- **Bauaufträge**: `Stages.knapp` schafft vor einem neuen Versuch Platz, `nachholen()` reiht gescheiterte Aufträge später wieder ein (`memCheck` in `RaceView`).
+- **Grafikstufe `fluessig`** (`quality.ts`): `spar.ts` tauscht die Shader-Bausteine der Standard-Materialien gegen einfaches Licht (`VT_SPAR` schaltet auch die Struktur in `surfaces.ts` ab), keine Umgebungsspiegelung, keine Punkt- und Kegellichter. `fein` lässt Kleinteile früher verschwinden.
+- **Sichtbarkeit** (`visible.ts`): `userData.fern = [x, z, Abstand]` blendet ganze Gegenden aus, `userData.wenn(x, y, z)` nach eigener Regel; Schilder (Sprites) zählen jetzt mit. Container auf den Schiffen sind Instanzen mit einer einfachen Fernansicht.
+- **Tauchroboter** (`rovMesh.ts`): `baueRov` liefert `tick(RovLage)` und `hand()`; `ARM` sind die Haltungen des Greifarms.
+
 ## Update 222 – Flugzeugträger, Gold tauchen, Flughafen
 - **Begehbare Schiffe und Gebäude** (`meer.ts`): `PLAN` hat je Schiff `flaechen` (Decks, Rampen), `waende` und `raeume`, alles in Schiffskoordinaten (s = links, f = Bug); `BASIS` dasselbe für die Hafengebäude. `deckTop`/`deckPush` rechnen damit, `raumVon` hält die Kamera im Raum, `deckHoch` ist der Boden für Jets und Hubschrauber (`flugGrund` in `RaceView`). Brückenhöhen: `FB`, `RB`, `CB`, `TB`.
 - **Flugzeugträger**: `LIEGE.traeger`, Außenaufzug `LIFT` (bewegt in `meerSys.tick`), `T_JETS`, `KATAPULT`. Klauen und Start in `RaceView` (`tJetNear`, `tJetKlau`, `rollStep` mit `roll.kat`), Fangseil in `flyStep`. Bordhubschrauber der Fregatte: `tickBordHeli`.

@@ -101,14 +101,15 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     return [side, sideR, roof, floor, door, door]
   })
   const deckM = new THREE.MeshStandardMaterial({ color: 0x6d3b30, roughness: 0.95, side: THREE.DoubleSide }), whiteM = mat(0xf1f5f9, 0.7)
-  const tracked: Array<{ ship: Ship; mesh: T.Mesh; code: string }> = []
+  const tracked: Array<{ ship: Ship; mesh: { visible: boolean; material: T.Material | T.Material[] }; code: string }> = []
   interface Rig { ship: Ship; cr: T.Group; trolley: T.Group; rope: T.Mesh; spreader: T.Mesh; carried: T.Mesh; truck: T.Group; truckLoad: T.Mesh; slotCt: Array<{ code: string; mesh: T.Mesh }>; padCt: T.Mesh }
   const rigs: Rig[] = []
   const ctColor = (code: string): T.Material[] => ctMats[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length]
   const halfL = SHIP.len / 2, halfW = SHIP.wid / 2
   const rotM = new THREE.MeshStandardMaterial({ color: 0x7a2c22, roughness: 0.85, side: THREE.DoubleSide }), passM = new THREE.MeshStandardMaterial({ color: 0xe6e8e6, roughness: 0.6, side: THREE.DoubleSide }), orangeM = mat(0xe8641c, 0.5)
   const namen = (t: string, w: number, h: number): T.Mesh => { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#f1f4f6'; x.font = 'bold 104px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t.toUpperCase(), 512, 70, 1000); const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: q, transparent: true, roughness: 0.6 })) }
-  const ctG = new THREE.BoxGeometry(CT.wid, CT.hei, CT.len), bau = schiffBau(THREE)
+  const ctG = new THREE.BoxGeometry(CT.wid, CT.hei, CT.len), ctI = ctG.clone(); ctI.clearGroups(); ctI.addGroup(0, 12, 0); ctI.addGroup(12, 6, 1); ctI.addGroup(24, 12, 2)
+  const bau = schiffBau(THREE)
   const numGeo = COLS.map((n) => String(n))
   const slotTex = new Map<string, T.CanvasTexture>()
   const slotMat = (code: string): T.Material => {
@@ -140,14 +141,25 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
       const [n1, n2] = [namen(s.name, 26, 3.2), namen(s.name, 26, 3.2)]; for (const [m, x] of [[n1, -1], [n2, 1]] as const) { m.position.set(x * 18.06, 6, 30); m.rotation.y = (x * Math.PI) / 2; sg.add(m) }
       for (const o of b.build(sg)) o.castShadow = o.receiveShadow = true }
     // Container: 11 Reihen (A–K) × 9 Spalten (1–9)
+    // je Farbe ein Instanz-Mesh mit drei Materialien (Seiten, Dach, Türen) statt 99 einzelner Container mit je sechs
+    const farb: Array<Array<{ x: number; y: number; z: number; code: string }>> = PALETTE.map(() => [])
     ROWS.forEach((_, r) => COLS.forEach((_c, c) => {
       const p = containerPos(s, r, c)
-      const m = new THREE.Mesh(ctG, ctMats[(r * 3 + c * 5 + SHIPS.indexOf(s)) % PALETTE.length])
-      m.position.set(p.x - SHIP_X, p.y + CT.hei / 2 + 0.1, p.z - s.z); sg.add(m); tracked.push({ ship: s, mesh: m, code: codeOf(r, c) })
+      farb[(r * 3 + c * 5 + SHIPS.indexOf(s)) % PALETTE.length].push({ x: p.x - SHIP_X, y: p.y + CT.hei / 2 + 0.1, z: p.z - s.z, code: codeOf(r, c) })
     }))
+    // von weitem: ein einziger Aufruf für alle Container des Schiffs
+    const fernM = new THREE.InstancedMesh(ctG, new THREE.MeshStandardMaterial({ roughness: 0.75 }), ROWS.length * COLS.length); fernM.position.set(SHIP_X, 0, s.z); fernM.userData.lod = [420, 1e9, SHIP_X, s.z]; fernM.userData.noTile = true; let nr = 0; const fc = new THREE.Color()
+    farb.forEach((l, fi) => {
+      if (!l.length) return
+      const nr0 = nr; nr += l.length; l.forEach((q, i) => { fernM.setMatrixAt(nr0 + i, new THREE.Matrix4().makeTranslation(q.x, q.y, q.z)); fernM.setColorAt(nr0 + i, fc.set(PALETTE[fi]).multiplyScalar(0.85)) })
+      const im = new THREE.InstancedMesh(ctI, [ctMats[fi][0], ctMats[fi][2], ctMats[fi][4]], l.length), m4 = new THREE.Matrix4(); l.forEach((q, i) => im.setMatrixAt(i, m4.makeTranslation(q.x, q.y, q.z))); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.userData.noTile = true; im.position.set(SHIP_X, 0, s.z); im.userData.lod = [0, 420, SHIP_X, s.z]; scene.add(im)
+      l.forEach((q, i) => { let an = true; tracked.push({ ship: s, code: q.code, mesh: { material: ctMats[fi], get visible() { return an }, set visible(v: boolean) { if (v === an) return; an = v; const w = v ? m4.makeTranslation(q.x, q.y, q.z) : m4.makeScale(0, 0, 0); im.setMatrixAt(i, w); im.instanceMatrix.needsUpdate = true; fernM.setMatrixAt(nr0 + i, w); fernM.instanceMatrix.needsUpdate = true } } }) })
+    })
+    fernM.computeBoundingSphere(); scene.add(fernM)
+    const lab = new THREE.Group(); lab.position.set(SHIP_X, 0, s.z); lab.userData.fern = [SHIP_X, s.z, 260]; scene.add(lab)
     // Beschriftung: Buchstaben längs (Kaiseite), Zahlen am Bug
-    ROWS.forEach((l, r) => { const p = containerPos(s, r, 0); const sp = label(l, '#0f172a', 4, 2); sp.position.set(-halfW + 0.5, SHIP.hull + CT.hei + 2.2, p.z - s.z); sg.add(sp) })
-    numGeo.forEach((n, c) => { const p = containerPos(s, 0, c); const sp = label(n, '#0f172a', 4, 2); sp.position.set(p.x - SHIP_X, SHIP.hull + CT.hei + 2.2, 72); sg.add(sp) })
+    ROWS.forEach((l, r) => { const p = containerPos(s, r, 0); const sp = label(l, '#0f172a', 4, 2); sp.position.set(-halfW + 0.5, SHIP.hull + CT.hei + 2.2, p.z - s.z); lab.add(sp) })
+    numGeo.forEach((n, c) => { const p = containerPos(s, 0, c); const sp = label(n, '#0f172a', 4, 2); sp.position.set(p.x - SHIP_X, SHIP.hull + CT.hei + 2.2, 72); lab.add(sp) })
 
     // Portalkran auf dem Kai über dem Schiff: Beine, Ausleger, Laufkatze mit Spreader
     const cr = new THREE.Group(); cr.position.set(0, 0, s.z); g.add(cr)

@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 223,
+    title: 'Update 223: Flüssig auf dem iPad und neuer Tauchroboter',
+    items: [
+      'iPad: Das Spiel geht viel sparsamer mit dem Speicher um. Bisher lud das iPad bei vollem Speicher Teile vom Martinshof oder Flughafen einfach nicht mehr. Jetzt wird freigegeben, was du gerade nicht siehst, und fehlende Teile werden nachgeladen.',
+      'Neue Grafikstufe „Flüssig“ (Optionen → Grafik): einfaches Licht ohne Schatten und Spiegelungen, dafür läuft es viel schneller. Am besten danach das Spiel einmal neu laden. Auf „Auto“ schaltet das Spiel selbst dorthin, wenn das iPad nicht mitkommt.',
+      'In der ganzen Stadt wird weniger unnötig gezeichnet, das hilft auch am PC.',
+      'Der Tauchroboter heißt jetzt KRAKE 7 und ist komplett neu: Glaskuppel mit beweglicher Kamera, acht drehende Schrauben, Sonar, Laser und zwei Greifarme.',
+      'Beim Greifen rückt der Roboter an die Probe heran, die Kamera schwenkt nach vorn, und der Arm legt die Probe in den Korb. Die Röhren leuchten, wenn sie voll sind.',
+    ],
+  },
+  {
     nr: 222,
     title: 'Update 222: Flugzeugträger, Gold tauchen und neuer Flughafen',
     items: [
