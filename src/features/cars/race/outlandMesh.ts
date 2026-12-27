@@ -39,7 +39,7 @@ function buildTerrain(THREE: THREE, scene: T.Scene): void {
     if (x >= 820 && z >= -700 && z < 700) continue // Hafen: Kaimauer und Meer
     if (MOUNTAINS.some((m) => Math.max(Math.hypot(x - m.x, z - m.z), Math.hypot(x + cell - m.x, z - m.z), Math.hypot(x - m.x, z + cell - m.z), Math.hypot(x + cell - m.x, z + cell - m.z)) < m.R - 4)) continue
     const a = j * W + i, b = a + 1, c = a + W, d = c + 1
-    if (Math.max(h[a], h[b], h[c], h[d]) < SEA_Y - 8) continue
+    if (Math.max(h[a], h[b], h[c], h[d]) < SEA_Y - 2.2) continue // tiefer zeichnet marineMesh.ts den Meeresgrund
     idx.push(a, c, b, b, c, d)
   }
   const g = new THREE.BufferGeometry()

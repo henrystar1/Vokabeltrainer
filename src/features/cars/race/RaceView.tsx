@@ -25,7 +25,7 @@ import { Verkehr, neueFahrt, ort, type Fahrt, type Hindernis } from './verkehr'
 import { hillH, hillSlope } from './mountains'
 import { AIR_SPEC, makeAircraft, type AirKind } from './aircraftMesh'
 import { makeRamp } from './shipMesh'
-import { AIRPORT, PILOT_COCKPIT, PILOT_LANDING, PILOT_ROUTE, airSpotNear, airportClear } from './airport'
+import { AIRPORT, rollOrt, rollWeg, rollen, type Rollen, PILOT_COCKPIT, PILOT_LANDING, PILOT_ROUTE, airSpotNear, airportClear } from './airport'
 import { inSchoolArea } from './school'
 import { farmSpotNear } from './farm'
 import { pilotSpotNear } from './airportRooms'
@@ -58,6 +58,8 @@ const wrapA = (d: number): number => { while (d > Math.PI) d -= Math.PI * 2; whi
 let levelAir = false  // Stadt: Auto bleibt in der Luft gerade
 // Gelände/Dächer gibt es nur in der Stadt (Rennstrecken nutzen dieselben Koordinaten ohne Berge und Häuser)
 const camGround = (x: number, z: number): number => { if (!levelAir) return 0; const r = roofH(x, z), b = r > 3 ? buildingAt(x, z) : null; return Math.max(hillH(x, z), b ? roofSurf(b, x, z) : r) }
+/** wie camGround, dazu die Decks der großen Schiffe (Jets, Hubschrauber) */
+const flugGrund = (x: number, z: number): number => Math.max(camGround(x, z), deckHoch(x, z))
 const carY = (c: { fly: number; lvl?: number; x: number; z: number; y?: number }): number => {
   if (c.lvl === -1) return -tunnelD(c.x, c.z)
   // y kann negativ sein (Parkhaus unter der Erde): dann nicht auf 0 hochziehen
@@ -155,7 +157,7 @@ import { VAN_ID, makeSonder } from './sonder'
 import { makeHof } from './hofSys'
 import { makeMeer, type Modus } from './meerSys'
 import { BRUECKEN, FLUSS_Z, kanalBoot } from './fluss'
-import { bootStoss } from './meer'
+import { KATAPULT, SCHIFFE, TB, T_JETS, aufTraeger, bootStoss, deckHoch, deckPush, insSchiff, raumVon, vomSchiff } from './meer'
 import { EinsatzKarte, EinsatzSpiel } from './EinsatzUi'
 import { setDutyState } from '../../world/dutyStore'
 import { CITY_FOG, setFireLadder } from './scene'
@@ -2476,7 +2478,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Kunststück in der Luft; `from` = Absprunghöhe */
       let trick: Trick | null = null, trickFrom = 0, trickKeys = 0
       /** Tauchen: Q gehalten oder Knopf (Sekunden), Auftauchen per Knopf, Luft in Sekunden */
-      const AIR_S = 32; let diveKey = false, diveT = 0, riseOn = false, airS = AIR_S
+      let AIR_S = 32; let diveKey = false, diveT = 0, riseOn = false, airS = AIR_S
       const daySec = () => (Date.now() / 1000) % 86400
       const waveHere = (x: number, z: number) => (inBad(x, z) ? waveAt(x, z, daySec()) : 0)
       type Guest = { m: import('three').Group; k: 'schwimmt' | 'liegt' | 'steht'; i: number }
@@ -2967,12 +2969,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let hover: Hover = newHover()
       const planeKind = (): FlyKind | null => (planeOn ? planeKindOf(planeOn) : null)
       const airWorld: AirWorld = {
-        ground: (x, z) => (inWater(x, z) ? waterLevel(x, z) : hillH(x, z)), water: (x, z) => inWater(x, z), roof: roofH,
-        solid: (x, z, y) => (y < hillH(x, z) + 9 && !!(treePush(x, z) ?? stationPush(x, z, y))) || (y < 32 && !!portPush(x, z, Math.max(0, y))),
+        ground: (x, z) => (aufTraeger(x, z) ? TB.deck : inWater(x, z) ? waterLevel(x, z) : hillH(x, z)), water: (x, z) => !aufTraeger(x, z) && inWater(x, z), roof: roofH,
+        solid: (x, z, y) => (x > 830 && y < 60 && deckHoch(x, z) > y + (aufTraeger(x, z) ? 1 : -1.5)) || (y < hillH(x, z) + 9 && !!(treePush(x, z) ?? stationPush(x, z, y))) || (y < 32 && !!portPush(x, z, Math.max(0, y))),
       }
       /** Flugzeug verlassen, ohne es abzustellen (Absturz, Tod, Fahrzeugwechsel) */
       let flyH = 0, flyP = 0, camB: { f: [number, number, number]; u: [number, number, number] } | null = null
-      const dropPlane = () => { if (!planeOn) return; planeOn = 0; air = null; hover = newHover(); egoOn = false; setEgoUi(false); setPlaneUi(false); setAirUi(null); auto = null; if (footMesh && foot) makeFootMesh() }
+      const dropPlane = () => { if (!planeOn) return; planeOn = 0; roll = null; air = null; hover = newHover(); egoOn = false; setEgoUi(false); setPlaneUi(false); setAirUi(null); auto = null; if (footMesh && foot) makeFootMesh() }
       /** Alles ablegen, was sich mit einem Fahrzeug oder Flugzeug beißt: Loch, Anzug, KSK, Pferd, Rover, Sitzmöbel */
       const shed = () => { if (holeOn) toggleHole(); if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } if (mount) mountStop(); driveStop(); if (seat) standUp(); if (chute) { chute.parent?.remove(chute); chute = null } }
       /** Schwebeflug (Raumschiff, Anzug): wie stepHover, zusätzlich stößt man von unten an die Landeplatten */
@@ -3158,9 +3160,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const t0 = performance.now(), last = airStolen.get(sp.id) ?? -1e9
         const pk = sp.id.startsWith('jet') ? 1024 : sp.id.startsWith('xwing') ? 2048 : sp.id.startsWith('tie') ? 4096 : 0
         if (pk && foot && !planeOn) {
-          const rw = AIRPORT.runway
-          boardPlane(planeKindOf(pk)!, { x: rw.x0 + 14, z: rw.z, y: hillH(rw.x0 + 14, rw.z), h: Math.PI / 2 })
-          say(`${planeName(pk)} auf der Startbahn: Schub geben (W), bei ${Math.round(PLANES[planeKindOf(pk) as PlaneKind].rot * 3.6)} km/h die Nase hochziehen (E oder ↑).`)
+          // Die Maschine rollt vom Stellplatz über den Rollweg zur Startbahn
+          const weg = rollWeg(sp.id); if (pk === 1024) { const sm = slotJet(Number(sp.id.slice(3))); if (sm) { sm.visible = false; window.setTimeout(() => { if (!dead) sm.visible = true }, 45000) } }
+          boardPlane(planeKindOf(pk)!, { x: weg[0][0], z: weg[0][1], y: hillH(weg[0][0], weg[0][1]), h: Math.PI }); roll = { r: rollen(weg), d: 0, v: 0 }
+          say(`${planeName(pk)} rollt zur Startbahn. Leertaste oder E: schneller.`)
         }
         if (t0 - last < 300000) { if (!pk) say('Hier ist nichts mehr zu holen – die Flugwache ist schon wachsam.'); return }
         airStolen.set(sp.id, t0)
@@ -3171,6 +3174,26 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (let k = 0; k < n; k++) window.setTimeout(() => { if (!dead) mkKskBot(k, AIRPORT.guardPost) }, 900 + 700 * k)
       }
       airTheftRef.current = airTheft
+      // ── Jets auf dem Flugzeugträger ──
+      const tJets = isCity ? T_JETS.map((q) => { const w = vomSchiff(SCHIFFE.traeger, q.s, q.f); return { x: w.x, z: w.z, h: SCHIFFE.traeger.h + q.h, mesh: null as import('three').Group | null, weg: 0 } }) : []
+      const tickTJets = (nowT: number) => { const p = foot ?? car, nah = Math.hypot(p.x - SCHIFFE.traeger.x, p.z - SCHIFFE.traeger.z) < 1500; for (const j of tJets) { if (nah && !j.mesh) { const m = makeAircraft(THREE, 'jet'); m.position.set(j.x, TB.deck + PLANE_LEG.jet, j.z); m.rotation.y = j.h; rs.shadow(m); scene.add(m); j.mesh = m } if (j.mesh) j.mesh.visible = nah && nowT > j.weg } }
+      cleanups.push(() => { for (const j of tJets) if (j.mesh) scene.remove(j.mesh) })
+      const tJetNear = (f: { x: number; y: number; z: number }) => (planeOn || f.y < TB.deck - 1 || f.y > TB.deck + 2 ? null : tJets.find((j) => { if (!j.mesh?.visible) return false; const dx = f.x - j.x, dz = f.z - j.z, u = Math.abs(dx * Math.cos(j.h) - dz * Math.sin(j.h)), v = dx * Math.sin(j.h) + dz * Math.cos(j.h); return Math.min(Math.hypot(Math.max(0, u - 1.2), Math.max(0, Math.abs(v) - 7)), Math.hypot(Math.max(0, u - 4.8), Math.max(0, Math.abs(v + 2.2) - 2.4))) < 3.2 }) ?? null)
+      const tJetKlau = (j: (typeof tJets)[number]) => {
+        if (!j.mesh || !openOf(j.mesh) || board) return
+        startBoard({ kind: 'jet', mesh: j.mesh, car: () => ({ x: j.x, z: j.z, h: j.h, y: TB.deck }), turY: () => 0, enemy: false, ok: () => !planeOn, take: () => {
+          j.weg = performance.now() + 60000; if (j.mesh) j.mesh.visible = false; boardPlane('jet', { x: j.x, z: j.z, y: TB.deck, h: j.h }); hebelRef.current = 0.6
+          if (meer?.job() === 'drogen') say('Freigabe erteilt! Der Jet rollt zum Katapult.'); else if (!noStar()) { addStar(Math.max(1, 3 - stars)); say('Alarm auf dem Träger! Du klaust einen Jet der Marine!') }
+        } })
+      }
+      // ── Bordhubschrauber der Fregatte: steht auf dem Heckdeck und fährt mit ──
+      let bordHeli: Parked | null = null, bordHeliAb = 0
+      const tickBordHeli = (nowT: number) => {
+        const p = foot ?? car, F = SCHIFFE.fregatte, w = vomSchiff(F, 0, -46.5); if (!isCity || Math.hypot(p.x - F.x, p.z - F.z) > 700) return
+        if (bordHeli && (!parked.includes(bordHeli) || Math.hypot(bordHeli.car.x - w.x, bordHeli.car.z - w.z) > 7)) { bordHeli = null; bordHeliAb = nowT + 45000 }
+        if (!bordHeli) { if (nowT < bordHeliAb || Math.hypot(p.x - w.x, p.z - w.z) < 14 && (p.y ?? 0) > 4) return; bordHeli = mkParked({ ...startCar(track, 0), x: w.x, z: w.z, h: F.h, v: 0, y: 5.25 }, 'heli', '#5d6a73', statsFor('heli'), undefined, undefined, false); return }
+        bordHeli.car = { ...bordHeli.car, x: w.x, z: w.z, h: F.h, y: 5.25, v: 0 }
+      }
       /** Abgestellte (geklaute) Flugzeuge: bleiben stehen, man kann wieder einsteigen (wie bei Autos) */
       const parkedPlanes: Array<{ kind: number; x: number; y: number; z: number; h: number; mesh: import('three').Group }> = []
       cleanups.push(() => { for (const pp of parkedPlanes) scene.remove(pp.mesh) })
@@ -3271,6 +3294,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
         if (!air) return w
         const spec = PLANES[kind as PlaneKind]
+        if (roll) return rollStep(w, dt, m.jump || m.fly)
+        // Auf dem Träger: Schub geben rollt von selbst zum Katapult
+        if (air.ground && air.v < 3 && kind !== 'airliner' && aufTraeger(air.x, air.z) && (m.gas || (hebelRef.current ?? 0) > 0.3)) { const T = SCHIFFE.traeger, p = insSchiff(T, air.x, air.z), k = (s: number, f: number): [number, number] => { const q = vomSchiff(T, s, f); return [q.x, q.z] }; if (Math.hypot(p.s - KATAPULT.s, p.f - KATAPULT.f0) < 6) roll = { r: rollen([[air.x, air.z], k(KATAPULT.s, KATAPULT.f0 + 4)]), d: 0, v: 0, kat: 0.01 }; else roll = { r: rollen([[air.x, air.z], k(p.s + Math.sin(air.h - T.h) * 9, Math.min(5, p.f + Math.cos(air.h - T.h) * 9)), k(KATAPULT.s, Math.min(-8, Math.max(p.f, -70)) + 14), k(KATAPULT.s, KATAPULT.f0 - 8), k(KATAPULT.s, KATAPULT.f0 + 4)]), d: 0, v: 0, kat: 0 }; hebelRef.current = null; say('Du rollst zum Katapult …') }
         if (m.gas || m.brake) hebelRef.current = null
         let i: AirIn = { up: m.gas, down: m.brake || (hebelRef.current === 0 && air.thr < 0.02), turn, pull: lift, roll: rollIn, hebel: hebelRef.current ?? undefined }
         if (auto) {
@@ -3278,12 +3304,30 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           else { const rw = AIRPORT.runway, r = autoLand(air, spec, { x0: rw.x0, x1: rw.x1, z: rw.z, y: hillH(rw.x1, rw.z) }, approach); approach = r.ap; i = r.inp; autoText = r.text; autoSync(); if (r.done) { auto = null; autoSync(); say('Gelandet. Aussteigen mit X.') } }
         }
         const r = stepAir(air, i, spec, dt, airWorld); air = r.a
+        // Fangseile auf dem Flugdeck
+        if (!air.ground && air.y < TB.deck + 1.7 && air.v < 78 && air.thr < 0.5 && air.pitch < 0.2 && aufTraeger(air.x, air.z)) air = { ...air, y: TB.deck, ground: true, pitch: 0, roll: 0, sink: 0 }
+        if (air.ground && air.v > 3 && aufTraeger(air.x, air.z)) { if (air.v > 25 && !fangT) { fangT = 1; sfx('jam'); say('Das Fangseil hat dich!') } air = { ...air, v: Math.max(0, air.v - 42 * dt), thr: 0 }; hebelRef.current = null } else if (!air.ground) fangT = 0
         const out = { ...w, x: air.x, y: air.y, z: air.z, h: air.h, sp: air.v, vx: 0, vy: 0, vz: 0 }
         foot = out
         if (r.crash) { crashPlane(r.crash); return foot }
         if (r.figur) { figN = nowFig(r.figur); say(figN > 1 ? `${figN}× ${r.figur === 'looping' ? 'Looping' : 'Schraube'}!` : r.figur === 'looping' ? 'Looping!' : 'Schraube!') }
         if (r.landed) { for (const q of [-1, 1]) fx.emit('smoke', air.x + Math.cos(air.h) * q, air.y + 0.2, air.z - Math.sin(air.h) * q, 0, 1, 0, 0.9); say(finePointer ? 'Aufgesetzt! Schub weg (S) und bremsen.' : 'Aufgesetzt! Schubhebel ganz nach unten: Das bremst.') }
         return out
+      }
+      /** Rollfahrt nach dem Klauen: von selbst zur Startbahn bzw. zum Katapult; `kat` läuft, sobald das Katapult gespannt ist */
+      let roll: { r: Rollen; d: number; v: number; kat?: number } | null = null, fangT = 0
+      const rollStep = (w: Walker, dt: number, weiter: boolean): Walker => {
+        const q = roll!, a = air!; let { x, z, h } = a, v = q.v
+        if (!q.kat) {
+          const vorn = rollOrt(q.r, q.d + 9), hier = rollOrt(q.r, q.d), nah = rollOrt(q.r, q.d + 2.5), k1 = Math.atan2(nah.x - hier.x, nah.z - hier.z), k2 = Math.atan2(vorn.x - nah.x, vorn.z - nah.z), rest = q.r.len - q.d, ku = q.d + 11 < q.r.len ? Math.abs(wrapA(k2 - k1)) : 0
+          const soll = Math.min(15 - Math.min(9, ku * 11), Math.sqrt(Math.max(0, 5 * rest)) + 0.8) * (weiter ? 2.2 : 1); v += Math.max(-9 * dt, Math.min((weiter ? 9 : 4.5) * dt, soll - v)); q.d += v * dt; const n = rollOrt(q.r, q.d); x = n.x; z = n.z; const zh = rest > 3 ? k1 : h; h += wrapA(zh - h) * Math.min(1, dt * 3.4)
+          if (rest < 0.6) { if (q.kat === undefined) { roll = null; const rw = AIRPORT.runway; h = Math.PI / 2; z = rw.z; v = 0; say(`Startbahn frei! Schub geben (W), bei ${Math.round(PLANES[planeKind() as PlaneKind].rot * 3.6)} km/h die Nase hochziehen.`) } else { q.kat = 0.01; v = 0; say('Katapult gespannt. Festhalten!'); sfx('open') } }
+        } else {
+          q.kat += dt; const T = SCHIFFE.traeger; h += wrapA(T.h - h) * Math.min(1, dt * 5); if (Math.random() < dt * 40) fx.emit('smoke', x + (Math.random() - 0.5) * 2, TB.deck + 0.3, z - Math.cos(h) * 4, (Math.random() - 0.5) * 4, 1.5, -5, 1.1)
+          if (q.kat > 1.5) { if (v < 1) { sfx('rocket'); camKick = 1.6 } v += 46 * dt; x += Math.sin(h) * v * dt; z += Math.cos(h) * v * dt; if (insSchiff(T, x, z).f > KATAPULT.f1 - 4) { roll = null; air = { ...a, x, z, h, v: Math.max(v, 88), y: TB.deck + 0.6, ground: false, thr: 1, pitch: 0.12, sink: 0, roll: 0 }; foot = { ...w, x, y: air.y, z, h, sp: v, vx: 0, vy: 0, vz: 0 }; say('Abgehoben! Zieh hoch und bleib schnell.'); return foot } }
+        }
+        q.v = v; air = { ...a, x, z, h, v, y: airWorld.ground(x, z), ground: true, thr: q.kat ? Math.min(1, q.kat) : roll ? 0.22 : 0, pitch: 0, roll: 0, sink: 0, gear: 1 }
+        foot = { ...w, x, y: air.y, z, h, sp: v, vx: 0, vy: 0, vz: 0 }; return foot
       }
       let approach: { leg: 0 | 1 | 2 } = { leg: 0 }, autoText = ''
       /** Autopilot: 'land' = auf dem nächsten Boden landen, 'menu' = Zielauswahl, 'off' = aus, sonst Ziel-ID (Planet, 'erde', 'home') */
@@ -3657,7 +3701,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cl = [cu[1] * cf[2] - cu[2] * cf[1], cu[2] * cf[0] - cu[0] * cf[2], cu[0] * cf[1] - cu[1] * cf[0]], fehl = Math.atan2(cl[1], cu[1]) * (1 - Math.min(1, Math.abs(cf[1]) * 1.05)) * (Math.abs(air.wq ?? 0) > 0.45 ? 0 : 1), a = Math.max(-2.4 * dt, Math.min(2.4 * dt, fehl * dt * 3))
         cu = nrm(cu.map((q, i) => q * Math.cos(a) + cl[i] * Math.sin(a))); camB = { f: cf, u: cu }
         const c = Math.cos(footOrbit), s = Math.sin(footOrbit), cp = Math.cos(lookPitch), sp = Math.sin(lookPitch), b = [0, 1, 2].map((i) => (cf[i] * c + cl[i] * s) * cp + cu[i] * sp), y = foot.y + PLANE_LEG[planeKind()!]
-        const x = foot.x - b[0] * back + cu[0] * up, z = foot.z - b[2] * back + cu[2] * up; camera.position.set(x, Math.max(y - b[1] * back + cu[1] * up, camGround(x, z) + 1.5), z)
+        const x = foot.x - b[0] * back + cu[0] * up, z = foot.z - b[2] * back + cu[2] * up; camera.position.set(x, Math.max(y - b[1] * back + cu[1] * up, flugGrund(x, z) + 1.5), z)
       }
       const hoverOn = () => !!foot && foot.y > groundAt(foot.x, foot.z, foot.y, 0) + 0.3
       /** Fluglage zeigen: Flugzeug nickt und legt sich in die Kurve; im Anzug liegt der Körper bei Tempo waagerecht in der Luft */
@@ -3764,7 +3808,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         lastEject = nowT
         for (const pb of pbots) { if (pb.carGone || isBoat(pb.kind)) continue; const e = lakeEject(pb.car.x, pb.car.z); if (e) pb.car = { ...pb.car, x: e.x, z: e.z, v: 0 } }
         for (const pt of patrols) { const e = lakeEject(pt.car.x, pt.car.z); if (e) pt.car = { ...pt.car, x: e.x, z: e.z, v: 0 } }
-        for (const p of parked) { if (isBoat(p.kind)) continue; const e = lakeEject(p.car.x, p.car.z); if (e) p.car = { ...p.car, x: e.x, z: e.z, v: 0 } }
+        for (const p of parked) { if (isBoat(p.kind) || (p.car.y ?? 0) > 2) continue; const e = lakeEject(p.car.x, p.car.z); if (e) p.car = { ...p.car, x: e.x, z: e.z, v: 0 } }
       }
       const sinkVehicle = () => {
         sinkT = 0; myMesh.userData.sink = 0
@@ -3856,10 +3900,20 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
       }
       /** Schwimmen kostet Kraft: nach SWIM_SECONDS geht man unter */
+      /** Taucherausrüstung an der Figur: Flasche, Maske, Schlauch, Flossen */
+      const tickTauch = () => {
+        const an = !!meer?.tauchzeug(); if (an !== AIR_S > 40) { AIR_S = an ? 165 : 32; airS = AIR_S }
+        const u = footMesh?.userData as Record<string, import('three').Group | undefined> | undefined; if (!footMesh || !u) return; const da = u.tauch as import('three').Group | undefined; if (da) da.visible = an; for (const s of ['L', 'R']) { const f = u[`flosse${s}`]; if (f) f.visible = an } if (!an || da) return
+        const M = (c: number, r = 0.5, m = 0.1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gelb = M(0xf2c21a, 0.35), sw = M(0x14171a, 0.7), g = new THREE.Group(), ad = (geo: import('three').BufferGeometry, m: import('three').Material, x: number, y: number, z: number, p: import('three').Object3D = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o }
+        for (const s of [-0.1, 0.1]) { ad(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 16), gelb, s, 1.2, -0.26); ad(new THREE.SphereGeometry(0.09, 14, 8), gelb, s, 1.45, -0.26); ad(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 8), M(0xb8c0c6, 0.3, 0.8), s, 1.55, -0.26) } ad(new THREE.BoxGeometry(0.34, 0.42, 0.06), sw, 0, 1.2, -0.17); for (const s of [-0.13, 0.13]) ad(new THREE.BoxGeometry(0.05, 0.44, 0.31), sw, s, 1.24, 0)
+        ad(new THREE.BoxGeometry(0.21, 0.11, 0.07), sw, 0, 1.68, 0.13); ad(new THREE.BoxGeometry(0.17, 0.08, 0.02), M(0x7fd3e8, 0.05, 0.3), 0, 1.68, 0.172); ad(new THREE.TorusGeometry(0.17, 0.016, 6, 16, Math.PI), sw, 0.02, 1.52, -0.02).rotation.set(0.2, 1.4, 0)
+        footMesh.add(g); u.tauch = g; for (const s of ['L', 'R']) { const k = u[`knee${s}`] ?? u[`leg${s}`]; if (!k) continue; const f = new THREE.Group(); ad(new THREE.BoxGeometry(0.15, 0.03, 0.5), gelb, 0, -0.43, 0.24, f); ad(new THREE.BoxGeometry(0.11, 0.07, 0.2), sw, 0, -0.41, 0.03, f); k.add(f); u[`flosse${s}`] = f }
+      }
       const swimTick = (dt: number, nowT: number) => {
         const w = foot
         if (!w) return
         if (isCity && w.sw && !ironOn && (inLake(w.x, w.z) && !isLakeFrozen() || inSea(w.x, w.z))) {
+          if (meer?.tauchzeug()) { swimT = 0; return }
           swimT += dt
           const left = SWIM_SECONDS - swimT
           if (left < 12 && swimWarn < 1) { swimWarn = 1; say('Du wirst müde – schwimm zum Ufer oder zu einem Steg!') }
@@ -4146,9 +4200,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (ride) { leaveRide(); return }
         if (trn) { trainLeave(); return }
         if (foot) { enterCar(); return }
-        if (Math.abs(car.vy ?? 0) > 1.5 || car.fly > 0) { say('In der Luft kannst du nicht aussteigen.'); return }
+        if ((Math.abs(car.vy ?? 0) > 1.5 && !(eff.kind === 'heli' && (car.y ?? 0) < flugGrund(car.x, car.z) + 1.9)) || car.fly > 0) { say('In der Luft kannst du nicht aussteigen.'); return }
         const pk = mkParked({ ...car }, eff.kind, eff.color, myStats, topNow, eff.up, myRole === 'cop'); copyDents(THREE, myMesh, pk.mesh); pk.cid = eff.id; pk.ug = eff.ug; pk.hot = hotCar
-        foot = exitFromCar({ ...car, wid: myStats.wid }, 1, myHp)
+        { const hg = eff.kind === 'heli' ? flugGrund(car.x, car.z) : 0; foot = exitFromCar({ ...car, ...(eff.kind === 'heli' && (car.y ?? 0) - hg < 2.4 ? { y: hg } : {}), wid: myStats.wid }, 1, myHp) }
         if (footMesh) scene.remove(footMesh)
         makeFootMesh()
         myMesh.visible = false
@@ -4197,6 +4251,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!f || footKo > 0 || rescue) return
         if (planeOn) { planeOffRef.current(); return }
         if (!ride && !seat && planeBoard()) return
+        { const tj = tJetNear(f); if (tj) { tJetKlau(tj); return } }
         { const asp = airSpotNear(f.x, f.z, f.y); if (asp && /^(jet|xwing|tie)/.test(asp.id)) { airTheft(asp); return } }
         if (jack || board || rear || jail) return
         { const ai = armyNear(f); if (ai >= 0) { stealArmy(ARMY.vehicles[ai]); return } const tk = tankNear(f); if (tk) { captureTank(tk); return } }
@@ -4503,11 +4558,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (meer || !isCity || !rs.marine) return
         meer = makeMeer({
           THREE, scene, bau: rs.marine.bau, boom, spritz: wsp,
-          ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : Math.abs(car.v), fuss: !!foot, boot: !foot && !ride && isBoat(eff.kind), taucht: !!foot?.dv, ok: footKo <= 0 && !rescue && !jail && !gond && !chase && !planeOn && (foot?.lvl ?? 0) === 0 } },
+          ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : Math.abs(car.v), fuss: !!foot, boot: !foot && !ride && isBoat(eff.kind), taucht: !!foot?.dv, ok: footKo <= 0 && !rescue && !jail && !gond && !chase && (foot?.lvl ?? 0) === 0, fliegt: !!planeOn } },
           setFuss: (p) => { if (foot) foot = { ...foot, ...p, vx: 0, vz: 0, ...(p.y === undefined ? {} : { vy: 0 }), dv: false } },
           eingabe: () => { const m = inp.current, j = joyRef.current, a = (v: number) => (Math.abs(v) < 0.15 ? 0 : v), f = shootKey.current || fireHold || meerFeuer; meerFeuer = false; return { gas: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + a(j.y))), dreh: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(j.x))), tief: (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0), feuer: f } },
           blick: () => ({ orbit: footOrbit, pitch: lookPitch, ego: egoOn }), neige: (d) => lookRef.current(d),
-          figur: (a) => { const m = rs.makeWalker(a === 'forscherin' ? '#f1f5f9' : a === 'kapitaen' ? '#f8fafc' : '#1e3a5f', a === 'forscherin' ? '#334155' : a === 'kapitaen' ? '#0f172a' : '#1e293b', a === 'forscherin' ? 'Dr. Meer' : a === 'kapitaen' ? 'Kapitän Jansen' : 'Einsatzleitung', undefined, 'zivil', a === 'forscherin' ? 58 : a === 'kapitaen' ? 91 : 33); return m }, pose: (m, ph, sp) => poseWalker(m, ph, sp, 0, false),
+          figur: (a) => { if (a === 'taucher' || a === 'kommandantin') { const m = rs.makeWalker(a === 'taucher' ? '#0f766e' : '#1e3a5f', a === 'taucher' ? '#111827' : '#0f172a', a === 'taucher' ? 'Kai (Tauchen)' : 'Kdt. Brandt', undefined, 'zivil', a === 'taucher' ? 24 : 66); return m } const m = rs.makeWalker(a === 'forscherin' ? '#f1f5f9' : a === 'kapitaen' ? '#f8fafc' : '#1e3a5f', a === 'forscherin' ? '#334155' : a === 'kapitaen' ? '#0f172a' : '#1e293b', a === 'forscherin' ? 'Dr. Meer' : a === 'kapitaen' ? 'Kapitän Jansen' : 'Einsatzleitung', undefined, 'zivil', a === 'forscherin' ? 58 : a === 'kapitaen' ? 91 : 33); return m }, pose: (m, ph, sp) => poseWalker(m, ph, sp, 0, false),
           say, ton: (k, d) => sfx(k, d), knall: (x, y, z, s) => blastAt(x, y, z, undefined, s), spur: (ax, ay, az, bx, by, bz) => tracer(ax, ay, az, bx, by, bz),
           hurt: (d) => { if (foot && foot.inv <= 0) { foot = { ...foot, hp: Math.max(0, foot.hp - d * hpCfg.armor) }; lastRegenHit = performance.now(); noteHurt('sonst') } }, bootTreffer: (d) => { if (!foot && !ride) car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + d) } },
           lohn: (g) => { void raceDutyPay('medic').then((r) => { if (dead || !r.coins) return; say(`${g}: +${r.coins} Coins`); if (r.koins !== null) walletRef.current?.setBalance(r.koins) }).catch(() => undefined) }, heil: () => { if (foot) foot = { ...foot, hp: hpCfg.max } },
@@ -4780,7 +4835,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (r.ev === 'finish') { const t = runTime(run, nowT), b = bestRun(run.a), rec = run.hit > n / 2 && (!b || t < b); if (rec) try { localStorage.setItem(`vt-ski-${run.a}`, t.toFixed(1)) } catch { /* egal */ } say(`Ziel! ${t.toFixed(1)} s mit ${run.hit}/${n} Toren.${rec ? ' Neue Bestzeit! 🏆' : b ? ` Bestzeit: ${b.toFixed(1)} s` : ''}`); skiDone = run.miss; run = null }
       }
       const tickFire = (dt: number, nowT: number) => {
-        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000, dt, camera.position); if (hof) hof.tick(dt, Date.now() / 1000); else hofBau(); if (meer) meer.tick(dt, Date.now() / 1000 % 86400); else meerBau(); rs.marine?.fx.tick(dt, Date.now() / 1000 % 86400, camera.position); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000, dt, camera.position); if (hof) hof.tick(dt, Date.now() / 1000); else hofBau(); if (meer) meer.tick(dt, Date.now() / 1000 % 86400); else meerBau(); tickTJets(nowT); tickBordHeli(nowT); tickTauch(); rs.marine?.fx.tick(dt, Date.now() / 1000 % 86400, camera.position); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
         einsatz?.tick(dt); if (sonder?.im()) { if (jail || rescue || chase) sonder.stop(); else sonder.tick(dt) } if (nowT - einsatzT > 400) { einsatzT = nowT; const u = sonder?.ui() ?? einsatz?.ui() ?? ((q) => (q ? { ...q, frei: true } : null))(hof?.ui() ?? meer?.ui() ?? null), k = JSON.stringify(u); setEinsatzUi((o) => (JSON.stringify(o) === k ? o : u)); const j = einsatz?.jetzt(), t = j ? `${TITEL[j.art]}, ${streetAt(j.x, j.z) ?? 'Stadt'}` : ''; if (t !== jobTxt) { jobTxt = t; setDutyState({ job: t }) } }
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const e = einsatz?.jetzt(), near = e?.art === 'kueche' && Math.hypot(e.x - car.x, e.z - car.z) < 30 && Math.abs(car.v) < 1 && einsatz!.im(), k = (myMesh.userData.ladK as number | undefined) ?? 0, nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk, e ? wrapA(Math.atan2(e.b ? e.b.x - car.x : 0, e.b ? e.b.z - car.z : 1) - car.h) : 0) }
@@ -4800,10 +4855,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const asCrow = () => { const p = foot ?? car; return !!planeOn || (!!foot && (ironOn || holeOn) && hoverOn()) || (!foot && (vehKind() === 'heli' || isBoat(vehKind()))) || Math.max(Math.abs(p.x), Math.abs(p.z)) > CITY.half + 60 }
       const navUiNow = (): NavUi | null => {
         const T = routeTgt; if (!T || !isCity || jail || rescue || (foot && buildingAt(foot.x, foot.z))) return null
-        const p = foot ?? car, h = foot ? foot.h + (egoNow() ? 0 : footOrbit) : car.h, air0 = asCrow(), d = Math.hypot(T.x - p.x, T.z - p.z)
+        const rv = meer?.navVon(), p = rv ?? foot ?? car, h = rv ? rv.h : foot ? foot.h + (egoNow() ? 0 : footOrbit) : car.h, air0 = !!rv || asCrow(), d = Math.hypot(T.x - p.x, T.z - p.z)
         const g = air0 ? null : guide([[p.x, p.z], ...routePts.slice(1)], h), want = (((g ? g.ang : -wrapA(Math.atan2(T.x - p.x, T.z - p.z) - h)) * 180) / Math.PI)
         let q = (want - navDeg) % 360; if (q > 180) q -= 360; if (q < -180) q += 360; navDeg += q // kurzer Weg, damit der Pfeil nie einmal ganz herum dreht
-        return { deg: Math.round(navDeg / 3) * 3, turn: g ? g.turn : 'luft', at: g ? Math.round(g.at / 5) * 5 : 0, total: g ? Math.round(g.total / 5) * 5 : Math.round(d / 5) * 5, street: streetAt(p.x, p.z) ?? '' }
+        return { deg: Math.round(navDeg / 3) * 3, turn: g ? g.turn : 'luft', at: g ? Math.round(g.at / 5) * 5 : 0, total: g ? Math.round(g.total / 5) * 5 : rv ? Math.round(d) : Math.round(d / 5) * 5, street: streetAt(p.x, p.z) ?? '' }
       }
       /** eigenes Ziel von der großen Karte (bleibt, bis man ankommt oder es löscht) */
       let userNav: { x: number; z: number } | null = null
@@ -4946,7 +5001,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           hover = r.s; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
         }
         else if (trick) w = stepWalker(w, { fwd: trick.go, back: false, left: false, right: false }, dt)
-        else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && !locked, right: m.right && !locked, side: locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2 * (scoped() ? scopeF / 40 : 1), pace: scoped() ? 0.4 : 1, run: !scoped() && ((m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85), jump: m.jump }, dt); blockCars(false) }
+        else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && (!locked || mount?.kind === 'horse'), right: m.right && (!locked || mount?.kind === 'horse'), side: mount?.kind === 'horse' ? 0 : locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2 * (scoped() ? scopeF / 40 : 1), pace: scoped() ? 0.4 : w.sw && meer?.tauchzeug() ? 1.9 : 1, run: !scoped() && ((m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85), jump: m.jump }, dt); blockCars(false) }
         if (!planeOn && !(ironOn || holeOn)) hover = newHover()
         if (!drv && !planeOn) {
           const solid = (q: { x: number; y: number; z: number } | undefined, r: number) => { if (!q || Math.abs(q.y - w!.y) > 2.5) return; const dx = w!.x - q.x, dz = w!.z - q.z, d = Math.hypot(dx, dz); if (d < r && d > 0.01) w = { ...w!, x: q.x + (dx / d) * r, z: q.z + (dz / d) * r } }
@@ -5677,7 +5732,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const h = houseOf(id), b = houseById(id)
         if (!h || !b) return
         if (!foot) {
-          if (Math.abs(car.vy ?? 0) > 1.5 || car.fly > 0) { say('In der Luft geht das nicht.'); return }
+          if ((Math.abs(car.vy ?? 0) > 1.5 && !(eff.kind === 'heli' && (car.y ?? 0) < flugGrund(car.x, car.z) + 1.9)) || car.fly > 0) { say('In der Luft geht das nicht.'); return }
           if (h.garage.length >= MAX_GARAGE) { say('Die Garage ist voll.'); return }
           const nh: HouseData = { ...h, garage: [...h.garage, { kind: eff.kind, color: eff.color }] }
           setHouse(nh); saveHouse(nh)
@@ -6278,7 +6333,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const k = mouseSpeedRef.current * (zoomOn ? scopeF / 53 : aimHold ? 0.6 : 1), dx = Math.max(-160, Math.min(160, e.movementX)) * k, dy = Math.max(-160, Math.min(160, e.movementY)) * k
         lookT = performance.now()
         const f = foot as Walker | null
-        if (f && !ride && rkSeat < 0 && !planeOn && !drv && !mount && !(meer?.lenkt() && meer.modus() !== 'geschuetz')) {
+        if (f && !ride && rkSeat < 0 && !planeOn && !drv && mount?.kind !== 'tractor' && !(meer?.lenkt() && meer.modus() !== 'geschuetz')) {
           if (rescue || footKo > 0 || (seat && !gond)) footOrbit = (footOrbit - dx * 0.0026) % (Math.PI * 2); else if (!jack) { foot = { ...f, h: f.h - dx * 0.0026 }; footOrbit = 0 }
           lookRef.current(-dy * 0.0023)
         } else if (f && rkSeat < 0) { footOrbit = Math.max(-2.6, Math.min(2.6, footOrbit - dx * 0.0026)); lookRef.current(-dy * 0.0023) }
@@ -6297,7 +6352,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!locked && foot && swipeRef.current && !zoomOn && footOrbit !== 0 && foot.sp > 1 && performance.now() - lookT > 600) { footOrbit *= Math.exp(-dt * 3.5); if (Math.abs(footOrbit) < 0.01) footOrbit = 0 }
         const k = Math.exp(-dt * 2.6), idle = performance.now() - lookT > 1300
         if (!foot && eff.kind !== 'tank' && idle && Math.abs(car.v) > 4 && !aimHold && !fireHold && performance.now() - aimT > 3500) { vOrbit *= k; vPitch *= k; if (Math.abs(vOrbit) < 0.004) vOrbit = 0; if (Math.abs(vPitch) < 0.004) vPitch = 0 }
-        else if (foot && idle && (planeOn || drv || mount || (meer?.lenkt() && meer.modus() !== 'geschuetz'))) { footOrbit *= k; lookPitch *= k }
+        else if (foot && idle && (planeOn || drv || mount?.kind === 'tractor' || (meer?.lenkt() && meer.modus() !== 'geschuetz'))) { footOrbit *= k; lookPitch *= k }
       }
       document.addEventListener('pointerlockchange', onLock); document.addEventListener('pointerlockerror', onLockFail); document.addEventListener('mousemove', onMouseLook); document.addEventListener('mousedown', onMouseBtn); document.addEventListener('mouseup', onMouseBtn)
       cleanups.push(() => { document.removeEventListener('pointerlockchange', onLock); document.removeEventListener('pointerlockerror', onLockFail); document.removeEventListener('mousemove', onMouseLook); document.removeEventListener('mousedown', onMouseBtn); document.removeEventListener('mouseup', onMouseBtn); if (document.pointerLockElement === renderer.domElement) document.exitPointerLock() })
@@ -6798,6 +6853,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         { const ai = armyNear(f); if (ai >= 0) return `${{ tank: 'Panzer', heli: 'Hubschrauber', armycar: 'Waffenauto' }[ARMY.vehicles[ai].kind]} klauen (X)`; if (tankNear(f)) return 'Panzer kapern (X)' }
         const pl = planeHint(f.x, f.z, f.y); if (pl) return pl.label
         if (copNear(f)) return 'Polizisten rausziehen (X)'
+        if (tJetNear(f)) return meer?.job() === 'drogen' ? 'Mit dem Jet starten (X)' : 'Marine-Jet klauen (X)'
         const as = airSpotNear(f.x, f.z, f.y); if (as && /^(jet|xwing|tie)/.test(as.id)) return `${planeName(as.id.startsWith('jet') ? 1024 : as.id.startsWith('xwing') ? 2048 : 4096)} klauen (X)`
         const fr = nearestCar(f, [...remotes.values()].filter((r) => !r.wk && !r.rd && !/^(pb-|pk-|bot-)/.test(r.id) && fresh(r) && !!gunKind(r) && Math.abs((r.yy ?? 0) - f.y) < 2.5).map((r) => ({ x: r.x, z: r.z, r })), 5.5)
         if (fr && !parked.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(fr.x - f.x, fr.z - f.z))) return gunnerOf(fr.r.id) ? 'Einsteigen (X)' : 'Als Schütze einsteigen (X)'
@@ -7181,7 +7237,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const nSub = Math.max(1, Math.min(240, Math.ceil(Math.abs(car.v) * dt / 1.6)))
         for (let k = 0; k < nSub; k++) {
           const heli0 = { x: car.x, z: car.z, y: car.y ?? 0 }
-          if (eff.kind === 'heli') car = stepHeli(car, input, heliDown.current, dt / nSub, camGround)
+          if (eff.kind === 'heli') car = stepHeli(car, input, heliDown.current, dt / nSub, flugGrund)
           else {
             for (const pp of parkedPlanes) { // abgestellte Flugzeuge sind auch für Autos fest
               if (pp.kind === SHIP_KIND || Math.abs(pp.y - (car.y ?? 0)) > 5) continue
@@ -7590,16 +7646,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const lc = Math.cos(lookPitch); let cdr = cd0
             // Auf dem Dach: nicht in Schrägen, Gauben oder Schornsteine hineinfahren
             if (foot.y > 3 && !planeOn && !drv && camGround(foot.x, foot.z) > foot.y - 1.5) for (let q = 0.4; q < cd0; q += 0.25) if (camGround(foot.x - Math.sin(camH) * q * lc, foot.z - Math.cos(camH) * q * lc) > foot.y + 1.7) { cdr = Math.max(0.5, q - 0.35); break }
+            if (foot.x > 700 && !planeOn && !drv && foot.y > -0.5) for (let q = 0.3; q < cdr; q += 0.2) if (deckPush(foot.x - Math.sin(camH) * q * lc, foot.z - Math.cos(camH) * q * lc, foot.y + 0.9, 0.18)) { cdr = Math.max(0.5, q - 0.25); break }
             const px0 = foot.x - Math.sin(camH) * cdr * lc, pz0 = foot.z - Math.cos(camH) * cdr * lc
             const gh = camGround(px0, pz0)
             const baseY = foot.y < gh - 0.5 ? foot.y + 2.3 : Math.max(foot.y + (planeOn ? 6 : drv ? 4.2 : holeOn ? 5.5 : ironOn && hoverOn() ? 2.9 : 2.3), gh + 1.4)
             camera.position.set(px0, lookPitch === 0 ? baseY : Math.max(gh + 0.4, baseY - Math.sin(lookPitch) * cd0), pz0)
+            { const rm = raumVon(foot.x, foot.y, foot.z); if (rm) camera.position.y = Math.min(camera.position.y, rm.r.y1 - 0.45) }
           }
           if (air && !inB) {
             // Verfolger hinter dem Flugzeug: folgt Kurs und Steigung etwas verzögert
             const kd = planeKind()!, back = (kd === 'airliner' ? 50 : 21) * footZoom, up = kd === 'airliner' ? 13 : 5.5, cy0 = Math.cos(flyP + lookPitch), sy0 = Math.sin(flyP + lookPitch)
             const px1 = foot.x - Math.sin(camH) * back * cy0, pz1 = foot.z - Math.cos(camH) * back * cy0
             camera.position.set(px1, Math.max(foot.y + up - sy0 * back, camGround(px1, pz1) + 1.5), pz1)
+            camera.position.y = Math.max(camera.position.y, deckHoch(px1, pz1) + 1.2)
             if (PLANES[kd as PlaneKind].kunst) kunstCam(dt, back, up)
           }
           camera.up.set(0, 1, 0); if (camB && air && !air.ground) camera.up.set(...camB.u)
@@ -7637,7 +7696,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             const suit = ironOn && hoverOn()
             aimBack += (((suit ? (aimHold ? 3.4 : 5.4) : aimHold ? 1.9 : armed ? 3.1 : 3.9) * footZoom) - aimBack) * Math.min(1, dt * 9); aimSide += ((suit ? 1.15 : armed || aimHold ? 0.72 : 0.45) - aimSide) * Math.min(1, dt * 9)
             const py = foot.y + (foot.dv ? 0.75 : foot.sw ? 1.15 : 1.68), lay = inB ? layoutOf(inB) : null, fl = lay ? Math.max(0, Math.min(Math.floor((foot.y + 0.5) / lay.fh), lay.floors - 1)) : 0
-            const okAt = (x: number, y: number, z: number) => (foot!.dv ? inWater(x, z) && y > waterBed(x, z) + 0.35 && (y < waterLevel(x, z) - 0.35 || foot!.y > waterLevel(x, z) - 1.1) : inB && lay && inVault(foot!.x, foot!.z) && foot!.y < 3 ? x > vaultBox!.x0 && x < vaultBox!.x1 && z > vaultBox!.z0 && z < vaultBox!.z1 && y > 0.4 && y < 4.2 : inB && lay ? Math.abs(x - inB.x) < inB.w / 2 - 0.45 && Math.abs(z - inB.z) < inB.d / 2 - 0.45 && y > fl * lay.fh + 0.25 && y < (fl + 1) * lay.fh - 0.25 : y > camGround(x, z) + 0.25 && !((bb) => bb && y < roofSurf(bb, x, z) + 0.2)(buildingAt(x, z)))
+            const anSchiff = foot.x > 700 && !foot.dv, okAt = (x: number, y: number, z: number) => (anSchiff && deckPush(x, z, y - 0.4, 0.16) ? false : foot!.dv ? inWater(x, z) && y > waterBed(x, z) + 0.35 && (y < waterLevel(x, z) - 0.35 || foot!.y > waterLevel(x, z) - 1.1) : inB && lay && inVault(foot!.x, foot!.z) && foot!.y < 3 ? x > vaultBox!.x0 && x < vaultBox!.x1 && z > vaultBox!.z0 && z < vaultBox!.z1 && y > 0.4 && y < 4.2 : inB && lay ? Math.abs(x - inB.x) < inB.w / 2 - 0.45 && Math.abs(z - inB.z) < inB.d / 2 - 0.45 && y > fl * lay.fh + 0.25 && y < (fl + 1) * lay.fh - 0.25 : y > camGround(x, z) + 0.25 && !((bb) => bb && y < roofSurf(bb, x, z) + 0.2)(buildingAt(x, z)))
             let t = 0.25; const at = (q: number): [number, number, number] => { const s0 = aimSide * Math.min(1, q / 1.2); return [foot!.x - dx * q - Math.cos(hh) * s0, py - sp0 * q, foot!.z - dz * q + Math.sin(hh) * s0] }
             const cas = !!casP && inB === casP.b
             for (let q = 0.4; q <= aimBack + 0.01; q += 0.2) { const o = at(q); if (!okAt(...o) || (cas && (innerWall(foot.x - casP!.b.x, foot.z - casP!.b.z, o[0] - casP!.b.x, o[2] - casP!.b.z) || (foot.z > casP!.b.z + CS.v0 && o[1] > 4.2)))) break; t = q }
@@ -7664,7 +7723,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (tg) camera.lookAt(tg.x, tg.y, tg.z); else camera.lookAt(c.x + Math.sin(c.yaw) * 10, c.y - 2.5, c.z + Math.cos(c.yaw) * 10)
           camera.fov = 62
         }
-        if (foot && meer?.kamera(camera)) { if (footMesh && meer.modus() !== 'ruder' && meer.modus() !== 'rov') footMesh.visible = false }
+        if (foot && meer?.kamera(camera)) { if (footMesh && !(meer.modus() === 'ruder' && egoOn) && meer.modus() !== 'rov') footMesh.visible = false }
         if (table && foot) { const q = table.view(camera.aspect); camera.up.set(0, 1, 0); camera.position.set(...q.eye); camera.lookAt(...q.at); camera.fov = 52; if (footMesh) footMesh.visible = false }
         else if (tuneOn) { const pt = camera.aspect < 1, G = TUNER.garage; camera.up.set(0, 1, 0); camera.position.set(G.x + 2.6, 2.6, G.z - (pt ? 11 : 8.6)); camera.lookAt(G.x, pt ? -1.6 : -1, G.z); camera.fov = pt ? 60 : 50; myMesh.visible = true }
         camera.updateProjectionMatrix()
@@ -7730,7 +7789,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } else { cock.hide(); mates.clear() }
         // Unter Wasser: blaugrün, trüb in der Ferne
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
-        if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? 27 : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 40 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
+        if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
         if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
         if (!gfxLost && (!hubOn.current || phoneLive.current)) renderer.render(scene, camera)
         memCheck(now)

@@ -10,7 +10,7 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
-  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen'; text: string }
+  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen'; text: string }
   | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
 export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
@@ -27,6 +27,8 @@ export const QUESTS: readonly Quest[] = [
   { id: 'minen', icon: '💣', level: 2, title: 'Freie Fahrt', text: 'Räum fünf Seeminen aus dem Weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'minen', text: 'Schalte fünf Seeminen aus' }] },
   { id: 'banditen', icon: '🚤', level: 2, title: 'Piratenjagd', text: 'Vier Schnellboote der Banditen müssen weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'banditen', text: 'Versenk die vier Schnellboote' }] },
   { id: 'uboot', icon: '🌊', level: 3, title: 'Lautlose Jagd', text: 'Versenk mit dem U-Boot drei Schmuggler-Frachter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'uboot', text: 'Versenk drei Frachter mit dem U-Boot' }] },
+  { id: 'gold', icon: '🤿', level: 2, title: 'Gold am Grund', text: 'Leih dir eine Taucherausrüstung und birg fünf Goldbarren.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'gold', text: 'Birg fünf Goldbarren und bring sie ins Tauchzentrum' }] },
+  { id: 'drogen', icon: '🛩️', level: 3, title: 'Jäger der Tiefe', text: 'Starte vom Flugzeugträger und spür Drogen-U-Boote auf.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'drogen', text: 'Orte und versenk drei Drogen-U-Boote' }] },
   { id: 'ski', icon: '⛷️', level: 2, title: 'Pistenkurier', text: 'Fahr einen Slalom ins Ziel und verpasse höchstens 4 Tore.', steps: [{ t: 'ski', miss: 4, text: 'Fahr mit Ski einen Slalom vom Gipfel ins Ziel' }] },
   { id: 'juwelen', icon: '💎', level: 3, online: true, title: 'Funkelnde Beute', text: 'Räum den Juwelier aus und verkauf den Schmuck am Hafen.', steps: [{ t: 'loot', shop: 'jewel', text: 'Klau genug Schmuck beim Juwelier' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'hafen', text: 'Übergib den Schmuck an der Straße zum Hafen' }] },
   { id: 'museum', icon: '🏛️', level: 3, title: 'Nachts im Museum', text: 'Schalte die Laser aus, hol den Blauen Diamanten aus der Schatzkammer und bring alles zum Hehler. Bis zu 2000 Coins.', steps: [{ t: 'museum', on: 'auf', text: 'Schalte im Technikraum des Museums die Laser aus (G am Kasten)' }, { t: 'museum', on: 'beute', text: 'Nimm mindestens zwei Stücke mit' }, { t: 'museum', on: 'fertig', text: 'Bring die Beute zu Rudi, dem Hehler' }] },

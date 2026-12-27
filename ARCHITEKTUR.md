@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 222 – Flugzeugträger, Gold tauchen, Flughafen
+- **Begehbare Schiffe und Gebäude** (`meer.ts`): `PLAN` hat je Schiff `flaechen` (Decks, Rampen), `waende` und `raeume`, alles in Schiffskoordinaten (s = links, f = Bug); `BASIS` dasselbe für die Hafengebäude. `deckTop`/`deckPush` rechnen damit, `raumVon` hält die Kamera im Raum, `deckHoch` ist der Boden für Jets und Hubschrauber (`flugGrund` in `RaceView`). Brückenhöhen: `FB`, `RB`, `CB`, `TB`.
+- **Flugzeugträger**: `LIEGE.traeger`, Außenaufzug `LIFT` (bewegt in `meerSys.tick`), `T_JETS`, `KATAPULT`. Klauen und Start in `RaceView` (`tJetNear`, `tJetKlau`, `rollStep` mit `roll.kat`), Fangseil in `flyStep`. Bordhubschrauber der Fregatte: `tickBordHeli`.
+- **Rollfahrt**: `airport.ts: rollWeg/rollen/rollOrt` (runde Ecken), gefahren von `rollStep`.
+- **Neue Seeaufträge** (`meerSys.ts`): `gold` (Ausrüstung über `tauchzeug()`, Barren `GOLD`, Abgabe `TAUCHSHOP`) und `drogen` (Feind-Art `schmuggler`, `auf` 0 = getaucht). `strahl2` und `pfeil` haben `frustumCulled = false`, weil `gfx/visible.ts` sonst nach der Anfangsgröße ausblendet.
+- **Flughafen** (`airportMesh.ts`): alles über `Batch` in wenigen Meshes; Hangars sind hohl (`AIRPORT_SOLIDS` enthält nur Wände und Tore), Bodenfahrzeuge stehen in `BODEN`.
+
 ## Update 221 – Verkehr, Kunstflug, Hafen, Meer, Martinshof
 - **Verkehr** (`race/verkehr.ts`, rein und getestet): `Fahrt` = Stück (Gerade oder Kreuzungsbogen) + Weg `s`; `Verkehr.tick` hält Abstand (IDM), reserviert Kreuzungen und weicht festen Hindernissen seitlich aus. `RaceView` sammelt mit `sammleHind()` einmal je Schritt alle Hindernisse; `fahre(q, dt, …)` bewegt Verkehr und Streifen. Stöße landen in `ex/ez/eh` und klingen ab. Verfolger (`copDrive`) lenken stufenlos (`Input.lenk`), fahren rechts und setzen im Sichtfeld zurück (`mem.back`), statt versetzt zu werden.
 - **Kunstflug** (`race/flight.ts`): Flugzeuge mit `kunst` rechnen im Flug mit Achsen (`achsen`/`lage`) statt mit begrenzter Querlage. `AirIn.roll` = freies Rollen, `turn` = einfache Kurve mit Aufrichten, `hebel` = Stellung des Schubhebels, `auto` = Autopilot (alte Steuerung). `figur` meldet Looping/Schraube. Kamera: `kunstCam`.

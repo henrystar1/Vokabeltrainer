@@ -12,9 +12,9 @@ export const AIRPORT_SW: ReadonlyArray<{ kind: 'xwing' | 'tie'; x: number; z: nu
 export const AIRPORT = {
   name: 'Flughafen Martinsfeld',
   /** Gelände */
-  area: { x0: 440, x1: 890, z0: 1860, z1: 2110 } as ARect,
+  area: { x0: 440, x1: 1330, z0: 1860, z1: 2110 } as ARect,
   /** Start-/Landebahn (Mittellinie bei z), von West nach Ost */
-  runway: { x0: 470, x1: 880, z: 1930, w: 36 },
+  runway: { x0: 470, x1: 1300, z: 1930, w: 40 },
   /** Vorfeld mit den Jets */
   apron: { x0: 480, x1: 700, z0: 1955, z1: 1995 } as ARect,
   hangars: [rc(520, 2040, 56, 36), rc(600, 2040, 56, 36)],
@@ -39,7 +39,16 @@ export const AIRPORT = {
   /** Eingang der Wache (Terminal-Tür) – hier erscheint die Flugwache */
   guardPost: { x: 790, z: 2012 },
 }
-export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars, AIRPORT.tower, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
+export const HANGAR = AIRPORT.hangars
+/** Bodenfahrzeuge und Fracht (h nur 0 / ±90° / 180°) */
+export const BODEN: ReadonlyArray<{ art: 'tank' | 'feuer' | 'bus' | 'treppe' | 'zug' | 'fracht'; x: number; z: number; h: number }> = [
+  { art: 'fracht', x: 748, z: 2006.4, h: 0 }, { art: 'fracht', x: 834, z: 2006.4, h: 0 }, { art: 'tank', x: 822, z: 1976, h: Math.PI }, { art: 'zug', x: 815, z: 1998, h: Math.PI / 2 }, { art: 'treppe', x: 762, z: 1972, h: Math.PI / 2 }, { art: 'bus', x: 868, z: 1990, h: 0 }, { art: 'zug', x: 730, z: 1985, h: 0 },
+  { art: 'feuer', x: 660, z: 2044, h: Math.PI }, { art: 'feuer', x: 676, z: 2044, h: Math.PI }, { art: 'tank', x: 640, z: 1990, h: 0 },
+]
+const B_MASS = { tank: [2.6, 9.6], feuer: [2.9, 9.2], bus: [2.8, 11.1], treppe: [2, 6], zug: [1.8, 11.5], fracht: [6.9, 2.2] } as const
+/** Hangars sind offen: Seiten, Rückwand und die Torflügel sind fest, dazu die Maschinen darin */
+const hangarWand = (h: ARect, i: number): ARect[] => { const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2; return [{ ...h, x1: h.x0 + 0.5 }, { ...h, x0: h.x1 - 0.5 }, { ...h, z0: h.z1 - 1.9 }, { x0: h.x0, x1: cx - 20, z0: h.z0 - 0.7, z1: h.z0 + 0.5 }, { x0: cx + 20, x1: h.x1, z0: h.z0 - 0.7, z1: h.z0 + 0.5 }, ...(i ? [rc(cx - 10, cz + 3, 1.4, 6.4), rc(cx + 9, cz + 4, 1.4, 6.4)] : [rc(cx - 9, cz + 1, 2.4, 13.6), rc(cx - 9, cz + 3.2, 9.4, 4.4)])] }
+export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars.flatMap(hangarWand), ...BODEN.map((b) => { const [w, l] = B_MASS[b.art], q = Math.abs(Math.sin(b.h)) > 0.5; return rc(b.x, b.z, q ? l : w, q ? w : l) }), AIRPORT.tower, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
 /** Geparkte Flugzeuge: Rumpf und Flügel als Rechtecke (Nase zeigt nach −z) */
 export const PARKED_JETS: ReadonlyArray<ARect> = [
   ...AIRPORT.jetSlots.flatMap((s) => [rc(s.x, s.z, 2.4, 13.6), rc(s.x, s.z + 2.2, 9.4, 4.4)]),
@@ -51,7 +60,9 @@ export interface AirSpot { kind: 'air'; id: string; label: string; x: number; z:
 export function airSpotNear(x: number, z: number, y: number): AirSpot | null {
   if (!airportClear(x, z) || y > 3) return null
   let best: AirSpot | null = null, bd = 4.2
-  for (const sp of AIRPORT.spots) { const d = Math.hypot(x - sp.x, z - sp.z); if (d < bd) { bd = d; best = { kind: 'air', ...sp } } }
+  // Flugzeuge: von allen Seiten, gemessen am Umriss
+  const ums = (cx: number, cz: number, hw: number, hd: number) => Math.hypot(Math.max(0, Math.abs(x - cx) - hw), Math.max(0, Math.abs(z - cz) - hd))
+  for (const sp of AIRPORT.spots) { const j = /^jet(\d)/.exec(sp.id), s = j ? AIRPORT.jetSlots[Number(j[1])] : null, w = /^(?:xwing|tie)(\d)/.exec(sp.id), q = w ? AIRPORT_SW[Number(w[1])] : null, d = s ? Math.min(ums(s.x, s.z, 1.2, 7), ums(s.x, s.z + 2.2, 4.8, 2.4)) : q ? ums(q.x, q.z, 2.6, q.kind === 'tie' ? 2.4 : 5.6) : Math.hypot(x - sp.x, z - sp.z); if (d < bd) { bd = d; best = { kind: 'air', ...sp } } }
   return best
 }
 
@@ -89,3 +100,17 @@ export const PILOT_ROUTE: ReadonlyArray<{ x: number; z: number; name: string }> 
   { x: -250, z: 1350, name: 'Berge' }, { x: 0, z: 0, name: 'Stadt' }, { x: 420, z: 1100, name: 'Wiesen' },
 ]
 export const PILOT_LANDING = { x: 640, z: 1930 }
+
+/** Rollfahrt vom Stellplatz über den Rollweg auf die Bahn: Punkte [x, z], am Ende steht die Maschine auf der Mittellinie in Startrichtung (Osten) */
+export function rollWeg(id: string): Array<[number, number]> {
+  const n = Number(id.replace(/\D/g, '')), s = id.startsWith('jet') ? AIRPORT.jetSlots[n] : AIRPORT_SW[n], r = AIRPORT.runway, tx = id.startsWith('jet') ? 484 : 710, y = 1957
+  return [[s.x, s.z], [s.x, y + 9], [s.x - Math.sign(s.x - tx) * 9, y], [tx + Math.sign(s.x - tx) * 9, y], [tx, y - 9], [tx, r.z + 11], [tx + 11, r.z], [tx + 34, r.z]]
+}
+/** Lage auf einem Rollweg nach `d` Metern: Ecken sind rund (Catmull-Rom); `fertig` am Ende */
+export interface Rollen { pts: Array<[number, number]>; acc: number[]; len: number }
+export function rollen(weg: ReadonlyArray<[number, number]>): Rollen {
+  const pts: Array<[number, number]> = [], P = (i: number) => weg[Math.max(0, Math.min(weg.length - 1, i))]
+  for (let i = 0; i < weg.length - 1; i++) for (let k = 0; k < 12; k++) { const t = k / 12, q = [P(i - 1), P(i), P(i + 1), P(i + 2)], c = (j: 0 | 1) => 0.5 * (2 * q[1][j] + (q[2][j] - q[0][j]) * t + (2 * q[0][j] - 5 * q[1][j] + 4 * q[2][j] - q[3][j]) * t * t + (3 * q[1][j] - q[0][j] - 3 * q[2][j] + q[3][j]) * t * t * t); pts.push([c(0), c(1)]) }
+  pts.push(weg[weg.length - 1]); const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, acc, len: acc[acc.length - 1] }
+}
+export function rollOrt(r: Rollen, d: number): { x: number; z: number } { const e = Math.max(0, Math.min(r.len, d)); let i = 1; while (i < r.acc.length - 1 && r.acc[i] < e) i++; const t = (e - r.acc[i - 1]) / (r.acc[i] - r.acc[i - 1] || 1); return { x: r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * t, z: r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * t } }

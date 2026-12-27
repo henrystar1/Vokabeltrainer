@@ -3,7 +3,8 @@ import { SEA, SEA_Y, coastX } from './lake'
 import { waterMaterial } from './gfx/water'
 import { withSurface } from './gfx/surfaces'
 import { Batch, bakeStatic } from './gfx/meshKit'
-import { reling, rumpfTeile } from './schiffe'
+import { CB } from './meer'
+import { reling, rumpfTeile, schiffBau } from './schiffe'
 import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, yardStacks, type Ship } from './port'
 import { CRANE, activeCrane, craneTick, truckOf } from './crane'
 import { activeForklift } from './forklift'
@@ -59,7 +60,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   // Meer (nach Osten offen) und dunkler Grund an der Kaimauer
   const wat = waterMaterial(THREE, { deep: 0x06222f, shallow: 0x3b8790, wave: 0.26 })
   const water = new THREE.Mesh(seaGeometry(THREE), wat.mat); water.renderOrder = 2; water.frustumCulled = false; g.add(water)
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(9000, 12000), new THREE.MeshStandardMaterial({ color: 0x0a1c22, roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.set(SEA.x0 + 4500, -9.4, 0); g.add(bed)
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(9000, 12000), new THREE.MeshStandardMaterial({ color: 0x0a1c22, roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.set(SEA.x0 + 4500, -64, 0); g.add(bed)
   // Land hinter dem Kartenrand (aus der Luft sichtbar)
   const far = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 })
   for (const [x, z, w, d] of [[-1765, 5000, 6470, 5000], [-1765, -4400, 6470, 5000], [-3900, 300, 5000, 4400]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), far); m.rotation.x = -Math.PI / 2; m.position.set(x, -3, z); g.add(m) }
@@ -107,7 +108,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   const halfL = SHIP.len / 2, halfW = SHIP.wid / 2
   const rotM = new THREE.MeshStandardMaterial({ color: 0x7a2c22, roughness: 0.85, side: THREE.DoubleSide }), passM = new THREE.MeshStandardMaterial({ color: 0xe6e8e6, roughness: 0.6, side: THREE.DoubleSide }), orangeM = mat(0xe8641c, 0.5)
   const namen = (t: string, w: number, h: number): T.Mesh => { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#f1f4f6'; x.font = 'bold 104px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t.toUpperCase(), 512, 70, 1000); const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: q, transparent: true, roughness: 0.6 })) }
-  const ctG = new THREE.BoxGeometry(CT.wid, CT.hei, CT.len)
+  const ctG = new THREE.BoxGeometry(CT.wid, CT.hei, CT.len), bau = schiffBau(THREE)
   const numGeo = COLS.map((n) => String(n))
   const slotTex = new Map<string, T.CanvasTexture>()
   const slotMat = (code: string): T.Material => {
@@ -130,7 +131,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
       const hg = new THREE.Group(); hg.position.z = 3; sg.add(hg); rumpfTeile(THREE, { L, W: SHIP.wid, tief: 8.5, deck: (t) => D + 0.05 + Math.max(0, (t - 0.86) / 0.14) ** 1.4 * 3.2, bugAb: 0.66, steven: 7, hb, wulst: 6 }, { bord, unten: rotM, pass: passM, deck: deckM }, b); reling(b, w, hb, (z) => D + 0.05 + Math.max(0, (z / L + 0.5 - 0.86) / 0.14) ** 1.4 * 3.2, -L / 2 + 1, L / 2 - 6, 5, 1.05, [-45.5, -40.5, -1]); for (const o of b.build(hg)) o.castShadow = o.receiveShadow = true
       // Aufbau: sechs Decks mit Fenstern, Brücke über die ganze Breite, Schornstein, Mast, Rettungsboote
       for (let k = 0; k < 6; k++) { b.box(w, 27 - k * 0.5, 2.5, 16 - k * 0.4, X, D + 1.3 + k * 2.7, Z); b.box(mat(0xcfd6da, 0.6), 28 - k * 0.5, 0.18, 17 - k * 0.4, X, D + 2.64 + k * 2.7, Z); for (const zz of [1, -1]) for (let i = 0; i < 9; i++) b.box(gl, 1.1, 0.85, 0.08, -10.8 + i * 2.7, D + 1.6 + k * 2.7, Z + zz * (8 - k * 0.2)); for (const x of [-1, 1]) for (let i = 0; i < 5; i++) b.box(gl, 0.08, 0.85, 1.1, x * (13.5 - k * 0.25), D + 1.6 + k * 2.7, Z - 5.6 + i * 2.8) }
-      b.box(w, 35.6, 2.9, 8, X, D + 18, Z + 3); b.box(gl, 35.7, 1.25, 8.1, X, D + 18.5, Z + 3); for (let i = 0; i <= 22; i++) b.box(w, 0.14, 1.3, 8.2, -17.8 + i * 1.618, D + 18.5, Z + 3); b.box(w, 36.4, 0.25, 8.8, X, D + 19.6, Z + 3); b.cyl(w, 0.45, 0.25, 9, X, D + 24, Z + 3, 12); for (const y of [22.5, 25, 27]) b.box(w, 6 - (y - 22) * 0.6, 0.12, 0.12, X, D + y, Z + 3); b.box(dn, 4, 0.5, 0.35, X, D + 23.6, Z + 3.6); for (const x of [-6, 6]) b.geo(new THREE.SphereGeometry(1.1, 18, 14), w, x, D + 20.8, Z + 2)
+      bau.bruecke(b, w, CB.x, CB.z0, CB.z1, CB.y, CB.h, false); bau.pult(b, 0, CB.y, CB.z1 - 1, 14, 12, 1.1); bau.steuer(b, 0, CB.y, CB.z1 - 2.8); for (const x of [-4, 4]) bau.stuhl(b, x, CB.y, CB.z1 - 3); for (const x of [-16, 16]) bau.pult(b, x, CB.y, CB.z1 - 1, 1.6, 1, 1); b.box(dn, 2.6, 0.9, 1.5, -8, CB.y + 0.45, CB.z0 + 1.6); b.geo(new THREE.PlaneGeometry(2.3, 1.3), bau.schirme[1], -8, CB.y + 0.92, CB.z0 + 1.6, 0, -Math.PI / 2); b.box(dn, 1.7, 2.2, 0.12, 0, CB.y + 1.1, CB.z0 + 0.25); b.box(w, 3.4, 2.6, 0.3, 0, D + 1.3, Z + 8.2); b.box(dn, 1.5, 2.2, 0.12, 0, D + 1.15, Z + 8.4); b.box(orangeM, 1.7, 0.16, 0.14, 0, D + 2.4, Z + 8.42); b.cyl(w, 0.45, 0.25, 9, X, D + 24, Z + 3, 12); for (const y of [22.5, 25, 27]) b.box(w, 6 - (y - 22) * 0.6, 0.12, 0.12, X, D + y, Z + 3); b.box(dn, 4, 0.5, 0.35, X, D + 23.6, Z + 3.6); for (const x of [-6, 6]) b.geo(new THREE.SphereGeometry(1.1, 18, 14), w, x, D + 20.8, Z + 2)
       b.box(bord, 8, 11, 6.5, X, D + 21, Z - 6); b.box(w, 8.1, 1.6, 6.6, X, D + 23.4, Z - 6); for (const x of [-2.2, 0, 2.2]) b.cyl(dn, 0.7, 0.7, 1.8, x, D + 27.2, Z - 6, 14)
       for (const x of [-1, 1]) { const g0 = new THREE.SphereGeometry(1, 18, 12); g0.scale(1.5, 1.35, 4.2); b.geo(g0, orangeM, x * 15.6, D + 6.2, Z); b.box(gl, 1.5, 0.45, 1.2, x * 15.6, D + 7.35, Z + 1.6); for (const q of [-2.8, 2.8]) { b.box(dn, 0.25, 3.6, 0.25, x * 14.1, D + 7, Z + q); b.box(dn, 1.9, 0.25, 0.25, x * 15, D + 8.8, Z + q) } }
       // Laschbrücken zwischen den Containerreihen, Lukenrand, Ankerspill und Ankertaschen

@@ -3,6 +3,24 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 222,
+    title: 'Update 222: Flugzeugträger, Gold tauchen und neuer Flughafen',
+    items: [
+      'Neu: Weit draußen auf dem Meer liegt ein Flugzeugträger. Fahr mit einem Boot zum Außenaufzug (G). Auf dem Flugdeck stehen sechs Jets zum Klauen. Gib Schub, dann rollt der Jet zum Katapult und wird vom Deck geschossen. Landen kannst du dort auch: Das Fangseil hält dich.',
+      'Neuer Auftrag „Drogen-U-Boote“: Hol ihn dir auf der Brücke des Trägers. Flieg tief über das Meer, bis die Ortung ausschlägt. Das U-Boot muss dann auftauchen, und du kannst es versenken.',
+      'Neuer Auftrag „Gold tauchen“: In der Bootshalle im Militärhafen gibt es ein Tauchzentrum. Mit Flasche, Maske und Flossen hast du fünfmal so viel Luft und schwimmst schneller. Birg Goldbarren vom Meeresgrund und gib sie dort ab.',
+      'In die Gebäude am Militärhafen kannst du jetzt hineingehen.',
+      'Du kannst auf die Brücken der Schiffe: auf der Fregatte und dem Forschungsschiff über Treppen, auf den Containerschiffen und dem Träger mit dem Aufzug (G). Auf der Fregatte findest du dort den Kapitän, das Ruder und die Steuerung für das Geschütz.',
+      'Auf dem Heck der Fregatte steht ein Hubschrauber, mit dem du starten und landen kannst.',
+      'Die Schiffe haben viel mehr Details. Das U-Boot sieht neu aus und fährt schneller.',
+      'Gegner auf See tauchen viel weiter weg auf, bleiben auf Abstand und sind mit einem Treffer versenkt. Dein Geschütz lädt schneller.',
+      'Beim Tauchroboter zeigen dir ein Pfeil und eine Leuchtsäule das Ziel, auch unter Wasser.',
+      'Der Flughafen ist neu gebaut: eine viel längere Startbahn, Rollwege, Lichter, ein neues Terminal, ein neuer Tower, offene Hangars und Fahrzeuge.',
+      'Wenn du am Flughafen einen Jet klaust, rollt er von selbst bis zur Startbahn. Mit Leertaste oder E geht es schneller. Einsteigen kannst du jetzt rund um den Jet.',
+      'Behoben: Die graue Wand im Meer ist weg. Beim Reiten kannst du dich am PC mit der Maus und mit A/D umdrehen.',
+    ],
+  },
+  {
     nr: 221,
     title: 'Update 221: Kunstflug, Hafen, Meer und Martinshof',
     items: [

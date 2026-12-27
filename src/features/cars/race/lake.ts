@@ -29,7 +29,7 @@ export const waterLevel = (x: number, z: number): number => (inSea(x, z) ? SEA_Y
 /** Grund unter dem Wasser (Höhe): Becken genau, See und Meer fallen vom Ufer her ab */
 export function waterBed(x: number, z: number): number {
   const b = badDepth(x, z); if (b > 0) return -b
-  if (inSea(x, z)) return -meerTiefe(x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH), x, z)
+  if (inSea(x, z)) return -meerTiefe(x - (Math.abs(z) <= SEA.z1 ? SEA.x0 : coastX(z) + BEACH), x, z, Math.abs(z) > SEA.z1)
   if (imFluss(x, z)) return -FLUSS_TIEF
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, q = lakeR(Math.atan2(dz, dx)) - Math.hypot(dx, dz)
   return q < -20 ? -1.6 : -(q < 1.6 ? 0.3 : q < 7 ? 0.3 + (q - 1.6) * 0.222 : q < 20 ? 1.5 + (q - 7) * 0.115 : 3)
