@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANIMALS, FARM, FARM_NAME, animalAt, farmClear, farmPush } from './farm'
+import { ANIMALS, FARM, FARM_NAME, PARCOURS, SCHAF_START, animalAt, farmClear, farmPush, schafSchritt, type Schaf } from './farm'
 import { trees } from './forest'
 import { OUT, baseHillH, outRoads } from './mountains'
 import { POI_WALL } from './poiWall'
@@ -46,5 +46,18 @@ describe('Läden mit eigener Wandfarbe', () => {
       if (POI_WALL[p.kind]) expect(p.b.col).toBe(POI_WALL[p.kind])
       else if (['hospital', 'police', 'bank', 'army', 'fire'].includes(p.kind)) expect(p.b.col).not.toBe(POI_WALL.shop)
     }
+  })
+  it('Tiere bewegen sich ohne Sprünge und machen Pausen', () => {
+    for (const an of ANIMALS) { let ruhe = 0, a = animalAt(an, 5000); for (let t = 5000; t < 5200; t += 0.1) { const b = animalAt(an, t); expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.25); expect(Math.abs(Math.atan2(Math.sin(b.h - a.h), Math.cos(b.h - a.h)))).toBeLessThan(0.3); if (b.sp === 0) ruhe++; a = b } expect(ruhe).toBeGreaterThan(200) }
+  })
+  it('die Scheune ist innen begehbar', () => { expect(farmPush(132, 841)).toBeNull(); expect(farmPush(132, 834)).toBeNull(); expect(farmPush(122, 841)).not.toBeNull() })
+  it('der Parcours ist frei', () => { for (const q of PARCOURS) for (const k of [-5, 0, 5]) expect(farmPush(q.x + Math.sin(q.h) * k, q.z + Math.cos(q.h) * k)).toBeNull() })
+  it('Schafe lassen sich durch das Tor treiben', () => {
+    const p = FARM.pen, gz = 897, dt = 1 / 30; let me = { x: 210, z: 860 }, l: Schaf[] = SCHAF_START.map(([x, z], m) => ({ x, z, h: m, sp: 0, s: 0, drin: false, m })), t = 0
+    for (; t < 240 && l.some((q) => !q.drin); t += dt) {
+      const r = l.filter((q) => !q.drin), s = r.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0], gx = p.x1 + (s.x > p.x1 + 14 ? 9 : 0), dx = s.x - gx, dz = s.z - gz, d = Math.hypot(dx, dz) || 1, zx = s.x + (dx / d) * 6, zz = s.z + (dz / d) * 6, e = Math.hypot(zx - me.x, zz - me.z) || 1, v = Math.min(e, 4.5 * dt)
+      me = { x: me.x + ((zx - me.x) / e) * v, z: me.z + ((zz - me.z) / e) * v }; l = l.map((q) => schafSchritt(q, [{ ...me, r: 9 }], dt))
+    }
+    expect(l.every((q) => q.drin)).toBe(true); expect(t).toBeLessThan(200)
   })
 })

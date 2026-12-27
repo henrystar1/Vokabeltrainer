@@ -152,6 +152,7 @@ import { makeSafeNav } from './walkSafe'
 import { TITEL, kanten } from './einsatz'
 import { makeEinsatz, type EinsatzUi } from './einsatzSys'
 import { VAN_ID, makeSonder } from './sonder'
+import { makeHof } from './hofSys'
 import { EinsatzKarte, EinsatzSpiel } from './EinsatzUi'
 import { setDutyState } from '../../world/dutyStore'
 import { CITY_FOG, setFireLadder } from './scene'
@@ -3627,18 +3628,13 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!mount) return
         if (!foot || footKo > 0) { mountStop(); return }
         if (mount.kind === 'tractor' && foot.sp > 1 && rs.farm) {
-          const p = rs.farm.plow(foot.x, foot.z)
-          if (p !== null) {
-            const q = Math.floor(p * 4)
-            if (q > mount.plowed) {
-              mount.plowed = q
-              if (q >= 4) {
-                rs.farm.resetField(); mount.plowed = 0
-                perkRef.current.speed = Math.max(perkRef.current.speed, Date.now() + 120000)
-                foot = { ...foot, hp: hpCfg.max }
-                say('Der Acker ist fertig gepflügt! Belohnung: volle Leben und 2 Minuten schneller laufen. Ein neuer Acker wartet.')
-              } else say(`Acker gepflügt: ${q * 25} %`)
-            }
+          const p = rs.farm.feld(foot.x, foot.z)
+          if (p) {
+            hof?.ernte(p.phase === 'reif' ? p.p : 0)
+            if (p.phase !== 'saat' && p.neu && Math.random() < 0.6) fx.emit('smoke', foot.x - Math.sin(foot.h) * 2.4, 0.6, foot.z - Math.cos(foot.h) * 2.4, 0, 1.2, 0, 0.8)
+            const q = Math.floor(p.p * 4)
+            if (p.neu && p.p >= 1) { mount.plowed = 0; hof?.geerntet(p.phase) }
+            else if (q !== mount.plowed && p.phase !== 'saat') { if (q > mount.plowed) say(`${p.phase === 'reif' ? 'Geerntet' : 'Gepflügt'}: ${q * 25} %`); mount.plowed = q }
           }
         }
       }
@@ -3667,9 +3663,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const u = footMesh.userData as Record<string, import('three').Group | undefined>, wob = Math.sin(now / 260) * 0.05
         for (const [n, sd] of [['L', 1], ['R', -1]] as const) { const arm = u[`arm${n}`], leg = u[`leg${n}`], kn = u[`knee${n}`], el = u[`elbow${n}`]; if (arm) { arm.rotation.x = 0.35 + wob; arm.rotation.z = sd * 0.28 } if (leg) leg.rotation.x = 0.06 * sd + wob; if (kn) kn.rotation.x = 0.12; if (el) el.rotation.x = -0.12 }
       }
+      let horseT = 0, horseAir = 0
       const mountPose = () => {
         if (!mount || !foot || !footMesh) return
-        if (mount.kind === 'horse' && mount.horse) { mount.horse.position.set(foot.x, foot.y, foot.z); mount.horse.rotation.y = foot.h; footMesh.position.y = foot.y + 1.75 }
+        if (mount.kind === 'horse' && mount.horse) { mount.horse.position.set(foot.x, foot.y, foot.z); mount.horse.rotation.y = foot.h; { const dtH = Math.min(0.05, Math.max(0, (performance.now() - horseT) / 1000)); horseT = performance.now(); horseAir += ((foot.y > hillH(foot.x, foot.z) + 0.25 ? 1 : 0) - horseAir) * Math.min(1, dtH * 10); rs.farm?.reitet(mount.horse, foot.sp, dtH, Date.now() / 1000, horseAir) } footMesh.position.y = foot.y + 0.98 }
         else footMesh.visible = false
       }
       let footKo = 0
@@ -4472,7 +4469,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         hurt: (d) => { if (foot && foot.inv <= 0) { foot = { ...foot, hp: Math.max(0, foot.hp - d) }; lastRegenHit = performance.now() } }, aendert: () => setEinsatzUi(einsatz?.ui() ?? null),
       }) : null
       if (einsatz) cleanups.push(() => einsatz.dispose())
-      einsatzRef.current = { ja: () => { if (!sonder?.im()) einsatz?.annehmen() }, nein: () => einsatz?.ablehnen(), stop: () => { if (sonder?.im()) sonder.stop(); else einsatz?.aufgeben('Einsatz abgebrochen.') } }
+      einsatzRef.current = { ja: () => { if (!sonder?.im()) einsatz?.annehmen() }, nein: () => einsatz?.ablehnen(), stop: () => { if (sonder?.im()) sonder.stop(); else if (hof?.im()) hof.stop(); else einsatz?.aufgeben('Einsatz abgebrochen.') } }
       einsatz?.setRtw((x, z) => parked.some((p) => p.kind === 'ambulance' && Math.hypot(p.car.x - Math.sin(p.car.h) * 3.6 - x, p.car.z - Math.cos(p.car.h) * 3.6 - z) < 3.4))
       // Sonderaufträge der Polizei (sonder.ts), gestartet über die App „Dienst“
       const sonder = isCity ? makeSonder({
@@ -4491,6 +4488,16 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         lohn: () => { void raceDutyPay('police').then((q) => { if (dead || !q.coins) return; say(`Auftrag geschafft: +${q.coins} Coins`); if (q.koins !== null) walletRef.current?.setBalance(q.koins) }).catch(() => undefined) }, darfSniper: () => lsGet('vt-sniper', '') === '1', bestanden: () => { lsSet('vt-sniper', '1'); setDutyState({ sniper: true }) },
       }) : null
       if (sonder) cleanups.push(() => sonder.dispose())
+      // Arbeiten auf dem Martinshof (hofSys.ts); der Hof wird erst nach dem Start gebaut
+      let hof: ReturnType<typeof makeHof> | null = null; cleanups.push(() => hof?.dispose())
+      const hofBau = () => {
+        if (hof || !isCity || !rs.farm) return
+        hof = makeHof({
+          THREE, scene, farm: rs.farm, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : Math.abs(car.v), fuss: !!foot, pferd: mount?.kind === 'horse', traktor: mount?.kind === 'tractor', ok: footKo <= 0 && !rescue && !jail && !gond && (foot?.lvl ?? 0) === 0 } },
+          bauer: () => rs.makeWalker('#3f6212', '#1e3a5f', 'Bauer Martin', undefined, 'zivil', 71), pose: (m, ph, sp) => poseWalker(m, ph, sp, 0, false), say, ton: (k, d) => sfx(k, d), heil: () => { if (foot) foot = { ...foot, hp: hpCfg.max } },
+          lohn: () => { void raceDutyPay('medic').then((r) => { if (dead || !r.coins) return; say(`Hofarbeit geschafft: +${r.coins} Coins`); if (r.koins !== null) walletRef.current?.setBalance(r.koins) }).catch(() => undefined) },
+        })
+      }
       const einSt: Record<string, CarStats> = {}; let einsatzT = 0, jobTxt = ''; einsatzWagen = () => [...(einsatz?.wagen() ?? []), ...(sonder?.hindernisse() ?? [])]; npcSperre = (a, b) => einsatz?.zu(a, b) ?? false
       /** Wasser aus Schlauch oder Werfer: in Blickrichtung, sonst waagerecht nach vorn und leicht hoch */
       const sprayAt = (ox: number, oy: number, oz: number, h: number, reach: number, power: number) => { const ray = locked || (lastPtr && performance.now() - lastPtr.t < 400) ? aimRay() : null, L = Math.hypot(1, 0.32), d = ray ? ray.direction : { x: Math.sin(h) / L, y: 0.32 / L, z: Math.cos(h) / L }; einsatz?.wasser(ox, oy, oz, d.x, d.y, d.z, reach, power, !ray) }
@@ -4745,8 +4752,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (r.ev === 'finish') { const t = runTime(run, nowT), b = bestRun(run.a), rec = run.hit > n / 2 && (!b || t < b); if (rec) try { localStorage.setItem(`vt-ski-${run.a}`, t.toFixed(1)) } catch { /* egal */ } say(`Ziel! ${t.toFixed(1)} s mit ${run.hit}/${n} Toren.${rec ? ' Neue Bestzeit! 🏆' : b ? ` Bestzeit: ${b.toFixed(1)} s` : ''}`); skiDone = run.miss; run = null }
       }
       const tickFire = (dt: number, nowT: number) => {
-        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
-        einsatz?.tick(dt); if (sonder?.im()) { if (jail || rescue || chase) sonder.stop(); else sonder.tick(dt) } if (nowT - einsatzT > 400) { einsatzT = nowT; const u = sonder?.ui() ?? einsatz?.ui() ?? null, k = JSON.stringify(u); setEinsatzUi((o) => (JSON.stringify(o) === k ? o : u)); const j = einsatz?.jetzt(), t = j ? `${TITEL[j.art]}, ${streetAt(j.x, j.z) ?? 'Stadt'}` : ''; if (t !== jobTxt) { jobTxt = t; setDutyState({ job: t }) } }
+        rs.snow?.tick(nowT); rs.farm?.tick(Date.now() / 1000, dt, camera.position); if (hof) hof.tick(dt, Date.now() / 1000); else hofBau(); mountTick(); keepTrucks(nowT); tickAlarm(nowT); tickGond(); tickRunSki(nowT); tickTrain(); tickSeat(dt, nowT); spaceAllRef.current(dt, nowT); tickHeadlights()
+        einsatz?.tick(dt); if (sonder?.im()) { if (jail || rescue || chase) sonder.stop(); else sonder.tick(dt) } if (nowT - einsatzT > 400) { einsatzT = nowT; const u = sonder?.ui() ?? einsatz?.ui() ?? hof?.ui() ?? null, k = JSON.stringify(u); setEinsatzUi((o) => (JSON.stringify(o) === k ? o : u)); const j = einsatz?.jetzt(), t = j ? `${TITEL[j.art]}, ${streetAt(j.x, j.z) ?? 'Stadt'}` : ''; if (t !== jobTxt) { jobTxt = t; setDutyState({ job: t }) } }
         // eigener Löschzug: Leiter hoch, wenn er am Brand steht
         if (eff.kind === 'firetruck' && !foot) { const e = einsatz?.jetzt(), near = e?.art === 'kueche' && Math.hypot(e.x - car.x, e.z - car.z) < 30 && Math.abs(car.v) < 1 && einsatz!.im(), k = (myMesh.userData.ladK as number | undefined) ?? 0, nk = near ? Math.min(1, k + dt / 3) : Math.max(0, k - dt / 2); myMesh.userData.ladK = nk; setFireLadder(myMesh, nk, e ? wrapA(Math.atan2(e.b ? e.b.x - car.x : 0, e.b ? e.b.z - car.z : 1) - car.h) : 0) }
       }
@@ -4803,7 +4810,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           let best: Remote | null = null
           for (const bd of chase.bandits) { const rr = remotes.get(bd); if (rr && fresh(rr) && !chase.got.has(bd) && (!best || Math.hypot(rr.x - car.x, rr.z - car.z) < Math.hypot(best.x - car.x, best.z - car.z))) best = rr }
           setRoute(best ? { x: best.x, z: best.z } : chase.from === online?.userId ? null : null)
-        } else if (sonder?.im()) setRoute(sonder.ziel()); else if (einsatz?.im()) setRoute(einsatz.ziel()); else if (!mission && !rescue) setRoute(autoNav())
+        } else if (sonder?.im()) setRoute(sonder.ziel()); else if (einsatz?.im()) setRoute(einsatz.ziel()); else if (hof?.im()) setRoute(hof.ziel()); else if (!mission && !rescue) setRoute(autoNav())
         pilotTick()
         if (userNav) { const me1 = foot ?? car; if (Math.hypot(me1.x - userNav.x, me1.z - userNav.z) < 18) { userNav = null; navPt.current = null; setRoute(null); say('Ziel erreicht!') } }
         if (!online || dutyRef.current !== 'm' || chase || rescue || einsatz?.im()) { if (mission && dutyRef.current !== 'm') endMission(); return }
@@ -5615,7 +5622,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (f && (f.lvl ?? 0) !== 0) return []
         const px = f ? f.x : car.x, pz = f ? f.z : car.z
         for (const h of houses) { const b = houseById(h.bld); if (b) { const g = garageDoor(b); houseWorld.setDoor(h.bld, Math.hypot(px - g.x, pz - g.z) < 11) } }
-        const out: Array<{ k: string; label: string }> = []; { const h = sonder?.hinweis() ?? einsatz?.hinweis(); if (h) out.push({ k: 'einsatz', label: h }) }
+        const out: Array<{ k: string; label: string }> = []; { const h = sonder?.hinweis() ?? einsatz?.hinweis() ?? hof?.hinweis(); if (h) out.push({ k: 'einsatz', label: h }) }
         if (inTuner() && !tuneOn) out.push({ k: 'tune:0', label: 'Tuner-Box öffnen (G)' })
         if (canSell()) out.push({ k: 'sell:0', label: `An den Hehler verkaufen: ${fencePrice(eff.kind, (car.dmg / DMG_MAX) * 100)} Coins (G)` })
         for (const b of homes()) {
@@ -5916,7 +5923,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       xRef.current = (cmd, a) => {
         if (cmd === 'bots') { const o = a as { n: number; skill: number }; botCfg = { n: Math.max(0, Math.min(MAX_BOTS, o.n)), skill: Math.max(1, Math.min(5, o.skill)) }; applyBots(); return }
-        if (cmd === 'act' && a === 'einsatz') { if (!sonder?.taste()) einsatz?.taste(); return }
+        if (cmd === 'act' && a === 'einsatz') { if (!sonder?.taste() && !einsatz?.taste()) hof?.taste(); return }
         if (cmd === 'act') {
           if (a === 'sell:0') { sellCar(); return }
           if (a === 'tune:0') { tuneOpen(); return }
@@ -6685,18 +6692,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const fm0 = f && footKo <= 0 && !rescue && !gond && isCity ? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) : null
         const tr0 = f && footKo <= 0 && !rescue && !gond && isCity ? rs.farm?.tractor : null
         if (tr0 && Math.hypot(f!.x - tr0.position.x, f!.z - tr0.position.z) < 4 && Math.abs(f!.y - tr0.position.y) < 3) {
-          mountStart('tractor'); say('Du sitzt auf dem Traktor! Gas, Bremse und Lenken wie im Auto, X steigt ab. Fahre über den Acker, um ihn zu pflügen.'); return
+          mountStart('tractor'); say('Du sitzt auf dem Traktor! Gas, Bremse und Lenken wie im Auto, X steigt ab. Fahr über den Acker: erst ernten, dann pflügen.'); return
         }
         if (fm0) {
           if (fm0.kind === 'horse') { mountStart('horse'); say(fm0.verb); return }
+          if (hof?.anfangen(fm0.i)) return
           const nowF = performance.now()
           if (nowF - farmCd < 15000) { say('Das Tier braucht eine Pause.'); return }
-          farmCd = nowF
-          // Jedes Tier gibt einen Vorteil – nie werden Leben abgezogen
+          farmCd = nowF; const farm = rs.farm
+          if (farm) { farm.halte(fm0.i, true, true); window.setTimeout(() => farm.halte(fm0.i, false), 7000) }
+          // Füttern gibt einen kleinen Vorteil
           const until = Date.now() + 60000
-          if (fm0.kind === 'cow') { foot = { ...f!, hp: Math.max(f!.hp, Math.min(hpCfg.max, f!.hp + 25)) }; say(fm0.verb + ' (+25 Leben)') }
-          else if (fm0.kind === 'pig') { perkRef.current.speed = Math.max(perkRef.current.speed, until); say(fm0.verb + ' (1 Minute schneller laufen)') }
-          else if (fm0.kind === 'sheep') { perkRef.current.jump = Math.max(perkRef.current.jump, until); say(fm0.verb + ' (1 Minute höher springen)') }
+          if (fm0.kind === 'pig') { perkRef.current.speed = Math.max(perkRef.current.speed, until); say(fm0.verb + ' (1 Minute schneller laufen)') }
           else { perkRef.current.armor = Math.max(perkRef.current.armor, until); say(fm0.verb + ' (1 Minute weniger Schaden)') }
           return
         }
@@ -6781,7 +6788,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const sp = spaceHintRef.current(f); if (sp) return { kind: 'bunker', label: sp.label }
         const as = airSpotNear(f.x, f.z, f.y); if (as && !/^(jet|xwing|tie)/.test(as.id)) return { kind: 'bunker', label: as.label }
         const tr = rs.farm?.tractor, ln = lernSpotNear(f.x, f.z, f.y)
-        const h = pilotHint(f.x, f.z, f.y) ?? (tr && Math.hypot(f.x - tr.position.x, f.z - tr.position.z) < 4 && Math.abs(f.y - tr.position.y) < 3 ? { label: 'TRAKTOR FAHREN (G)' } : null) ?? farmSpotNear(f.x, f.z, f.y, Date.now() / 1000) ?? portSpotNear(f.x, f.z, f.y) ?? schoolSpotNear(f.x, f.z, f.y) ?? (ln ? { label: `${ln.name}: Vokabeln lernen (G)` } : null) ?? skiSpotNear(f.x, f.z, f.y) ?? transitSpotNear(f.x, f.z, f.y, Date.now()) ?? furnSpotNear(f) ?? (liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
+        const h = pilotHint(f.x, f.z, f.y) ?? (tr && Math.hypot(f.x - tr.position.x, f.z - tr.position.z) < 4 && Math.abs(f.y - tr.position.y) < 3 ? { label: 'TRAKTOR FAHREN (G)' } : null) ?? (hof?.arbeitet() || mount ? null : farmSpotNear(f.x, f.z, f.y, Date.now() / 1000)) ?? portSpotNear(f.x, f.z, f.y) ?? schoolSpotNear(f.x, f.z, f.y) ?? (ln ? { label: `${ln.name}: Vokabeln lernen (G)` } : null) ?? skiSpotNear(f.x, f.z, f.y) ?? transitSpotNear(f.x, f.z, f.y, Date.now()) ?? furnSpotNear(f) ?? (liftDir === 0 ? bunkerSpotNear(f.x, f.z, f.lvl ?? 0, hatchP > 0.9) : null)
         if (h) return { kind: 'bunker', label: h.label }
         const lo = lootNear(f); if (lo) return { kind: 'bunker', label: lo.glass ? 'Glas einschlagen (G)' : `${LOOT_NAME[lo.kind]} nehmen (G)` }
         const pn = spotNear(f.x, f.z, f.y)
@@ -6800,7 +6807,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       exitRef.current = () => act('veh')
       poiKey.current = () => {
-        if (sonder?.taste() || einsatz?.taste()) return
+        if (sonder?.taste() || einsatz?.taste() || hof?.taste()) return
         if (rescue && !rescue.claimed) { reviveRef.current(); return }
         if (inGarage) { if (performance.now() - garageAt > 700) leaveGarage(null); return }
         const gin = computeActs().find((a) => a.k.startsWith('gin:')), intoGarage = () => enterGarage(Number(gin!.k.slice(4)))
@@ -7776,7 +7783,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, patrols, tur, vPitch, board: board?.t ?? null, pbots, flight, evidence, fabJob, jailCells: cells, bars: () => barEl.current?.style.opacity, tools: toolsRef.current, leaveDoor: leaveDoor?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, einsatz, aliens, spaceFx, suitOn, trn, msg: footMsg }),
-        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, rakete: (id: string) => { rkSeat = 0; rkGo(id) }, rkZeit: (t: number) => { if (rkFly) rkFly.t = t }, rkT: () => rkFly?.t, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.f.ziel, res: n.f.res, bt: n.f.blockT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
+        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, rakete: (id: string) => { rkSeat = 0; rkGo(id) }, rkZeit: (t: number) => { if (rkFly) rkFly.t = t }, rkT: () => rkFly?.t, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), farm: () => rs.farm, hof: () => hof, traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.f.ziel, res: n.f.res, bt: n.f.blockT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
         setCar: (p: Partial<Car>) => { car = { ...car, ...p } },
         veh: (k: string) => { setVehicle(k, k === 'swat' ? '#0b1220' : '#c81e1e', null, undefined, false); if (foot) intoCar() },
         setFoot: (p: Partial<Walker>) => { if (foot) foot = { ...foot, ...p } },

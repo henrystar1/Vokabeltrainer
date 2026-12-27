@@ -8,6 +8,9 @@ export const UPDATE_LOG: UpdateEntry[] = [
     items: [
       'Mit den Jets kannst du echte Loopings, Schrauben und Rückenflug machen. Am PC: W/S Schub, Pfeile hoch/runter Nase, Pfeile links/rechts Rollen, A/D einfache Kurve. Am iPad: rechts ein Schubhebel, links ein Steuerknüppel wie im echten Jet (ziehen = Nase hoch, umstellbar). Dazu gibt es einen künstlichen Horizont.',
       'Der Verkehr fährt viel besser: Autos halten Abstand, geben sich an Kreuzungen Vorfahrt, lenken in sauberen Bögen und fahren um stehende Autos herum. Auch die Polizei lenkt bei der Verfolgung ruhiger und setzt zurück, wenn sie festhängt.',
+      'Der Martinshof ist neu gebaut: eine Scheune zum Reingehen, ein Fachwerkhaus, Silo, Hühnerstall, Windrad, Gemüsegarten und ein echtes Getreidefeld.',
+      'Die Tiere sind rund modelliert und laufen richtig: Sie gehen, grasen, schauen sich um und legen sich hin. Pferde galoppieren und springen.',
+      'Bei Bauer Martin (G) gibt es Hofarbeit: ausgerissene Schafe hüten, Eier sammeln, Kühe melken, Schafe scheren, Springreiten und mit dem Traktor ernten und pflügen. Hofhund Bello hilft dir.',
       'Beim Scharfschützen-Auftrag steht jetzt ein Polizeiauto für dich am Straßenrand bereit.',
     ],
   },
