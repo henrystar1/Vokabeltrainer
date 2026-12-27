@@ -3,6 +3,11 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 226,
+    title: 'Update 226: Steiger Ruben ist da',
+    items: ['In der Mine Maulwurf fehlten auf vielen Geräten der Steiger Ruben und damit der ganze Job. Jetzt ist er immer da, sobald die Mine geladen ist.'],
+  },
+  {
     nr: 225,
     title: 'Update 225: Der Kern der Stadt und die Mine Maulwurf',
     items: [
