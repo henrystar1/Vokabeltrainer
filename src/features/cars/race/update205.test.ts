@@ -17,7 +17,7 @@ describe('Update 205', () => {
   })
   it('Wache: alle Stellen sind frei, auch „Akte löschen“', () => {
     const p = pois().find((q) => q.kind === 'police')!; expect(p.spots.some((s) => s.kind === 'file')).toBe(true)
-    for (const s of p.spots) expect(p.solids.filter((q) => !q.deco && (q.y0 ?? 0) < 1.5 && q.h > 0.6 && s.x > q.x0 && s.x < q.x1 && s.z > q.z0 && s.z < q.z1), s.label).toEqual([])
+    for (const s of p.spots) expect(p.solids.filter((q) => !q.deco && Math.abs((q.y0 ?? 0) - (s.fl ?? 0) * 5) < 1.5 && q.h > 0.6 && s.x > q.x0 && s.x < q.x1 && s.z > q.z0 && s.z < q.z1), s.label).toEqual([])
   })
   it('Polizisten sind zu Fuß langsamer und halten Abstand', () => {
     expect(COP_PACE).toBeLessThan(0.8); expect(COP_GAP).toBeGreaterThanOrEqual(2); const free = () => true, tg = { x: 0, z: 0 }

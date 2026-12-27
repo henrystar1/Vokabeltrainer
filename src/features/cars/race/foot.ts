@@ -43,7 +43,7 @@ export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
 export const footConfig = {
-  walk: WALK, run: RUN, /** Shop: Tempo- und Sprung-Faktor */ speed: 1, jump: 1,
+  walk: WALK, run: RUN, /** Shop: Tempo- und Sprung-Faktor */ speed: 1, jump: 1, /** Training im Kraftraum: für kurze Zeit schneller */ kraft: 1,
   /** Fallbeschleunigung (m/s²; Erde 24 im Spiel) */ grav: 24,
   /** Sprunghöhe in m (0 = Standard der Erde); Startgeschwindigkeit ergibt sich aus Gravitation */ jumpH: 0,
 }
@@ -121,7 +121,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
   const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
   const air = !grounded && !swim
-  const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * (inp.pace ?? 1) * (air ? 1.3 : 1)
+  const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * footConfig.kraft * (inp.pace ?? 1) * (air ? 1.3 : 1)
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)

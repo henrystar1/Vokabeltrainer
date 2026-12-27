@@ -1276,6 +1276,8 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Straßensperre** (`tickSperre`), **Polizisten rausziehen** (`copNear`, `jackCop`). Verfolger anderer Leute steuert deren Gerät: Treffer und Diebstahl gehen als `cp` dorthin.
 - **Rakete** (`boosters.ts`): `stufe(i, t, ziel)` rechnet die Stelle jeder Stufe nur aus der Flugzeit; `kamera` zeigt die Landung als Live-Bild.
 - **Wartebereich** (`arena/Lobby.tsx`): eigene kleine 3D-Szene. „Bereit“ geht mit der Anwesenheitsmeldung `l` (`r: 1`), die Runde startet das Gerät mit der kleinsten Kennung.
+- **Wachen** (`wachenForm.ts`): eigene Gebäudeteile zusätzlich zu `policeMesh.ts`/`rescueMesh.ts`; begehbare Aufbauten meldet `dachKisten` an `roofs.ts`.
+- **Stockwerke** (`stock.ts` Plan, `stockMesh.ts` Modelle): Obergeschoss der Polizei (`setSpecial` mit 2 Stockwerken) und beide Etagen der Kaserne. Aus dem Plan entstehen auch die Hindernisse (`moebel` in `poi.ts`). Bedienstelle `kraft` setzt kurz `footConfig.kraft`.
 - **Dienst per Handy**: `world/dutyStore.ts` verbindet `RaceView` und die App `/dienst`. Der alte Brandplan (`fire.ts`) liefert nur noch die Häuserliste.
 
 ## Update 217 (Teil 3) – Explosionen, Dellen, Fahrgefühl, Kampfjet

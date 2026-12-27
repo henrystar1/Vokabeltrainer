@@ -1,6 +1,8 @@
 import { windowSlots, windowsWanted, winY, WIN } from './windows'
 import { makeArmyModel } from './armyMesh'
 import { armyDecor } from './armyBase'
+import { buildWachenForm } from './wachenForm'
+import { buildKaserneInnen, buildPoliceUp } from './stockMesh'
 import { makeBoatModel } from './boatMesh'
 import { LAKE, isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
@@ -1126,7 +1128,9 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     blockDecor(THREE, scene, night, POLICE, false); blockDecor(THREE, scene, night, HOSPITAL, true); blockDecor(THREE, scene, night, FIRE, false, true)
   })
   for (const k of ['hospital', 'fire'] as const) { const q = buildings.find((e) => e.kind === k); if (q) buildRescue(THREE, scene, stages, q, k === 'hospital' ? HOSP_FIX : FIRE_FIX, k === 'hospital') }
-  { const pb = buildings.find((q) => q.kind === 'police'); if (pb) buildPolice(THREE, scene, stages, pb, POLICE_FIX) }
+  { const pb = buildings.find((q) => q.kind === 'police'); if (pb) { buildPolice(THREE, scene, stages, pb, POLICE_FIX); buildPoliceUp(THREE, scene, stages, pb) } }
+  { const kb = buildings.find((q) => q.kind === 'army'); if (kb) buildKaserneInnen(THREE, scene, stages, kb) }
+  for (const k of ['police', 'hospital', 'fire'] as const) { const q = buildings.find((e) => e.kind === k); if (q) buildWachenForm(THREE, scene, stages, q, k) }
   const viewer = makeInteriorViewer(THREE, scene, { geo: bg, ranges }, night)
   const wallMats = pal.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide }))
   const policeWall = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xc7d6f5).multiplyScalar(night ? 0.6 : 1), roughness: 0.85, side: THREE.DoubleSide })

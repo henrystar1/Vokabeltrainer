@@ -6609,6 +6609,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (sn.spot.kind === 'pole') slidePole()
         else if (sn.spot.kind === 'rest' || sn.spot.kind === 'kitchen') { if (foot) { foot = { ...foot, hp: hpCfg.max }; myHp = 1 }; say(sn.spot.kind === 'rest' ? 'Du ruhst dich aus – volle Leben.' : 'Du isst etwas – volle Leben.') }
         else if (sn.spot.kind === 'file') eraseStart()
+        else if (sn.spot.kind === 'kraft') { if (footConfig.kraft > 1) { say('Du bist schon aufgewärmt.'); return } footConfig.kraft = 1.22; const id = window.setTimeout(() => { footConfig.kraft = 1; say('Der Trainings-Schub ist vorbei.') }, 90000); cleanups.push(() => { window.clearTimeout(id); footConfig.kraft = 1 }); say('Gut trainiert! 90 Sekunden rennst du schneller.') }
         else if (sn.spot.kind === 'clothes') setShopUi('clothes')
         else if (sn.spot.kind === 'hub') hubAsk.current(sn.spot.to ?? '/handy')
         else if (sn.spot.kind === 'bag') { if (bagHere()) takeBag() }

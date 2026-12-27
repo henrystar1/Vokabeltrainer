@@ -3,7 +3,7 @@ export type FixPol = 'desk' | 'empfang' | 'wand' | 'bank' | 'glasraum' | 'zelle'
 export interface Fix2 { k: FixPol; u: number; v: number; w?: number; d?: number; back?: boolean }
 const PI = Math.PI
 export const POLICE_FIX: readonly Fix2[] = [
-  { k: 'empfang', u: -6, v: -7.3, w: 11 }, { k: 'wand', u: -6, v: -3.6, w: 14 }, { k: 'bank', u: -31, v: -9.4 }, { k: 'bank', u: -31, v: -6.2 }, { k: 'saeule', u: 3.6, v: -10 }, { k: 'pflanze', u: -33.4, v: -17.4 }, { k: 'pflanze', u: -15.4, v: -17.4 }, { k: 'pflanze', u: 2.4, v: -3.6 }, { k: 'automat', u: -33.6, v: -1.2 },
+  { k: 'empfang', u: -6, v: -7.3, w: 11 }, { k: 'wand', u: -6, v: -3.6, w: 14 }, { k: 'bank', u: -27.6, v: -7.4 }, { k: 'bank', u: -27.6, v: -4.6 }, { k: 'saeule', u: 3.6, v: -10 }, { k: 'pflanze', u: -29.4, v: -17.6 }, { k: 'pflanze', u: -15.4, v: -17.4 }, { k: 'pflanze', u: 2.4, v: -3.6 }, { k: 'automat', u: -33.6, v: -1.2 },
   { k: 'desk', u: -10, v: 0.8 }, { k: 'desk', u: -5.6, v: 0.8 }, { k: 'desk', u: -1.2, v: 0.8 }, { k: 'desk', u: -10, v: 5.2 }, { k: 'desk', u: -5.6, v: 5.2 }, { k: 'desk', u: -1.2, v: 5.2 },
   { k: 'glasraum', u: 14, v: -5, w: 7, d: 6 }, { k: 'karte', u: 13, v: 18.2 }, { k: 'fahndung', u: -14, v: -18.2 }, { k: 'fahndung', u: -6, v: -18.2 },
   { k: 'zelle', u: -29, v: 15 }, { k: 'zelle', u: -20, v: 15 }, { k: 'zelle', u: -11, v: 15 }, { k: 'asservaten', u: 0.3, v: 17.7, w: 5.4 }, { k: 'kammer', u: 28.2, v: 12.2, w: 10.5, d: 10.5 }, { k: 'schluessel', u: -33.8, v: 6.5 }, { k: 'besprechung', u: 28, v: -4.5 }, ...[-17, 6.4, 20.6].flatMap((u): Fix2[] => [{ k: 'pfeiler', u, v: -12.6 }, { k: 'pfeiler', u, v: 9.4 }]), { k: 'pflanze', u: 33.4, v: 3.4 }, { k: 'pflanze', u: -33.4, v: 1.4 }, { k: 'automat', u: -33.6, v: -2.6 }, { k: 'spinde', u: 27, v: -17.9, w: 14.4 },

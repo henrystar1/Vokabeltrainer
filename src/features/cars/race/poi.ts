@@ -5,12 +5,13 @@ import { ARMY, city, type Bld } from './city'
 import { canon, doorSide, layoutOf, setSpecial, type Solid } from './interior'
 import { CS } from './casino'
 import { POLICE_FIX, polSize } from './policePlan'
+import { ARMY_FIX, POLICE_UP, type StFix } from './stock'
 import { BEDS, FIRE_FIX, HOSP_FIX } from './rescuePlan'
 import { FIX, SHOP_SIZE, shopPlan, vaultRoom, type Fix, type LootKind } from './shopPlan'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
 export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade' | 'paintball' | 'clothes'
-export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars' | 'fab' | 'bag' | 'hub' | 'file' | 'clothes'
+export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars' | 'fab' | 'bag' | 'hub' | 'file' | 'kraft' | 'clothes'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number; /** Bereich der Website, der sich hier öffnet (features/world) */ to?: string }
 /** Gefängniszelle: Vorderseite von a nach b, Tür zwischen d0 und d1 (m ab a), Mitte und Blick zur Tür */
 export interface Cell { a: { x: number; z: number }; b: { x: number; z: number }; d0: number; d1: number; x: number; z: number; h: number; gate: Solid }
@@ -98,6 +99,7 @@ function furnish(p: Poi): Poi {
   }
   const solids: Solid[] = [], spots: Spot[] = []
   const spot = (u: number, v: number, r: number, kind: SpotKind, label: string, fl = 0, to?: string) => { const w = toW(u, v); spots.push({ x: w.x, z: w.z, r, kind, label, fl, ...(to ? { to } : {}) }) }
+  const moebel = (l: readonly StFix[]) => { for (const f of l) solids.push(rect(f.u - f.w / 2, f.u + f.w / 2, f.v - f.d / 2, f.v + f.d / 2, f.h, 0, { ghost: true, ...(f.f ? { y0: 5 } : {}) })) }
   const plan = shopPlan(p.kind, W, D)
   if (plan) {
     p.fix = plan.fix; p.rot = doorSide(p.b)
@@ -125,6 +127,7 @@ function furnish(p: Poi): Poi {
     wall(-W + 0.4, q.door[0], q.v0, q.v1); wall(q.door[1], W - 0.4, q.v0, q.v1); wall(-W + 0.4, q.hall.u1, q.hall.v1, q.hall.v1 + 0.5); wall(q.hall.u1, q.vault.u0, q.v1, q.gate[0]); wall(q.hall.u1, q.vault.u0, q.gate[1], D - 0.4)
     p.gate2 = rect(q.door[0], q.door[1], q.v0, q.v1, q.H - 0.5, 0, { ghost: true }); p.gate = rect(q.hall.u1, q.vault.u0, q.gate[0], q.gate[1], q.H - 0.5, 0, { ghost: true }); solids.push(p.gate2, p.gate)
   } else if (p.kind === 'police') {
+    moebel(POLICE_UP); spot(-14, -15.6, 3, 'kitchen', 'Pausenraum: etwas essen (Leben auffüllen)', 1); spot(-20.6, -13.8, 2.4, 'rest', 'Kurz hinsetzen (Leben auffüllen)', 1); spot(-26, 12.6, 2.8, 'kraft', 'Trainieren (90 Sekunden schneller rennen)', 1); spot(26, -10, 2.6, 'hub', 'Dienst-App am Rechner öffnen', 1, '/dienst'); spot(27.5, 15.6, 3, 'dress', 'Bereitschaft: Polizei-Dienst', 1)
     // Grundriss in policePlan.ts, Modelle in policeMesh.ts: hier nur Hindernisse, Zellen und Bedienstellen
     const gh = (u0: number, u1: number, v0: number, v1: number, h: number) => { const r = rect(u0, u1, v0, v1, h, 0, { ghost: true }); solids.push(r); return r }
     for (const f of POLICE_FIX) {
@@ -160,7 +163,7 @@ function furnish(p: Poi): Poi {
     spot(-W + 27, D - 4, 3.2, 'tank', 'Panzer holen (Schlüsselbrett)')
     spot(-W + 35, D - 4, 3.2, 'heli', 'Hubschrauber holen (Schlüsselbrett)')
     spot(-W + 43, D - 4, 3.2, 'armycar', 'Waffenauto holen (Schlüsselbrett)')
-    solids.push(rect(-W + 10, -W + 16, -2, 2, 0.9, 0x78350f), rect(-W + 10.3, -W + 15.7, -1.7, 1.7, 0.05, 0xd1d5db, { y0: 0.9, deco: true }))
+    moebel(ARMY_FIX); spot(18.6, 2.4, 2.6, 'kitchen', 'Kantine: etwas essen (Leben auffüllen)'); spot(5.4, -6.7, 2, 'file', 'Funkraum: Alarm abschalten (Sterne weg)'); spot(-8, 4, 2.4, 'rest', 'Im Bett ausruhen (Leben auffüllen)', 1); spot(13, 5, 3, 'kraft', 'Trainieren (90 Sekunden schneller rennen)', 1); spot(8, -7.4, 2.4, 'clothes', 'Kleiderkammer: andere Kleidung', 1)
     for (let t = -40; t <= 40; t += 10) {
       const H = ARMY.half
       spots.push({ x: ARMY.cx + t, z: ARMY.cz + H, r: 3.4, kind: 'climb', label: 'Zaun überklettern' }, { x: ARMY.cx - H, z: ARMY.cz + t, r: 3.4, kind: 'climb', label: 'Zaun überklettern' }, { x: ARMY.cx + H, z: ARMY.cz + t, r: 3.4, kind: 'climb', label: 'Zaun überklettern' })
@@ -208,7 +211,7 @@ function furnish(p: Poi): Poi {
     spot(-W + 33, -D + 4.4, 3.2, 'dress', 'Ankleidezimmer: Sanitäter-Dienst')
   }
   // Bank (Schalterhalle + Obergeschoss auf Höhe 8,15) und Kaserne (2 Stockwerke à 5 m) haben ein 2. Stockwerk mit Treppe
-  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'police' || p.kind === 'hospital' ? { floors: 1, fh: 5, stair: 0 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' ? { floors: 2, fh: 5, stair: 12 } : p.kind === 'bikes' ? { floors: 2, fh: 5, stair: 12 } : SHOP_SIZE[p.kind] ? { floors: 1, fh: p.b.h - 0.4, stair: 0 } : undefined)
+  setSpecial(p.b, solids, p.kind === 'bank' ? { floors: 2, fh: 8.15, stair: 15 } : p.kind === 'hospital' ? { floors: 1, fh: 5, stair: 0 } : p.kind === 'army' ? { floors: 2, fh: 5, stair: 11 } : p.kind === 'fire' || p.kind === 'police' ? { floors: 2, fh: 5, stair: 12 } : p.kind === 'bikes' ? { floors: 2, fh: 5, stair: 12 } : SHOP_SIZE[p.kind] ? { floors: 1, fh: p.b.h - 0.4, stair: 0 } : undefined)
   const d = layoutOf(p.b).door
   return { ...p, x: d.x, z: d.z, nx: d.nx, nz: d.nz, solids, spots }
 }
