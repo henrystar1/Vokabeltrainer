@@ -1274,6 +1274,8 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **`falls.ts`**: `fallen(figur, stelle, schub)` und `tickFalls` für alle NPCs. Eigene Figur und Mitspieler kippen über `liegen` in `walkerMesh.ts`.
 - **`sonder.ts`**: Aufträge nur auf dem eigenen Gerät. Der SWAT-Wagen mit Bot-Fahrer ist ein künstlicher Mitspieler (`VAN_ID`), damit Mitfahren und Hecktür ohne Sonderfall gehen. `ziele()` liefert Trefferflächen für `fireGun`.
 - **Straßensperre** (`tickSperre`), **Polizisten rausziehen** (`copNear`, `jackCop`). Verfolger anderer Leute steuert deren Gerät: Treffer und Diebstahl gehen als `cp` dorthin.
+- **Rakete** (`boosters.ts`): `stufe(i, t, ziel)` rechnet die Stelle jeder Stufe nur aus der Flugzeit; `kamera` zeigt die Landung als Live-Bild.
+- **Wartebereich** (`arena/Lobby.tsx`): eigene kleine 3D-Szene. „Bereit“ geht mit der Anwesenheitsmeldung `l` (`r: 1`), die Runde startet das Gerät mit der kleinsten Kennung.
 - **Dienst per Handy**: `world/dutyStore.ts` verbindet `RaceView` und die App `/dienst`. Der alte Brandplan (`fire.ts`) liefert nur noch die Häuserliste.
 
 ## Update 217 (Teil 3) – Explosionen, Dellen, Fahrgefühl, Kampfjet

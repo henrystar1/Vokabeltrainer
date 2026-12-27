@@ -134,6 +134,7 @@ import GunIcon from './GunIcon'
 import { customKinds } from '../customCar'
 import { onTop, roofSurf } from './roofs'
 import { makeBoom } from './boom'
+import { FERTIG, STUFE, makeBoosters } from './boosters'
 import { aufstehen, fallen, tickFalls } from './falls'
 import { makeSeat, rocketGeo } from './rocketMesh'
 import { copyDents, dentCar, sweepDents, undent, wheelBit, wheelLoss } from './dents'
@@ -3881,8 +3882,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (p.from === rkLoc) rkStart(tg, rkBase(rkLoc))
         }
       }
+      let stufen: ReturnType<typeof makeBoosters> | null = null
       const spaceAll = (dt: number, nowT: number) => {
         if (!spaceFx) return
+        if (!stufen) { const q = (stufen = makeBoosters(THREE, scene, boom)); cleanups.push(() => q.dispose()) }
+        { const nah = Math.hypot((foot ?? car).x - ROCKET.x, (foot ?? car).z - ROCKET.z) < 900, vonErde = !!rkFly && rkFly.from.y < 100; stufen.root.visible = nah || vonErde; if (stufen.root.visible) stufen.tick(vonErde ? rkFly!.t + dt : null, vonErde ? rkFly!.tg : null, dt, rkLoc === 'erde' && !rkFly) }
         setVoid(!!foot && planeOn === SHIP_KIND && shipInVoid(foot.y, spaceVoid))
         if (rkFly) {
           rkFly.t += dt
@@ -3890,8 +3894,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           spaceFx.setPose(pz)
           const left = Math.ceil(FLIGHT.countdown - rkFly.t)
           if (pz.phase === 'count' && left !== rkFly.said) { rkFly.said = left; if (left > 0) say(`Start in ${left} …`) }
-          if (pz.phase === 'lift' && rkFly.said !== -1) { rkFly.said = -1; say('Zündung! Die Rakete hebt ab!') }
-          if (pz.phase === 'lift' || pz.phase === 'cruise') for (let k = 0; k < 2; k++) fx.emit('fire', spaceFx.rocket.position.x + (Math.random() - 0.5) * 3, spaceFx.rocket.position.y - 3, spaceFx.rocket.position.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, -12, (Math.random() - 0.5) * 3, 0.9)
+          if (pz.phase === 'lift' && rkFly.said !== -1) { rkFly.said = -1; sfx('bigboom', 20); say('Zündung! Die Rakete hebt ab!') }
+          if (rkFly.from.y < 100 && rkFly.t > FLIGHT.countdown + STUFE.ab[0] - 2 && rkFly.t - dt <= FLIGHT.countdown + STUFE.ab[0] - 2) say('Stufentrennung! Die Antriebsstufen fliegen zurück.')
+          if (rkFly.from.y < 100 && rkFly.t > FERTIG && rkFly.t - dt <= FERTIG) say('Alle drei Stufen sind gelandet, die letzte hat der Turm gefangen!')
+          if (pz.phase === 'lift' || pz.phase === 'cruise') { const q = spaceFx.rocket.position; if (q.y < 2500) boom.smoke(q.x + (Math.random() - 0.5) * 3, q.y - 9, q.z + (Math.random() - 0.5) * 3, 3, 0.95); boom.burn(q.x, q.y - 4, q.z, 2.2, dt) }
           if (pz.phase === 'done') {
             const g = rkFly.tg; rkFly = null; rkLoc = g.id; const b = rkBase(g.id); spaceFx.park(b.x, b.y, b.z)
             if (rkSeat >= 0) say(`${g.name} erreicht – gelandet! Aussteigen mit X oder weiterfliegen.`)
@@ -4002,6 +4008,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       spaceCamRef.current = () => {
         if (!spaceFx || rkSeat < 0 || !rkFly) return
         const p = spaceFx.rocket.position, h = spaceFx.rocket.rotation.y
+        const live = rkFly.from.y < 100 && stufen ? stufen.kamera(rkFly.t, rkFly.tg) : null; if (live) { camera.up.set(0, 1, 0); camera.position.copy(live.pos); camera.lookAt(live.ziel); return }
+        // Beim Start steht die Kamera am Boden und schaut der Rakete nach, erst danach fliegt sie mit
+        if (rkFly.from.y < 100 && rkFly.t < FLIGHT.countdown + 3.4) { const k = Math.max(0, rkFly.t - FLIGHT.countdown); camera.up.set(0, 1, 0); camera.position.set(ROCKET.x + 8, 5 + k * 3, ROCKET.z + 64); camera.lookAt(p.x, p.y + 26 - k * 2, p.z); const w = Math.min(1, k) * 0.12; camera.rotateZ(Math.sin(performance.now() / 23) * w * 0.05); return }
         camera.position.set(p.x - Math.sin(h) * 48, p.y + 22, p.z - Math.cos(h) * 48); camera.lookAt(p.x, p.y + 14, p.z)
         vCamRef.current(p.x, p.y + 14, p.z, -1e9)
       }
@@ -5498,7 +5507,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           const id = houseId(b), mine = houseOf(id), d = layoutOf(b).door
           if (f) {
             const inside = buildingAt(f.x, f.z) === b, dd = Math.hypot(f.x - d.x, f.z - d.z)
-            if (!mine && !botHs.some((bh) => bh.bld === id) && (inside || dd < 4.5)) out.push({ k: `buy:${id}`, label: isAdmin ? 'Haus nehmen (Admin: gratis)' : `Haus kaufen (${HOUSE_PRICE} Coins)` })
+            if (!mine && rkSeat < 0 && !(f && f.y > b.h + 1.5) && !botHs.some((bh) => bh.bld === id) && (inside || dd < 4.5)) out.push({ k: `buy:${id}`, label: isAdmin ? 'Haus nehmen (Admin: gratis)' : `Haus kaufen (${HOUSE_PRICE} Coins)` })
             if (mine && (inside || dd < 4.5)) out.push({ k: `furn:${id}`, label: 'Haus einrichten' })
             if (mine && shipBld === null && (inside || dd < 4.5)) out.push({ k: `ship:${id}`, label: isAdmin ? 'Raumschiff aufs Dach (Admin: gratis)' : `Raumschiff aufs Dach bauen (${SHIP_PRICE.toLocaleString('de-DE')} Coins)` })
             if (mine) { const g = garageDoor(b); if (Math.hypot(f.x - g.x, f.z - g.z) < 5) out.push({ k: `gin:${id}`, label: spotHint(f) ? 'Garage betreten' : 'Garage betreten (G)' }) }
@@ -7638,7 +7647,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, patrols, tur, vPitch, board: board?.t ?? null, pbots, flight, evidence, fabJob, jailCells: cells, bars: () => barEl.current?.style.opacity, tools: toolsRef.current, leaveDoor: leaveDoor?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, einsatz, aliens, spaceFx, suitOn, trn, msg: footMsg }),
-        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.passT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
+        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, rakete: (id: string) => { rkSeat = 0; rkGo(id) }, rkZeit: (t: number) => { if (rkFly) rkFly.t = t }, rkT: () => rkFly?.t, sperre: () => sperre, sonder, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.passT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
         setCar: (p: Partial<Car>) => { car = { ...car, ...p } },
         veh: (k: string) => { setVehicle(k, k === 'swat' ? '#0b1220' : '#c81e1e', null, undefined, false); if (foot) intoCar() },
         setFoot: (p: Partial<Walker>) => { if (foot) foot = { ...foot, ...p } },

@@ -146,7 +146,7 @@ export function nearCabin(x: number, y: number, z: number): boolean {
 export function nearPad(x: number, z: number): boolean { return Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 14 }
 
 /** --- Raketenflug --- */
-export const FLIGHT = { countdown: 5, liftoff: 7, cruise: 12, landing: 8 }
+export const FLIGHT = { countdown: 5, liftoff: 9, cruise: 16, landing: 8 }
 export const flightTotal = (): number => FLIGHT.countdown + FLIGHT.liftoff + FLIGHT.cruise + FLIGHT.landing
 export interface RocketPose { x: number; y: number; z: number; /** Neigung (0 = senkrecht, π/2 = waagerecht) */ tilt: number; heading: number; phase: 'count' | 'lift' | 'cruise' | 'land' | 'done'; /** Triebwerksflamme 0–1 */ fire: number }
 const sm = (t: number) => t * t * (3 - 2 * t)
@@ -160,7 +160,7 @@ export function rocketPose(t: number, tg: Target, from: { x: number; y: number; 
   if (t < F.countdown) return { x: sx, y: sy, z: sz, tilt: 0, heading: ang, phase: 'count', fire: t > F.countdown - 2 ? 0.4 : 0 }
   const t1 = t - F.countdown
   if (t1 < F.liftoff) {
-    const k = t1 / F.liftoff, e = k * k
+    const k = t1 / F.liftoff, e = k ** 2.3
     // senkrecht hoch, am Ende leichte Neigung zum Ziel
     const tilt = sm(Math.max(0, (k - 0.6) / 0.4)) * 0.5
     return { x: sx + Math.sin(ang) * climbY * 0.08 * e, y: sy + e * climbY, z: sz + Math.cos(ang) * climbY * 0.08 * e, tilt, heading: ang, phase: 'lift', fire: 1 }

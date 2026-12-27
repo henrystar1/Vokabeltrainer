@@ -6,6 +6,7 @@ import { useFocusMode } from '../koins/focusMode'
 import { setSfx, sfxOn } from '../cars/race/sfx'
 import { GEAR, GOAL, teamsFor, type Level, type Mode, type Unit } from './arena'
 import { TEAM, buildArena, type View } from './arenaMesh'
+import Lobby from './Lobby'
 import { openArena, type ArenaNet } from './arenaNet'
 import { snd } from './arenaSfx'
 import { Match, cfgOf, readCfg, type Cfg, type Ctl, type Fx } from './match'
@@ -21,24 +22,30 @@ const HUD0: Hud = { a: 0, b: 0, time: 300, ammo: 0, load: 0, life: 1, out: 0, sa
 /** Paintball- und Lasertag-Halle: Umkleide (Einstellungen, Mitspieler), dann die Runde im Vollbild */
 export default function ArenaGame({ mode }: { mode: Mode }) {
   const { user, displayName } = useAuth(), me = user?.id ?? 'ich', name = displayName || 'Du', I = INFO[mode], C = TEAM[mode]
-  const [size, setSize] = useState(3), [lv, setLv] = useState<Level>('mittel'), [online, setOnline] = useState(false), [cfg, setCfg] = useState<Cfg | null>(null), [people, setPeople] = useState<Array<{ id: string; name: string; play: boolean }>>([]), [running, setRunning] = useState(false), [st, setSt] = useState(stats)
+  const [size, setSize] = useState(3), [lv, setLv] = useState<Level>('mittel'), [online, setOnline] = useState(false), [cfg, setCfg] = useState<Cfg | null>(null), [people, setPeople] = useState<Array<{ id: string; name: string; play: boolean; ready: boolean }>>([]), [ready, setReady] = useState(false), [ein, setEin] = useState(0), [running, setRunning] = useState(false), [st, setSt] = useState(stats)
   const net = useRef<ArenaNet | null>(null), recv = useRef<((e: string, p: Record<string, unknown>, f: string) => void) | null>(null), cfgRef = useRef(cfg), want = useRef(false); cfgRef.current = cfg
-  const seen = useRef(new Map<string, { name: string; at: number; play: boolean }>())
+  const seen = useRef(new Map<string, { name: string; at: number; play: boolean; ready: boolean }>()), readyRef = useRef(ready); readyRef.current = ready
   // Offener Raum: alle zwei Sekunden melden, wer in der Umkleide ist
   useEffect(() => {
     if (!online) return
     const list = seen.current; list.clear()
     const n = (net.current = openArena(mode, me, (e, p, from) => {
-      if (e === 'l') { list.set(from, { name: String(p.n ?? 'Spieler').slice(0, 24), at: Date.now(), play: p.g === 1 }); return }
+      if (e === 'l') { list.set(from, { name: String(p.n ?? 'Spieler').slice(0, 24), at: Date.now(), play: p.g === 1, ready: p.r === 1 }); return }
       if (e === 'x') { list.delete(from); recv.current?.('x', p, from); return }
       if (e === 'w' && !cfgRef.current) { const c = readCfg(p.c); if (!c || p.o) { setRunning(false); return } setRunning(true); if (c.seats.some((s) => s[0] === me) && (want.current || Number(p.t) > 297)) { want.current = false; cfgRef.current = c; setCfg(c); window.setTimeout(() => recv.current?.('w', p, from), 0) } return }
       recv.current?.(e, p, from)
     }))
-    const say = () => { n.send('l', { n: name, g: cfgRef.current ? 1 : 0 }); const t = Date.now(); for (const [id, q] of list) if (t - q.at > 7000) list.delete(id); setPeople([...list].map(([id, q]) => ({ id, name: q.name, play: q.play }))); if (![...list.values()].some((q) => q.play)) setRunning(false) }
+    const say = () => { n.send('l', { n: name, g: cfgRef.current ? 1 : 0, r: readyRef.current ? 1 : 0 }); const t = Date.now(); for (const [id, q] of list) if (t - q.at > 7000) list.delete(id); setPeople([...list].map(([id, q]) => ({ id, name: q.name, play: q.play, ready: q.ready }))); if (![...list.values()].some((q) => q.play)) setRunning(false) }
     const a = window.setTimeout(say, 600), it = window.setInterval(say, 2000)
     return () => { window.clearTimeout(a); window.clearInterval(it); n.close(); net.current = null; setPeople([]) }
   }, [online, mode, me, name])
   const start = () => { const hum = [{ id: me, name }, ...(online ? people.filter((p) => !p.play) : [])]; setCfg(cfgOf(teamsFor(hum, Math.max(size, Math.ceil(hum.length / 2)), mode), mode, lv, me)) }
+  // Sind alle bereit, zählt es herunter; starten tut es das Gerät mit der kleinsten Kennung
+  const wartend = people.filter((p) => !p.play), alle = online && !cfg && !running && ready && wartend.length > 0 && wartend.every((p) => p.ready), startRef = useRef(start); startRef.current = start
+  useEffect(() => { if (!online) setReady(false) }, [online])
+  useEffect(() => { net.current?.send('l', { n: name, g: cfgRef.current ? 1 : 0, r: ready ? 1 : 0 }) }, [ready, name])
+  const chef = wartend.every((p) => me < p.id)
+  useEffect(() => { if (!alle) { setEin(0); return } setEin(5); const it = window.setInterval(() => setEin((n) => { if (n === 1) { window.clearInterval(it); setReady(false); if (chef) window.setTimeout(() => startRef.current(), 0) } return Math.max(0, n - 1) }), 1000); return () => window.clearInterval(it) }, [alle, chef])
   const join = () => { want.current = true; net.current?.send('j', { n: name }) }
   const done = useCallback((m: Match) => { const u = m.self, s = m.score, o = stats(), n = { g: o.g + 1, w: o.w + (u && s[u.team] > s[u.team ? 0 : 1] ? 1 : 0), t: o.t + (u?.tags ?? 0) }; try { localStorage.setItem(SKEY, JSON.stringify(n)) } catch { /* egal */ } setSt(n) }, [])
   if (cfg) return <Round key={cfg.host + cfg.seats.map((s) => s[0]).join()} cfg={cfg} me={me} net={online ? net.current : null} bind={(f) => { recv.current = f }} onDone={done} onLeave={() => { recv.current = null; if (online) net.current?.send('x', {}); setCfg(null) }} />
@@ -49,6 +56,9 @@ export default function ArenaGame({ mode }: { mode: Mode }) {
         <span className="absolute -right-3 -top-6 text-[9rem] opacity-25" aria-hidden>{I.icon}</span><h1 className="relative text-3xl font-black italic sm:text-5xl">{I.title}</h1><p className="relative mt-1 text-white/85">{I.line}</p>
         <p className="relative mt-3 text-sm font-bold text-white/80">{st.g ? `${st.g} Runden · ${st.w} Siege · ${st.t} Treffer` : `Wer zuerst ${GOAL} Treffer hat, gewinnt. Eine Runde dauert höchstens 5 Minuten.`}</p>
       </div>
+      {online && <div className="space-y-3"><Lobby mode={mode} leute={[{ id: me, name: `${name} (du)`, bereit: ready, spielt: false }, ...people.map((p) => ({ id: p.id, name: p.name, bereit: p.ready, spielt: p.play }))]} />
+        <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-sm font-bold text-slate-200" role="status">{ein > 0 ? `Alle bereit! Los geht es in ${ein} …` : running ? 'Gerade läuft eine Runde. Du kannst einsteigen.' : people.length ? `${people.length + 1} Leute sind da: ${[ready ? 'du' : '', ...people.filter((p) => p.ready).map((p) => p.name)].filter(Boolean).length} bereit` : 'Noch bist du allein. Sobald jemand kommt, siehst du ihn hier.'}</p>
+          {!running && people.length > 0 && <button type="button" aria-pressed={ready} onClick={() => setReady(!ready)} className={`min-h-[48px] rounded-xl px-6 font-black ${ready ? 'bg-emerald-600 text-white' : 'bg-white text-slate-950'}`}>{ready ? 'Bereit ✓' : 'Ich bin bereit'}</button>}</div></div>}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section className="glass space-y-4 p-5"><h2 className="font-black">Deine Runde</h2>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Gegner"><button type="button" aria-pressed={!online} onClick={() => setOnline(false)} className={chip(!online)}>🤖 Gegen Bots</button><button type="button" aria-pressed={online} onClick={() => setOnline(true)} className={chip(online)}>👥 Mit Mitspielern</button></div>
@@ -65,6 +75,7 @@ export default function ArenaGame({ mode }: { mode: Mode }) {
 
 function Round({ cfg, me, net, bind, onDone, onLeave }: { cfg: Cfg; me: string; net: ArenaNet | null; bind: (f: (e: string, p: Record<string, unknown>, from: string) => void) => void; onDone: (m: Match) => void; onLeave: () => void }) {
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [hud, setHud] = useState<Hud>(HUD0), [feed, setFeed] = useState<Array<{ k: number; a: string; ac: string; b: string; bc: string }>>([]), [table, setTable] = useState<Unit[]>([]), [locked, setLocked] = useState(false), [ready, setReady] = useState(0), [sound, setSound] = useState(sfxOn), [hitK, setHitK] = useState(0), [hurtK, setHurtK] = useState(0), [err, setErr] = useState(false)
+  const [neu, setNeu] = useState<{ k: number; t: string; c: string } | null>(null)
   const touch = useRef(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches).current, mode = cfg.mode, C = TEAM[mode], ctl = useRef<Ctl>({ f: 0, s: 0, run: false, jump: false, low: false, fire: false, load: false, h: 0, p: 0 }), zoom = useRef(false), stick = useRef<HTMLDivElement>(null), leave = useRef(onLeave), doneRef = useRef(onDone); leave.current = onLeave; doneRef.current = onDone
   useFocusMode(!hud.over)
   useEffect(() => {
@@ -77,7 +88,7 @@ function Round({ cfg, me, net, bind, onDone, onLeave }: { cfg: Cfg; me: string; 
       let ratio = Math.min(devicePixelRatio || 1, lite ? 1.5 : 2)
       const fit = () => { const r = box.current?.getBoundingClientRect(); if (!r || !r.width) return; gl.setPixelRatio(ratio); gl.setSize(r.width, r.height, false); view.camera.aspect = r.width / r.height; view.camera.updateProjectionMatrix() }
       fit(); const ro = new ResizeObserver(fit); ro.observe(box.current)
-      const dist = (x: number, z: number) => { const s = match.self; return s ? Math.hypot(x - s.x, z - s.z) : 10 }; let key = 0, low = 0, bob = 0, count = net && cfg.host !== me ? 0 : 3.2, beep = 4, slow = 0, last = 0, uiT = 0, ended = false
+      const dist = (x: number, z: number) => { const s = match.self; return s ? Math.hypot(x - s.x, z - s.z) : 10 }; let key = 0, low = 0, bob = 0, count = net && cfg.host !== me ? 0 : 3.2, beep = 4, slow = 0, last = 0, uiT = 0, ended = false, leute: Map<string, string> | null = null, neuT = 0
       const fx: Fx = {
         shot: (u, x, y, z, dx, dy, dz, len) => { view.shot(u, x, y, z, dx, dy, dz, len, u.id === me); snd(mode === 'paintball' ? 'pop' : 'zap', u.id === me ? 0 : dist(x, z) + 4) },
         splat: (x, y, z, nx, ny, nz, t) => { view.splat(x, y, z, nx, ny, nz, t); snd(mode === 'paintball' ? 'splat' : 'spark', dist(x, z) + 3) }, body: (u, x, y, z, t) => { view.body(u, x, y, z, t); snd('splat', dist(x, z)) },
@@ -92,6 +103,9 @@ function Round({ cfg, me, net, bind, onDone, onLeave }: { cfg: Cfg; me: string; 
         match.step(go || match.over ? dt : 0, go ? c : { ...c, f: 0, s: 0, fire: false, jump: false })
         const s = match.self, spec = null; low += ((c.low ? 1 : 0) - low) * Math.min(1, dt * 12); if (s) { if (count > 0) { s.h = c.h; s.p = c.p } bob += dt * s.v * 1.9 }
         view.frame({ units: match.units, balls: match.balls, me, dt, now, low, bob, load: match.loading > 0 ? 1 - match.loading / GEAR[mode].reload : 0, zoom: zoom.current && !!s && s.life > 0, spec }); c.load = false
+        if (now - uiT > 90) {
+          const da = new Map(match.units.filter((u) => !u.bot && u.id !== me).map((u) => [u.id, u] as const)); if (leute) { for (const [id, u] of da) if (!leute.has(id)) { snd('start'); neuT = now; setNeu({ k: now, t: `${u.name} ist dabei!`, c: C[u.team].css }) } for (const [id, n] of leute) if (!da.has(id)) { neuT = now; setNeu({ k: now, t: `${n} ist gegangen`, c: '#94a3b8' }) } } leute = new Map([...da].map(([id, u]) => [id, u.name])); if (now - neuT > 3600 && neuT) { neuT = 0; setNeu(null) }
+        }
         if (now - uiT > 90) { uiT = now; const [a, b] = match.score; setHud((o) => { const n: Hud = { a, b, time: Math.ceil(match.time), ammo: match.ammo, load: match.loading > 0 ? Math.round((1 - match.loading / GEAR[mode].reload) * 20) / 20 : 0, life: s?.life ?? 0, out: Math.ceil(s && s.life <= 0 ? s.out : 0), safe: s && s.safe > 0 && s.life > 0 ? 1 : 0, count: count > 0.2 ? Math.ceil(count - 0.2) : 0, over: match.over }; return JSON.stringify(n) === JSON.stringify(o) ? o : n }) }
         if (match.over && !ended) { ended = true; setTable([...match.units].sort((p, q) => q.tags - p.tags || p.outs - q.outs)); if (document.pointerLockElement) document.exitPointerLock(); snd('win'); doneRef.current(match) }
       }
@@ -130,6 +144,7 @@ function Round({ cfg, me, net, bind, onDone, onLeave }: { cfg: Cfg; me: string; 
       {/* Punkte und Zeit */}
       <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center"><div className="flex items-stretch overflow-hidden rounded-2xl bg-black/60 font-black tabular-nums shadow-xl"><span className="min-w-[64px] px-4 py-2 text-center text-2xl" style={{ background: `${C[0].css}cc` }}>{hud.a}</span><span className="px-4 py-2 text-center"><span className="block text-lg leading-tight">{Math.floor(hud.time / 60)}:{String(hud.time % 60).padStart(2, '0')}</span><span className="block text-[10px] font-bold text-white/70">bis {GOAL}</span></span><span className="min-w-[64px] px-4 py-2 text-center text-2xl" style={{ background: `${C[1].css}cc`, color: mode === 'lasertag' ? '#04211f' : undefined }}>{hud.b}</span></div></div>
       <ul className="pointer-events-none absolute right-3 top-20 space-y-1 text-right text-sm font-bold sm:top-3">{feed.map((f) => <li key={f.k} className="rounded-lg bg-black/55 px-2 py-1"><span style={{ color: f.ac }}>{f.a}</span> ▸ <span style={{ color: f.bc }}>{f.b}</span></li>)}</ul>
+      {neu && <p key={neu.k} role="status" className="arena-neu pointer-events-none absolute left-1/2 top-24 rounded-2xl bg-black/75 px-6 py-3 text-xl font-black" style={{ color: neu.c }}>{neu.t}</p>}
       {/* Fadenkreuz */}
       {hud.life > 0 && !hud.over && <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><span className="block h-1.5 w-1.5 rounded-full" style={{ background: C[my].css, boxShadow: '0 0 0 1.5px #000a' }} />{[0, 90, 180, 270].map((a) => <span key={a} className="absolute left-1/2 top-1/2 h-0.5 w-2.5 bg-white/90 shadow" style={{ transform: `rotate(${a}deg) translateX(9px)`, transformOrigin: '0 50%' }} />)}{hitK > 0 && <span key={hitK} className="arena-hit absolute left-1/2 top-1/2 text-3xl font-black">✕</span>}</div>}
       {/* Munition und Weste */}
