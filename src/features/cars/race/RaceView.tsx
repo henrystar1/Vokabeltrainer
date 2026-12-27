@@ -4874,7 +4874,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (footMesh && (footMesh.userData.gr ?? 0) !== myMask()) addGear(THREE, footMesh, myMask())
         tickBank()
         tickLook(dt)
-        if (zoomKey.current) { zoomKey.current = false; if (isSniper(gunNow()) && foot) { zoomOn = !zoomOn; scopeF = 16 } }
+        if (zoomKey.current) { zoomKey.current = false; if (isSniper(gunNow()) && foot) { zoomOn = !zoomOn; scopeF = 16 } else if (gunNow() && foot) aimHold = !aimHold } if (aimHold && !locked && foot && !gunNow()) aimHold = false
+        { const o = aimHold && egoOn && !!foot && !!gunNow() ? '0' : ''; if (xhair.current && xhair.current.style.opacity !== o) xhair.current.style.opacity = o }
         tickPatrols(dt); if (isCity) { tickQuests(dt); tickWheelieCops(dt) }
         tickNpcs(dt)
         tickPeds(dt, performance.now())
@@ -7548,7 +7549,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           egoBody.set(body ? footMesh : null)
           if (body && footMesh && foot) { footMesh.visible = true; if (!trick && !slide) { const sk = foot.dv ? 0.68 : foot.sw ? 0.2 + 0.42 * ((footMesh.userData.swimK as number | undefined) ?? 1) : 0.12 - 0.12 * Math.max(0, Math.min(1, -lookPitch / 1.1)); footMesh.position.x -= Math.sin(foot.h) * sk; footMesh.position.z -= Math.cos(foot.h) * sk; if (foot.sw && !foot.dv) footMesh.position.y -= 0.12 } }
           const g = rearGun ? gunNow() : eg && egoOn && !foot?.sw && !trick && !slide && !jack && !rear && !board ? gunNow() : null, skM = (footMesh?.userData.mats as { skin?: import('three').MeshStandardMaterial } | undefined)?.skin
-          viewGun.tick(g, { now, dt, kickAt: aimT, load: g ? mag.loading(g, now) : null, speed: foot ? foot.sp : 0, sleeve: wcRef.current || '#dc2626', hands: !eg || !foot || trick || slide || jack || board || rear || mount || gond ? null : foot.sw ? (foot.dv ? 'dive' : 'swim') : inHand() === 'baton' ? 'baton' : gunNow() ? null : 'fist', strike: (now - lastPunch) / STRIKE_MS, blow: (footMesh?.userData.punchKind as number | undefined) ?? 1, ph: foot?.ph ?? 0, skin: skM?.color ? `#${skM.color.getHexString()}` : undefined })
+          viewGun.tick(g, { now, dt, kickAt: aimT, load: g ? mag.loading(g, now) : null, ads: aimHold && !rearGun, speed: foot ? foot.sp : 0, sleeve: wcRef.current || '#dc2626', hands: !eg || !foot || trick || slide || jack || board || rear || mount || gond ? null : foot.sw ? (foot.dv ? 'dive' : 'swim') : inHand() === 'baton' ? 'baton' : gunNow() ? null : 'fist', strike: (now - lastPunch) / STRIKE_MS, blow: (footMesh?.userData.punchKind as number | undefined) ?? 1, ph: foot?.ph ?? 0, skin: skM?.color ? `#${skM.color.getHexString()}` : undefined })
         }
         rs.vis?.begin(camera)
         viewGun.place(camera)
@@ -7879,7 +7880,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {isAdmin && reviveUi.other && !reviveUi.mine && (
         <button type="button" onClick={() => reviveUi.other && reviveOtherRef.current(reviveUi.other.id)} className="min-h-[52px] rounded-xl border border-white/40 bg-emerald-400 px-4 text-sm font-bold text-slate-950">{reviveUi.other.name} gratis wiederbeleben</button>
       )}
-      {sniperUi && <button type="button" onClick={() => { zoomKey.current = true }} className="min-h-[52px] rounded-xl bg-black/70 px-4 text-base font-bold text-white">🔭 Zoom (Z)</button>}
+      {(sniperUi || (!finePointer && footUi.on && !!wheelUi && wheelUi.ammo >= 0)) && <button type="button" onClick={() => { zoomKey.current = true }} className="min-h-[52px] rounded-xl bg-black/70 px-4 text-base font-bold text-white">{sniperUi ? '🔭 Zoom (Z)' : '🎯 Zielen (Z)'}</button>}
       </div></Movable>
       <Movable id="tools" label="Werkzeuge" edit={hudEdit} layout={hudPos} onMove={moveHud} className={`pointer-events-none absolute left-2 z-20 ${def.mode === 'city' ? 'top-14' : 'top-[104px]'}`}><div className="pointer-events-auto grid grid-cols-2 gap-1 min-[480px]:grid-cols-3 rounded-2xl border border-white/20 bg-black/45 p-1.5 backdrop-blur-sm">
       {def.mode === 'city' && <>

@@ -5,7 +5,7 @@ import { snd } from './arenaSfx'
 
 export interface LobbyLeute { id: string; name: string; bereit: boolean; spielt: boolean }
 /** Plätze im Halbkreis: Mitte zuerst, dann abwechselnd links und rechts, hintere Reihe versetzt */
-export function platz(i: number): { x: number; z: number; h: number } { const vorn = i < 5, n = vorn ? i : i - 5, s = n % 2 ? 1 : -1, k = Math.ceil(n / 2) * s, a = k * (vorn ? 0.36 : 0.33) + (vorn ? 0 : 0.17), r = vorn ? 4.6 : 6.4; return { x: Math.sin(a) * r, z: r - Math.cos(a) * r - (vorn ? 0 : 1.9), h: -a * 0.55 } }
+export function platz(i: number): { x: number; z: number; h: number } { const vorn = i < 5, n = vorn ? i : i - 5, s = n % 2 ? 1 : -1, k = Math.ceil(n / 2) * s, a = k * (vorn ? 0.36 : 0.26) + (vorn ? 0 : 0.13), r = vorn ? 4.6 : 6.4; return { x: Math.sin(a) * r, z: r - Math.cos(a) * r - (vorn ? 0 : 1.9), h: -a * 0.55 } }
 interface Fig { m: T.Group; name: T.Sprite; t: number; weg: number; i: number; id: string; ring: T.Mesh }
 
 /** Wartebereich in 3D: Alle, die in der Umkleide sind, stehen zusammen auf der Bühne. Neue kommen von oben herein. */
@@ -16,8 +16,8 @@ export default function Lobby({ mode, leute }: { mode: Mode; leute: LobbyLeute[]
     void Promise.all([import('three'), import('../cars/race/walkerMesh')]).then(([THREE, W]) => {
       const c = cv.current, b = box.current; if (tot || !c || !b) return
       let gl: T.WebGLRenderer; try { gl = new THREE.WebGLRenderer({ canvas: c, antialias: true }) } catch { return }
-      const laser = mode === 'lasertag', scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.1, 80); scene.background = new THREE.Color(laser ? 0x0b0718 : 0x2b1a12); scene.fog = new THREE.Fog(scene.background as T.Color, 14, 34); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap
-      scene.add(new THREE.HemisphereLight(laser ? 0x8a7cff : 0xfff0dc, 0x1a1420, laser ? 1.7 : 1.9)); const key = new THREE.SpotLight(laser ? 0xd8ccff : 0xfff2dd, 420, 40, 0.7, 0.6); key.position.set(4, 11, 9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key, key.target); const f1 = new THREE.PointLight(laser ? 0x22d3ee : 0xfb923c, 60, 26), f2 = new THREE.PointLight(laser ? 0xe879f9 : 0x60a5fa, 60, 26); f1.position.set(-8, 4, -3); f2.position.set(8, 4, -3); scene.add(f1, f2)
+      const laser = mode === 'lasertag', scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.1, 80); scene.background = new THREE.Color(laser ? 0x0b0718 : 0x2b1a12); scene.fog = new THREE.Fog(scene.background as T.Color, 14, 34); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = laser ? 2.1 : 1.35; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap
+      scene.add(new THREE.HemisphereLight(laser ? 0x9c92ff : 0xfff0dc, 0x3a3050, laser ? 1.7 : 1.9)); const key = new THREE.SpotLight(laser ? 0xd8ccff : 0xfff2dd, 420, 40, 0.7, 0.6); key.position.set(4, 11, 9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key, key.target); const f1 = new THREE.PointLight(laser ? 0x22d3ee : 0xfb923c, 60, 26), f2 = new THREE.PointLight(laser ? 0xe879f9 : 0x60a5fa, 60, 26); f1.position.set(-8, 4, -3); f2.position.set(8, 4, -3); scene.add(f1, f2)
       const std = (color: number, roughness: number, metalness = 0, e = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive: e, emissiveIntensity: e ? 1.6 : 0 }), add = (g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; scene.add(q); return q }
       add(new THREE.CylinderGeometry(8.4, 8.7, 0.5, 64), std(laser ? 0x17122b : 0x5a4636, 0.55, 0.2), 0, -0.25, 0.6); add(new THREE.TorusGeometry(8.45, 0.06, 8, 96).rotateX(Math.PI / 2), std(0x111111, 0.4, 0, laser ? 0x22d3ee : 0xfb923c), 0, 0, 0.6); add(new THREE.PlaneGeometry(80, 60).rotateX(-Math.PI / 2), std(laser ? 0x0d0a19 : 0x3a2a1f, 0.9), 0, -0.5, 0)
       // Rückwand mit Paneelen, davor Spinde
@@ -41,7 +41,7 @@ export default function Lobby({ mode, leute }: { mode: Mode; leute: LobbyLeute[]
           // winkt nach der Ankunft, danach lockere Haltung
           if (u.armR) { const w = f.t > 0.6 && f.t < 3; if (w) { u.armR.rotation.z = -2.5 + Math.sin(f.t * 11) * 0.25; u.armR.rotation.x = 0 } else { u.armR.rotation.z = -0.12; u.armL.rotation.z = 0.12; u.armL.rotation.x = Math.sin(t * 1.1 + f.i) * 0.05 } }
         }
-        strahlT += dt; (strahl.material as T.MeshBasicMaterial).opacity = Math.max(0, 0.55 * (1 - strahlT / 0.9)); const a = ruhe ? 0 : Math.sin(t * 0.16) * 0.22, D = 7.4 + Math.max(0, figs.size - 3) * 0.55 + Math.max(0, 1.5 - cam.aspect) * 4; cam.position.set(Math.sin(a) * D, 2.1, Math.cos(a) * D); cam.lookAt(0, 1.05, 0); gl.render(scene, cam)
+        strahlT += dt; (strahl.material as T.MeshBasicMaterial).opacity = Math.max(0, 0.55 * (1 - strahlT / 0.9)); const a = ruhe ? 0 : Math.sin(t * 0.16) * 0.22, D = 6 + Math.max(0, figs.size - 3) * 0.5 + Math.max(0, 1.5 - cam.aspect) * 4; cam.position.set(Math.sin(a) * D, 2.1, Math.cos(a) * D); cam.lookAt(0, 1.05, 0); gl.render(scene, cam)
       }
       raf = requestAnimationFrame(loop); stop = () => { cancelAnimationFrame(raf); ro.disconnect(); scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose?.(); const q = m.material as T.Material | T.Material[] | undefined; for (const k of Array.isArray(q) ? q : q ? [q] : []) { (k as T.MeshBasicMaterial).map?.dispose(); k.dispose() } }); gl.dispose() }
     }).catch(() => undefined)

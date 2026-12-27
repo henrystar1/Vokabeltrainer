@@ -27,6 +27,7 @@ import { roadProximity, type Track } from './track'
 import { addGlassHole, clearGlassHoles } from './glass'
 import { Batch } from './gfx/meshKit'
 import { buildFront, frontOf, isHome, SIGNS, type Front, type Win } from './houseFronts'
+import { goldCoins } from './goldCoins'
 import { addBox, facadeFor, wantsFacade, type Geo as FacadeGeo } from './facade'
 import { dressCruiser, swatParts } from './policeCar'
 import { buildPolice } from './policeMesh'
@@ -1038,10 +1039,11 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   {
     const cells = new Map<string, { g: FacadeGeo; at: Map<Bld, [number, number]> }>(), where = new Map<Bld, { p: T.BufferAttribute; a: number; b: number }>(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
     withSurface(THREE, mat, 'plaster', { bump: 0.01, tint: 0.35, macro: 0.25, snow: true })
+    const dachPl = goldCoins().filter((q) => q.on === 'dach'), dachFrei = (x: number, z: number) => !dachPl.some((q) => Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6)
     for (const b of buildings) {
       const fr = fronts.get(b); if (!fr && !wantsFacade(b)) continue
       const k = `${Math.floor(b.x / P)},${Math.floor(b.z / P)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { g: { pos: [], nor: [], col: [], idx: [] }, at: new Map() }))
-      const a0 = c.g.pos.length / 3, i0 = c.g.idx.length; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
+      const a0 = c.g.pos.length / 3, i0 = c.g.idx.length; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1, dachFrei); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
       c.at.set(b, [a0, c.g.pos.length / 3]); setRoof(b, c.g.pos, c.g.idx, i0, c.g.idx.length)
     }
     for (const c of cells.values()) {

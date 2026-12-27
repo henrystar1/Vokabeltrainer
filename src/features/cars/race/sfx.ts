@@ -11,27 +11,39 @@ function ready(): AudioContext | null {
     return ctx
   } catch { return null }
 }
+/** Ausgang des gerade gespielten Klangs: dumpfer mit der Entfernung, dazu Nachhall von den Häusern; ein Begrenzer hält alles unter der Verzerrung */
+let bus: AudioNode | null = null, master: DynamicsCompressorNode | null = null, hall: ConvolverNode | null = null
+function mix(c: AudioContext): DynamicsCompressorNode {
+  if (master) return master
+  master = c.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 7; master.attack.value = 0.002; master.release.value = 0.16; master.connect(c.destination)
+  const n = Math.floor(c.sampleRate * 1.5), b = c.createBuffer(2, n, c.sampleRate)
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate, k = 0.5 * Math.exp(-t * 8) + 0.05; low += ((Math.random() * 2 - 1) - low) * k; d[i] = low * Math.exp(-t * 4.2) * (t < 0.018 ? 0 : 1) } for (const [t, a] of [[0.07 + ch * 0.013, 0.5], [0.16 - ch * 0.017, 0.34], [0.29 + ch * 0.021, 0.2]] as const) { const o = Math.floor(t * c.sampleRate); for (let i = 0; i < 260; i++) d[o + i] += (Math.random() * 2 - 1) * a * (1 - i / 260) } }
+  hall = c.createConvolver(); hall.buffer = b; hall.connect(master); return master
+}
+/** Anteil Nachhall je Geräusch */
+const ECHO: Partial<Record<Snd, number>> = { pistol: 0.35, revolver: 0.5, smg: 0.25, shotgun: 0.55, rifle: 0.4, scout: 0.65, sniper: 0.8, heavy: 0.95, rocket: 0.5, boom: 0.7, bigboom: 0.9, crash: 0.3, glass: 0.15 }
 /** Rauschstoß durch einen Filter */
 function burst(c: AudioContext, vol: number, len: number, f0: number, f1: number, type: BiquadFilterType = 'lowpass', at = 0): void {
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at
   s.buffer = noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0006, t + len)
-  s.connect(f).connect(g).connect(c.destination); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02)
+  s.connect(f).connect(g).connect(bus ?? c.destination); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02)
 }
 function tone(c: AudioContext, vol: number, len: number, f0: number, f1: number, type: OscillatorType = 'sine', at = 0): void {
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0006, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + 0.02)
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0006, t + len); o.connect(g).connect(bus ?? c.destination); o.start(t); o.stop(t + len + 0.02)
 }
 /** Geräusch abspielen; `dist` = Entfernung in Metern (leiser) */
 export function sfx(k: Snd, dist = 0): void {
   const c = ready(); if (!c) return
   const v = Math.min(1, 14 / (14 + dist)) * 0.5; if (v < 0.03) return
-  if (k === 'pistol') { burst(c, v * 0.7, 0.13, 5200, 500); tone(c, v * 0.5, 0.09, 190, 60) }
-  else if (k === 'revolver') { burst(c, v, 0.24, 4200, 260); tone(c, v * 0.8, 0.16, 150, 42) }
-  else if (k === 'smg') { burst(c, v * 0.45, 0.075, 6200, 900); tone(c, v * 0.3, 0.05, 230, 90) }
-  else if (k === 'shotgun') { burst(c, v * 1.1, 0.36, 3000, 140); tone(c, v, 0.22, 110, 32); burst(c, v * 0.25, 0.06, 2600, 1500, 'bandpass', 0.42); burst(c, v * 0.25, 0.06, 1900, 1100, 'bandpass', 0.54) }
-  else if (k === 'rifle') { burst(c, v * 0.65, 0.12, 5600, 420); tone(c, v * 0.45, 0.08, 170, 55) }
-  else if (k === 'sniper') { burst(c, v * 1.1, 0.5, 4600, 120); tone(c, v * 0.9, 0.24, 140, 34) }
-  else if (k === 'scout') { burst(c, v * 0.85, 0.3, 5000, 220); tone(c, v * 0.65, 0.15, 165, 48) }
+  { const m = mix(c), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, 19000 / (1 + dist / 22)); f.connect(m); const e = ECHO[k]; if (e && hall) { const g = c.createGain(); g.gain.value = e * Math.min(1.6, 0.7 + dist / 60); f.connect(g).connect(hall); setTimeout(() => { f.disconnect(); g.disconnect() }, 4500) } else setTimeout(() => f.disconnect(), 3500); bus = f }
+  if (k === 'pistol') { burst(c, v * 0.9, 0.018, 12000, 5000, 'highpass'); burst(c, v * 0.75, 0.11, 6400, 420); tone(c, v * 0.6, 0.09, 210, 58); burst(c, v * 0.12, 0.03, 3200, 2100, 'bandpass', 0.06) }
+  else if (k === 'revolver') { burst(c, v * 1.1, 0.022, 11000, 4200, 'highpass'); burst(c, v, 0.24, 5200, 220); tone(c, v * 0.95, 0.17, 160, 40) }
+  else if (k === 'smg') { burst(c, v * 0.5, 0.012, 11000, 6000, 'highpass'); burst(c, v * 0.48, 0.07, 6800, 700); tone(c, v * 0.36, 0.055, 240, 80); burst(c, v * 0.1, 0.02, 2700, 2000, 'bandpass', 0.035) }
+  else if (k === 'shotgun') { burst(c, v, 0.02, 9000, 3000, 'highpass'); burst(c, v * 1.2, 0.36, 3400, 120); tone(c, v, 0.22, 110, 32); burst(c, v * 0.25, 0.06, 2600, 1500, 'bandpass', 0.42); burst(c, v * 0.25, 0.06, 1900, 1100, 'bandpass', 0.54) }
+  else if (k === 'rifle') { burst(c, v * 0.85, 0.016, 12000, 5200, 'highpass'); burst(c, v * 0.72, 0.13, 6200, 340); tone(c, v * 0.6, 0.09, 180, 48); burst(c, v * 0.1, 0.022, 3400, 2300, 'bandpass', 0.05) }
+  else if (k === 'sniper') { burst(c, v * 1.4, 0.024, 12000, 4000, 'highpass'); burst(c, v * 1.15, 0.5, 5400, 100); tone(c, v * 1.05, 0.26, 150, 32); burst(c, v * 0.2, 0.05, 1700, 2700, 'bandpass', 0.5); burst(c, v * 0.28, 0.05, 2900, 1400, 'bandpass', 0.66) }
+  else if (k === 'scout') { burst(c, v * 1.1, 0.02, 12000, 4600, 'highpass'); burst(c, v * 0.9, 0.3, 5600, 180); tone(c, v * 0.75, 0.16, 170, 44) }
   else if (k === 'heavy') { burst(c, v * 1.25, 0.75, 3600, 80); tone(c, v * 1.1, 0.38, 105, 26); burst(c, v * 0.3, 0.6, 1400, 300, 'bandpass', 0.12) }
   else if (k === 'rocket') { burst(c, v * 1.1, 0.9, 900, 160); tone(c, v * 0.9, 0.3, 90, 34); burst(c, v * 0.5, 0.7, 3200, 700, 'bandpass', 0.05) }
   else if (k === 'empty') burst(c, v * 0.2, 0.03, 3000, 2000, 'bandpass')
@@ -44,12 +56,12 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'splash') { burst(c, v * 0.9, 0.55, 2600, 320); burst(c, v * 0.35, 0.8, 5200, 1400, 'bandpass', 0.06); tone(c, v * 0.35, 0.2, 130, 50) }
   else if (k === 'boom') { burst(c, v * 1.5, 0.12, 7000, 900); burst(c, v * 1.6, 1.1, 1500, 60); tone(c, v * 1.6, 0.6, 92, 24); burst(c, v * 0.5, 1.8, 500, 90, 'lowpass', 0.18); burst(c, v * 0.18, 0.5, 3600, 1600, 'bandpass', 0.35) }
   else if (k === 'bigboom') { burst(c, v * 1.8, 0.16, 8000, 700); burst(c, v * 1.9, 2.2, 1200, 38); tone(c, v * 1.9, 1.1, 74, 18); burst(c, v * 0.9, 3.2, 360, 50, 'lowpass', 0.25); tone(c, v * 0.9, 1.4, 46, 22, 'sine', 0.35) }
-  else if (k === 'crash') { burst(c, v * 0.9, 0.2, 2600, 300); burst(c, v * 0.5, 0.35, 4200, 1500, 'bandpass', 0.02); tone(c, v * 0.7, 0.16, 130, 45); for (let i = 0; i < 3; i++) tone(c, v * 0.1, 0.12, 900 + Math.random() * 1500, 500, 'triangle', 0.04 + Math.random() * 0.18) }
+  else if (k === 'crash') { burst(c, v * 0.5, 0.5, 900, 2400, 'bandpass', 0.05); burst(c, v * 0.35, 0.7, 6000, 7500, 'highpass', 0.09); burst(c, v * 0.9, 0.2, 2600, 300); burst(c, v * 0.5, 0.35, 4200, 1500, 'bandpass', 0.02); tone(c, v * 0.7, 0.16, 130, 45); for (let i = 0; i < 3; i++) tone(c, v * 0.1, 0.12, 900 + Math.random() * 1500, 500, 'triangle', 0.04 + Math.random() * 0.18) }
   else if (k === 'msg') { tone(c, v * 0.22, 0.12, 1180, 1180); tone(c, v * 0.2, 0.22, 1570, 1570, 'sine', 0.09) }
   else if (k === 'ring') { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) tone(c, v * 0.18, 0.11, [784, 988, 1175, 988][j], [784, 988, 1175, 988][j], 'sine', i * 0.75 + j * 0.12) }
-  else if (k === 'swing') burst(c, v * 0.16, 0.14, 500, 1700, 'bandpass')
-  else if (k === 'punch') { burst(c, v * 0.5, 0.08, 1100, 180); tone(c, v * 0.7, 0.1, 120, 48) }
-  else if (k === 'glass') { burst(c, v * 0.6, 0.35, 5000, 7800, 'highpass'); for (let i = 0; i < 6; i++) tone(c, v * 0.14, 0.2, 2200 + Math.random() * 3600, 1800, 'triangle', Math.random() * 0.2) }
+  else if (k === 'swing') { burst(c, v * 0.2, 0.09, 500, 1900, 'bandpass'); burst(c, v * 0.16, 0.11, 1900, 600, 'bandpass', 0.08) }
+  else if (k === 'punch') { burst(c, v * 0.35, 0.02, 3800, 1200); burst(c, v * 0.55, 0.09, 1000, 150); tone(c, v * 0.85, 0.11, 125, 44) }
+  else if (k === 'glass') { burst(c, v * 0.5, 0.03, 9000, 4000, 'highpass'); for (let i = 0; i < 7; i++) tone(c, v * 0.06, 0.12, 3800 + Math.random() * 3600, 3200, 'sine', 0.25 + Math.random() * 0.45); burst(c, v * 0.6, 0.35, 5000, 7800, 'highpass'); for (let i = 0; i < 6; i++) tone(c, v * 0.14, 0.2, 2200 + Math.random() * 3600, 1800, 'triangle', Math.random() * 0.2) }
   else if (k === 'pick') { tone(c, v * 0.25, 0.09, 900, 1300, 'triangle'); tone(c, v * 0.25, 0.14, 1350, 1800, 'triangle', 0.07) }
   else if (k === 'drill') { tone(c, v * 0.16, 0.26, 165 + Math.random() * 20, 150, 'sawtooth'); burst(c, v * 0.18, 0.26, 2600, 2100, 'bandpass') }
   else if (k === 'jam') { tone(c, v * 0.3, 0.3, 160, 45, 'square'); burst(c, v * 0.3, 0.12, 1500, 300) }

@@ -1277,6 +1277,8 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Rakete** (`boosters.ts`): `stufe(i, t, ziel)` rechnet die Stelle jeder Stufe nur aus der Flugzeit; `kamera` zeigt die Landung als Live-Bild.
 - **Wartebereich** (`arena/Lobby.tsx`): eigene kleine 3D-Szene. „Bereit“ geht mit der Anwesenheitsmeldung `l` (`r: 1`), die Runde startet das Gerät mit der kleinsten Kennung.
 - **Wachen** (`wachenForm.ts`): eigene Gebäudeteile zusätzlich zu `policeMesh.ts`/`rescueMesh.ts`; begehbare Aufbauten meldet `dachKisten` an `roofs.ts`.
+- **Dächer**: `dachGarten` in `houseFronts.ts` füllt das Flachdach; `frei` lässt Plätze der Goldmünzen offen. Laufen und Schießen folgen den Dreiecken automatisch (`setRoof`).
+- **Zielen**: `viewGun.ts` `SIGHT` = Höhe der Visierlinie und Abstand je Waffe; `aimHold` schaltet es ein. Klänge laufen über `mix()` in `sfx.ts` (Begrenzer, Nachhall, Entfernungsfilter).
 - **Stockwerke** (`stock.ts` Plan, `stockMesh.ts` Modelle): Obergeschoss der Polizei (`setSpecial` mit 2 Stockwerken) und beide Etagen der Kaserne. Aus dem Plan entstehen auch die Hindernisse (`moebel` in `poi.ts`). Bedienstelle `kraft` setzt kurz `footConfig.kraft`.
 - **Dienst per Handy**: `world/dutyStore.ts` verbindet `RaceView` und die App `/dienst`. Der alte Brandplan (`fire.ts`) liefert nur noch die Häuserliste.
 

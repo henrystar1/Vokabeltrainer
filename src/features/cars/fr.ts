@@ -4,6 +4,11 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 217, Teil 5
+  '🎯 Zielen (Z)': "🎯 Viser (Z)", 'Pausenraum: etwas essen (Leben auffüllen)': "Salle de pause : manger (récupérer la vie)", 'Kurz hinsetzen (Leben auffüllen)': "S'asseoir un moment (récupérer la vie)",
+  'Trainieren (90 Sekunden schneller rennen)': "S'entraîner (courir plus vite pendant 90 secondes)", 'Dienst-App am Rechner öffnen': "Ouvrir l'appli de service sur l'ordinateur", 'Bereitschaft: Polizei-Dienst': "Permanence : service de police",
+  'Kantine: etwas essen (Leben auffüllen)': "Cantine : manger (récupérer la vie)", 'Funkraum: Alarm abschalten (Sterne weg)': "Salle radio : couper l'alarme (étoiles effacées)", 'Kleiderkammer: andere Kleidung': "Vestiaire : changer de tenue",
+  'Du bist schon aufgewärmt.': "Tu es déjà échauffé.", 'Der Trainings-Schub ist vorbei.': "L'effet de l'entraînement est terminé.", 'Gut trainiert! 90 Sekunden rennst du schneller.': "Bel entraînement ! Tu cours plus vite pendant 90 secondes.",
   // Update 217, Teil 4
   'Küchenbrand': "Feu de cuisine", 'Verkehrsunfall': "Accident de la route", 'Person bewusstlos': "Personne inconsciente",
   'In einer Küche hat der Herd Feuer gefangen.': "Dans une cuisine, la cuisinière a pris feu.", 'Zwei Autos sind zusammengestoßen.': "Deux voitures sont entrées en collision.", 'Jemand liegt auf dem Gehweg.': "Quelqu'un est allongé sur le trottoir.",
