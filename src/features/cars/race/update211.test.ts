@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { placesOf } from './cabinSpec'
 import { seating } from './cabinMates'
-import { city, update211 } from './city'
+import { city, update211, update218 } from './city'
 import { newWalker, pushAt, stepWalker } from './foot'
 import { BAD, DECKS, LOUNGERS, POOLS, badSpot, badTop, inBath } from './freibad'
 import { goldCoins } from './goldCoins'
@@ -16,8 +16,8 @@ const at = (u: number, v: number) => [BAD.cx + u, BAD.cz + v] as const
 const go = (u: number, v: number, h: number, s: number, y = 0) => { const [x, z] = at(u, v); let w = newWalker(x, z, h, y); for (let i = 0; i < s * 60; i++) w = stepWalker(w, { fwd: true, back: false, left: false, right: false, run: false }, 1 / 60); return { ...w, u: w.x - BAD.cx, v: w.z - BAD.cz } }
 describe('Update 211', () => {
   it('Freibad: neue Häuser hängen hinten an, der Park ist weg, keine Goldmünze im Wasser', () => {
-    const l = city().buildings, n = update211().length
-    expect(l.slice(-n).map((b) => [b.x, b.z])).toEqual(update211().map((b) => [b.x, b.z])); expect(city().parks.some((p) => p.x === BAD.cx && p.z === BAD.cz)).toBe(false)
+    const l = city().buildings, n = update211().length, l0 = l.slice(0, l.length - update218().length)
+    expect(l0.slice(-n).map((b) => [b.x, b.z])).toEqual(update211().map((b) => [b.x, b.z])); expect(city().parks.some((p) => p.x === BAD.cx && p.z === BAD.cz)).toBe(false)
     for (const c of goldCoins()) { expect(inBath(c.x, c.z)).toBe(false); if (c.on === 'boden' && Math.abs(c.x - BAD.cx) < 92 && Math.abs(c.z - BAD.cz) < 72) expect(pushAt(c.x, c.z, c.x, c.z, 0)).toBeNull() }
   })
   it('man kommt durch das Drehkreuz hinein, aber nicht durch den Zaun', () => {

@@ -4,6 +4,14 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 218
+  'Stadtmuseum': "Musée de la ville", 'Nachts im Museum': "Une nuit au musée", 'Schalte die Laser aus, hol den Blauen Diamanten aus der Schatzkammer und bring alles zum Hehler. Bis zu 2000 Coins.': "Coupe les lasers, prends le Diamant bleu dans la salle du trésor et apporte tout au receleur. Jusqu'à 2000 coins.",
+  'Schalte im Technikraum des Museums die Laser aus (G am Kasten)': "Coupe les lasers dans la salle technique du musée (G au boîtier)", 'Nimm mindestens zwei Stücke mit': "Emporte au moins deux pièces", 'Bring die Beute zu Rudi, dem Hehler': "Apporte le butin à Rudi, le receleur",
+  'Laser und Gitter abschalten (G)': "Couper les lasers et la grille (G)", 'Zum Technikraum hinten in der Mitte': "Vers la salle technique, au fond au milieu", 'Pass auf die Laser auf': "Attention aux lasers", 'Raus aus dem Museum': "Sors du musée",
+  'Willkommen im Stadtmuseum! Schau dich um – oder schalte im Technikraum die Laser aus.': "Bienvenue au musée ! Regarde autour de toi – ou coupe les lasers dans la salle technique.", 'Das Museum wurde ausgeraubt und wird gerade neu bestückt.': "Le musée a été cambriolé et se remplit à nouveau.",
+  'Strom weg! Das Gitter ist offen, die Laser sind 60 Sekunden aus.': "Plus de courant ! La grille est ouverte, les lasers sont coupés pendant 60 secondes.", 'Noch 10 Sekunden, dann gehen die Laser wieder an!': "Encore 10 secondes, puis les lasers se rallument !",
+  'Glasbruch! Der Alarm geht los.': "Vitre brisée ! L'alarme se déclenche.", 'Die Schranke am Ausgang piept – Alarm! Bring die Beute zum Hehler.': "Le portique de sortie sonne – alarme ! Apporte le butin au receleur.", 'Raus hier! Bring die Beute zum Hehler.': "Sors d'ici ! Apporte le butin au receleur.",
+  'Alarm im Museum! Die Polizei ist unterwegs.': "Alarme au musée ! La police arrive.", 'Deine Beute aus dem Museum ist weg.': "Ton butin du musée est perdu.", 'Voll bepackt! Raus aus dem Museum und ab zum Hehler.': "Chargé à bloc ! Sors du musée et file chez le receleur.", 'Mehr kannst du nicht tragen. Raus hier!': "Tu ne peux pas porter plus. Sors d'ici !",
   // Update 217, Teil 5
   '🎯 Zielen (Z)': "🎯 Viser (Z)", 'Pausenraum: etwas essen (Leben auffüllen)': "Salle de pause : manger (récupérer la vie)", 'Kurz hinsetzen (Leben auffüllen)': "S'asseoir un moment (récupérer la vie)",
   'Trainieren (90 Sekunden schneller rennen)': "S'entraîner (courir plus vite pendant 90 secondes)", 'Dienst-App am Rechner öffnen': "Ouvrir l'appli de service sur l'ordinateur", 'Bereitschaft: Polizei-Dienst': "Permanence : service de police",

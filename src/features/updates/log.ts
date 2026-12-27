@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 218,
+    title: 'Update 218: Stadtmuseum und feste Wracks',
+    items: [
+      'Neu: das Stadtmuseum mit Dinosaurier, Rittern, Gemälden und Schatzkammer. Es steht neben der Paintball-Halle, der Eintritt ist frei. An vielen Stücken gibt es mit G etwas zu lesen.',
+      'Museumsraub: Knack im Technikraum den Schaltkasten. Dann geht das Gitter auf, und die Laser sind 60 Sekunden aus. Bis zu 5 Stücke kannst du tragen, zum Beispiel den Blauen Diamanten für 500 Coins.',
+      'Drei Wachen laufen herum. Der Lichtkegel zeigt, wohin sie schauen. Von hinten kannst du sie leise ausschalten.',
+      'Mit Beute piept die Schranke am Ausgang, dann kommt die Polizei. Bring alles zum Hehler: bis zu 2000 Coins. Freunde in der Stadt können mitmachen.',
+      'Neuer Auftrag: „Nachts im Museum“.',
+      'Explodierte Autos sind jetzt fest: Du läufst nicht mehr hindurch, kannst draufklettern und prallst mit dem Auto ab. Ein Panzer schiebt sie weg.',
+    ],
+  },
+  {
     nr: 217,
     title: 'Update 217: Das große Update – Einsätze, Handy, Explosionen, Kampfjet',
     items: [

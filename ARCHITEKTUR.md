@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 218 – Stadtmuseum und feste Wracks
+- **Museum**: `museum.ts` (Grundriss, Beute, Laser, Wachen, gemeinsamer Stand als reine Daten), `museumMesh.ts` (Haus, Ausstellung, bewegliche Teile), `museumSys.ts` (Ablauf). Das Haus hängt als `update218()` ganz hinten an der Hausliste.
+- Der Stand (`MuStand`: fehlende Stücke, Strom, Gitter, Alarm) wächst nur und geht als Ereignis `mu` an alle in der Stadt; nach 12 Minuten (`RUNDE`) ist alles wieder da. Die eingesteckte Beute gehört nur dem eigenen Gerät und wird beim Hehler mit `race_loot_pay('museum', …)` bezahlt (Migration 0141; fehlt sie, gibt es die alte kleine Belohnung).
+- **Wracks**: `mkHusk` merkt sich Fahrzeugart und Richtung; `wracks()` liefert die liegenden an `solidNow` (zu Fuß), an die Zusammenstöße des eigenen Autos, der Streifen und an das Ausweichen des Verkehrs.
+
 ## Update 217 (Teil 4) – Einsätze
 - **`einsatz.ts`** (rein rechnend): Alle 5 Minuten ein Einsatz (`kueche`, `unfall`, `notfall`), Ort, Brandherde und Fahrten folgen nur aus der Uhrzeit. `fahrt`/`weg`/`stelle` sagen, wo ein Bot-Fahrzeug nach t Sekunden ist: kein Gastgeber, keine Nachrichten.
 - **`einsatzSys.ts`**: Fahrzeuge, Leute, Wasser, Patient und mein Auftrag. Über das Netz geht nur `ei` (mein Löschanteil je Herd `d`, Stand beim Patienten `o`, −2 = abgegeben). Sind Menschen als Feuerwehr im Dienst, löschen die Bots nur mit 30 %.

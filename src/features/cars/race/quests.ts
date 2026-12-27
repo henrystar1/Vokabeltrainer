@@ -10,6 +10,7 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
+  | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
 export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
 
@@ -22,6 +23,7 @@ export const QUESTS: readonly Quest[] = [
   { id: 'flucht', icon: '🚓', level: 2, title: 'Katz und Maus', text: 'Mach die Polizei wütend und häng sie wieder ab.', steps: [{ t: 'stars', n: 3, text: 'Sorge für 3 Fahndungssterne' }, { t: 'escape', text: 'Entkomme der Polizei' }] },
   { id: 'ski', icon: '⛷️', level: 2, title: 'Pistenkurier', text: 'Fahr einen Slalom ins Ziel und verpasse höchstens 4 Tore.', steps: [{ t: 'ski', miss: 4, text: 'Fahr mit Ski einen Slalom vom Gipfel ins Ziel' }] },
   { id: 'juwelen', icon: '💎', level: 3, online: true, title: 'Funkelnde Beute', text: 'Räum den Juwelier aus und verkauf den Schmuck am Hafen.', steps: [{ t: 'loot', shop: 'jewel', text: 'Klau genug Schmuck beim Juwelier' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'hafen', text: 'Übergib den Schmuck an der Straße zum Hafen' }] },
+  { id: 'museum', icon: '🏛️', level: 3, title: 'Nachts im Museum', text: 'Schalte die Laser aus, hol den Blauen Diamanten aus der Schatzkammer und bring alles zum Hehler. Bis zu 2000 Coins.', steps: [{ t: 'museum', on: 'auf', text: 'Schalte im Technikraum des Museums die Laser aus (G am Kasten)' }, { t: 'museum', on: 'beute', text: 'Nimm mindestens zwei Stücke mit' }, { t: 'museum', on: 'fertig', text: 'Bring die Beute zu Rudi, dem Hehler' }] },
   { id: 'bank', icon: '🏦', level: 3, online: true, title: 'Der große Coup', text: 'Bohr den Tresor der Bank auf, pack die Beute ein und verschwinde.', steps: [{ t: 'loot', shop: 'bank', text: 'Räum den Tresor der Bank aus' }, { t: 'escape', text: 'Entkomme der Polizei' }, { t: 'go', at: 'toni', text: 'Bring die Beute zu Toni' }] },
 ]
 export interface QuestRun { id: string; i: number; /** Restzeit (s) */ left: number | null; /** Fluchtschritt: Wurde man in diesem Schritt überhaupt gesucht? */ calm: number }
@@ -32,6 +34,7 @@ export interface QuestCtx {
   hunted: boolean; stars: number; busted: boolean; ko: boolean
   /** gerade beendeter Skilauf: verpasste Tore */ ski: number | null
   /** Stand des Casino-Raubs */ heist?: { on: boolean; card: boolean; loot: number; done: boolean }
+  /** Stand des Museumsraubs */ museum?: { auf: boolean; loot: number; fertig: boolean }
 }
 export type QuestEvent = { ev: 'step' | 'done' | 'fail'; why?: string } | null
 export const questOf = (id: string): Quest | undefined => QUESTS.find((q) => q.id === id)
@@ -56,6 +59,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   else if (s.t === 'loot') ok = c.loot[s.shop] >= c.need[s.shop]
   else if (s.t === 'stars') ok = c.stars >= s.n
   else if (s.t === 'heist') { const h = c.heist; ok = !!h && (s.on === 'plan' ? h.on : s.on === 'karte' ? h.card : s.on === 'beute' ? h.loot > 0 : h.done) }
+  else if (s.t === 'museum') { const m = c.museum; ok = !!m && (s.on === 'auf' ? m.auf || m.loot > 1 : s.on === 'beute' ? m.loot > 1 : m.fertig) }
   else if (s.t === 'ski') ok = c.ski !== null && c.ski <= s.miss
   else { calm = c.hunted || c.stars > 0 ? 0 : calm + dt; ok = calm > 1 }
   if (!ok) return { r: { ...r, left, calm }, ev: null }
@@ -63,7 +67,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

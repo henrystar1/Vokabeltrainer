@@ -5,12 +5,13 @@ import { ARMY, city, type Bld } from './city'
 import { canon, doorSide, layoutOf, setSpecial, type Solid } from './interior'
 import { CS } from './casino'
 import { POLICE_FIX, polSize } from './policePlan'
+import { MU, MU_MOEBEL, MU_WALLS, STUECKE } from './museum'
 import { ARMY_FIX, POLICE_UP, type StFix } from './stock'
 import { BEDS, FIRE_FIX, HOSP_FIX } from './rescuePlan'
 import { FIX, SHOP_SIZE, shopPlan, vaultRoom, type Fix, type LootKind } from './shopPlan'
 
 /** Besondere Häuser der Stadt mit Einrichtung: Bank (Tresen + Tresor), Shop (Theke), Fitnessstudio (Geräte), Krankenhaus (Betten, hier wacht man nach dem Tod auf). Feste Auswahl, überall gleich. */
-export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade' | 'paintball' | 'clothes'
+export type PoiKind = 'bank' | 'shop' | 'gym' | 'hospital' | 'police' | 'weapons' | 'army' | 'fire' | 'bikes' | 'jewel' | 'cars' | 'factory' | 'casino' | 'arcade' | 'paintball' | 'clothes' | 'museum'
 export type SpotKind = 'vault' | 'loot' | 'counter' | 'machine' | 'armory' | 'steal' | 'dress' | 'atm' | 'weapons' | 'vest' | 'tank' | 'heli' | 'armycar' | 'climb' | 'rifle' | 'sniper' | 'pole' | 'rest' | 'kitchen' | 'bikes' | 'testride' | 'cars' | 'fab' | 'bag' | 'hub' | 'file' | 'kraft' | 'clothes'
 export interface Spot { x: number; z: number; r: number; kind: SpotKind; label: string; /** Geschoss (0 unten, 1 oben) */ fl?: number; /** Bereich der Website, der sich hier öffnet (features/world) */ to?: string }
 /** Gefängniszelle: Vorderseite von a nach b, Tür zwischen d0 und d1 (m ab a), Mitte und Blick zur Tür */
@@ -36,8 +37,8 @@ export interface Poi {
   display?: Array<{ x: number; z: number; h: number; kind: string; color: string; y: number }>
 }
 export interface Loot { id: string; x: number; z: number; y: number; kind: LootKind; glass: boolean }
-export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9', cars: '#38bdf8', factory: '#fb923c', casino: '#f43f5e', arcade: '#d946ef', paintball: '#f97316', clothes: '#fb7185' }
-export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J', cars: 'A', factory: '⚙', casino: 'C', arcade: 'G', paintball: 'L', clothes: 'K' }
+export const POI_COLOR: Record<PoiKind, string> = { bank: '#facc15', shop: '#22d3ee', gym: '#f472b6', hospital: '#ef4444', police: '#3b82f6', weapons: '#f97316', army: '#65a30d', fire: '#f59e0b', bikes: '#84cc16', jewel: '#e879f9', cars: '#38bdf8', factory: '#fb923c', casino: '#f43f5e', arcade: '#d946ef', paintball: '#f97316', clothes: '#fb7185', museum: '#d6b36a' }
+export const POI_LETTER: Record<PoiKind, string> = { bank: 'B', shop: 'S', gym: 'F', hospital: '+', police: 'P', weapons: 'W', army: 'A', fire: 'F', bikes: 'R', jewel: 'J', cars: 'A', factory: '⚙', casino: 'C', arcade: 'G', paintball: 'L', clothes: 'K', museum: 'M' }
 /** Reichweite um die Tür (Karte, Leuchtsäule) */
 export const POI_RANGE = 7
 
@@ -78,6 +79,7 @@ export function pois(): Poi[] {
   { const b = c.buildings.find((q) => q.kind === 'casino'); if (b) out.push(furnish({ id: 'casino0', kind: 'casino', name: 'Casino', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   { const b = c.buildings.find((q) => q.kind === 'paintball'); if (b) out.push(furnish({ id: 'halle0', kind: 'paintball', name: 'Paintball & Lasertag', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   { const b = c.buildings.find((q) => q.kind === 'clothes'); if (b) out.push(furnish({ id: 'mode0', kind: 'clothes', name: 'Klamottenladen', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
+  { const b = c.buildings.find((q) => q.kind === 'museum'); if (b) out.push(furnish({ id: 'museum0', kind: 'museum', name: 'Stadtmuseum', b, x: 0, z: 0, nx: 0, nz: 0, solids: [], spots: [] })) }
   cache = out
   return out
 }
@@ -152,6 +154,12 @@ function furnish(p: Poi): Poi {
     for (let i = 0; i < 6; i++) spot(-W + 6.8 + i * 5.5, D - 6.2, 2.0, 'rest', 'Im Bett ausruhen (Leben auffüllen)', 1)
     spot(W - 10, D - 5.5, 2.8, 'kitchen', 'Küche: etwas essen (Leben auffüllen)', 1)
     spot(-W + 30.5, 0.5, 2.6, 'pole', 'Rutschstange: runter in die Fahrzeughalle', 1)
+  } else if (p.kind === 'museum') {
+    // Grundriss in museum.ts, Modell in museumMesh.ts: Wände, Ausstellung, Vitrinen und das Gitter der Schatzkammer
+    for (const [u0, u1, v0, v1] of MU_WALLS) solids.push(rect(u0, u1, v0, v1, MU.H - 0.5, 0, { ghost: true }))
+    for (const [u, v, w, d, h] of MU_MOEBEL) solids.push(rect(u - w / 2, u + w / 2, v - d / 2, v + d / 2, h, 0, { ghost: true }))
+    for (const q of STUECKE) if (q.glas) { const r = q.art === 'diamant' ? 0.7 : 0.55; solids.push(rect(q.u - r, q.u + r, q.v - r, q.v + r, 1.9, 0, { ghost: true })) }
+    p.gate = rect(MU.gitter[0], MU.gitter[1], MU.wand, MU.wand + 0.4, 4, 0, { ghost: true }); solids.push(p.gate)
   } else if (p.kind === 'army') {
     // Kaserne: Waffenregale, Westenständer (Spot), Kartentisch; draußen im Gelände die Fahrzeuge zum Klauen
     for (let i = 0; i < 4; i++) solids.push(rect(-W + 3 + i * 5, -W + 5.5 + i * 5, D - 1.6, D - 0.6, 2.2, 0x374151), rect(-W + 3.2 + i * 5, -W + 5.3 + i * 5, D - 1.7, D - 1.6, 0.12, 0x111827, { y0: 1.2, deco: true }))

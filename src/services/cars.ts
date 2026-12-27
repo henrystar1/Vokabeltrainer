@@ -65,7 +65,7 @@ const missing = (e: unknown) => (e as { code?: string } | null)?.code === 'PGRST
 export const raceBankPay = (amount: number) => rpc<{ coins: number; koins: number | null }>('race_bank_pay', { p_amount: Math.round(amount) }).catch((e) => { if (missing(e)) return rpc<{ coins: number; koins: number | null }>('race_bank_pay'); throw e })
 export type LootPay = { coins: number; koins: number | null; /** Sekunden bis zur nächsten Auszahlung */ wait: number; /** Tagesgrenze erreicht */ full: boolean }
 /** Beute von Geldtransporter, Hehler und Casino; null = Migration 0138 fehlt noch */
-export const raceLootPay = (kind: 'konvoi' | 'hehler' | 'casino', amount: number) => rpc<LootPay>('race_loot_pay', { p_kind: kind, p_amount: Math.round(amount) }).catch((e) => { if (missing(e)) return null; throw e })
+export const raceLootPay = (kind: 'konvoi' | 'hehler' | 'casino' | 'museum', amount: number) => rpc<LootPay>('race_loot_pay', { p_kind: kind, p_amount: Math.round(amount) }).catch((e) => { if (missing(e)) return null; throw e })
 /** Goldene Münzen (Update 200) */
 export const raceGoldGet = () => rpc<{ got: number[]; cars_left: number }>('race_gold_get')
 export const raceGoldTake = (ids: number[]) => rpc<{ n: number; goal: number; coins: number; koins: number | null; car: boolean }>('race_gold_take', { p_ids: ids })

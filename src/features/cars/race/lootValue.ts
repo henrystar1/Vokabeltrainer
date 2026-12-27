@@ -2,7 +2,7 @@ import type { LootKind } from './shopPlan'
 import { kindStats } from '../stats'
 
 /** Wert der Beute in Coins. Die Zahlen passen zu den Obergrenzen in der Migration 0138. */
-export const MAX_PAY = { bank: 2500, konvoi: 500, hehler: 600, casino: 3000 } as const
+export const MAX_PAY = { bank: 2500, konvoi: 500, hehler: 600, casino: 3000, museum: 2000 } as const
 /** Tresor der Bank: alle elf Stücke zusammen ergeben 2500 */
 export const BANK_VALUE: Record<LootKind, number> = { diamant: 400, krone: 400, kette: 300, uhr: 300, ring: 200, gold: 200, geld: 140 }
 /** Tresor im Casino */
