@@ -6,7 +6,7 @@ import { PLACES, paintStreets, paintWorld } from './worldMap'
 
 export interface BigMapData { me: { x: number; z: number; h: number }; players: Array<{ x: number; z: number; name: string; color: string }>; nav: { x: number; z: number } | null }
 
-/** Große Karte (Vollbild): ganze Welt mit Norden oben, alle Mitspielenden mit Namen; Tippen setzt ein Ziel (blaue gestrichelte Linie im Spiel, Markierung auf der Minimap). Ziehen verschiebt, +/− zoomt. */
+/** Große Karte (Vollbild): ganze Welt mit Norden oben, alle Mitspielenden mit Namen; Tippen setzt ein Ziel (Wegweiser am Tacho, Linie auf der kleinen Karte). Ziehen verschiebt, +/− zoomt. */
 export default function BigMap({ data, onPick, onClose }: { data: () => BigMapData; onPick: (t: { x: number; z: number } | null) => void; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null)
   const dataRef = useRef(data)

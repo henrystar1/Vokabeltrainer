@@ -54,6 +54,12 @@ export function sitOn(m: T.Group, y: number, k = 1): void {
   m.position.y = mix(m.position.y, y - u.legL.position.y * m.scale.y + 0.06, k)
   for (const s of ['L', 'R']) { u[`leg${s}`].rotation.x = mix(u[`leg${s}`].rotation.x, -1.5, k); if (u[`knee${s}`]) u[`knee${s}`].rotation.x = mix(u[`knee${s}`].rotation.x, 1.45, k); u[`arm${s}`].rotation.x = mix(u[`arm${s}`].rotation.x, -0.55, k); if (u[`elbow${s}`]) u[`elbow${s}`].rotation.x = mix(u[`elbow${s}`].rotation.x, -0.75, k) }
 }
+/** Beifahrerseite: Stellen und Wege an der Mittelebene spiegeln */
+export const flip = <P extends { x: number; z: number; h?: number }>(p: P, side: 1 | -1): P => (side > 0 ? p : { ...p, x: -p.x, ...(p.h !== undefined ? { h: -p.h } : {}) })
+/** Weg zur Tür auf der gewünschten Seite */
+export const routeSide = (from: P2, d: DoorDims, len: number, side: 1 | -1): P2[] => routeTo(flip(from, side), d, len).map((p) => flip(p, side))
+/** Tür zum Sitzplatz (Fahrerauge im Ursprung, x nach rechts, z nach hinten): Beifahrertür, dahinter die hinteren Türen */
+export const doorOf = (at: { x: number; z: number }): { side: 1 | -1; second: boolean } => ({ side: at.x > 0.25 ? -1 : 1, second: at.z > 0.5 })
 /** Setzt eine Figur an ihre Stelle im Autosystem und bringt sie in Haltung: gehen, zum Griff greifen, zupacken, hinsetzen, fallen */
 export function poseEntry(m: T.Group, car: T.Object3D, s: Spot3, d: DoorDims, o: { ground: number; ph?: number; sp?: number; reach?: number; grab?: boolean; struggle?: number; fall?: number }): void {
   poseWalker(m, o.ph ?? 0, o.sp ?? 0, (o.fall ?? 0) * 0.34, false)

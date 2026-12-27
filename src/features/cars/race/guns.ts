@@ -1,5 +1,5 @@
 /** Schusswaffen zu Fuß: alle Werte an einer Stelle. Jede Waffe hat einen klaren Vorteil und einen Nachteil. */
-export type GunKind = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'sniper' | 'rocket'
+export type GunKind = 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket'
 export interface GunSpec {
   kind: GunKind; name: string; icon: string; /** Kennung in der Ausrüstungs-Maske */ bit: number
   /** Pause zwischen zwei Schüssen (ms); `auto`: schießt weiter, solange man gedrückt hält */ cd: number; auto: boolean
@@ -7,6 +7,7 @@ export interface GunSpec {
   /** Schaden je Kugel: Personen (Polizist hat 12 Punkte), Autos, Hubschrauber (140), Mitspieler zu Fuß / im Auto, Aliens */
   man: number; car: number; heli: number; pf: number; pc: number; alien: number
   /** Rückstoß 0–1, beidhändig, Magazin und Nachladezeit (s) */ kick: number; two: boolean; mag: number; reload: number
+  /** kleinster Bildwinkel im Zielfernrohr (Grad): je kleiner, desto näher */ zoom?: number
   plus: string; minus: string
 }
 export const GUNS: Record<GunKind, GunSpec> = {
@@ -15,10 +16,14 @@ export const GUNS: Record<GunKind, GunSpec> = {
   smg: { kind: 'smg', name: 'Maschinenpistole', icon: '⚡', bit: 131072, cd: 78, auto: true, range: 85, spread: 0.03, pellets: 1, man: 2.4, car: 2, heli: 2, pf: 5, pc: 2, alien: 4, kick: 0.22, two: true, mag: 40, reload: 1.5, plus: 'Dauerfeuer, am schnellsten', minus: 'Nur auf kurze Entfernung' },
   shotgun: { kind: 'shotgun', name: 'Schrotflinte', icon: '💥', bit: 262144, cd: 850, auto: false, range: 38, spread: 0.065, pellets: 8, man: 4, car: 4, heli: 3, pf: 7, pc: 4, alien: 7, kick: 1.3, two: true, mag: 8, reload: 2.2, plus: 'Trifft mehrere auf einmal, riesiger Schaden', minus: 'Sehr kurze Reichweite' },
   rifle: { kind: 'rifle', name: 'Sturmgewehr', icon: '🪖', bit: 16, cd: 110, auto: true, range: 230, spread: 0.012, pellets: 1, man: 3, car: 3.5, heli: 7, pf: 6, pc: 3, alien: 6, kick: 0.35, two: true, mag: 30, reload: 1.8, plus: 'Dauerfeuer und weite Entfernung', minus: 'Teuer' },
-  sniper: { kind: 'sniper', name: 'Scharfschütze', icon: '🎯', bit: 32, cd: 1150, auto: false, range: 600, spread: 0, pellets: 1, man: 99, car: 22, heli: 30, pf: 150, pc: 30, alien: 24, kick: 1.1, two: true, mag: 5, reload: 2.4, plus: '150 Schaden, 600 m weit, Zielfernrohr (Z)', minus: 'Langsam' },
+  scout: { kind: 'scout', name: 'Jagdgewehr', icon: '🎯', bit: 2097152, cd: 780, auto: false, range: 380, spread: 0.0012, pellets: 1, man: 12, car: 12, heli: 14, pf: 70, pc: 16, alien: 16, kick: 0.75, two: true, mag: 8, reload: 1.9, zoom: 8, plus: 'Günstig und flink: 70 Schaden, 380 m weit, 8-fach-Zoom (Z)', minus: 'Mitspieler brauchen zwei Treffer' },
+  sniper: { kind: 'sniper', name: 'Scharfschütze', icon: '🎯', bit: 32, cd: 1150, auto: false, range: 600, spread: 0, pellets: 1, man: 99, car: 22, heli: 30, pf: 150, pc: 30, alien: 24, kick: 1.1, two: true, mag: 5, reload: 2.4, zoom: 5.2, plus: '150 Schaden, 600 m weit, 12-fach-Zoom (Z)', minus: 'Langsam' },
+  heavy: { kind: 'heavy', name: 'Schweres Scharfschützengewehr', icon: '🎯', bit: 4194304, cd: 1650, auto: false, range: 900, spread: 0, pellets: 1, man: 99, car: 50, heli: 70, pf: 220, pc: 60, alien: 50, kick: 1.5, two: true, mag: 4, reload: 3.1, zoom: 3.3, plus: 'Knackt auch Autos und Hubschrauber, 900 m weit, 20-fach-Zoom (Z)', minus: 'Sehr langsam, starker Rückstoß' },
   rocket: { kind: 'rocket', name: 'Raketenwerfer', icon: '🚀', bit: 524288, cd: 1200, auto: false, range: 420, spread: 0, pellets: 1, man: 99, car: 99, heli: 140, pf: 100, pc: 100, alien: 99, kick: 1.5, two: true, mag: 1, reload: 2.8, plus: 'Riesige Explosion, zerstört Autos, Panzer und Hubschrauber', minus: 'Nur ein Schuss, lange nachladen' },
 }
-export const GUN_ORDER: GunKind[] = ['pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'sniper', 'rocket']
+export const GUN_ORDER: GunKind[] = ['pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'scout', 'sniper', 'heavy', 'rocket']
+/** Gewehr mit Zielfernrohr */
+export const isSniper = (k: string | null | undefined): boolean => k === 'scout' || k === 'sniper' || k === 'heavy'
 export const GUN_BITS = GUN_ORDER.reduce((m, k) => m | GUNS[k].bit, 0)
 /** Waffe in der Hand laut Maske (stärkste zuerst) */
 export const gunOfMask = (mask: number): GunKind | null => [...GUN_ORDER].reverse().find((k) => mask & GUNS[k].bit) ?? null

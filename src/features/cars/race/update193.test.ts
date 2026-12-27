@@ -44,7 +44,7 @@ it('Wheelie: Taste halten reicht für mehrere Sekunden, loslassen setzt sanft ab
   expect(s.t).toBeGreaterThan(18); st(false, 2); expect(s.a).toBe(0)
 })
 it('geparkte Jets sind fest, einsteigen geht trotzdem', () => { for (const s of AIRPORT.jetSlots) { expect(airportPush(s.x, s.z)).not.toBeNull(); expect(airportPush(s.x + 6, s.z + 4)).toBeNull(); expect(airSpotNear(s.x + 6, s.z + 4, 0)?.id).toContain('jet') } })
-it('jede Waffe hat Teile und eine Mündung vor dem Griff', () => { for (const k of GUN_ORDER) { const g = makeGunModel(THREE, k); expect(g.children.length).toBeGreaterThan(2); const b = new THREE.Box3().setFromObject(g); expect(b.max.z).toBeGreaterThan(0.15); expect(b.max.z).toBeLessThan(1.1) } })
+it('jede Waffe hat Teile und eine Mündung vor dem Griff', () => { for (const k of GUN_ORDER) { const g = makeGunModel(THREE, k); expect(g.children.length).toBeGreaterThan(2); const b = new THREE.Box3().setFromObject(g); expect(b.max.z).toBeGreaterThan(0.15); expect(b.max.z).toBeLessThan(1.2) } })
 describe('Hafen: geschlossener Kreislauf', () => {
   it('Lkw fahren wirklich, stoßen nicht zusammen und nirgends an', () => {
     for (const s of SHIPS) {

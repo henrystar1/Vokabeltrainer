@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import sql from '../../../../supabase/migrations/0136_race_rocket.sql?raw'
+import sql from '../../../../supabase/migrations/0140_race_snipers.sql?raw'
 import { buildingAt, interiorPush } from './interior'
 import { update200, update201, update202, update205, update207, update211, ARMY_PROPS, city } from './city'
 import { GEAR, gearFromList, gearMask } from './gear'
@@ -32,7 +32,7 @@ describe('Waffen', () => {
   })
   it('Vorteile stimmen: MP am schnellsten, Scharfschütze am weitesten, Schrot nah am stärksten', () => {
     const l = GUN_ORDER.map((k) => GUNS[k])
-    expect(Math.min(...l.map((g) => g.cd))).toBe(GUNS.smg.cd); expect(Math.max(...l.map((g) => g.range))).toBe(GUNS.sniper.range)
+    expect(Math.min(...l.map((g) => g.cd))).toBe(GUNS.smg.cd); expect(Math.max(...l.map((g) => g.range))).toBe(GUNS.heavy.range)
     expect(GUNS.shotgun.man * GUNS.shotgun.pellets).toBeGreaterThan(GUNS.rifle.man * 5); expect(falloff(GUNS.shotgun, 30)).toBeLessThan(0.6); expect(falloff(GUNS.sniper, 300)).toBe(1)
   })
   it('Magazin: leer lädt es selbst nach', () => { const m = new Magazine(); let t = 0; for (let i = 0; i < 6; i++) expect(m.take('revolver', (t += 700))).toBe(true); expect(m.take('revolver', t + 100)).toBe(false); expect(m.loading('revolver', t + 100)).not.toBeNull(); expect(m.take('revolver', t + 2500)).toBe(true) })

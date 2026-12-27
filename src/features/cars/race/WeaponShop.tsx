@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { raceGearBuy, raceGearList } from '../../../services/cars'
 import { errorMessage } from '../../../lib/errors'
+import GunIcon from './GunIcon'
 import { GEAR, gearFromList, type GearId, type GearSet } from './gear'
 
 /** Waffenladen: Schussweste, Helm, Schlagstock, Pistole kaufen (Münzen, Admin gratis). */
@@ -23,7 +24,7 @@ export default function WeaponShop({ isAdmin, coins, owned, onOwned, onKoins, on
         <ul className="grid gap-2">
           {GEAR.map((it) => (
             <li key={it.id} className="flex items-center gap-3 rounded-xl bg-white/10 p-2">
-              <span className="text-3xl" aria-hidden>{it.icon}</span>
+              <GunIcon id={it.id} alt={it.icon} className="h-12 w-28 shrink-0 rounded-lg bg-slate-700/70 p-1" />
               <span className="min-w-0 flex-1"><b className="block text-sm">{it.name}</b><span className="block text-xs text-slate-300">{it.desc}</span></span>
               {owned[it.id] ? <span className="rounded-lg bg-emerald-500/30 px-2 py-1 text-xs font-bold text-emerald-200">Besitz ✓</span>
                 : <button type="button" disabled={busy !== null} onClick={() => buy(it.id)} className="min-h-[44px] rounded-lg bg-orange-400 px-3 text-sm font-bold text-slate-950 disabled:opacity-50">{isAdmin ? 'Gratis' : `${it.price} 🪙`}</button>}

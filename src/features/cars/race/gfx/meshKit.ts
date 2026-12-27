@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeLean, needsUv } from './merge'
 
 type THREE = typeof T
 
@@ -12,11 +12,10 @@ export class Batch {
   constructor(private THREE: THREE) { this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ') }
   geo(g: T.BufferGeometry, mat: T.Material, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s: [number, number, number] = [1, 1, 1]): this {
     const { THREE } = this
-    const c = g.index ? g.toNonIndexed() : g.clone()
+    const c = g.clone()
     this.m.compose(new THREE.Vector3(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz)), new THREE.Vector3(...s))
     c.applyMatrix4(this.m)
     for (const k of Object.keys(c.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') c.deleteAttribute(k)
-    if (!c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2))
     const l = this.parts.get(mat); if (l) l.push(c); else this.parts.set(mat, [c])
     return this
   }
@@ -25,7 +24,7 @@ export class Batch {
   build(parent: T.Object3D): T.Mesh[] {
     const out: T.Mesh[] = []
     for (const [mat, list] of this.parts) {
-      const g = mergeGeometries(list); if (!g) continue
+      const g = mergeLean(this.THREE, list, needsUv(mat)); if (!g) continue
       list.forEach((l) => l.dispose())
       const o = new this.THREE.Mesh(g, mat); parent.add(o); out.push(o)
     }
@@ -48,7 +47,7 @@ export function bakeStatic(THREE: THREE, objs: T.Object3D[], parent: T.Object3D)
     const m = c as T.Mesh
     if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh || !m.visible || m.userData.dynamic || Array.isArray(m.material)) return
     const k = matKey(m.material); if (!k) return
-    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    const g = m.geometry.clone()
     for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a)
     if (!g.attributes.normal) g.computeVertexNormals()
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
@@ -57,7 +56,7 @@ export function bakeStatic(THREE: THREE, objs: T.Object3D[], parent: T.Object3D)
   }) }
   for (const e of groups.values()) {
     if (e.meshes.length < 2) { e.geos.forEach((g) => g.dispose()); continue }
-    const g = mergeGeometries(e.geos); if (!g) continue
+    const g = mergeLean(THREE, e.geos, false); if (!g) continue
     e.geos.forEach((q) => q.dispose())
     parent.add(new THREE.Mesh(g, e.mat))
     for (const m of e.meshes) { for (const ch of [...m.children]) m.parent?.attach(ch); m.parent?.remove(m) }
@@ -86,11 +85,10 @@ export function mergeSame(THREE: THREE, root: T.Object3D): void {
   root.traverse((o) => {
     const m = o as T.Mesh; if (!m.isMesh || Array.isArray(m.material)) return
     for (let q: T.Object3D | null = m; q && q !== root; q = q.parent) if (!q.visible) return
-    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+    const g = m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
     const l = by.get(m.material); if (l) l.push(g); else by.set(m.material, [g])
   })
   for (const c of gone) root.remove(c)
-  for (const [mat, l] of by) { const g = mergeGeometries(l); l.forEach((q) => q.dispose()); if (g) root.add(new THREE.Mesh(g, mat)) }
+  for (const [mat, l] of by) { const g = mergeLean(THREE, l, needsUv(mat)); l.forEach((q) => q.dispose()); if (g) root.add(new THREE.Mesh(g, mat)) }
 }

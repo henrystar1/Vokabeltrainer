@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 216 – Speicher, Wegweiser, Beifahrertür
+- **Speicher** (`gfx/merge.ts`): `mergeLean` ersetzt `mergeGeometries` in den Baukästen. Gleiche Ecken liegen nur einmal im Speicher, UVs nur bei Materialien mit Textur. Die Stadt sank von rund 390 auf 187 MB.
+- **Aufbau** (`gfx/stages.ts`): Wirft ein Bauauftrag, werden Reste entfernt und der Auftrag bis zu dreimal wiederholt. Der Ladebildschirm wartet, bis alles steht. Bei Verlust des WebGL-Kontexts oder `OUT_OF_MEMORY` geht es mit niedriger Grafik weiter.
+- **Wegweiser**: `route.ts` `guide` (nächste Abbiegung), `DriveHud.tsx` (Tacho und Pfeil). `asCrow` = Luftlinie im Flug, auf dem Wasser und weit draußen.
+- **Türen** (`carDoor.ts`): `openRig(…, side, second)`. Rechts wird die linke Tür gespiegelt, `second` ist die hintere Tür (`rearSpan`). Netz-Eintrag `t` nutzt `s` und `a`.
+- **Festnahme** (`carry.ts`): `held` merkt sich abgenommene Waffen, `seizeGuns`, `regainGuns`, `releaseGuns`.
+- **Waffenbilder** (`icons/*.webp`, `GunIcon.tsx`) sind aus den 3D-Modellen gerendert. Neue Artikel brauchen die Migration **0140**.
+- **Polizei**: Wagen explodieren nur durch Treffer des Spielers (`pbShot`), Unfallschaden endet bei 84.
+
 ## Update 215 – Gesperrter Spiel-Server
 - Supabase antwortet mit **402**, wenn das Gratis-Kontingent einer Organisation leer ist (540 = pausiert). Die Sperre gilt für alle Projekte der Organisation bis zum nächsten Abrechnungsmonat.
 - **Ausweichen** (`lib/gameRealtime.ts`): `checkGameDbs` fragt alle Spiel-Datenbanken ab (Start, dann alle 90 s). `slotForKey` und `getGameSlot` überspringen gesperrte. Nur 402 und 540 zählen, weil alle Geräte das gleich sehen. „Keine Antwort“ wechselt nie, sonst landen Leute auf verschiedenen Servern.

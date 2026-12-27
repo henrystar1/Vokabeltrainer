@@ -1,12 +1,12 @@
 import type * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeLean, needsUv } from './merge'
 type THREE = typeof T
 type P2 = [number, number]
 type P3 = [number, number, number]
 /** Baukasten für kleine Modelle (Fahrräder, Waffen): Formen sammeln und je Material zu einem Netz verschmelzen. Achsen: x quer, y hoch, z nach vorn. */
 export function partKit(THREE: THREE) {
   const bag = new Map<T.Material, T.BufferGeometry[]>(), v = (p: P3) => new THREE.Vector3(...p)
-  const put = (m: T.Material, geo: T.BufferGeometry): void => { const q = geo.index ? geo.toNonIndexed() : geo; const l = bag.get(m); if (l) l.push(q); else bag.set(m, [q]) }
+  const put = (m: T.Material, geo: T.BufferGeometry): void => { const l = bag.get(m); if (l) l.push(geo); else bag.set(m, [geo]) }
   return {
     put,
     /** Rohr durch die Punkte; r2 = Radius am Ende (nur gerade Rohre) */
@@ -28,7 +28,7 @@ export function partKit(THREE: THREE) {
     disc(m: T.Material, r: number, w: number, x: number, y: number, z: number, seg = 24): void { put(m, new THREE.CylinderGeometry(r, r, w, seg).rotateZ(Math.PI / 2).translate(x, y, z)) },
     flush(to: T.Object3D): Map<T.Material, T.Mesh> {
       const o = new Map<T.Material, T.Mesh>()
-      for (const [m, l] of bag) { const geo = mergeGeometries(l); if (geo) { const me = new THREE.Mesh(geo, m); me.castShadow = true; to.add(me); o.set(m, me) } }
+      for (const [m, l] of bag) { const geo = mergeLean(THREE, l, needsUv(m)); if (geo) { const me = new THREE.Mesh(geo, m); me.castShadow = true; to.add(me); o.set(m, me) } }
       bag.clear(); return o
     },
   }

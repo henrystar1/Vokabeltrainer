@@ -64,3 +64,19 @@ export function streetRoute(sx: number, sz: number, tx: number, tz: number, P = 
   }
   return res
 }
+
+/** Wegweiser: Was kommt als Nächstes? `ang` = Richtung des Pfeils (rad, 0 = geradeaus, + = rechts), `turn` = nächste Abbiegung in `at` Metern, `total` = ganzer Weg */
+export interface Guide { ang: number; turn: 'links' | 'rechts' | 'gerade' | 'wenden' | 'ziel'; at: number; total: number }
+const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+export function guide(pts: ReadonlyArray<Pt>, h: number): Guide | null {
+  if (pts.length < 2) return null
+  // die paar Meter bis zur Straßenmitte zählen nicht als eigene Strecke
+  const l = [...pts]; if (l.length > 2 && Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) < 14) l.splice(1, 1)
+  const seg = l.slice(1).map((p, i) => ({ x: p[0], z: p[1], l: Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), a: Math.atan2(p[0] - l[i][0], p[1] - l[i][1]) })), total = seg.reduce((s, q) => s + q.l, 0)
+  // Punkt auf dem Weg ein Stück voraus: dorthin zeigt der Pfeil
+  let left = Math.min(total, 26), tx = l[0][0], tz = l[0][1]; for (let i = 0; i < seg.length; i++) { const s = seg[i], k = s.l ? Math.min(1, left / s.l) : 1; tx = l[i][0] + (s.x - l[i][0]) * k; tz = l[i][1] + (s.z - l[i][1]) * k; left -= s.l; if (left <= 0) break }
+  const ang = -wrap(Math.atan2(tx - l[0][0], tz - l[0][1]) - h)
+  if (Math.abs(ang) > 2.2) return { ang, turn: 'wenden', at: 0, total }
+  let at = 0; for (let i = 0; i + 1 < seg.length; i++) { at += seg[i].l; const d = -wrap(seg[i + 1].a - seg[i].a); if (Math.abs(d) > 0.5 && seg[i + 1].l > 6) return { ang, turn: d > 0 ? 'rechts' : 'links', at, total } }
+  return { ang, turn: total < 60 ? 'ziel' : 'gerade', at: total, total }
+}

@@ -145,6 +145,7 @@ export interface RaceScene {
   vis?: Visibility
   /** Nur beim Übungsfeld: Boden-Markierungen an der Kamera ausrichten (damit der Asphalt „festsitzt“). */
   focus?: (x: number, z: number) => void
+  /** nach einem Verlust der Grafik: Himmelslicht neu berechnen */ regen?: () => void
   /** Schaden (0–100), Driftwinkel und Zeit sichtbar machen: dunkler, verbeult, Rauch, Reifenqualm. */
   damageCar: (g: T.Group, dmg: number, slip: number, v: number, time: number) => void
   /** Blaulicht aufs Dach setzen (Polizei). */
@@ -453,6 +454,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   const flatNoCast = (l: T.Object3D[]) => { for (const o of l) { const m = o as T.Mesh; if (m.isMesh && !(m as unknown as T.InstancedMesh).isInstancedMesh && m.castShadow) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; if (m.userData.noCast || m === ground || (b.max.y - b.min.y < 0.12 && m.position.y < 0.5)) m.castShadow = false } } }
   if (isCity) flatNoCast(scene.children)
   if (vis) { scene.matrixWorldAutoUpdate = false; vis.rebuild() }
+  stages.snap = () => { const was = new Set(scene.children); return () => { for (const o of [...scene.children]) if (!was.has(o)) scene.remove(o) } }
   /** Neue Teile aus einem Aufbauschritt genauso behandeln wie die ersten */
   const grow = (ms: number): boolean => {
     const before = new Set(scene.children); if (!stages.step(ms)) return false
@@ -461,7 +463,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     if (stages.done) cityNight(nightN)
     return true
   }
-  const out: RaceScene = { grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
+  const out: RaceScene = { regen: () => { envN = -1; pm = null; sun.shadow.map?.dispose(); sun.shadow.map = null }, grow, stages, vis, scene, sun, theme: th, sky: sky.mesh, frame, setQuality, shadow: lit, ...extra, makeCar, follow, focus, damageCar: (g, dmg, slip, v, time) => damageCar(THREE, g, dmg, slip, v, time), addSiren: (g) => addSiren(THREE, g), tickSiren, makeWalker: (shirt, pants, name, skin, outfit, seed) => {
     const g = makeWalkerModel(THREE, shirt, pants, outfit, seed)
     if (name) g.add(nameSprite(THREE, name, 2.35))
     setShadow(g)

@@ -1,4 +1,4 @@
-import { GUNS, type GunKind } from './guns'
+import { GUNS, isSniper, type GunKind } from './guns'
 
 /** Nachladen als Ablauf (rein rechnerisch): `p` läuft von 0 bis 1. Alle Maße im System der Waffe (Griff im Ursprung, Lauf +z, oben +y, links +x). */
 export interface ReloadPose {
@@ -17,7 +17,7 @@ const rest = (): ReloadPose => ({ dx: 0, dy: 0, dz: 0, rx: 0, ry: 0, rz: 0, mx: 
 /** Wo die linke Hand das Magazin bzw. den Verschluss greift [hoch, vor] */
 const WELL: Record<GunKind, { mag: [number, number]; bolt: [number, number, number]; drop: number }> = {
   pistol: { mag: [-0.09, -0.02], bolt: [0.02, 0.1, 0.02], drop: 0.2 }, revolver: { mag: [0.07, 0.03], bolt: [0.03, 0.07, 0.05], drop: 0 }, smg: { mag: [-0.12, 0.14], bolt: [0.03, 0.09, 0.1], drop: 0.26 },
-  shotgun: { mag: [0.03, 0.05], bolt: [0, 0.03, 0.27], drop: 0 }, rifle: { mag: [-0.14, 0.17], bolt: [0.03, 0.09, 0.02], drop: 0.3 }, sniper: { mag: [-0.05, 0.12], bolt: [-0.06, 0.09, -0.02], drop: 0.2 }, rocket: { mag: [0.11, 0.86], bolt: [0, 0.03, 0.2], drop: 0 },
+  shotgun: { mag: [0.03, 0.05], bolt: [0, 0.03, 0.27], drop: 0 }, rifle: { mag: [-0.14, 0.17], bolt: [0.03, 0.09, 0.02], drop: 0.3 }, scout: { mag: [-0.05, 0.12], bolt: [-0.06, 0.09, -0.02], drop: 0.18 }, sniper: { mag: [-0.05, 0.12], bolt: [-0.06, 0.09, -0.02], drop: 0.2 }, heavy: { mag: [-0.09, 0.13], bolt: [-0.065, 0.09, -0.02], drop: 0.28 }, rocket: { mag: [0.11, 0.86], bolt: [0, 0.03, 0.2], drop: 0 },
 }
 const hand = (o: ReloadPose, k: number, x: number, y: number, z: number) => { if (k <= 0) return; const w = Math.min(1, k); o.hx = o.hand <= 0 ? x : o.hx + (x - o.hx) * w; o.hy = o.hand <= 0 ? y : o.hy + (y - o.hy) * w; o.hz = o.hand <= 0 ? z : o.hz + (z - o.hz) * w; o.hand = Math.max(o.hand, w) }
 export function reloadPose(kind: GunKind, p: number | null): ReloadPose {
@@ -49,7 +49,7 @@ export function reloadPose(kind: GunKind, p: number | null): ReloadPose {
     return o
   }
   // Magazin raus (fällt), neues von unten, einrasten, Verschluss zurück und schnappen lassen
-  const long = kind === 'sniper', pistol = kind === 'pistol', side = hold(0, 0.13, 0.62, 0.74, p), rack = hold(0.78, 0.855, 0.87, 0.89, p)
+  const long = isSniper(kind), pistol = kind === 'pistol', side = hold(0, 0.13, 0.62, 0.74, p), rack = hold(0.78, 0.855, 0.87, 0.89, p)
   o.dy = 0.055 * side - 0.02 * bump(0.6, p) + 0.035 * bump(0.61, p, 0.03); o.dx = -0.03 * side; o.dz = -0.05 * up - 0.035 * rack
   o.rx = (pistol ? 0.55 : 0.32) * side + 0.12 * hold(0.72, 0.8, 0.88, 0.97, p); o.rz = (pistol ? 0.35 : 0.62) * side - (pistol ? 0.5 : 0.3) * hold(0.72, 0.8, 0.88, 0.97, p); o.ry = (pistol ? 0.1 : 0.22) * side
   const drop = (p - 0.2) / 0.14, bring = sm(0.42, 0.57, p), click = sm(0.57, 0.605, p)
@@ -65,7 +65,7 @@ export function reloadPose(kind: GunKind, p: number | null): ReloadPose {
 }
 /** Geräusche zu den Bewegungen: [Zeitpunkt, Art] */
 export const RELOAD_SOUNDS: Record<GunKind, ReadonlyArray<readonly [number, ReloadSound]>> = {
-  pistol: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], smg: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], rifle: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], sniper: [[0.2, 'magout'], [0.6, 'magin'], [0.84, 'rack']],
+  pistol: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], smg: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], rifle: [[0.2, 'magout'], [0.6, 'magin'], [0.86, 'rack']], scout: [[0.2, 'magout'], [0.6, 'magin'], [0.84, 'rack']], sniper: [[0.2, 'magout'], [0.6, 'magin'], [0.84, 'rack']], heavy: [[0.2, 'magout'], [0.6, 'magin'], [0.84, 'rack']],
   revolver: [[0.12, 'magout'], [0.28, 'shell'], [0.52, 'magin'], [0.65, 'rack'], [0.78, 'twirl']], shotgun: [[0.22, 'shell'], [0.375, 'shell'], [0.53, 'shell'], [0.685, 'shell'], [0.86, 'rack']], rocket: [[0.24, 'twirl'], [0.55, 'magout'], [0.72, 'magin']],
 }
 /** Geräusche, die zwischen zwei Bildern fällig wurden */

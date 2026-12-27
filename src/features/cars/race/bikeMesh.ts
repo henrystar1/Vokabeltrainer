@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeLean, needsUv } from './gfx/merge'
 import { makeWalkerModel } from './walkerMesh'
 type THREE = typeof T
 type P2 = [number, number] // [z nach vorn, y nach oben]
@@ -41,8 +41,8 @@ export function buildMotorbike(THREE: THREE, kind0: string, color: string): T.Gr
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), up = v(0, 1, 0)
   // Teile je Material sammeln und zu einem Netz verschmelzen
   const bag = new Map<T.Material, T.BufferGeometry[]>()
-  const put = (m: T.Material, geo: T.BufferGeometry) => { const q = geo.index ? geo.toNonIndexed() : geo; const l = bag.get(m); if (l) l.push(q); else bag.set(m, [q]) }
-  const flush = (to: T.Object3D): Map<T.Material, T.Mesh> => { const o = new Map<T.Material, T.Mesh>(); for (const [m, l] of bag) { const geo = mergeGeometries(l); if (geo) { const me = new THREE.Mesh(geo, m); me.castShadow = true; to.add(me); o.set(m, me) } } bag.clear(); return o }
+  const put = (m: T.Material, geo: T.BufferGeometry) => { const l = bag.get(m); if (l) l.push(geo); else bag.set(m, [geo]) }
+  const flush = (to: T.Object3D): Map<T.Material, T.Mesh> => { const o = new Map<T.Material, T.Mesh>(); for (const [m, l] of bag) { const geo = mergeLean(THREE, l, needsUv(m)); if (geo) { const me = new THREE.Mesh(geo, m); me.castShadow = true; to.add(me); o.set(m, me) } } bag.clear(); return o }
   const tube = (m: T.Material, r: number, pts: Array<[number, number, number]>, seg = 8) => put(m, pts.length === 2
     ? (() => { const a = v(...pts[0]), d = v(...pts[1]).sub(a), h = d.length(); return new THREE.CylinderGeometry(r, r, h, seg).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2, (pts[0][2] + pts[1][2]) / 2) })()
     : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => v(...p))), 20, r, seg))

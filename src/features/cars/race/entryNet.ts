@@ -1,11 +1,11 @@
 import type * as T from 'three'
 import type { DoorDims, DoorRig } from './carDoor'
-import { alongRoute, besideCar, driverSpot, enterAt, enterSpot, jackAt, poseEntry } from './jack'
+import { alongRoute, besideCar, driverSpot, enterAt, enterSpot, flip, jackAt, poseEntry } from './jack'
 import { poseRear, rearAt } from './swatDoors'
 import { boardAt, isBoardKind, openOf, poseBoard, poseThrown } from './tankCtl'
 
 /** Einsteigen zeigen: Wer einsteigt, meldet einmal Fahrzeug, Weg und Seite. Die anderen spielen dieselbe Animation selbst ab.
- *  `b` = hochklettern (Panzer, Hubschrauber, Waffenauto), `t` = Autotür, `j` = Fahrer herausziehen, `h` = hinten in den SWAT-Wagen (`a` = Sitzplatz), `x` = abgebrochen */
+ *  `b` = hochklettern (Panzer, Hubschrauber, Waffenauto), `t` = Autotür (`s` −1 = Beifahrerseite, `a` 1 = hintere Tür), `j` = Fahrer herausziehen, `h` = hinten in den SWAT-Wagen (`a` = Sitzplatz), `x` = abgebrochen */
 export interface Entry { u: string; m: 'b' | 't' | 'j' | 'h' | 'x'; /** Fahrzeug */ k: string; c: string; x: number; y: number; z: number; h: number; /** Seite */ s: 1 | -1; /** Turm */ a: number; /** Weg im Fahrzeugsystem */ r: Array<[number, number]>; /** Fahrer fliegt hinaus */ e: boolean; /** schon vergangene Zeit, Dauer des Wegs, Breite */ o: number; w: number; b: number }
 const r2 = (v: number) => Math.round(v * 100) / 100
 export const packEntry = (e: Entry): Record<string, unknown> => ({ ...e, x: r2(e.x), y: r2(e.y), z: r2(e.z), h: r2(e.h), a: r2(e.a), o: r2(e.o), w: r2(e.w), b: r2(e.b), r: e.r.map((p) => p.map(r2)), e: e.e ? 1 : 0 })
@@ -28,7 +28,7 @@ export interface EntryCtx {
   /** Fahrzeug, das hier schon steht; sonst wird für die Animation eins hingestellt */
   find: (e: Entry) => T.Group | null; car: (kind: string, color: string) => T.Group
   driver: (soldier: boolean) => T.Group
-  rig: (m: T.Group, back?: boolean) => DoorRig | null
+  rig: (m: T.Group, back: boolean, side: 1 | -1, second: boolean) => DoorRig | null
   ground: (x: number, z: number, y: number) => number
   /** eingestiegen: das Fahrzeug am Platz ist weg */ took: (e: Entry) => void
   sfx: (n: 'open' | 'punch', x: number, z: number) => void
@@ -41,7 +41,7 @@ export class EntryShow {
     this.stop(e.u); if (e.m === 'x') return
     const at = this.c.find(e), mesh = at ?? this.c.car(e.k, e.c); if (!at) { mesh.position.set(e.x, this.c.ground(e.x, e.z, e.y) + ((mesh.userData.leg as number | undefined) ?? 0), e.z); mesh.rotation.y = e.h; this.c.scene.add(mesh) }
     let drv: T.Group | null = null; if (e.e) { drv = this.c.driver(e.m === 'b'); drv.visible = false; this.c.scene.add(drv) }
-    const rig = e.m === 'b' ? null : this.c.rig(mesh, e.m === 'h')
+    const rig = e.m === 'b' ? null : this.c.rig(mesh, e.m === 'h', e.m === 't' ? e.s : 1, e.m === 't' && e.a === 1)
     this.runs.set(e.u, { e, t: e.o, mesh, own: !at, drv, rig, d: rig?.dims ?? { w: e.b / 2, zf: 0.5, zb: -0.35, seat: { x: 0, y: 0.8, z: -0.15, top: 9 } }, ph: 0, snd: 0, end: 0 })
   }
   stop(u: string): void {
@@ -81,7 +81,7 @@ export class EntryShow {
     q.t += q.t < W ? (dt * W) / e.w : dt; const p = (pull ? jackAt : enterAt)(q.t), route = e.r.map(([x, z]) => ({ x, z }))
     q.rig?.set(p.door); if (p.door > 0.05 && !q.snd) { q.snd = 1; this.c.sfx('open', e.x, e.z) }
     const car = { x: q.mesh.position.x, z: q.mesh.position.z, h: q.mesh.rotation.y }
-    if (f) { const s = p.walk < 1 ? { ...alongRoute(route, p.walk), sit: 0 } : enterSpot(p, d), at = besideCar(car, s.x, s.z); poseEntry(f, q.mesh, s, d, { ground: this.c.ground(at.x, at.z, e.y), ph: q.ph, sp: p.walk < 1 ? 5 : p.pull > 0 && p.pull < 1 ? 1.5 : 0, reach: p.reach, grab: p.grab }) }
+    if (f) { const s = p.walk < 1 ? { ...alongRoute(route, p.walk), sit: 0 } : flip(enterSpot(p, d), e.m === 't' ? e.s : 1), at = besideCar(car, s.x, s.z); poseEntry(f, q.mesh, s, d, { ground: this.c.ground(at.x, at.z, e.y), ph: q.ph, sp: p.walk < 1 ? 5 : p.pull > 0 && p.pull < 1 ? 1.5 : 0, reach: p.reach, grab: p.grab }) }
     if (q.drv) {
       q.drv.visible = p.door > 0.04 || p.pull >= 0; const rd = q.mesh.userData.rider as T.Group | undefined; if (rd && !q.rig) rd.visible = !q.drv.visible
       const s = driverSpot(p.pull, d), at = besideCar(car, s.x, s.z); poseEntry(q.drv, q.mesh, s, d, { ground: this.c.ground(at.x, at.z, e.y), ph: q.ph, sp: p.pull > 0.3 && p.pull < 0.8 ? 3 : 0, struggle: p.grab && p.pull < 0.75 ? 1 : 0, fall: s.fall })

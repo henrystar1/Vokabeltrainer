@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 216,
+    title: 'Update 216: Umschauen am iPad, Wegweiser am Tacho, neue Gewehre',
+    items: [
+      'iPad: Im Fahrzeug schaust du dich mit einem Finger um, auch als Mitfahrer. Zu Fuß schwenken zwei Finger die Kamera um dich herum.',
+      'Tacho und Wegweiser stehen in jedem Fahrzeug auf dem Bildschirm. Die blaue gestrichelte Linie auf der Straße ist weg.',
+      'Zielfernrohr: Mausrad oder zwei Finger zoomen noch näher, dabei zielst und läufst du langsamer.',
+      'Drei Gewehre mit Zielfernrohr, von günstig bis sehr stark. Alle Waffen haben Bilder, die wie die echten Modelle aussehen.',
+      'Mitfahrer steigen durch die Beifahrertür oder die hintere Tür ein und können aus dem Fenster schießen.',
+      'Bei der Festnahme nimmt dir die Polizei die Waffen ab. Mit der Tasche aus der Asservatenkammer bekommst du sie zurück, sonst nach 10 Minuten.',
+      'Polizeiwagen explodieren nicht mehr von selbst, und du bekommst dafür keine Sterne mehr.',
+      'Das Spiel braucht nur noch etwa halb so viel Speicher für die Stadt. Fehlende Teile werden nachgeladen, statt unsichtbar im Weg zu stehen.',
+    ],
+  },
+  {
     nr: 215,
     title: 'Update 215: Spielen, auch wenn der Spiel-Server gesperrt ist',
     items: [
