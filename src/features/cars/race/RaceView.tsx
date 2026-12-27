@@ -993,6 +993,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         on('hk', ({ payload }) => { const p = payload as { to?: unknown; from?: unknown }; const f = typeof p.from === 'string' ? remotes.get(p.from) : undefined; if (p.to !== online.userId) return; if (f?.ad) forceKillRef.current('Das Schwarze Loch des Admins hat dich verschluckt!'); else if (typeof p.from === 'string') pendingHk.set(p.from, performance.now()) })
         on('rv', ({ payload }) => { const p = payload as { to?: unknown }; if (p.to === online.userId && rescue) reviveHere('Der Admin hat dich wiederbelebt!') })
         on('tx', ({ payload }) => { if (chatOkRef.current) gameChat.receive('tx', payload) }); on('ca', ({ payload }) => { if (chatOkRef.current) gameChat.receive('ca', payload) })
+        on('cp', ({ payload }) => onCopFar(payload))
         on('sd', ({ payload }) => {
           const p = payload as { to?: unknown; d?: unknown; k?: unknown }
           if (typeof p.to === 'string' && p.to.startsWith('bot-')) { botHitLocal('sd', p.to, Number(p.d) || 5); return }
@@ -1692,6 +1693,30 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         jack = { n, t: 0, rig, d, drv: drv0, route, walkS: Math.max(0.15, Math.min(1.3, routeLen(route) / 5.4)), hd: 0 }
       }
       const jackNpc = (n: Npc) => { n.stop = true; startJack({ vk: n.kind, mesh: n.mesh, car: () => n.car, wid: n.st.wid, color: n.color, ok: () => npcs.includes(n), free: () => { n.stop = false }, take: () => { removeNpc(n); car = { ...n.car, v: 0, y: 0, lvl: 0 }; setVehicle(n.kind, n.color, null, undefined, false); return true } }) }
+      type CopCar = { x: number; z: number; v: number; pt?: Patrol; pb?: PBot; r?: Remote }
+      /** Polizeiauto mit Fahrer in Reichweite: Streife, Verfolger oder ein Verfolger eines Mitspielers */
+      const copNear = (f: { x: number; z: number; y: number }): CopCar | null => (f.y > 1.5 ? null : nearestCar(f, [
+        ...patrols.filter((q) => q.sleep <= 0 && Math.abs(q.car.v) < 14).map((pt): CopCar => ({ x: pt.car.x, z: pt.car.z, v: pt.car.v, pt })),
+        ...pbots.filter((q) => !q.w && !q.carGone && !isArmored(q.kind) && Math.abs(q.car.v) < 9 && (q.car.y ?? 0) < 2).map((pb): CopCar => ({ x: pb.car.x, z: pb.car.z, v: pb.car.v, pb })),
+        ...[...remotes.values()].filter((q) => q.id.startsWith('pb-') && !q.wk && !q.rd && fresh(q) && q.mesh && PULLABLE(q.kind) && Math.abs(q.v) < 9).map((q): CopCar => ({ x: q.x, z: q.z, v: q.v, r: q })),
+      ], 5.5))
+      const jackCop = (q: CopCar) => {
+        const { pt, pb, r } = q, mesh = pt?.mesh ?? pb?.mesh ?? r?.mesh; if (!mesh) return
+        const cc = chaseCar('cop', false, true), kind = pb?.kind ?? r?.kind ?? cc.kind, color = pb?.color ?? r?.color ?? cc.color, c0 = pt?.car ?? pb?.car ?? { x: r!.x, z: r!.z, h: r!.h, v: 0 }
+        startJack({ vk: kind, mesh, car: () => (pt?.car ?? pb?.car ?? { ...c0, v: 0 }), wid: kindDims(kind).wid, color, ok: () => (pt ? pt.sleep <= 0 : pb ? pbots.includes(pb) && !pb.carGone : remotes.has(r!.id)), free: () => undefined, take: () => {
+          const at = pt?.car ?? pb?.car ?? c0
+          if (pt) { pt.sleep = 60; pt.mesh.visible = false } else if (pb) { pb.carGone = true; scene.remove(pb.mesh); if (pb.wm) scene.remove(pb.wm); for (const m of pb.men ?? []) scene.remove(m.m); pbots = pbots.filter((o) => o !== pb) } else { copFar(r!.id, 'weg', 0); scene.remove(mesh); remotes.delete(r!.id) }
+          car = { ...startCar(track, 0), x: at.x, z: at.z, h: at.h, v: 0, y: 0, lvl: 0 }; setVehicle(kind, color, null, undefined, true); if (!hunted()) startWanted('steal', 'Du hast ein Polizeiauto geklaut! Alle Streifen suchen dich.'); joinPatrols(at); return true
+        } })
+      }
+      /** Polizisten, die jemand anderes steuert: Treffer oder Diebstahl geht an ihn */
+      const copFar = (id: string, a: 'hit' | 'weg', d: number) => { if (ready) void ch?.send({ type: 'broadcast', event: 'cp', payload: { id, a, d: Math.round(d) } }).catch(() => undefined) }
+      const onCopFar = (p: Record<string, unknown>) => {
+        const wk = String(p.id).endsWith('w'), pb = pbots.find((q) => q.id === (wk ? String(p.id).slice(0, -1) : p.id)); if (!pb) return
+        if (p.a === 'weg') { pb.carGone = true; scene.remove(pb.mesh); if (!pb.w) { for (const m of pb.men ?? []) scene.remove(m.m); pbots = pbots.filter((q) => q !== pb) } say('Ein Mitspieler hat das Polizeiauto geklaut!'); return }
+        const d = Math.max(0, Math.min(150, Number(p.d) || 0)), n = (hitCount.get(pb) ?? 0) + d; hitCount.set(pb, n)
+        if (wk) { if (n >= 60) killCop(pb, false, false) } else if (!pb.carGone) { pb.car = { ...pb.car, dmg: Math.min(DMG_MAX, pb.car.dmg + d * shotTough(pb.kind)) }; if (n * shotTough(pb.kind) >= DMG_MAX) { if (pb.kind === 'heli' || pb.kind === 'tank') wreckBot(pb); else blowPbot(pb, false) } }
+      }
       const jackRider = (m: import('three').Group, on: boolean) => { const q = m.userData.rider as import('three').Group | undefined; if (q && !jack?.rig) q.visible = on }
       const endJack = () => { if (!jack) return; tellEntry(null); jack.rig?.drop(); jackRider(jack.n.mesh, true); if (jack.drv) scene.remove(jack.drv); jack.n.free(); jack = null; footOrbit = 0; footMesh?.scale.setScalar(1) }
       const tickJack = (dt: number): boolean => {
@@ -3222,7 +3247,30 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           else say('Sicher gelandet! Gut gemacht.')
         }
       }
+      // ── Straßensperre ab 4 Sternen: zwei Streifenwagen quer, Nagelband davor, drei Polizisten dahinter ──
+      let sperre: { x: number; z: number; h: number; t: number; nagel: import('three').Mesh; durch: boolean } | null = null, sperreAt = 0
+      const nagelM = new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: 0.7, roughness: 0.4 }), nagelG = (() => { const p: number[] = []; for (let i = 0; i < 90; i++) { const x = (i / 89 - 0.5) * 11, z = ((i % 3) - 1) * 0.13; p.push(x - 0.04, 0, z, x + 0.04, 0, z, x, 0.13, z, x, 0, z - 0.04, x, 0, z + 0.04, x, 0.13, z) } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g })(); nagelM.side = THREE.DoubleSide
+      const sperreWeg = () => { if (sperre) scene.remove(sperre.nagel); sperre = null }
+      cleanups.push(() => { sperreWeg(); nagelG.dispose(); nagelM.dispose() })
+      const tickSperre = (dt: number, nowT: number) => {
+        if (!isCity) return
+        if (sperre) {
+          sperre.t += dt; const q = sperre, s = Math.sin(q.h), c = Math.cos(q.h), rx = car.x - q.nagel.position.x, rz = car.z - q.nagel.position.z
+          if (!foot && !ride && !q.durch && (car.y ?? 0) < 0.6 && Math.abs(rx * s + rz * c) < 1.6 + Math.abs(car.v) * dt && Math.abs(rx * c - rz * s) < 5.8 && Math.abs(car.v) > 3 && hasFeel(eff.kind) && !isArmored(eff.kind)) { q.durch = true; car = { ...car, dmg: Math.max(car.dmg, 48), wl: (car.wl ?? 0) | (Math.random() < 0.5 ? 1 : 2), v: car.v * 0.8 }; prevDmg = car.dmg; sfx('crash'); boom.sparks(car.x, 0.3, car.z, s * car.v * 0.4, 2, c * car.v * 0.4, 16); say('Nagelband! Ein Reifen ist weg.') }
+          if (!hunted() || q.t > 70 || (Math.hypot(car.x - q.x, car.z - q.z) > 260 && q.t > 12)) { sperreWeg(); sperreAt = nowT }
+          return
+        }
+        if (foot || ride || !hunted() || stars < 4 || nowT - sperreAt < 26000 || Math.abs(car.v) < 13 || (car.lvl ?? 0) !== 0 || (car.y ?? 0) > 1 || vehKind() === 'heli') return
+        // auf der eigenen Straße, ein bis zwei Kreuzungen voraus
+        const P = CITY.pitch, ns = Math.abs(Math.cos(car.h)) > Math.abs(Math.sin(car.h)), d = Math.sign(ns ? Math.cos(car.h) : Math.sin(car.h)) || 1, q = ns ? car.x : car.z, u = ns ? car.z : car.x, ax = Math.round(q / P); if (Math.abs(q - ax * P) > 9) return
+        const k = d > 0 ? Math.ceil(u / P) : Math.floor(u / P), a = ns ? { i: ax, j: k } : { i: k, j: ax }, b = ns ? { i: ax, j: k + d } : { i: k + d, j: ax }; sperreAt = nowT - 20000; if (!npcFrei(a, b) || Math.abs(k * P - u) < 25) return
+        const m = (k + d * 0.62) * P, x = ns ? ax * P : m, z = ns ? m : ax * P, h = Math.atan2(ns ? 0 : d, ns ? d : 0), s = Math.sin(h), c = Math.cos(h), cc = chaseCar('cop', false, true); if (parked.filter((p) => !isBoat(p.kind)).length > 6) return
+        for (const e of [-1, 1]) mkParked({ ...startCar(track, 0), x: x + c * e * 3.1, z: z - s * e * 3.1, h: h + Math.PI / 2 + e * 0.22, v: 0, y: 0, lvl: 0 }, cc.kind, cc.color, statsFor(cc.kind, 200), 200, undefined, true).hot = true
+        for (let i = 0; i < 3; i++) mkKskBot(i, { x: x + s * 5 + c * (i - 1) * 3.4, z: z + c * 5 - s * (i - 1) * 3.4 })
+        const nagel = new THREE.Mesh(nagelG, nagelM); nagel.position.set(x - s * 15, 0.06, z - c * 15); nagel.rotation.y = h; scene.add(nagel); sperre = { x, z, h, t: 0, nagel, durch: false }; say('Straßensperre voraus!')
+      }
       const tickKskBots = (dt: number) => {
+        tickSperre(dt, performance.now())
         if (kskBots.length) {
           const over = !chase || chase.over
           for (const kb of [...kskBots]) if (over || (!kb.g && stars < 6)) { scene.remove(kb.m); kskBots.splice(kskBots.indexOf(kb), 1) }
@@ -4024,6 +4072,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         { const asp = airSpotNear(f.x, f.z, f.y); if (asp && /^(jet|xwing|tie)/.test(asp.id)) { airTheft(asp); return } }
         if (jack || board || rear || jail) return
         { const ai = armyNear(f); if (ai >= 0) { stealArmy(ARMY.vehicles[ai]); return } const tk = tankNear(f); if (tk) { captureTank(tk); return } }
+        { const q = copNear(f); if (q && !parked.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(q.x - f.x, q.z - f.z))) { jackCop(q); return } }
         { const nn = npcNear(f); if (nn && !parked.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(nn.car.x - f.x, nn.car.z - f.z))) { jackNpc(nn); return } }
         const cand: Array<{ x: number; z: number; p?: Parked; pb?: PBot; r?: Remote }> = [...parked.map((p) => ({ x: p.car.x, z: p.car.z, p })), ...pbots.filter((pb) => pb.w && !pb.carGone).map((pb) => ({ x: pb.car.x, z: pb.car.z, pb })), ...[...remotes.values()].filter((r) => !r.wk && !r.rd && !r.id.startsWith('pb-') && fresh(r) && Math.abs((r.yy ?? 0) - f.y) < 2.5).map((r) => ({ x: r.x, z: r.z, r }))]
         const n = nearestCar(f, cand, 5.5)
@@ -6138,7 +6187,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           for (const mn of pb.men ?? []) tgs.push({ x: mn.w.x, y: mn.w.y + 0.9, z: mn.w.z, r: 0.9, apply: () => hits(mn, 3, () => { killMan(pb, mn); addStar(1) }) })
         }
         for (const r of remotes.values()) {
-          if (r.rd || nowT - r.seen > 2500 || r.id.startsWith('pb-') || r.id === online?.userId || r.id === ride) continue
+          if (r.rd || nowT - r.seen > 2500 || r.id === online?.userId || r.id === ride) continue
+          if (r.id.startsWith('pb-')) { tgs.push({ x: r.x, y: (r.yy ?? 0) + (r.wk ? 0.9 : 1), z: r.z, r: r.wk ? 0.9 : 2.6, apply: () => { copFar(r.id, 'hit', (gun === 'swat' ? (big ? 24 : SWAT_GUN.car) : r.wk ? G.pf : G.car) * mul); if (!noStar() && Math.random() < 0.25) addStar(1) } }); continue }
           const dm = gun === 'swat' && K === 'quad' ? (r.wk ? 5 : 4) : gun === 'swat' ? (big ? (r.wk ? 28 : 22) : r.wk ? SWAT_GUN.foot : SWAT_GUN.car) : (r.wk ? G.pf : G.pc)
           tgs.push({ x: r.x, y: (r.yy ?? 0) + (r.wk ? 0.9 : 1), z: r.z, r: r.wk ? 0.9 : 2.4, apply: () => { const o = out.get(r.id) ?? { d: 0, k: r.wk ? 'f' : 'c' }; o.d += dm * mul; out.set(r.id, o) } })
         }
@@ -6562,6 +6612,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (jail || jack || board || rear || crawl) return null
         { const ai = armyNear(f); if (ai >= 0) return `${{ tank: 'Panzer', heli: 'Hubschrauber', armycar: 'Waffenauto' }[ARMY.vehicles[ai].kind]} klauen (X)`; if (tankNear(f)) return 'Panzer kapern (X)' }
         const pl = planeHint(f.x, f.z, f.y); if (pl) return pl.label
+        if (copNear(f)) return 'Polizisten rausziehen (X)'
         const as = airSpotNear(f.x, f.z, f.y); if (as && /^(jet|xwing|tie)/.test(as.id)) return `${planeName(as.id.startsWith('jet') ? 1024 : as.id.startsWith('xwing') ? 2048 : 4096)} klauen (X)`
         const fr = nearestCar(f, [...remotes.values()].filter((r) => !r.wk && !r.rd && !/^(pb-|pk-|bot-)/.test(r.id) && fresh(r) && !!gunKind(r) && Math.abs((r.yy ?? 0) - f.y) < 2.5).map((r) => ({ x: r.x, z: r.z, r })), 5.5)
         if (fr && !parked.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(fr.x - f.x, fr.z - f.z))) return gunnerOf(fr.r.id) ? 'Einsteigen (X)' : 'Als Schütze einsteigen (X)'
@@ -7569,7 +7620,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
         board: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), duty: (k: 'p' | 'm' | 'f') => toggleDuty(k),
         vent: () => vent, crawl: () => crawl, near: () => (foot ? { pull: pullNear(foot)?.id ?? null } : null), pulled: (by: string) => pulledRef.current(by), ack: (id: string) => pullAckRef.current(id), dealer: () => spawnCar(), remote: (p: Record<string, unknown>) => onRLocal?.(p), quest: (id: string) => { questRef.current(id) }, place: (k: PlaceKey) => placeOf(k), jailMe: (n = 2) => { setStars(n); goJail() }, get: () => ({ breach, ventOpen, chase: chase ? { heist: chase.heist, extra: chase.extra, over: chase.over } : null, drill, jail, jack: jack?.t ?? null, patrols, tur, vPitch, board: board?.t ?? null, pbots, flight, evidence, fabJob, jailCells: cells, bars: () => barEl.current?.style.opacity, tools: toolsRef.current, leaveDoor: leaveDoor?.t ?? null, quest, robbery: robbery?.t ?? null, stars, locked, car, foot, eff: { ...eff }, planeOn, air, hover, drv, ironOn, ride, parked, npcs, soldiers, einsatz, aliens, spaceFx, suitOn, trn, msg: footMsg }),
-        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.passT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
+        nav: (t: { x: number; z: number } | null) => navSetRef.current(t), glass, camGround, plane: (k: FlyKind, at: { x: number; y: number; z: number; h: number }) => boardPlane(k, at), air: (p: object) => { if (air) air = { ...air, ...p } }, amb: (c: { x: number; z: number; h: number }) => { mkParked({ ...startCar(track, 0), ...c, v: 0 }, 'ambulance', '#f8fafc', statsFor('ambulance', 170), 170, undefined, false) }, lost: () => lostJets.length || loose.length || eject, jetBoom,  boom: (x: number, y: number, z: number, s: number) => blastAt(x, y, z, undefined, s), crash: (dd: number, d: { x: number; z: number }) => { car = { ...car, dmg: Math.min(80, car.dmg + dd), wl: crumple(myMesh, { ...car, dmg: Math.min(80, car.dmg + dd) }, dd, d, eff.kind) } }, scope: () => ({ zoomOn, scopeF, fov: camera.fov }), carry: () => carryRef.current, sperre: () => sperre, copNear: () => (foot ? copNear(foot) : null), umhauen: (m: import('three').Object3D, w: { x: number; y: number; z: number; h: number }) => umhauen(m, w), traffic: () => ({ npcs: npcs.map((n) => ({ x: n.car.x, z: n.car.z, h: n.car.h, v: n.car.v, w: n.wait, p: n.passT, hurt: n.hurt, k: n.kind })), pat: patrols.map((q) => ({ x: q.car.x, z: q.car.z, h: q.car.h, v: q.car.v, s: q.sleep })) }), iron: () => { adminRef.current = true; toggleIron() }, lockFake: (on: boolean) => { locked = on; setMouseLock(on) }, takeBag: () => takeBag(), bust: () => bust(), leanK: () => ({ k: lean.k, side: lean.side, ride }), orbit: () => ({ vOrbit, vPitch, footOrbit, lookPitch }),
         setCar: (p: Partial<Car>) => { car = { ...car, ...p } },
         veh: (k: string) => { setVehicle(k, k === 'swat' ? '#0b1220' : '#c81e1e', null, undefined, false); if (foot) intoCar() },
         setFoot: (p: Partial<Walker>) => { if (foot) foot = { ...foot, ...p } },
