@@ -8,6 +8,10 @@ export const UPDATE_LOG: UpdateEntry[] = [
     items: [
       'Einsätze: Etwa alle 5 Minuten gibt es einen Küchenbrand, einen Unfall oder einen Notfall. Häuser brennen nicht mehr einfach so.',
       'Feuerwehr: Kommandowagen, Löschzug und Drehleiter kommen. Zwei Leute gehen ins Haus, zwei löschen von außen. Du kannst drinnen und draußen mitlöschen, auch zusammen mit Freunden.',
+      'Polizei-Aufträge im Handy: SWAT-Fahrer, SWAT-Schütze an der Hecktür, Zielübung und danach Scharfschütze auf dem Dach.',
+      'Ab 4 Sternen gibt es Straßensperren mit Nagelband. Fährst du drüber, ist ein Reifen weg.',
+      'Du kannst Polizisten aus dem Auto ziehen und den Wagen klauen, auch bei Verfolgern deiner Mitspieler.',
+      'Wer getroffen wird, fällt jetzt richtig um: Knie knicken ein, der Körper kippt vom Schuss weg und bleibt schlaff liegen.',
       'Sanitäter: Patient versorgen, auf die Trage legen, einladen und ins Krankenhaus fahren. Manchmal hilfst du bei der Operation.',
       'Bei Unfällen sperrt die Polizei die Straße, die Feuerwehr löscht und der Rettungsdienst holt den Verletzten.',
       'Im Handy gibt es die App „Dienst“: Damit wirst du sofort Feuerwehrmann, Sanitäter oder Polizist.',

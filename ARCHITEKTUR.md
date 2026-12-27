@@ -1271,6 +1271,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **`einsatz.ts`** (rein rechnend): Alle 5 Minuten ein Einsatz (`kueche`, `unfall`, `notfall`), Ort, Brandherde und Fahrten folgen nur aus der Uhrzeit. `fahrt`/`weg`/`stelle` sagen, wo ein Bot-Fahrzeug nach t Sekunden ist: kein Gastgeber, keine Nachrichten.
 - **`einsatzSys.ts`**: Fahrzeuge, Leute, Wasser, Patient und mein Auftrag. Über das Netz geht nur `ei` (mein Löschanteil je Herd `d`, Stand beim Patienten `o`, −2 = abgegeben). Sind Menschen als Feuerwehr im Dienst, löschen die Bots nur mit 30 %.
 - **Verkehr**: `npcFrei` = befahrbar, `npcOk` = befahrbar und nicht gesperrt (`npcSperre`).
+- **`falls.ts`**: `fallen(figur, stelle, schub)` und `tickFalls` für alle NPCs. Eigene Figur und Mitspieler kippen über `liegen` in `walkerMesh.ts`.
+- **`sonder.ts`**: Aufträge nur auf dem eigenen Gerät. Der SWAT-Wagen mit Bot-Fahrer ist ein künstlicher Mitspieler (`VAN_ID`), damit Mitfahren und Hecktür ohne Sonderfall gehen. `ziele()` liefert Trefferflächen für `fireGun`.
+- **Straßensperre** (`tickSperre`), **Polizisten rausziehen** (`copNear`, `jackCop`). Verfolger anderer Leute steuert deren Gerät: Treffer und Diebstahl gehen als `cp` dorthin.
 - **Dienst per Handy**: `world/dutyStore.ts` verbindet `RaceView` und die App `/dienst`. Der alte Brandplan (`fire.ts`) liefert nur noch die Häuserliste.
 
 ## Update 217 (Teil 3) – Explosionen, Dellen, Fahrgefühl, Kampfjet
