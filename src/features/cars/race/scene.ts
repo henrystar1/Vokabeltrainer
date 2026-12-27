@@ -54,6 +54,7 @@ import { withSurface } from './gfx/surfaces'
 import { imKanal } from './fluss'
 import { baueFluesse, type FlussFx } from './flussMesh'
 import { baueVilla, type VillaBau } from './villaMesh'
+import { baueMine, type MineBau } from './mineMesh'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
 import { sparLicht } from './gfx/spar'
@@ -193,6 +194,7 @@ export interface RaceScene {
   /** Stadtflüsse mit Klappbrücken */
   fluss?: FlussFx
   villa?: VillaBau
+  mine?: MineBau
   /** Tablet: Schrifttafeln nach dem Bauen verkleinern (Safari begrenzt Zeichenflächen) */
   klein: boolean
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
@@ -466,7 +468,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     }
   }
   const extra: Pick<RaceScene, 'headlights' | 'snow' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow) } : {}
-  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) })
+  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) }, () => { out.mine = baueMine(THREE, scene) })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))

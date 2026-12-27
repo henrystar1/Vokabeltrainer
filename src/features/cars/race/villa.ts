@@ -1,4 +1,5 @@
 /** Die Admin-Villa westlich der Stadt: Grundriss, Mauern, Tor, Pools, Möbel. Reine Daten und Formeln (ohne three). */
+import { kStand } from './keller'
 export interface R4 { x0: number; x1: number; z0: number; z1: number }
 export const VILLA = { name: 'Admin-Villa', x0: -1175, x1: -1005, z0: 35, z1: 195, cx: -1090, cz: 115 }
 /** Haus: zwei Geschosse */
@@ -30,9 +31,12 @@ const laengs = (x: number, z0: number, z1: number, y0: number, y1: number, art: 
 const quer = (z: number, x0: number, x1: number, y0: number, y1: number, art: WandArt, auf: Array<[number, number]> = [], t = T): VWand[] => laengs(z, x0, x1, y0, y1, art, auf, t).map((w) => ({ x0: w.z0, x1: w.z1, z0: w.x0, z1: w.x1, y0, y1, art }))
 /** Schiebetüren im Erdgeschoss und auf den Balkon */
 export const TUEREN_O: Array<[number, number]> = [[112.4, 117.6]], TUEREN_W: Array<[number, number]> = [[94, 98], [112.6, 117.4], [132, 136]], DURCH: Array<[number, number]> = [[-1112, -1107.6]], BALKON_T: Array<[number, number]> = [[96, 99], [113, 117], [131, 134]]
+/** Versteckter Lift hinter dem Weinregal in der Küche */
+export const GEHEIM = { x0: -1103.4, x1: -1100.2, z0: 143.9, z1: 148.2 }
 export const V_WAENDE: ReadonlyArray<VWand> = [
   // Erdgeschoss
-  ...laengs(H.x1, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_O), ...laengs(H.x0, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_W), ...quer(H.z0, H.x0, H.x1, 0, H.dach, 'putz'), ...quer(H.z1, H.x0, H.x1, 0, H.dach, 'putz'),
+  ...laengs(H.x1, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_O), ...laengs(H.x0, H.z0, H.z1, 0, H.d0, 'glas', TUEREN_W), ...quer(H.z0, H.x0, H.x1, 0, H.dach, 'putz'), ...quer(H.z1, H.x0, H.x1, 0, 3, 'putz', [[GEHEIM.x0, GEHEIM.x1]]), ...quer(H.z1, H.x0, H.x1, 3, H.dach, 'putz'),
+  { x0: GEHEIM.x0 - 0.3, x1: GEHEIM.x0, z0: H.z1, z1: GEHEIM.z1, y0: 0, y1: 3.3, art: 'putz' }, { x0: GEHEIM.x1, x1: GEHEIM.x1 + 0.3, z0: H.z1, z1: GEHEIM.z1, y0: 0, y1: 3.3, art: 'putz' }, { x0: GEHEIM.x0 - 0.3, x1: GEHEIM.x1 + 0.3, z0: GEHEIM.z1, z1: GEHEIM.z1 + 0.3, y0: 0, y1: 3.3, art: 'putz' },
   ...quer(H.h0, H.x0, H.x1, H.y0, H.d0, 'innen', DURCH), ...quer(H.h1, H.x0, H.x1, H.y0, H.d0, 'innen', DURCH),
   // Obergeschoss
   ...laengs(H.x1, H.z0, H.z1, H.y1, H.d1, 'glas'), ...laengs(H.x0, H.z0, H.z1, H.y1, H.d1, 'glas', BALKON_T), ...quer(H.h0, H.x0, H.x1, H.y1, H.d1, 'innen', DURCH), ...quer(H.h1, H.x0, H.x1, H.y1, H.d1, 'innen', DURCH), ...laengs(-1100, H.z0, H.h0, H.y1, H.d1, 'innen', [[99, 101.4]]),
@@ -47,7 +51,7 @@ export const V_WAENDE: ReadonlyArray<VWand> = [
 /** Boden zum Stehen; y1 = Rampe entlang x */
 export interface VFlaeche extends R4 { y: number; y1?: number }
 export const V_FLAECHEN: ReadonlyArray<VFlaeche> = [
-  { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: H.y0 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: 118.8, y: H.y1 }, { x0: H.x0, x1: -1102.4, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1089, x1: H.x1, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1102.4, x1: -1089, z0: H.h1, z1: H.z1, y: H.y1 },
+  { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: H.y0 }, { x0: GEHEIM.x0, x1: GEHEIM.x1, z0: H.z1 - 0.2, z1: GEHEIM.z1, y: H.y0 }, { x0: H.x0, x1: H.x1, z0: H.z0, z1: 118.8, y: H.y1 }, { x0: H.x0, x1: -1102.4, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1089, x1: H.x1, z0: 118.8, z1: H.z1, y: H.y1 }, { x0: -1102.4, x1: -1089, z0: H.h1, z1: H.z1, y: H.y1 },
   { x0: -1102.4, x1: -1090, z0: 119.2, z1: 122.7, y: H.y1, y1: H.y0 }, { x0: -1130, x1: H.x0, z0: 90, z1: 140, y: H.y1 }, { x0: H.x0 - 0.6, x1: H.x1 + 1.4, z0: H.z0 - 0.6, z1: H.z1 + 0.6, y: H.dach }, { x0: GARAGE.x0, x1: GARAGE.x1, z0: GARAGE.z0, z1: GARAGE.z1, y: GARAGE.h + 0.3 },
   ...TUERME.map((t) => ({ x0: t.x - 2.4, x1: t.x + 2.4, z0: t.z - 2.4, z1: t.z + 2.4, y: TURM_Y })),
 ]
@@ -61,7 +65,7 @@ export const V_MOEBEL: ReadonlyArray<VMoebel> = [
   // Halle
   { k: 'rug', x: -1093, z: 115, w: 9, d: 3.4, s: true }, { k: 'statue', x: -1088, z: 109, h: 2.4 }, { k: 'statue', x: -1106, z: 121, h: 2.4 }, { k: 'plant', x: -1121.8, z: 109, w: 0.9, d: 0.9, h: 2 }, { k: 'plant', x: -1121.8, z: 121, w: 0.9, d: 0.9, h: 2 }, { k: 'sofa', x: -1097, z: 108.2, w: 2.8 },
   // Küche und Essen
-  { k: 'kitchen', x: -1094, z: 134, w: 4.4, d: 1.3 }, { k: 'fridge', x: -1086, z: 143.9, r: 2, w: 1.1 }, { k: 'fridge', x: -1087.3, z: 143.9, r: 2, w: 1.1 }, { k: 'bar', x: -1097, z: 143.6, r: 2, w: 4 }, { k: 'wine', x: -1101, z: 144.2, r: 2, w: 1.4 }, { k: 'wine', x: -1102.6, z: 144.2, r: 2, w: 1.4 }, { k: 'table', x: -1114, z: 133, w: 5.4, d: 1.7 }, ...[-2, -0.7, 0.7, 2].flatMap((u): VMoebel[] => [{ k: 'chair', x: -1114 + u, z: 131.5 }, { k: 'chair', x: -1114 + u, z: 134.5, r: 2 }]), { k: 'plant', x: -1122.6, z: 143.4, w: 0.9, d: 0.9, h: 1.9 }, { k: 'rug', x: -1114, z: 133, w: 8, d: 5, s: true },
+  { k: 'kitchen', x: -1094, z: 134, w: 4.4, d: 1.3 }, { k: 'fridge', x: -1086, z: 143.9, r: 2, w: 1.1 }, { k: 'fridge', x: -1087.3, z: 143.9, r: 2, w: 1.1 }, { k: 'bar', x: -1097, z: 143.6, r: 2, w: 4 }, { k: 'table', x: -1114, z: 133, w: 5.4, d: 1.7 }, ...[-2, -0.7, 0.7, 2].flatMap((u): VMoebel[] => [{ k: 'chair', x: -1114 + u, z: 131.5 }, { k: 'chair', x: -1114 + u, z: 134.5, r: 2 }]), { k: 'plant', x: -1122.6, z: 143.4, w: 0.9, d: 0.9, h: 1.9 }, { k: 'rug', x: -1114, z: 133, w: 8, d: 5, s: true },
   // Obergeschoss: Schlafzimmer, Bad, Galerie, Büro
   { k: 'kingbed', x: -1112, z: 87, o: true, r: 1, w: 3, d: 3 }, { k: 'rug', x: -1112, z: 91, o: true, w: 6, d: 4, s: true }, { k: 'wardrobe', x: -1120, z: 85.8, o: true, w: 4 }, { k: 'wardrobe', x: -1104, z: 85.8, o: true, w: 4 }, { k: 'lamp', x: -1115, z: 86.2, o: true }, { k: 'tv', x: -1112, z: 105.9, o: true, r: 2, w: 2.6, h: 1.2 }, { k: 'jacuzzi', x: -1089, z: 90, o: true, w: 3.4, d: 3.4 }, { k: 'bath', x: -1096, z: 86.6, o: true }, { k: 'plant', x: -1085.8, z: 104.8, o: true, w: 0.8, d: 0.8, h: 1.7 },
   { k: 'lsofa', x: -1115, z: 112, o: true, w: 4, d: 2.2 }, { k: 'statue', x: -1086, z: 109, o: true }, { k: 'plant', x: -1086, z: 121.4, o: true, w: 0.8, d: 0.8, h: 1.7 },
@@ -102,13 +106,14 @@ export function villaPush(x: number, z: number, y: number, r = 0.35): { nx: numb
   const auto = y <= -90, fy = auto ? 0 : y
   if (!vStand.kaputt && vStand.tor < 0.7 && fy < 2.9) { const s = G4(x, z, { x0: TOR.x - 0.3, x1: TOR.x + 0.3, z0: TOR.z0, z1: TOR.z1 }, r); if (s) return s }
   for (const w of V_WAENDE) if (fy < w.y1 - 0.4 && fy > w.y0 - 1.6) { const s = G4(x, z, w, r); if (s) return s }
+  if (kStand.regal < 0.7 && fy < 3) { const s = G4(x, z, { x0: GEHEIM.x0 - 0.2, x1: GEHEIM.x1 + 0.2, z0: GEHEIM.z0, z1: H.z1 }, r); if (s) return s }
   if (vStand.rollo > 0.5) { for (const [zz, X, y0] of [...TUEREN_O.map((q) => [q, H.x1, 0] as const), ...TUEREN_W.map((q) => [q, H.x0, 0] as const), ...BALKON_T.map((q) => [q, H.x0, H.y1] as const)]) if (Math.abs(fy - y0) < 3) { const s = G4(x, z, { x0: X - 0.2, x1: X + 0.2, z0: zz[0], z1: zz[1] }, r); if (s) return s } if (fy < 4) { const s = G4(x, z, { x0: GARAGE.x0, x1: GARAGE.x1, z0: GARAGE.z0 - 0.2, z1: GARAGE.z0 + 0.2 }, r); if (s) return s } }
   if (!auto) for (const m of moebelR) if (y < m.y1 - 0.3 && y > m.y0 - 0.8) { const s = G4(x, z, m, r * 0.8); if (s) return s }
   if (fy < 1.2) for (const h of HECKEN) { const s = G4(x, z, h, r); if (s) return s }
   if (fy < 1.4) { const dx = x - BRUNNEN.x, dz = z - BRUNNEN.z, d = Math.hypot(dx, dz), R = BRUNNEN.r + r; if (d < R) return { nx: dx / (d || 1), nz: dz / (d || 1), depth: R - d } }
   return null
 }
-export const villaRaum = (x: number, y: number, z: number): (R4 & { y0: number; y1: number }) | null => (inVilla(x, z) ? V_RAEUME.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y > r.y0 - 0.6 && y < r.y1 - 1) ?? null : null)
+export const villaRaum = (x: number, y: number, z: number): (R4 & { y0: number; y1: number }) | null => (y > -1 && y < 2 && z > H.z1 - 0.3 && z < GEHEIM.z1 && x > GEHEIM.x0 && x < GEHEIM.x1 ? { ...GEHEIM, y0: H.y0, y1: 3.1 } : inVilla(x, z) ? V_RAEUME.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y > r.y0 - 0.6 && y < r.y1 - 1) ?? null : null)
 /** freie Schusslinie für die Wachen? Glas hält Kugeln nicht auf, geschlossene Rollläden schon */
 export function sichtFrei(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   const dx = bx - ax, dy = by - ay, dz = bz - az

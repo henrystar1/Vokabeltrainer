@@ -64,6 +64,7 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: 'Raketenrampe', x: PAD.x, z: PAD.z + PAD.r },
   { name: 'Militärhafen', x: 790, z: -640 },
   { name: 'Admin-Villa', x: -1090, z: 115 },
+  { name: 'Mine Maulwurf', x: 235, z: 1400 },
   { name: 'Palmeninsel', x: 2050, z: -330 },
   { name: 'Stadthafen', x: 662, z: 540 },
   { name: 'Flugzeugträger', x: 1640, z: 780 },

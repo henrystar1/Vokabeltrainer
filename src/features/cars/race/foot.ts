@@ -9,6 +9,8 @@ import { portPush, portTop } from './port'
 import { kanalPush } from './fluss'
 import { inselPush } from './insel'
 import { villaPush, villaTop } from './villa'
+import { inSchnitt, mineClamp, minePush } from './mine'
+import { KELLER, kellerClamp } from './keller'
 import { deckPush, deckTop } from './meer'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
@@ -66,6 +68,8 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
+  if (lvl === -3) return x < -900 ? KELLER.y : 0 // Bunker der Villa bzw. Stollen der Mine
+  if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
   const g0 = lvl === 0 && inBad(x, z) ? -badDepth(x, z) : groundAt0(x, z, y, lvl)
   return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), spaceTop(x, z, y), carTop(x, z, y)) : g0
 }
@@ -103,7 +107,7 @@ export function pushAt(x: number, z: number, px: number, pz: number, y: number, 
   if (bi && y > 3 && outside) { const c = cityPush(x, z); if (c) return c }
   if (bi) return interiorPush(bi, x, z, y) ?? carPush(x, z, y)
   const c = cityPush(x, z)
-  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y)
+  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */
@@ -151,6 +155,8 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     const d = tunnelD(x, z)
     if (d > 0.05 && w.y <= 0.3 && tunnelRamp(x, z)) lvl = -1 // von vorn die Rampe hinunter oder von der Seite hineinspringen
     else if (onDeck(x, z) && bridgeH(x, z) > 0.05 && w.y >= bridgeH(x, z) - 0.6 && w.y <= bridgeH(x, z) + 1) lvl = 1
+    else if (x > 230 && x < 710 && w.y < 1.2 && inSchnitt(x, z)) lvl = -3
+  } else if (lvl === -3) { const c = x < -900 ? kellerClamp(x, z) : mineClamp(x, z); x = c.x; z = c.z; if (c.raus) lvl = 0
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
   if (lvl === -1 && tunnelD(x, z) > 1.5) { const c = tunnelClamp(x, z); if (c) { x = c.x; z = c.z } }

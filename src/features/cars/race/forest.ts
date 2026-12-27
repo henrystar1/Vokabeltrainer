@@ -7,6 +7,8 @@ import { coastX } from './lake'
 import { inSchoolArea } from './school'
 import { PAD } from './space'
 import { villaFrei } from './villa'
+import { mineFrei } from './mine'
+import { lukeFrei } from './keller'
 import { noise2 } from './terrain'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
@@ -61,7 +63,7 @@ export function trees(): Tree[] {
     if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })
   }
-  cache = out.filter((t) => t.x < coastX(t.z) - 30)
+  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !lukeFrei(t.x, t.z))
   return cache
 }
 

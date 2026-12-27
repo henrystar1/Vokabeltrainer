@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 225 – Bunker mit dem Kern, Mine
+- **Ebene −3** (`race/foot.ts`): unter der Erde. Westlich von x = −900 gilt der Villa-Bunker (`keller.ts`, Boden y = −14), sonst die Mine (`mine.ts`, Boden y = 0). `kellerClamp`/`mineClamp` halten Figur und Kamera im Gang, `inBunkerNow` gilt dort ebenfalls (keine Sterne, keine Schüsse von oben).
+- **Kern** (`kernSys.ts`, `kellerMesh.ts`): Lift hinter dem Weinregal (`GEHEIM` in `villa.ts`); oben und unten steht dieselbe Kabine, gewechselt wird während der Fahrt. Die Kraft bekommt, wer mit dem Kern weit genug entkommt. Meldung `ke` mit Zeitstempel: die jüngere Beute gewinnt (`neuer`), der Träger meldet sich alle 9 s. Werte in `KRAFT`, eigener Stand unter `vt-kern`. Meldungen vom Admin zählen nicht.
+- **Mine** (`mineMesh.ts`, `mineSys.ts`): die Röhre ist fertig gebaut und wird nur bis zur Ortsbrust gezeichnet (`setDrawRange`, `zeige`). `mStand.d` = gegrabene Meter, gespeichert unter `vt-mine`; jeder Spieler gräbt seinen eigenen Stollen. Die Einschnitte sind mit `stanze` aus dem Hang geschnitten, im Osten deckt ein Stück Hang das Loch bis zum Durchbruch zu.
+- **Villa**: `alarmAn` tut beim Admin nichts. Bewaffnete Figuren brauchen nach `poseWalker` immer `armUp`, sonst liegt die Waffe am Boden (macht jetzt `pose0`).
+
 ## Update 224 – Admin-Villa, Insel, Wandschäden, Flüsse
 - **Flüsse** (`race/fluss.ts`, `flussMesh.ts`): `LAEUFE` sind Rechtecke mit Wasser, `BRUECKEN` die Übergänge (die ersten zwei sind die Klappbrücken, die anderen Straßenbrücken). `kanteZu(a, b)` sperrt Netzkanten ohne Brücke, `amUfer` rückt Häuser vom Ufer weg. Die Reihenfolge der Häuser und Goldmünzen bleibt gleich (wird gespeichert), `UMZUG` in `goldCoins.ts` verlegt nur einzelne Münzen.
 - **Insel** (`insel.ts` = Form, Fundorte, Bedürfnisse; `inselSys.ts` = Aufträge `insel`, `schatz`, `floss`): startet bei Piet am Stadthafen, `lenkt()` heißt „auf dem Floß“. `waffenWeg` in `RaceView` nimmt Waffen und Anzüge weg.

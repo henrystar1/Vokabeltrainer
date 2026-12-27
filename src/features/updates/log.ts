@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 225,
+    title: 'Update 225: Der Kern der Stadt und die Mine Maulwurf',
+    items: [
+      'Unter der Admin-Villa liegt ein geheimer Bunker. Der Eingang ist gut versteckt, unten warten Laser, eine Tresortür und der Kern der Stadt.',
+      'Wer den Kern klaut und der Security entkommt, bekommt Superkräfte: schneller rennen, höher springen, mehr aushalten und eine Druckwelle beim Schlagen (Q). Sie bleiben, bis jemand anderes den Kern im Bunker klaut. Der Admin bekommt sie nicht.',
+      'Neue Mine im Ostberg: Beim Steiger Ruben anfangen, Felsblöcke mit dem Schlagbohrer lösen, dreimal sprengen und dann mit der großen Bohrmaschine „Maulwurf“ durch den ganzen Berg fahren. Unterwegs gibt es Granit, einen Wassereinbruch und eine Kristallhöhle.',
+      'Dein Stollen wird gespeichert, und nach dem Durchbruch kannst du durch den Berg laufen.',
+      'Die Security der Villa schießt nie mehr auf den Admin und hält ihre Waffen jetzt richtig in den Händen.',
+      'Der Admin und seine Gäste können in den Betten der Villa schlafen. Auf dem Landeplatz steht ein Privat-Hubschrauber.',
+      'Das Tor der Villa öffnet von innen viel früher und schneller.',
+    ],
+  },
+  {
     nr: 224,
     title: 'Update 224: Admin-Villa, einsame Insel, Löcher in Häusern und neue Flüsse',
     items: [

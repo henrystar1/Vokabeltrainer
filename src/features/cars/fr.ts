@@ -4,6 +4,9 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 225
+  'Mit dem Lift nach unten (G)': "Descendre en ascenseur (G)", 'Mit dem Lift nach oben (G)': "Monter en ascenseur (G)", 'Geheimtür öffnen (G)': 'Ouvrir la porte secrète (G)', 'Tresortür öffnen (G)': 'Ouvrir la porte blindée (G)', 'Den Kern der Stadt klauen (G)': 'Voler le cœur de la ville (G)', 'Der Kern der Stadt': 'Le cœur de la ville',
+  'Mine Maulwurf': 'Mine « La Taupe »', 'In der Mine arbeiten (G)': 'Travailler à la mine (G)', 'Schicht beenden (G)': 'Finir le service (G)', 'Schlagbohrer nehmen (G)': 'Prendre le perforateur (G)', 'Schlagbohrer ansetzen (G)': 'Percer la roche (G)', 'Sprengstoff einsetzen (G)': 'Placer les explosifs (G)', 'Zünden (G)': 'Faire exploser (G)', 'In den Maulwurf steigen (G)': 'Monter dans la Taupe (G)', 'Neuen Stollen graben (G)': 'Creuser une nouvelle galerie (G)',
   // Update 224
   'Einsame Insel': 'Île déserte', 'Überleb fünf Minuten auf einer einsamen Insel, ganz ohne Waffen.': 'Survis cinq minutes sur une île déserte, sans aucune arme.', 'Geh zu Käpt\'n Piet am Stadthafen': 'Va voir le capitaine Piet au port de la ville', 'Überleb fünf Minuten auf der Palmeninsel': "Survis cinq minutes sur l'île aux palmiers",
   'Der Schatz der Insel': "Le trésor de l'île", 'Finde die Kartenteile und grab den Piratenschatz aus.': 'Trouve les morceaux de carte et déterre le trésor des pirates.', 'Finde den Schatz auf der Palmeninsel': "Trouve le trésor sur l'île aux palmiers",
