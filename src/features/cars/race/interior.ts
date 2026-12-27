@@ -1,3 +1,4 @@
+import { durchLoch, offen, ruinen } from './schaden'
 import { CITY, CELL, city, type Bld } from './city'
 import { inGlassHole } from './glass'
 import { inSchoolArea } from './school'
@@ -153,8 +154,8 @@ export function interiorPush(b: Bld, x: number, z: number, y: number): { nx: num
   // kaputte Bankscheibe: kein Widerstand
   // Auf Dachhöhe (z. B. von der Rampe des Raumschiffs) gibt es keine Außenwand mehr: man läuft aufs Dach
   const onRoofLevel = b.h > 3 && y >= b.h - 0.6
-  if (!onRoofLevel && !(b.kind === 'bank' && inGlassHole(x, z, y))) for (const r of outer) test(r)
-  for (const r of lay.inner) test(r)
+  if (!onRoofLevel && !(b.kind === 'bank' && inGlassHole(x, z, y))) { if (!durchLoch(b, x, y, z)) for (const r of outer) test(r) }
+  if (!durchLoch(b, x, y, z)) for (const r of lay.inner) test(r)
   for (const s of lay.solids) if (!s.deco && y < (s.y0 ?? 0) + s.h - 0.25 && y >= (s.y0 ?? 0) - 0.5) test(s)
   const ex = extraSolids.get(b)
   if (ex) for (const s of ex) if (y < (s.y0 ?? 0) + s.h - 0.25 && y >= (s.y0 ?? 0) - 0.5) test(s)
@@ -184,7 +185,8 @@ export function interiorSurfaces(b: Bld, x: number, z: number): number[] {
     const p = axisX ? x : z, t = (f.dir === 1 ? p - f.lo : f.hi - p) / (f.hi - f.lo)
     if (t >= 0 && t <= 1) out.push(f.k * lay.fh + t * lay.fh)
   }
-  return out.sort((a, c) => a - c)
+  // Ruine: aufgerissene Decken und alles über der Einsturzkante fehlen
+  return (ruinen.has(b) ? out.filter((h) => h < 1 || !offen(b, x, h, z)) : out).sort((a, c) => a - c)
 }
 
 /** Nächster Wegpunkt innerhalb eines Geschosses: durch die Türlücken der Zimmerwände (Breitensuche über die Zellen). */

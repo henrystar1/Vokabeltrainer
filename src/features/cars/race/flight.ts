@@ -14,7 +14,7 @@ export interface Air {
   /** Kunstflug: Drehraten (Nicken, Rollen in rad/s), aufgerichtet nach einfacher Kurve, gezählte Winkel für Looping und Schraube */
   wq?: number; wp?: number; lv?: boolean; qa?: number; pa?: number
 }
-export interface AirIn { /** freies Rollen wie am Steuerknüppel: −1 rechts … +1 links (nur Kunstflugzeuge) */ roll?: number; /** Stellung des Schubhebels 0–1 (statt up/down) */ hebel?: number; /** Autopilot: keine Kunstflug-Steuerung */ auto?: boolean; /** Schubhebel vor/zurück */ up: boolean; down: boolean; /** Kurve −1 rechts … +1 links */ turn: number; /** Höhenruder −1 Nase runter … +1 Nase hoch */ pull: number }
+export interface AirIn { /** Schubumkehr: am Boden aus dem Stand rückwärts rollen */ rueck?: boolean; /** freies Rollen wie am Steuerknüppel: −1 rechts … +1 links (nur Kunstflugzeuge) */ roll?: number; /** Stellung des Schubhebels 0–1 (statt up/down) */ hebel?: number; /** Autopilot: keine Kunstflug-Steuerung */ auto?: boolean; /** Schubhebel vor/zurück */ up: boolean; down: boolean; /** Kurve −1 rechts … +1 links */ turn: number; /** Höhenruder −1 Nase runter … +1 Nase hoch */ pull: number }
 export interface AirSpec { name: string; /** fliegt Loopings und Schrauben */ kunst?: boolean; /** Höchsttempo, Abhebetempo, Strömungsabriss (m/s) */ max: number; rot: number; stall: number; /** Schubkraft (m/s²) */ acc: number; /** Rollrate und größte Querlage (rad) */ rollRate: number; bank: number; /** Nicken */ pitchRate: number; climb: number; /** Kurvenfreude (1 = echt) */ agile: number; /** Höhe des Rumpfs über den Rädern */ leg: number; ceil: number }
 export type PlaneKind = 'jet' | 'xwing' | 'tie' | 'airliner'
 export const PLANES: Record<PlaneKind, AirSpec> = {
@@ -24,6 +24,8 @@ export const PLANES: Record<PlaneKind, AirSpec> = {
   airliner: { name: 'Passagierflugzeug', max: 125, rot: 50, stall: 38, acc: 8.5, rollRate: 0.8, bank: 0.62, pitchRate: 0.4, climb: 0.34, agile: 2.0, leg: 3.9, ceil: 480 },
 }
 const G = 9.81
+/** Tempo beim Rückwärtsrollen (m/s) */
+export const RUECK = 6
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const toward = (v: number, t: number, d: number) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d))
 
@@ -83,12 +85,14 @@ export function stepAir(a: Air, inp: AirIn, s: AirSpec, dt: number, w: AirWorld)
   let dv = s.acc * thr - drag - (ground ? 0 : G * Math.sin(pitch) * 0.85)
   if (ground) dv -= v > 0.05 ? 0.5 + (inp.down && thr < 0.02 ? 11 : thr < 0.02 ? 1.6 : 0) : 0
   else if (inp.down && thr < 0.02) dv -= 5 // Luftbremse
-  v = Math.max(0, v + dv * dt)
+  if (ground && inp.rueck && thr < 0.02 && a.v < 0.8) v = Math.max(-RUECK, Math.min(a.v, 0.3) - 2.6 * dt)
+  else if (a.v < 0) v = Math.min(0, a.v + (thr > 0.02 ? 6 : 3) * dt)
+  else v = Math.max(0, v + dv * dt)
   const lift = clamp((v - s.stall * 0.75) / (s.rot - s.stall * 0.75), 0, 1)
   let stall = false, neu: Partial<Air> = { wq: 0, wp: 0, lv: false, qa: 0, pa: 0 }, figur: Figur | null = null
   if (ground) {
     // Rollen: Bugrad lenkt, bei hohem Tempo sanfter; ab der Abhebegeschwindigkeit hebt die Nase
-    h += turn * clamp(v / 6, 0, 1) * (0.9 / (1 + v * 0.045)) * dt
+    h += turn * clamp(v / (v < 0 ? 3 : 6), -1, 1) * (0.9 / (1 + Math.abs(v) * 0.045)) * dt
     roll = toward(roll, 0, 2 * dt)
     pitch = toward(pitch, v > s.rot * 0.85 ? Math.max(0, pull) * 0.24 : 0, 0.35 * dt)
     sink = 0
@@ -123,6 +127,8 @@ export function stepAir(a: Air, inp: AirIn, s: AirSpec, dt: number, w: AirWorld)
     if (v < 14 && ground) return { a: { ...out({}), x: a.x, z: a.z, v: 0 }, crash: null, landed: false }
     return { a: out({}), crash: 'hindernis', landed: false }
   }
+  // rückwärts gegen etwas oder ins Wasser: einfach stehen bleiben
+  if (ground && v < 0 && ((roof > 0.5 && y < roof - 0.4) || w.solid?.(x - Math.sin(h) * 6, z - Math.cos(h) * 6, y) || w.water(x, z) || Math.abs(g1 - a.y) > 0.8)) return { a: { ...out({}), x: a.x, z: a.z, y: a.y, v: 0 }, crash: null, landed: false }
   const floor = roof > 0.5 ? Math.max(g1, roof) : g1
   if (ground) {
     y = floor

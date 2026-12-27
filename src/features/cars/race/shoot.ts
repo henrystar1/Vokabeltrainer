@@ -1,3 +1,4 @@
+import { offen } from './schaden'
 import { innerWall } from './casino'
 import { bridgeH, city, onDeck, type Bld } from './city'
 import { customPush, customTop } from './customData'
@@ -48,9 +49,9 @@ export function shotHit(ax: number, ay: number, az: number, bx: number, by: numb
     const yAt = (t: number) => ay + dy * t, inside = (t: number) => t >= q.a && t <= q.b
     // Dach bzw. Unterkante einer Durchfahrt
     const slab = (h: number) => { if (Math.abs(dy) > 1e-6) { const t = (h - ay) / dy; if (inside(t)) return t } return -1 }
-    { const t = slab(b.h); if (t > 0) hit(t, 0, -Math.sign(dy), 0) }
+    { const t = slab(b.h); if (t > 0 && !offen(b, ax + dx * t, b.h, az + dz * t)) hit(t, 0, -Math.sign(dy), 0) }
     if (b.lo !== undefined) { const t = slab(b.lo); if (t > 0) hit(t, 0, -Math.sign(dy), 0); if (q.a > 0 && yAt(q.a) > b.lo && yAt(q.a) < b.h) hit(q.a, q.nx, 0, q.nz); continue }
-    const lay = layoutOf(b), wall = (r: Rect, y0: number, y1: number) => { const w = cut(r, ax, az, dx, dz); if (!w || w.a <= 0) return; const y = yAt(w.a); if (y > y0 && y < y1 && y < b.h) hit(w.a, w.nx, 0, w.nz) }
+    const lay = layoutOf(b), wall = (r: Rect, y0: number, y1: number) => { const w = cut(r, ax, az, dx, dz); if (!w || w.a <= 0) return; const y = yAt(w.a); if (offen(b, ax + dx * w.a, y, az + dz * w.a)) return; if (y > y0 && y < y1 && y < b.h) hit(w.a, w.nx, 0, w.nz) }
     for (let f = 1; f <= lay.floors; f++) { const h = f * lay.fh; if (h >= b.h - 0.05) break; const t = slab(h); if (t > 0 && interiorSurfaces(b, ax + dx * t, az + dz * t).some((s) => Math.abs(s - h) < 0.05)) hit(t, 0, -Math.sign(dy), 0) }
     if (b.kind !== 'bank') { const up = Math.min(2.9, lay.fh); const out = (r: Rect, y0: number, y1: number) => { const w = cut(r, ax, az, dx, dz); if (w && w.a > 0 && throughWindow(b, ax + dx * w.a, yAt(w.a), az + dz * w.a)) return; wall(r, y0, y1) }; for (const r of lay.outerG) out(r, -1, up); for (const r of lay.outerUp) out(r, up, b.h) }
     for (const r of lay.inner) wall(r, -1, b.h)

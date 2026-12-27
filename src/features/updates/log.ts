@@ -3,6 +3,23 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 227,
+    title: 'Update 227: Häuser richtig zerstören, Einbruch und bessere Jets',
+    items: [
+      'Raketen reißen echte Löcher in die Häuser: Man sieht die Zimmer mit Möbeln und kann hineingehen. Nach vielen Treffern stürzen ganze Stockwerke ein.',
+      'Beim Reparieren wird das ganze Haus eingerüstet.',
+      'Abstürze, Raketen und explodierende Autos hinterlassen Krater im Boden. Nach gut eineinhalb Minuten sind sie wieder weg, höchstens zehn gleichzeitig.',
+      'Durch die Tür kommst du nur in dein eigenes oder ein freies Haus. Wer durch ein Loch oder eine kaputte Scheibe in ein fremdes Haus steigt, begeht einen Einbruch und bekommt Sterne.',
+      'Große Karte: Fahr mit der Maus über einen Buchstaben und du siehst den Namen. Klick oder tippe darauf, dann kannst du die Route planen.',
+      'Verfolger-Jets haben nur für etwa eine Minute Sprit. Danach drehen sie ab, und du kannst deine Sterne wieder verlieren.',
+      'Im Weltall jagen dich nur noch Raketen. Lass sie nah herankommen und dreh dann scharf ab.',
+      'Der Jet hat ein Fadenkreuz mit Zielhilfe und kann mit Schubumkehr rückwärts rollen (S am Boden oder den Schubhebel ganz nach unten ziehen).',
+      'Die Drogen-U-Boote bleiben in ihrem Gebiet und haben ein Leuchtzeichen, damit du sie findest.',
+      'Der Admin startet in seiner Villa. Kommt oder geht jemand, steht das unten links.',
+      'Auf dem östlichen Teil der Startbahn blieben Flugzeuge hängen oder verunglückten. Das ist behoben.',
+    ],
+  },
+  {
     nr: 226,
     title: 'Update 226: Steiger Ruben ist da',
     items: ['In der Mine Maulwurf fehlten auf vielen Geräten der Steiger Ruben und damit der ganze Job. Jetzt ist er immer da, sobald die Mine geladen ist.'],

@@ -134,5 +134,5 @@ export function makeInteriorViewer(THREE: THREE, scene: T.Scene, ext: { geo: T.B
     group = build(b, wallMat); scene.add(group)
   }
   const refresh = (wf?: (b: Bld) => T.Material) => { const b = cur; if (!b || !lastWall) return; cur = null; show(b, wf ? wf(b) : lastWall) }
-  return { show, refresh, setHidden }
+  return { show, refresh, setHidden, /** Innenraum ohne ihn zu zeigen (Ruinen) */ bauen: build }
 }

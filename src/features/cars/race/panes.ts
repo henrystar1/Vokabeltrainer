@@ -27,7 +27,7 @@ export function panesHit(ax: number, ay: number, az: number, bx: number, by: num
   return out
 }
 
-export function makeGlass(THREE: typeof T, scene: T.Scene): { smash: (p: Pane, now: number) => boolean; tick: (now: number, dt: number) => void; dispose: () => void; count: () => number } {
+export function makeGlass(THREE: typeof T, scene: T.Scene): { smash: (p: Pane, now: number) => boolean; tick: (now: number, dt: number) => void; dispose: () => void; count: () => number; /** kaputte Scheibe in Griffweite */ nah: (x: number, z: number, y: number) => Pane | null } {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')
   if (g) {
     // Dunkler Raum dahinter, am Rahmen stehen noch gezackte Scherben mit heller Bruchkante
@@ -44,13 +44,14 @@ export function makeGlass(THREE: typeof T, scene: T.Scene): { smash: (p: Pane, n
   const sm = new THREE.MeshStandardMaterial({ color: 0xcfe8f5, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), bits = new THREE.InstancedMesh(sg, sm, SH), o = new THREE.Object3D()
   const off = (m: T.InstancedMesh, i: number) => { o.position.set(0, -999, 0); o.scale.setScalar(0.001); o.rotation.set(0, 0, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true }
   for (const m of [holes, bits]) { m.frustumCulled = false; m.castShadow = false; m.userData.noCast = true; for (let i = 0; i < m.count; i++) off(m, i); scene.add(m) }
-  const live: Array<{ id: string; t: number } | null> = Array.from({ length: MAX }, () => null), fly = Array.from({ length: SH }, () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, s: 0, g: 0 })); let nx = 0
+  const live: Array<{ id: string; t: number; p: Pane } | null> = Array.from({ length: MAX }, () => null), fly = Array.from({ length: SH }, () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, s: 0, g: 0 })); let nx = 0
   return {
     count: () => live.filter(Boolean).length,
+    nah: (x, z, y) => { let b: Pane | null = null, bd = 1.7; for (const q of live) if (q && q.p.w > 0.8 && q.p.h > 0.9 && Math.abs(q.p.y - y - 1.5) < 1.3) { const d = Math.hypot(Math.max(0, Math.abs((x - q.p.x) * (q.p.nz ? 1 : 0) + (z - q.p.z) * (q.p.nx ? 1 : 0)) - q.p.w / 2), (x - q.p.x) * q.p.nx + (z - q.p.z) * q.p.nz); if (d < bd) { bd = d; b = q.p } } return b },
     smash: (p, now) => {
       if (live.some((q) => q?.id === p.id)) return false
       let i = live.findIndex((q) => !q); if (i < 0) { i = 0; live.forEach((q, k) => { if (q!.t < live[i]!.t) i = k }) }
-      live[i] = { id: p.id, t: now }; o.position.set(p.x + p.nx * 0.24, p.y, p.z + p.nz * 0.24); o.rotation.set(0, Math.atan2(p.nx, p.nz), 0); o.scale.set(p.w * 0.96, p.h * 0.96, 1); o.updateMatrix(); holes.setMatrixAt(i, o.matrix); holes.instanceMatrix.needsUpdate = true
+      live[i] = { id: p.id, t: now, p }; o.position.set(p.x + p.nx * 0.24, p.y, p.z + p.nz * 0.24); o.rotation.set(0, Math.atan2(p.nx, p.nz), 0); o.scale.set(p.w * 0.96, p.h * 0.96, 1); o.updateMatrix(); holes.setMatrixAt(i, o.matrix); holes.instanceMatrix.needsUpdate = true
       for (let k = 0; k < 12; k++) { const q = fly[nx = (nx + 1) % SH], u = (Math.random() - 0.5) * p.w, s = Math.random() < 0.5 ? 1 : -1; Object.assign(q, { t: 1.6, x: p.x + p.nx * 0.2 + (p.nz ? u : 0), y: p.y + (Math.random() - 0.5) * p.h, z: p.z + p.nz * 0.2 + (p.nx ? u : 0), vx: p.nx * s * (0.6 + Math.random() * 1.8) + (Math.random() - 0.5), vy: Math.random() * 1.2, vz: p.nz * s * (0.6 + Math.random() * 1.8) + (Math.random() - 0.5), r: Math.random() * 6, s: 0.12 + Math.random() * 0.22, g: Math.max(0.3, p.y - 14) }) }
       return true
     },

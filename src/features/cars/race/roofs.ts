@@ -1,4 +1,5 @@
 import type { Bld } from './city'
+import { dachWeg } from './schaden'
 
 /** Echte Dachform zum Laufen: Aus der gezeichneten Fassade merken wir uns je Haus alle Dreiecke über der Dachkante (Schrägen, Gauben, Schornsteine, Klimageräte, Brüstungen).
  *  Damit steht man immer genau auf dem, was man sieht, egal welches Dach ein Haus hat. */
@@ -26,7 +27,7 @@ export function roofSurf(b: Bld, x: number, z: number): number {
 }
 export const STEP = 0.6
 /** Ist man oben auf diesem Haus? */
-export const onTop = (b: { h: number }, y: number): boolean => y >= b.h - (b.h > 3 ? STEP : 0.25)
+export const onTop = (b: { h: number }, y: number): boolean => !dachWeg(b as Bld) && y >= b.h - (b.h > 3 ? STEP : 0.25)
 export const roofGround = (b: Bld, x: number, z: number, y: number): number => { const s = roofSurf(b, x, z); return s <= y + STEP ? s : b.h }
 /** Zu hohe Stufe (Schornstein, Rückwand einer Schräge): schiebt zum nächsten Punkt, an dem man stehen kann */
 export function roofPush(b: Bld, x: number, z: number, y: number): { nx: number; nz: number; depth: number } | null {

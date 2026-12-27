@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 227
+  'Haus kostenlos reparieren (G)': 'Réparer la maison gratuitement (G)', 'Durchs Fenster klettern (G)': 'Passer par la fenêtre (G)', 'Route planen': "Planifier l'itinéraire", '▼ rückwärts': '▼ marche arrière',
   // Update 225
   'Mit dem Lift nach unten (G)': "Descendre en ascenseur (G)", 'Mit dem Lift nach oben (G)': "Monter en ascenseur (G)", 'Geheimtür öffnen (G)': 'Ouvrir la porte secrète (G)', 'Tresortür öffnen (G)': 'Ouvrir la porte blindée (G)', 'Den Kern der Stadt klauen (G)': 'Voler le cœur de la ville (G)', 'Der Kern der Stadt': 'Le cœur de la ville',
   'Mine Maulwurf': 'Mine « La Taupe »', 'In der Mine arbeiten (G)': 'Travailler à la mine (G)', 'Schicht beenden (G)': 'Finir le service (G)', 'Schlagbohrer nehmen (G)': 'Prendre le perforateur (G)', 'Schlagbohrer ansetzen (G)': 'Percer la roche (G)', 'Sprengstoff einsetzen (G)': 'Placer les explosifs (G)', 'Zünden (G)': 'Faire exploser (G)', 'In den Maulwurf steigen (G)': 'Monter dans la Taupe (G)', 'Neuen Stollen graben (G)': 'Creuser une nouvelle galerie (G)',
@@ -11,7 +13,7 @@ export const FR: Record<string, string> = {
   'Einsame Insel': 'Île déserte', 'Überleb fünf Minuten auf einer einsamen Insel, ganz ohne Waffen.': 'Survis cinq minutes sur une île déserte, sans aucune arme.', 'Geh zu Käpt\'n Piet am Stadthafen': 'Va voir le capitaine Piet au port de la ville', 'Überleb fünf Minuten auf der Palmeninsel': "Survis cinq minutes sur l'île aux palmiers",
   'Der Schatz der Insel': "Le trésor de l'île", 'Finde die Kartenteile und grab den Piratenschatz aus.': 'Trouve les morceaux de carte et déterre le trésor des pirates.', 'Finde den Schatz auf der Palmeninsel': "Trouve le trésor sur l'île aux palmiers",
   'Floß bauen': 'Construire un radeau', 'Bau ein Floß und segle an den Haien vorbei nach Hause.': 'Construis un radeau et rentre en évitant les requins.', 'Bau ein Floß und segle zur Boje': "Construis un radeau et navigue jusqu'à la bouée",
-  'Als Bauarbeiter arbeiten (G)': 'Travailler comme maçon (G)', 'Wand kostenlos reparieren (G)': 'Réparer le mur gratuitement (G)', 'Aufs Gerüst klettern (G)': "Monter sur l'échafaudage (G)", 'Vom Gerüst steigen (X)': "Descendre de l'échafaudage (X)", 'Farbe rollen (G)': 'Peindre (G)', 'Rollläden öffnen (G)': 'Ouvrir les volets (G)', 'Rollläden schließen (G)': 'Fermer les volets (G)',
+  'Als Bauarbeiter arbeiten (G)': 'Travailler comme maçon (G)', 'Aufs Gerüst klettern (G)': "Monter sur l'échafaudage (G)", 'Vom Gerüst steigen (X)': "Descendre de l'échafaudage (X)", 'Farbe rollen (G)': 'Peindre (G)', 'Rollläden öffnen (G)': 'Ouvrir les volets (G)', 'Rollläden schließen (G)': 'Fermer les volets (G)',
   // Update 223
   'Flüssig': "Fluide", 'Einfaches Licht ohne Schatten und Spiegelungen. Am besten für ältere iPads.': "Lumière simple, sans ombres ni reflets. Idéal pour les iPads plus anciens.",
   // Update 222

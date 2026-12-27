@@ -48,16 +48,16 @@ export function makeFurnKit(THREE: THREE): FurnKit {
   })
   const std = (key: string, make: () => T.Material): T.Material => { let m = mats.get(key); if (!m) { m = make(); mats.set(key, m) } return m }
   const m = (c: number, rough = 0.8, metalness = 0) => std(`c${c}:${rough}:${metalness}`, () => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness }))
-  const woodM = (c: number) => std(`w${c}`, () => new THREE.MeshStandardMaterial({ map: wood(c), roughness: 0.65 }))
-  const fabM = (c: number) => std(`f${c}`, () => new THREE.MeshStandardMaterial({ map: fabric(c), roughness: 0.95 }))
-  const metM = (c: number) => std(`m${c}`, () => new THREE.MeshStandardMaterial({ map: metal(c), roughness: 0.35, metalness: 0.5 }))
+  const woodM = (c: number) => std(`w${c}`, () => new THREE.MeshStandardMaterial({ map: wood(c), roughness: 0.65, userData: { farbe: c } }))
+  const fabM = (c: number) => std(`f${c}`, () => new THREE.MeshStandardMaterial({ map: fabric(c), roughness: 0.95, userData: { farbe: c } }))
+  const metM = (c: number) => std(`m${c}`, () => new THREE.MeshStandardMaterial({ map: metal(c), roughness: 0.35, metalness: 0.5, userData: { farbe: c } }))
   const marble = canvas(128, 128, (g) => {
     g.fillStyle = '#ece8e1'; g.fillRect(0, 0, 128, 128)
     for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(90,90,100,${0.1 + R() * 0.2})`; g.lineWidth = 0.6 + R() * 1.4; g.beginPath(); let x = R() * 128, y = 0; g.moveTo(x, y); while (y < 128) { x += (R() - 0.5) * 26; y += 10 + R() * 12; g.lineTo(x, y) } g.stroke() }
   })
   const marbleM = () => std('marble', () => new THREE.MeshStandardMaterial({ map: marble, roughness: 0.2, metalness: 0.05 }))
-  const rugM = () => std('rug', () => new THREE.MeshStandardMaterial({ map: rug, roughness: 1 }))
-  const screenM = () => std('scr', () => new THREE.MeshBasicMaterial({ map: screen }))
+  const rugM = () => std('rug', () => new THREE.MeshStandardMaterial({ map: rug, roughness: 1, userData: { farbe: 0x9a4034 } }))
+  const screenM = () => std('scr', () => new THREE.MeshBasicMaterial({ map: screen, userData: { farbe: 0x1e3a5f } }))
   const lampM = () => std('lamp', () => new THREE.MeshStandardMaterial({ color: 0xfff1b8, emissive: 0xffd36b, emissiveIntensity: 0.9, roughness: 0.8 }))
 
   const box = (g: T.Group, mat: T.Material, w: number, h: number, d: number, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, mat); o.scale.set(w, h, d); o.position.set(x, y + h / 2, z); g.add(o); return o }

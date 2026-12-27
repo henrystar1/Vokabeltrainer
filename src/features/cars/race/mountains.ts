@@ -3,6 +3,7 @@ import { CITY } from './city'
 import { WORLD_SOUTH } from './school'
 import { bumpH, pruneBumps } from './skislope'
 import { inselH } from './insel'
+import { krater, kraterTief } from './krater'
 import { rollH } from './terrain'
 import { PEAKS, mountainRoad, peakH, type Mountain } from './peaks'
 
@@ -39,7 +40,7 @@ export function baseHillH(x: number, z: number): number {
 }
 /** Höhe des Geländes bei (x, z) samt Schanzen und Buckeln auf Skipiste und Trail. */
 export function hillH(x: number, z: number): number {
-  const h = baseHillH(x, z) + bumpH(x, z)
+  const h = baseHillH(x, z) + bumpH(x, z) - (krater.length ? kraterTief(x, z) : 0)
   return customOn ? Math.max(h, customGround(x, z)) : h
 }
 /** Wie schnell kommt man zu Fuß bergauf (Faktor 0–1)? `g` = Steigung in Laufrichtung, `steep` = größte Steigung an der Stelle. Wege und flache Hänge gehen normal, steile Hänge gar nicht. */

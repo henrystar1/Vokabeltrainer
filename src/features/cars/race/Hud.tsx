@@ -33,10 +33,10 @@ export function AirPanel({ a, hor }: { a: AirUi; hor?: Ref<HTMLDivElement> }) {
 }
 
 /** Schubhebel im Flugzeug: hoch und runter ziehen; ganz unten bremst */
-export function Schubhebel({ wert, onStell }: { wert: number; onStell: (v: number) => void }) {
+export function Schubhebel({ wert, onStell, onRueck }: { wert: number; onStell: (v: number) => void; /** Hebel über den Leerlauf hinaus nach unten gezogen */ onRueck?: (an: boolean) => void }) {
   const el = useRef<HTMLDivElement>(null), an = useRef(false)
-  const setze = (y: number) => { const b = el.current?.getBoundingClientRect(); if (!b) return; const v = Math.max(0, Math.min(1, (b.bottom - 24 - y) / (b.height - 48))); onStell(v < 0.05 ? 0 : v > 0.95 ? 1 : v) }
-  const aus = () => { an.current = false }
+  const setze = (y: number) => { const b = el.current?.getBoundingClientRect(); if (!b) return; const v = Math.max(0, Math.min(1, (b.bottom - 24 - y) / (b.height - 48))); onStell(v < 0.05 ? 0 : v > 0.95 ? 1 : v); onRueck?.(y > b.bottom - 14) }
+  const aus = () => { an.current = false; onRueck?.(false) }
   return (
     <div ref={el} role="slider" tabIndex={0} aria-label="Schubhebel" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={wert}
       className="relative h-44 w-20 touch-none select-none rounded-2xl border border-white/30 bg-black/50 text-white backdrop-blur [@media(max-height:480px)]:h-36"
@@ -46,6 +46,7 @@ export function Schubhebel({ wert, onStell }: { wert: number; onStell: (v: numbe
       {[0, 25, 50, 75, 100].map((p) => <span key={p} className="pointer-events-none absolute right-2 h-0.5 w-2.5 bg-white/50" style={{ bottom: `calc(24px + (100% - 48px) * ${p / 100})` }} />)}
       <div className="pointer-events-none absolute left-2 right-2 grid h-10 place-items-center rounded-lg border-2 border-amber-200 bg-slate-600 text-xs font-black shadow-lg" style={{ bottom: `calc(4px + (100% - 48px) * ${wert / 100})` }}>{wert}%</div>
       <span className="pointer-events-none absolute -top-5 left-0 right-0 text-center text-[11px] font-black [text-shadow:0_1px_3px_#000]">SCHUB</span>
+      {onRueck && <span className="pointer-events-none absolute -bottom-4 left-0 right-0 text-center text-[10px] font-black text-amber-200 [text-shadow:0_1px_3px_#000]">▼ rückwärts</span>}
     </div>
   )
 }

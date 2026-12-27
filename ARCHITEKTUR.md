@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 227 – Zerstörbare Häuser, Krater, Einbruch, Jets
+- **Schäden** (`race/schaden.ts` = Rechnung, `ruineMesh.ts` = Bild, `bauSys.ts` = Reparatur): Ein getroffenes Haus wird einmal kopiert, die Löcher schneidet der Shader heraus (`uL`). Höchstens `RUINEN_MAX` Häuser gleichzeitig (iPad weniger). `einsturz` kürzt `b.h`, `heil` stellt die alte Höhe wieder her. Einrichtung und Wände sind eine einzige Form mit Eckfarben; Möbelstoffe mit Bild tragen ihre Farbe in `userData.farbe`.
+- **Krater** (`krater.ts`, `kraterMesh.ts`): höchstens 10, je 95 s. `kraterTief` wird in `hillH` abgezogen, damit Figuren und Autos hineinfahren.
+- **Türen**: `fremdHaus`/`hausTuer` sperren fremde Häuser. Durch Loch oder Scheibe zählt als `einbruch`.
+- **Jets**: `AirBot.tank` ist der Sprit, danach Modus `heim`. Über `SPACE_Y − 100` sieht einen die Polizei nicht, dort jagen nur Raketen mit `all` (`verfolger`). `airWorld.solid` darf `deckHoch` nur werten, wenn es über 0,5 liegt (0 heißt „kein Deck“).
+
 ## Update 225 – Bunker mit dem Kern, Mine
 - **Ebene −3** (`race/foot.ts`): unter der Erde. Westlich von x = −900 gilt der Villa-Bunker (`keller.ts`, Boden y = −14), sonst die Mine (`mine.ts`, Boden y = 0). `kellerClamp`/`mineClamp` halten Figur und Kamera im Gang, `inBunkerNow` gilt dort ebenfalls (keine Sterne, keine Schüsse von oben).
 - **Kern** (`kernSys.ts`, `kellerMesh.ts`): Lift hinter dem Weinregal (`GEHEIM` in `villa.ts`); oben und unten steht dieselbe Kabine, gewechselt wird während der Fahrt. Die Kraft bekommt, wer mit dem Kern weit genug entkommt. Meldung `ke` mit Zeitstempel: die jüngere Beute gewinnt (`neuer`), der Träger meldet sich alle 9 s. Werte in `KRAFT`, eigener Stand unter `vt-kern`. Meldungen vom Admin zählen nicht.

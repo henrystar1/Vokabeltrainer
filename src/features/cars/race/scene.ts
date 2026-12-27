@@ -55,6 +55,7 @@ import { imKanal } from './fluss'
 import { baueFluesse, type FlussFx } from './flussMesh'
 import { baueVilla, type VillaBau } from './villaMesh'
 import { baueMine, type MineBau } from './mineMesh'
+import type { HausQuelle, HausTeil } from './ruineMesh'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
 import { sparLicht } from './gfx/spar'
@@ -203,6 +204,8 @@ export interface RaceScene {
   decorHide: (b: Bld, on: boolean) => void
   /** Haus-Außenhülle (Mauern, Fenster, Dachrand) dauerhaft ausblenden: ersetzt durch eigenes Modell (Villa) */
   hideBuilding: (b: Bld, on: boolean) => void
+  /** Bauteile der Häuser für die Ruinen (bauSys.ts) */
+  haus: HausQuelle
 }
 
 /** Sichtweite in der Stadt (m) */
@@ -406,10 +409,11 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   let tickLake: (ms: number) => void = () => undefined
   let decorHide: (b: Bld, on: boolean) => void = () => undefined
   let hideBuilding: (b: Bld, on: boolean) => void = () => undefined
+  let haus: HausQuelle = { teile: () => [], innen: () => new THREE.Group(), versteck: () => undefined }
   let refreshInterior: () => void = () => undefined
   let shops: ShopFx | undefined
   const stages = new Stages()
-  if (mode === 'city') ({ showInterior, setVault, shops, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding } = buildCity(THREE, scene, ground, !!th.night, stages))
+  if (mode === 'city') ({ showInterior, setVault, shops, smashGlass, setNight: cityNight, refreshInterior, tickLake, decorHide, hideBuilding, haus } = buildCity(THREE, scene, ground, !!th.night, stages))
   if (mode === 'fill') {
     // ausgefüllte Fläche: Asphalt im Vieleck, weiße Randlinie, keine Barriere
     const P = t.def.pts
@@ -510,7 +514,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       img.src = skin
     }
     return g
-  }, showInterior, setVault, shops, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding }
+  }, showInterior, setVault, shops, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding, haus }
   return out
 }
 
@@ -939,7 +943,7 @@ function buildZwei(THREE: THREE, kind: string, color: string, name: string, isMe
 }
 
 function buildSkierNamed(THREE: THREE, color: string, name: string, isMe: boolean): T.Group { const g = buildSkier(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 2.2)); return g }
-function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean, stages: Stages): { shops: ShopFx; smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void } {
+function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean, stages: Stages): { shops: ShopFx; smashGlass: RaceScene['smashGlass']; showInterior: RaceScene['showInterior']; setVault: RaceScene['setVault']; setNight: (n: number) => void; refreshInterior: () => void; tickLake: (ms: number) => void; decorHide: (b: Bld, on: boolean) => void; hideBuilding: (b: Bld, on: boolean) => void; haus: HausQuelle } {
   const asphaltMat = withSurface(THREE, new THREE.MeshStandardMaterial({ color: 0x46484c, roughness: 0.92 }), 'asphalt', { bump: 0.012, macro: 0.7, tint: 0.7, snow: true })
   ground.material = asphaltMat
   const P = CITY.pitch
@@ -1010,8 +1014,10 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const calm = (c: T.Color) => { const q = { h: 0, s: 0, l: 0 }; c.getHSL(q); return c.setHSL(q.h, q.s * 0.6, q.l * 0.9) }
   const ranges = new Map<Bld, [number, number]>(), fronts = new Map<Bld, Front>()
   for (const b of buildings) if (isHome(b)) fronts.set(b, frontOf(b))
+  /** Welche Dreiecke gehören zu welchem Haus? (für die Ruinen) */
+  const wo: Array<{ /** Fassadenschmuck (hat eigenes Ausblenden) */ fass?: boolean; geo: () => T.BufferGeometry; mat: () => T.Material; at: Map<Bld, [number, number, number, number]> }> = [], wandAt = new Map<Bld, [number, number, number, number]>()
   for (const b of buildings) {
-    const vStart = pos.length / 3
+    const vStart = pos.length / 3, iStart = idx.length
     if (b.hid) { ranges.set(b, [vStart, vStart]); continue }
     wallKind = b.col !== undefined ? (b.kind ? 2 : 0) : [0, 1, 0, 2, 0, 1][b.c]
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, h = b.h, c = b.col !== undefined ? calm(new THREE.Color(b.col)) : pal[b.c], y0 = b.lo ?? 0
@@ -1030,15 +1036,16 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     if (y0 > 0) face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], 0.01, 0.01, c.clone().multiplyScalar(0.4))
     wallKind = 2
     face([[x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0]], [0, 1, 0], 0.01, 0.01, c.clone().multiplyScalar(0.55))
-    ranges.set(b, [vStart, pos.length / 3])
+    ranges.set(b, [vStart, pos.length / 3]); wandAt.set(b, [vStart, pos.length / 3, iStart, idx.length])
   }
   const bg = new THREE.BufferGeometry()
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.setAttribute('kind', new THREE.Float32BufferAttribute(kinds, 1)); bg.setIndex(idx)
-  scene.add(new THREE.Mesh(bg, withSurface(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'plaster', { more: ['brick', 'concrete'], bump: 0.03, tint: 0.75, macro: 0.45 })))
+  const wandMat = withSurface(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'plaster', { more: ['brick', 'concrete'], bump: 0.03, tint: 0.75, macro: 0.45 }); wo.push({ geo: () => bg, mat: () => wandMat, at: wandAt })
+  scene.add(new THREE.Mesh(bg, wandMat))
   // Türen an der Fassade (Rahmen + dunkle Öffnung) für jedes begehbare Haus
   {
-    const dp: number[] = [], di: number[] = [], dc: number[] = []
+    const dp: number[] = [], di: number[] = [], dc: number[] = [], tuerAt = new Map<Bld, [number, number, number, number]>()
     for (const b of buildings) {
       if (b.lo !== undefined || b.hid || (b.col !== undefined && !b.kind)) continue
       const d = layoutOf(b).door, tx = d.nz !== 0 ? 1 : 0, tz = d.nx !== 0 ? 1 : 0
@@ -1052,27 +1059,27 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
         for (const [u, v] of seq) { dp.push(px + tx * u, v, pz + tz * u); dc.push(...col) }
         di.push(o, o + 1, o + 2, o, o + 2, o + 3)
       }
-      quad(1.5, 2.8, 0.05, [0.08, 0.06, 0.05])
+      const v0 = dp.length / 3, j0 = di.length; quad(1.5, 2.8, 0.05, [0.08, 0.06, 0.05]); tuerAt.set(b, [v0, dp.length / 3, j0, di.length])
     }
     const dg = new THREE.BufferGeometry()
     dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3)); dg.setIndex(di)
-    scene.add(new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
+    const tm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); scene.add(new THREE.Mesh(dg, tm)); wo.push({ geo: () => dg, mat: () => tm, at: tuerAt })
   }
   // Fassadenschmuck und Dächer: je 120-m-Block ein Mesh, damit nur das Sichtbare gezeichnet wird
   const roofWins = new Map<Bld, Win[]>()
   {
-    const cells = new Map<string, { g: FacadeGeo; at: Map<Bld, [number, number]> }>(), where = new Map<Bld, { p: T.BufferAttribute; a: number; b: number }>(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
+    const cells = new Map<string, { g: FacadeGeo; at: Map<Bld, [number, number, number, number]> }>(), where = new Map<Bld, { p: T.BufferAttribute; a: number; b: number }>(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
     withSurface(THREE, mat, 'plaster', { bump: 0.01, tint: 0.35, macro: 0.25, snow: true })
     const dachPl = goldCoins().filter((q) => q.on === 'dach'), dachFrei = (x: number, z: number) => !dachPl.some((q) => Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6)
     for (const b of buildings) {
       const fr = fronts.get(b); if (!fr && !wantsFacade(b)) continue
       const k = `${Math.floor(b.x / P)},${Math.floor(b.z / P)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { g: { pos: [], nor: [], col: [], idx: [] }, at: new Map() }))
       const a0 = c.g.pos.length / 3, i0 = c.g.idx.length; if (fr) { const w: Win[] = []; buildFront(b, fr, c.g, w, night ? 0.6 : 1, dachFrei); roofWins.set(b, w) } else facadeFor(b, b.lo !== undefined ? null : layoutOf(b).door, c.g, night ? 0.6 : 1)
-      c.at.set(b, [a0, c.g.pos.length / 3]); setRoof(b, c.g.pos, c.g.idx, i0, c.g.idx.length)
+      c.at.set(b, [a0, c.g.pos.length / 3, i0, c.g.idx.length]); setRoof(b, c.g.pos, c.g.idx, i0, c.g.idx.length)
     }
     for (const c of cells.values()) {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(c.g.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(c.g.nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c.g.col, 3)); geo.setIndex(c.g.idx)
-      scene.add(new THREE.Mesh(geo, mat)); for (const [b, [a, e]] of c.at) where.set(b, { p: geo.getAttribute('position') as T.BufferAttribute, a, b: e })
+      scene.add(new THREE.Mesh(geo, mat)); wo.push({ fass: true, geo: () => geo, mat: () => mat, at: c.at }); for (const [b, [a, e]] of c.at) where.set(b, { p: geo.getAttribute('position') as T.BufferAttribute, a, b: e })
     }
     const saved = new Map<Bld, Float32Array>()
     setFacHidden = (b, on) => {
@@ -1084,12 +1091,13 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     // Ladenschilder: ein Bild mit allen Namen, je Schild ein Ausschnitt
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const cg = cv.getContext('2d')
     if (cg) SIGNS.forEach((t, i) => { const y = (i % 16) * 64; cg.fillStyle = ['#2f5a45', '#7a2e28', '#2d4a66', '#5b4530', '#3a3a3d'][(i + 1) % 5]; cg.fillRect(0, y, 1024, 64); cg.fillStyle = '#f6ecd2'; cg.font = '700 46px Georgia, serif'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.fillText(t, 512, y + 34, 900) })
-    const sp: number[] = [], su: number[] = [], sn: number[] = [], si: number[] = []
-    for (const f of fronts.values()) for (const q of f.signs) { const tx = Math.abs(q.nz), tz = Math.abs(q.nx), s0 = q.nx > 0 || q.nz < 0 ? -1 : 1, o = sp.length / 3, v = 1 - (q.n + 1) / 16; for (const [u, w, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]] as const) { sp.push(q.x + tx * s0 * u * q.w / 2 + q.nx * 0.27, q.y + w * 0.24, q.z + tz * s0 * u * q.w / 2 + q.nz * 0.27); su.push(uu, v + vv / 16); sn.push(q.nx, 0, q.nz) } si.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+    const sp: number[] = [], su: number[] = [], sn: number[] = [], si: number[] = [], schildAt = new Map<Bld, [number, number, number, number]>()
+    for (const [fb, f] of fronts) { const v0 = sp.length / 3, j0 = si.length; for (const q of f.signs) { const tx = Math.abs(q.nz), tz = Math.abs(q.nx), s0 = q.nx > 0 || q.nz < 0 ? -1 : 1, o = sp.length / 3, v = 1 - (q.n + 1) / 16; for (const [u, w, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]] as const) { sp.push(q.x + tx * s0 * u * q.w / 2 + q.nx * 0.27, q.y + w * 0.24, q.z + tz * s0 * u * q.w / 2 + q.nz * 0.27); su.push(uu, v + vv / 16); sn.push(q.nx, 0, q.nz) } si.push(o, o + 1, o + 2, o, o + 2, o + 3) } schildAt.set(fb, [v0, sp.length / 3, j0, si.length]) }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); sg.setIndex(si)
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const sm = new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.15, roughness: 0.6 }); sm.userData.shared = true
-    scene.add(new THREE.Mesh(sg, sm)); nightHooks.push((n) => { sm.emissiveIntensity = 0.15 + 0.7 * n })
+    scene.add(new THREE.Mesh(sg, sm)); wo.push({ geo: () => sg, mat: () => sm, at: schildAt }); nightHooks.push((n) => { sm.emissiveIntensity = 0.15 + 0.7 * n })
   }
+  let fensterVon: (b: Bld) => HausTeil[] = () => []
   const smashGlass = baked(THREE, scene, () => bankDecor(THREE, scene, night))
   // Fenster auf allen Etagen als Instanzen: Rahmenkasten und Glas (weit sichtbar), Sprossen/Bänke/Verdachung/Läden (nur nah).
   // Beim Betreten eines Hauses werden dessen Außenfenster ausgeblendet (von innen sieht man durch die Wandöffnungen hinaus).
@@ -1144,6 +1152,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
       if (off && !kept.has(b)) kept.set(b, ims.map((im, i) => { const m = im.instanceMatrix.array as Float32Array, s = m.slice(r[i * 2] * 16, r[i * 2 + 1] * 16); if (s.length) { m.fill(0, r[i * 2] * 16, r[i * 2 + 1] * 16); im.instanceMatrix.needsUpdate = true } return s }))
       else if (!off && kept.has(b)) { kept.get(b)!.forEach((s, i) => { if (s.length) { (ims[i].instanceMatrix.array as Float32Array).set(s, r[i * 2] * 16); ims[i].instanceMatrix.needsUpdate = true } }); kept.delete(b) }
     }
+    fensterVon = (b) => { const r = at.get(b); if (!r) return []; const k = kept.get(b); return ims.flatMap((im, i) => { const n = r[i * 2 + 1] - r[i * 2]; if (!n || i === 2) return []; return [{ geo: im.geometry, mat: im.material as T.Material, glas: i !== 6, inst: { m: k ? k[i].slice() : (im.instanceMatrix.array as Float32Array).slice(r[i * 2] * 16, r[i * 2 + 1] * 16), c: im.instanceColor ? (im.instanceColor.array as Float32Array).slice(r[i * 2] * 3, r[i * 2 + 1] * 3) : null } }] }) }
     setWinHidden = (b, on) => { if (on) gone.add(b); else gone.delete(b); apply(b) }
     hideOuterWindows = (b) => { if (inside === b) return; const was = inside; inside = b; if (was) apply(was); if (b) apply(b); if (was) setFacHidden(was, gone.has(was)); if (b) setFacHidden(b, true) }
   }
@@ -1165,6 +1174,19 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const villaWall = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false })
   const hideBuilding = (b: Bld, on: boolean) => { viewer.setHidden(b, on); setWinHidden(b, on); setFacHidden(b, on) }
   const wallFor = (b: Bld): T.Material => (houseStyles.get(houseId(b)) === 'villa' ? villaWall : b.kind === 'police' ? policeWall : b.kind === 'hospital' || b.kind === 'fire' ? hospWall : b.kind === 'bank' ? bankWall : wallMats[b.c])
+  // Ruinen: Kopien der Hausteile herausgeben, das Original ausblenden (Türen und Schilder über ihre Eckpunkte)
+  const extra = new Map<Bld, Array<{ p: T.BufferAttribute; a: number; s: Float32Array }>>(), haus: HausQuelle = {
+    teile: (b) => [...wo.flatMap((w): HausTeil[] => {
+      const r = w.at.get(b); if (!r || r[1] <= r[0]) return []; const g = w.geo(), h = new THREE.BufferGeometry(), I = g.index!.array
+      for (const n of Object.keys(g.attributes)) { const a = g.attributes[n] as T.BufferAttribute; h.setAttribute(n, new THREE.BufferAttribute((a.array as Float32Array).slice(r[0] * a.itemSize, r[1] * a.itemSize), a.itemSize)) } h.setIndex(Array.from({ length: r[3] - r[2] }, (_, i) => I[r[2] + i] - r[0])); return [{ geo: h, mat: w.mat() }]
+    }), ...fensterVon(b)],
+    innen: (b) => viewer.bauen(b, wallFor(b)),
+    versteck: (b, an, schmuck) => {
+      hideBuilding(b, an); houseDecor.hide(b, an && schmuck)
+      if (an && !extra.has(b)) extra.set(b, wo.filter((w) => w.at !== wandAt && w.at.has(b) && !w.fass).map((w) => { const r = w.at.get(b)!, p = w.geo().getAttribute('position') as T.BufferAttribute, s = (p.array as Float32Array).slice(r[0] * 3, r[1] * 3); (p.array as Float32Array).fill(0, r[0] * 3, r[1] * 3); p.needsUpdate = true; return { p, a: r[0], s } }))
+      else if (!an && extra.has(b)) { for (const q of extra.get(b)!) { (q.p.array as Float32Array).set(q.s, q.a * 3); q.p.needsUpdate = true } extra.delete(b) }
+    },
+  }
   const showInterior: RaceScene['showInterior'] = (b0) => { const b = (b0 as Bld | null)?.shop ? null : b0; if (kaserne) kaserne.visible = (b0 as Bld | null)?.kind !== 'army'; hideOuterWindows(b as Bld | null); viewer.show(b as Bld | null, b ? wallFor(b as Bld) : wallMats[0]) }
 
   // Gehwege unter jedem Block (hellgrau, leicht erhöht) und Parks
@@ -1370,7 +1392,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
+  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 

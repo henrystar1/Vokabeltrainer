@@ -11,6 +11,7 @@ import { inselPush } from './insel'
 import { villaPush, villaTop } from './villa'
 import { inSchnitt, mineClamp, minePush } from './mine'
 import { KELLER, kellerClamp } from './keller'
+import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
@@ -80,7 +81,7 @@ function groundAt0(x: number, z: number, y: number, lvl: number): number {
   const bi = buildingAt(x, z)
   if (bi) {
     // Oben auf dem Haus: genau auf der gezeichneten Dachform laufen (roofs.ts)
-    if (onTop(bi, y)) return roofGround(bi, x, z, y)
+    if (onTop(bi, y) && !offen(bi, x, bi.h, z)) return roofGround(bi, x, z, y)
     const is = interiorSurfaces(bi, x, z)
     let gi = -Infinity
     for (const h of is) if (h <= y + 0.6) gi = Math.max(gi, h)
@@ -104,7 +105,7 @@ export function pushAt(x: number, z: number, px: number, pz: number, y: number, 
   const bi = buildingAt(x, z)
   if (bi && onTop(bi, y)) return roofPush(bi, x, z, y)
   // Von außen kommt man nur durch die Tür hinein, nie durch eine Wand weiter oben (z. B. beim Abspringen an der Dachkante)
-  if (bi && y > 3 && outside) { const c = cityPush(x, z); if (c) return c }
+  if (bi && y > 3 && outside && !durchLoch(bi, x, y, z)) { const c = cityPush(x, z); if (c) return c }
   if (bi) return interiorPush(bi, x, z, y) ?? carPush(x, z, y)
   const c = cityPush(x, z)
   return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y)
