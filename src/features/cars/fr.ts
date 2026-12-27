@@ -4,6 +4,16 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 217, Teil 4
+  'Küchenbrand': "Feu de cuisine", 'Verkehrsunfall': "Accident de la route", 'Person bewusstlos': "Personne inconsciente",
+  'In einer Küche hat der Herd Feuer gefangen.': "Dans une cuisine, la cuisinière a pris feu.", 'Zwei Autos sind zusammengestoßen.': "Deux voitures sont entrées en collision.", 'Jemand liegt auf dem Gehweg.': "Quelqu'un est allongé sur le trottoir.",
+  'Annehmen (Enter)': "Accepter (Entrée)", 'Fahr zum Einsatz': "Va à l'intervention", 'Hol den Löschzug an der Wache oder lauf hin': "Prends le camion à la caserne ou vas-y à pied",
+  'Brandherde löschen': "Éteindre les foyers", 'Unfallstelle sichern und löschen': "Sécuriser l'accident et éteindre", 'Fahr zum Patienten': "Va voir le patient",
+  'Hol den Krankenwagen am Krankenhaus': "Prends l'ambulance à l'hôpital", 'Patient versorgen und einladen': "Soigner et charger le patient", 'Ins Krankenhaus bringen': "Emmener à l'hôpital",
+  'Fahr zur Unfallstelle': "Va sur le lieu de l'accident", 'Straße gesperrt halten': "Garder la route fermée", 'Patient versorgen (G)': "Soigner le patient (G)",
+  'Patient einladen (G)': "Charger le patient (G)", 'Dienst beginnen': "Commencer le service", 'Dienst beenden': "Finir le service",
+  'Herzdruckmassage': "Massage cardiaque", 'Drücke, wenn der Strich im grünen Feld ist.': "Appuie quand le trait est dans la zone verte.", 'Drücken (Leertaste)': "Appuyer (espace)",
+  'Merk dir die Reihenfolge:': "Retiens l'ordre :",
   // Update 217, Teil 3
   'Dein Auto brennt! Steig aus (X), gleich explodiert es.': 'Ta voiture brûle ! Sors (X), elle va exploser.', 'Ein Rad ist ab! Das Auto zieht zur Seite.': 'Une roue est partie ! La voiture tire sur le côté.', 'Schleudersitz!': 'Siège éjectable !', 'Der Fallschirm trägt dich nach unten.': 'Le parachute te porte vers le bas.',
   'Q oder Klick: Maschinengewehr · F: Rakete': 'Q ou clic : mitrailleuse · F : missile',

@@ -4,8 +4,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 export const UPDATE_LOG: UpdateEntry[] = [
   {
     nr: 217,
-    title: 'Update 217: Das große Update – Stadt, Handy, Explosionen, Kampfjet',
+    title: 'Update 217: Das große Update – Einsätze, Handy, Explosionen, Kampfjet',
     items: [
+      'Einsätze: Etwa alle 5 Minuten gibt es einen Küchenbrand, einen Unfall oder einen Notfall. Häuser brennen nicht mehr einfach so.',
+      'Feuerwehr: Kommandowagen, Löschzug und Drehleiter kommen. Zwei Leute gehen ins Haus, zwei löschen von außen. Du kannst drinnen und draußen mitlöschen, auch zusammen mit Freunden.',
+      'Sanitäter: Patient versorgen, auf die Trage legen, einladen und ins Krankenhaus fahren. Manchmal hilfst du bei der Operation.',
+      'Bei Unfällen sperrt die Polizei die Straße, die Feuerwehr löscht und der Rettungsdienst holt den Verletzten.',
+      'Im Handy gibt es die App „Dienst“: Damit wirst du sofort Feuerwehrmann, Sanitäter oder Polizist.',
+      'Du nimmst Einsätze selbst an, immer nur einen. Niemand wird mehr dafür teleportiert.',
       'Explosionen sind neu: Feuerball, Rauch, Funken, Trümmer und Brandflecken. Die Kamera wackelt, und aus der Nähe blendet es dich.',
       'Autos bekommen echte Dellen, genau dort, wo es gekracht hat.',
       'Bei schweren Unfällen reißen Räder ab. Dann fährst du langsamer, das Auto zieht zur Seite und sprüht Funken.',

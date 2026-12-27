@@ -681,11 +681,11 @@ function addLadder(THREE: THREE, g: T.Group, b: Body, roof: number): void {
 }
 
 /** Drehleiter einstellen: k = 0 eingeklappt auf dem Dach, k = 1 steil aufgerichtet und voll ausgefahren (zielt nach vorn). */
-export function setFireLadder(g: T.Group, k: number): void {
+export function setFireLadder(g: T.Group, k: number, yaw = 0): void {
   const l = g.userData.ladder as { pivot: T.Group; secs: T.Group[]; LEN: number } | undefined
   if (!l) return
   const e = Math.max(0, Math.min(1, k))
-  l.pivot.rotation.x = -e * 0.95 // hoch (Spitze nach vorn oben, Blick in +z)
+  l.pivot.rotation.order = 'YXZ'; l.pivot.rotation.y = yaw * e; l.pivot.rotation.x = -e * 0.95 // hoch (Spitze nach vorn oben, Blick in +z)
   // Teile schieben sich nach vorn auseinander
   l.secs[1].position.z = e * l.LEN * 0.8
   l.secs[2].position.z = e * l.LEN * 1.6

@@ -4,6 +4,7 @@ import { MessagesApp, PhoneApp, ThreadApp } from '../gamechat/apps'
 import ArenaGame from '../arena/ArenaGame'
 import BossFight from './BossFight'
 import Boutique from './Boutique'
+import DutyApp from './DutyApp'
 
 /** Alle Seiten der Website plus die Extras der Stadt */
 export default function HubPages() {
@@ -15,6 +16,7 @@ export default function HubPages() {
       <Route path="lasertag" element={<Gate k="games"><ArenaGame key="l" mode="lasertag" /></Gate>} />
       <Route path="nachrichten" element={<Gate k="chat"><MessagesApp /></Gate>} />
       <Route path="nachrichten/:id" element={<Gate k="chat"><ThreadApp /></Gate>} />
+      <Route path="dienst" element={<DutyApp />} />
       <Route path="telefon" element={<Gate k="chat"><PhoneApp /></Gate>} />
       {pageRoutes()}
     </Routes>

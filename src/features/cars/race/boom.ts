@@ -35,7 +35,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * a, a * mix(0.82, 0.35, k));
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * mix(0.82, 0.62, k));
 }`
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -77,7 +77,7 @@ export function makeBoom(THREE: THREE, scene: T.Scene): Boom {
       const w = waves[wv]; wv = (wv + 1) % waves.length; w.t = 0; w.s = big; w.ring.position.set(x, ground + 0.15, z); w.dome.position.set(x, y, z); w.ring.visible = near; w.dome.visible = big >= 1.6
       const d = eye.distanceTo(o.position.set(x, y, z)), k = Math.max(0, 1 - d / (34 * big)); shake = Math.min(1, shake + k * k * 1.1); flash = Math.min(1, flash + Math.max(0, 1 - d / (15 * big)) ** 1.5)
     },
-    burn: (x, y, z, size, dt) => { acc += dt * 26; while (acc > 1) { acc--; puff(x + rnd(-0.6, 0.6) * size, y, z + rnd(-0.6, 0.6) * size, rnd(-0.4, 0.4), rnd(1.6, 3.4), rnd(-0.4, 0.4), rnd(0.7, 1.3), 0.8 * size, 1.7 * size, 1, 0); if (Math.random() < 0.4) puff(x, y + size, z, rnd(-0.5, 0.5), rnd(2.4, 4.2), rnd(-0.5, 0.5), rnd(2, 3.4), 1.2 * size, 4.5 * size, 0, 0.12) } },
+    burn: (x, y, z, size, dt) => { acc += dt * 26; while (acc > 1) { acc--; puff(x + rnd(-0.6, 0.6) * size, y, z + rnd(-0.6, 0.6) * size, rnd(-0.4, 0.4), rnd(1.6, 3.4), rnd(-0.4, 0.4), rnd(0.7, 1.3), 0.8 * size, 1.7 * size, 0.72, 0); if (Math.random() < 0.4) puff(x, y + size, z, rnd(-0.5, 0.5), rnd(2.4, 4.2), rnd(-0.5, 0.5), rnd(2, 3.4), 1.2 * size, 4.5 * size, 0, 0.12) } },
     sparks, smoke: (x, y, z, size, pale) => puff(x, y, z, rnd(-0.5, 0.5), rnd(0.8, 2.2), rnd(-0.5, 0.5), rnd(1, 1.9), size, size * 3.4, 0, pale),
     wheel: (x, y, z, vx, vz, r, ground) => { Object.assign(wh[wn], { x, y, z, vx, vy: rnd(2, 5), vz, t: 12, s: r, g: ground, a: Math.atan2(vx, vz), b: 0, roll: 0 }); wn = (wn + 1) % WHEEL },
     tick: (dt, cam) => {

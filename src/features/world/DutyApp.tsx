@@ -1,0 +1,17 @@
+import { useDuty, type Duty } from './dutyStore'
+
+const JOBS: ReadonlyArray<{ id: Exclude<Duty, ''>; icon: string; name: string; text: string; a: string; b: string }> = [
+  { id: 'f', icon: '🚒', name: 'Feuerwehr', text: 'Brände löschen, Unfallstellen sichern. 120 Coins je Einsatz.', a: '#fb923c', b: '#b91c1c' },
+  { id: 'm', icon: '🚑', name: 'Rettungsdienst', text: 'Verletzte versorgen, ins Krankenhaus fahren, bei der Operation helfen. 80 Coins je Einsatz.', a: '#fda4af', b: '#be123c' },
+  { id: 'p', icon: '👮', name: 'Polizei', text: 'Straßen sperren und Gangster jagen. 150 Coins je Einsatz.', a: '#60a5fa', b: '#1e3a8a' },
+]
+/** App „Dienst“: ohne Umweg über die Wache Feuerwehrmann, Sanitäter oder Polizist werden */
+export default function DutyApp() {
+  const d = useDuty(); if (!d.set) return <p className="p-6 text-center text-white/75">Das geht nur, wenn du in der Stadt bist.</p>
+  return <div><h1 className="app-titel">Dienst</h1>
+    {d.job && <p className="mb-3 rounded-2xl bg-black/35 p-3 text-sm font-semibold" role="status">Gerade läuft: {d.job}</p>}
+    <ul className="grid gap-3">{JOBS.map((j) => { const on = d.cur === j.id; return <li key={j.id} className="rounded-3xl p-4" style={{ background: `linear-gradient(150deg, ${j.a}55, ${j.b}aa)`, outline: on ? '2px solid #fff' : undefined }}>
+      <div className="flex items-center gap-3"><span className="text-4xl" aria-hidden>{j.icon}</span><div className="min-w-0 flex-1"><b className="text-lg">{j.name}</b><p className="text-sm text-white/85">{j.text}</p></div></div>
+      <button type="button" aria-pressed={on} onClick={() => d.set!(on ? '' : j.id)} className="mt-3 min-h-[46px] w-full rounded-2xl bg-black/35 font-bold hover:bg-black/50">{on ? 'Dienst beenden' : 'Dienst beginnen'}</button></li> })}</ul>
+    <p className="p-4 text-center text-xs text-white/60">Etwa alle 5 Minuten kommt ein Einsatz. Du kannst immer nur einen annehmen.</p></div>
+}

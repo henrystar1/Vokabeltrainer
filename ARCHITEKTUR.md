@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 217 (Teil 4) – Einsätze
+- **`einsatz.ts`** (rein rechnend): Alle 5 Minuten ein Einsatz (`kueche`, `unfall`, `notfall`), Ort, Brandherde und Fahrten folgen nur aus der Uhrzeit. `fahrt`/`weg`/`stelle` sagen, wo ein Bot-Fahrzeug nach t Sekunden ist: kein Gastgeber, keine Nachrichten.
+- **`einsatzSys.ts`**: Fahrzeuge, Leute, Wasser, Patient und mein Auftrag. Über das Netz geht nur `ei` (mein Löschanteil je Herd `d`, Stand beim Patienten `o`, −2 = abgegeben). Sind Menschen als Feuerwehr im Dienst, löschen die Bots nur mit 30 %.
+- **Verkehr**: `npcFrei` = befahrbar, `npcOk` = befahrbar und nicht gesperrt (`npcSperre`).
+- **Dienst per Handy**: `world/dutyStore.ts` verbindet `RaceView` und die App `/dienst`. Der alte Brandplan (`fire.ts`) liefert nur noch die Häuserliste.
+
 ## Update 217 (Teil 3) – Explosionen, Dellen, Fahrgefühl, Kampfjet
 - **`boom.ts`**: Feuer, Rauch, Funken, Trümmer, rollende Räder, Brandflecken und Schallwelle als Instanz-Gruppen mit festem Vorrat. `blastAt(x, y, z, farbe, größe)` ist der einzige Einstieg; zwei feste Lichter, nie neue zur Laufzeit. `shake()` und `flash()` steuern Kamera und Blendung.
 - **`dents.ts`**: `dentCar` verschiebt Ecken rund um den Aufprall. Autos teilen sich Geometrien, daher bekommt ein Auto erst bei der ersten Delle eine Kopie. `sweepDents` gibt Kopien frei, `copyDents` überträgt Dellen beim Ein- und Aussteigen. `Car.wl` = fehlende Räder als Bits (1 vl, 2 vr, 4 hl, 8 hr), geht als `wl` ans Netz.
