@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 236,
+    title: 'Update 236: Überall anrufen und Schutz vor weißen Seiten',
+    items: [
+      'Anrufen auf der ganzen Website: Im Menü unter „Anrufen“ stehen alle, die die Website gerade offen haben. Der Anruf erscheint oben, egal auf welcher Seite die andere Person ist, auch in der Stadt.',
+      'Du kannst beim Telefonieren weiter durch die Website klicken. Unter „Anrufen“ stellst du ein, ob andere dich anrufen dürfen.',
+      'Statt einer weißen Seite gibt es jetzt eine Meldung mit einem Knopf zum Neuladen. Fehlt nach einem Update nur eine Datei, lädt die Seite von selbst neu.',
+      'Der Browser übersetzt die Seite nicht mehr automatisch. Das konnte sie im Ausland abstürzen lassen.',
+      'Stadt: Ein Fehler bei einem Mitspieler friert das Spiel nicht mehr ein. Es läuft weiter und zeigt den Fehlertext an.',
+    ],
+  },
+  {
     nr: 235,
     title: 'Update 235: Fenster im Bau, Riesen-Zoom und Blaulicht',
     items: [

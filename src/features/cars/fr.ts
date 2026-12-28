@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 236
+  'Das geht nur, wenn du online bist.': 'Possible seulement si tu es en ligne.', 'Gerade ist niemand sonst da.': 'Personne d’autre n’est là pour l’instant.', 'Alle auf der Website anrufen': 'Appeler tous ceux qui sont sur le site',
   // Update 235
   'Öffnung': 'Ouverture', 'Fenster': 'Fenêtre', 'Tür': 'Porte', 'Schießscharte': 'Meurtrière', 'Alles weg': 'Tout enlever', 'Sicher?': 'Sûr ?', 'ART': 'TYPE', 'EINBAUEN': 'INSTALLER',
   'Alles löschen, was ich gebaut habe': 'Supprimer tout ce que j’ai construit', 'Art der Öffnung wechseln (R)': 'Changer le type d’ouverture (R)', 'Schau auf eine deiner Wände': 'Regarde un de tes murs', 'Das ist nicht deine Wand': 'Ce n’est pas ton mur', 'Du hast gerade nichts gebaut.': 'Tu n’as rien construit pour l’instant.',

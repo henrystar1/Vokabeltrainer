@@ -21,7 +21,7 @@ describe('Menü und Lernen-Kacheln', () => {
     const by = Object.fromEntries(navGroupsFor(false).map((g) => [g.title, g.items.map((i) => i.to)]))
     expect(by['Spiele & Shop']).toEqual(['/spielen', '/advent', '/loot', '/boerse', '/laden'])
     expect(by['Lernen']).toContain('/schnelllesen')
-    expect(by['Community']).toEqual(['/chat', '/online', '/websites'])
+    expect(by['Community']).toEqual(['/chat', '/anrufen', '/online', '/websites'])
     const all = navItemsFor(false).map((i) => i.to)
     expect(new Set(all).size).toBe(all.length)
     for (const to of ['/mehrspieler', '/deathrun', '/parkour', '/autohaus', '/gambling', '/shop', '/druckshop', '/plus']) expect(all).not.toContain(to)

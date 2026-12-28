@@ -955,7 +955,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         return bt
       })
       const botMeshes = botList.map((b) => { const m = rs.makeCar(b.kind, b.color, b.name, false); scene.add(m); return m })
-      const remotes = new Map<string, Remote>()
+      const remotes = new Map<string, Remote>(), /** nach einem Fehler kurz ausgeblendet */ remoteZu = new Map<string, number>()
       const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eA = new THREE.Euler(), vUp = new THREE.Vector3(0, 1, 0)
       const pendingHk = new Map<string, number>()
       /** Meldung unten links: jemand ist gekommen oder gegangen */
@@ -1085,6 +1085,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const on = (event: string, f: (m: { payload: Record<string, unknown> }) => void) => { heard.set(event, f); mine.on('broadcast', { event }, ({ payload }) => net?.fromSb(event, payload)) }
         mine.on('broadcast', { event: 'hi' }, ({ payload }) => net?.fromSb('hi', payload))
         onRLocal = (payload: { [key: string]: any }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (remoteZu.size) { const bis = remoteZu.get(payload.u as string); if (bis) { if (performance.now() < bis) return; remoteZu.delete(payload.u as string) } }
           let r = remotes.get(payload.u as string)
           if (!r && online.open && typeof payload.u === 'string' && payload.u !== online.userId) {
             r = { id: payload.u, name: String(payload.n || 'Fahrer').slice(0, 24), kind: 'kleinwagen', color: '#94a3b8', x: Number(payload.x) || 0, z: Number(payload.z) || 0, h: 0, v: 0, tx: 0, tz: 0, th: 0, total: 0, ft: null, seen: performance.now(), dmg: 0, slip: 0, fl: 0 }
@@ -7592,8 +7593,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
 
       const hitAt = new WeakMap<object, number>()
       let fpsN = 0, fpsT0 = performance.now()
-      const loop = () => {
-        raf = requestAnimationFrame(loop)
+      // Ein Fehler in einem Bild darf das Spiel nicht einfrieren: weitermachen und notfalls die Mitspieler kurz ausblenden, bei denen es hakt
+      let pannen = 0; const panneText = new Set<string>()
+      const panne = (e: unknown) => {
+        const t = String((e as Error)?.message ?? e).slice(0, 160); if (!panneText.has(t) && panneText.size < 20) { panneText.add(t); console.error('Spielfehler', e) }
+        if (++pannen === 8) { for (const r of remotes.values()) { if (r.mesh) scene.remove(r.mesh); r.mesh = undefined; remoteZu.set(r.id, performance.now() + 20000) } remotes.clear(); say(`Spielfehler: ${t}. Mitspieler sind für 20 Sekunden ausgeblendet. Schick diesen Text bitte weiter.`) }
+        if (!covered.current) try { renderer.render(scene, camera) } catch { /* dann eben kein Bild */ }
+      }
+      const loop = () => { raf = requestAnimationFrame(loop); try { bild(); pannen = 0 } catch (e) { panne(e) } }
+      const bild = () => {
         const now = performance.now()
         levelAir = isCity // ein Rennen in einem Fenster der Stadt stellt diese Weiche um
         // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts. Neben dem Handy sieht man sie mit etwa 30 Bildern je Sekunde.

@@ -8,7 +8,7 @@ import { useFunk } from './FunkLeiste'
 
 const hm = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 const Face = ({ name, all }: { name: string; all?: boolean }) => { let h = 0; for (const x of name) h = (h * 31 + x.charCodeAt(0)) % 360; return <span className="kopf" style={{ background: all ? 'linear-gradient(150deg,#22c55e,#0e7490)' : `linear-gradient(150deg,hsl(${h} 70% 52%),hsl(${(h + 40) % 360} 65% 38%))` }} aria-hidden>{all ? '🏙️' : name.trim().charAt(0).toUpperCase() || '?'}</span> }
-const Offline = () => <p className="p-6 text-center text-white/75">Das geht nur, wenn du online in der Stadt bist.</p>
+const Offline = () => <p className="p-6 text-center text-white/75">Das geht nur, wenn du online bist.</p>
 /** Die Liste der Leute ändert sich ohne Nachricht: alle 2 s neu lesen */
 function usePeople() { const c = useChat(), [, f] = useState(0); useEffect(() => { const t = window.setInterval(() => f((x) => x + 1), 2000); return () => window.clearInterval(t) }, []); return c.people() }
 
@@ -24,7 +24,7 @@ export function MessagesApp() {
       <ul className="app-liste">{rows.map((r) => { const n = c.unread.get(r.id) ?? 0; return <li key={r.id || 'alle'}><button type="button" onClick={() => nav(`/nachrichten/${r.id || 'alle'}`)} className="app-zeile">
         <Face name={r.name} all={!r.id} /><span className="min-w-0 flex-1 text-left"><b className="block truncate">{r.name}</b><span className="block truncate text-sm text-white/65">{r.last ? <span translate="no" data-privat={r.id ? '' : undefined}>{r.last.me ? 'Du: ' : ''}{r.last.text}</span> : r.on ? 'online' : 'nicht mehr da'}</span></span>
         <span className="text-right text-xs text-white/60">{r.last && hm(r.last.at)}{n > 0 && <span className="app-punkt">{n}</span>}</span></button></li> })}</ul>
-      {!people.length && <p className="p-4 text-center text-sm text-white/65">Gerade ist niemand sonst in der Stadt.</p>}
+      {!people.length && <p className="p-4 text-center text-sm text-white/65">Gerade ist niemand sonst da.</p>}
       <p className="p-4 text-center text-xs text-white/50">Nachrichten gehen nur an Leute, die online sind, und werden nicht gespeichert.</p>
     </div>
   )
@@ -56,7 +56,7 @@ export function PhoneApp() {
         <button type="button" disabled={!!c.call} onClick={() => void c.ring(p.id, false)} className="ruf-knopf bg-slate-600 disabled:opacity-40" aria-label={`${p.name} anrufen, nur zuhören`}><Icon n="ohr" /></button>
         <button type="button" disabled={!!c.call} onClick={() => void c.ring(p.id, true)} className="ruf-knopf bg-emerald-600 disabled:opacity-40" aria-label={`${p.name} anrufen und sprechen`}><Icon n="hoerer" /></button></li>)}</ul>
       {!people.length && <p className="p-6 text-center text-white/70">Gerade ist niemand da, den du anrufen kannst.</p>}
-      <p className="p-4 text-center text-xs text-white/50">Grün: anrufen und sprechen. Grau: anrufen ohne Mikrofon, du hörst nur zu.</p>
+      <p className="p-4 text-center text-xs text-white/50">Hier stehen alle, die in der Stadt oder auf der Website sind. Grün: anrufen und sprechen. Grau: anrufen ohne Mikrofon, du hörst nur zu.</p>
     </div>
   )
 }

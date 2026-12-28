@@ -1,5 +1,5 @@
 import type { LockKey } from '../services/koins'
-import { BookOpen, MessageSquarePlus, ShoppingBag, UserCircle, Brain, ClipboardCheck, Home, Search, Settings, ShieldCheck, Trophy, BarChart3, Gamepad2, MessagesSquare, Target, Swords, Zap, ListChecks, Languages, ArrowLeftRight, Dices, Users, Pin, PenLine, Printer, Sparkles, Crown, Calculator, Timer, Layers, Shuffle, Mountain, Skull, ClipboardList, Globe, Gift, Package, Puzzle, Binary, TrendingUp, ScanText, Car, type LucideIcon } from 'lucide-react'
+import { Phone, BookOpen, MessageSquarePlus, ShoppingBag, UserCircle, Brain, ClipboardCheck, Home, Search, Settings, ShieldCheck, Trophy, BarChart3, Gamepad2, MessagesSquare, Target, Swords, Zap, ListChecks, Languages, ArrowLeftRight, Dices, Users, Pin, PenLine, Printer, Sparkles, Crown, Calculator, Timer, Layers, Shuffle, Mountain, Skull, ClipboardList, Globe, Gift, Package, Puzzle, Binary, TrendingUp, ScanText, Car, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -84,6 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ]),
   g('Community', [
     { lock: 'chat', to: '/chat', label: 'Chat', icon: MessagesSquare },
+    { lock: 'chat', to: '/anrufen', label: 'Anrufen', icon: Phone },
     { lock: 'presence', to: '/online', label: 'Wer ist da?', icon: Users },
     { lock: 'websites', to: '/websites', label: 'Websites', icon: Globe },
   ]),

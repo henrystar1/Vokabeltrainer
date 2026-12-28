@@ -6,7 +6,7 @@ import routes from '../../pageRoutes.tsx?raw'
 describe('Orte im Spielmodus', () => {
   it('jeder Menüpunkt der Website ist an genau einem Ort zu finden', () => {
     const all = PLACES.flatMap((p) => p.paths); expect(new Set(all).size).toBe(all.length)
-    for (const i of [...NAV_ITEMS, STAFF_NAV_ITEM]) if (!['/spielen', '/laden'].includes(i.to)) expect(all, i.to).toContain(i.to)
+    for (const i of [...NAV_ITEMS, STAFF_NAV_ITEM]) if (!['/spielen', '/anrufen', '/laden'].includes(i.to)) expect(all, i.to).toContain(i.to)
   })
   it('alle Orte zeigen auf echte Seiten mit Name und Symbol', () => {
     for (const p of PLACES) for (const i of itemsAt(p.id, new Set(), 'fr', true)) { expect(i.label && i.emoji).toBeTruthy(); if (!['/', '/boss', '/boutique', '/paintball', '/lasertag'].includes(i.to)) expect(routes).toContain(`path="${i.to.slice(1)}"`) }

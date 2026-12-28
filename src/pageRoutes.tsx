@@ -38,6 +38,7 @@ import Irregular from './pages/Irregular'
 import Gender from './pages/Gender'
 import Chat from './pages/Chat'
 import Board from './pages/Board'
+import Anrufen from './pages/Anrufen'
 import Presence from './pages/Presence'
 import Duels from './pages/Duels'
 import DuelPlay from './pages/DuelPlay'
@@ -114,6 +115,7 @@ export function pageRoutes(home?: ReactNode): ReactNode {
       <Route path="unregelmaessig" element={<Gate k="irregular"><Irregular /></Gate>} />
       <Route path="genus" element={<Gate k="gender"><Gender /></Gate>} />
       <Route path="chat" element={<Gate k="chat"><Chat /></Gate>} />
+      <Route path="anrufen" element={<Gate k="chat"><Anrufen /></Gate>} />
       <Route path="online" element={<Gate k="presence"><Presence /></Gate>} />
       <Route path="brett" element={<Gate k="board"><Board /></Gate>} />
       <Route path="quests" element={<Gate k="quests"><Quests /></Gate>} />

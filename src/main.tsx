@@ -10,15 +10,20 @@ import { WalletProvider } from './features/koins/WalletProvider'
 import ThemeApplier from './features/shop/ThemeProvider'
 import { SettingsProvider } from './features/settings/SettingsProvider'
 import './index.css'
+import Fehlerschutz from './components/ui/Fehlerschutz'
+import Telefon from './features/telefon/Telefon'
+import { schutzAn } from './lib/absturz'
 import { registerServiceWorker } from './lib/serviceWorker'
 import { flushOfflineQueue } from './services/rpc'
 
+schutzAn()
 registerServiceWorker()
 void flushOfflineQueue().catch(() => undefined)
 window.addEventListener('online', () => { void flushOfflineQueue().catch(() => undefined) })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Fehlerschutz>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <ThemeApplier />
@@ -27,11 +32,13 @@ createRoot(document.getElementById('root')!).render(
             <LocksProvider>
               <PresenceProvider>
                 <App />
+                <Telefon />
               </PresenceProvider>
             </LocksProvider>
           </SettingsProvider>
         </WalletProvider>
       </AuthProvider>
     </BrowserRouter>
+    </Fehlerschutz>
   </StrictMode>,
 )

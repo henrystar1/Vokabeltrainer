@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 236 – Telefon für die Website, Schutz vor weißen Seiten
+- **Telefon:** `features/telefon/Telefon.tsx` (in `main.tsx`) hält den Kanal `vt-telefon` im Haupt-Supabase: Presence = wer die Seite offen hat (`n` = Name), Broadcast `ca`/`tx` = Klingeln und private Nachrichten. `gameChat` hat dafür zwei Leitungen: `net` (Stadt) und `basis` (Website); Einzelnes geht bevorzugt über `basis`. Ton wie bisher in `voice.ts`. Seite `/anrufen`, Sperre `chat`.
+- **Absturz:** `lib/absturz.ts` (fehlende Dateien, verschobene Textknoten durch Übersetzer) und `Fehlerschutz` um die ganze App. `index.html` hat `translate="no"`.
+- **Stadt:** `loop` ruft `bild` in try/catch auf; nach 8 Fehlern in Folge werden alle Mitspieler 20 s ausgeblendet (`remoteZu`) und der Fehlertext angezeigt.
+
 ## Update 235 – Öffnungen, Zoom, Blaulicht, Verfolgung
 - **Ich-Ansicht:** `egoBody.ts` blendet Kopf, Arme und Ausrüstung jedes Bild über ein unsichtbares Material aus (nicht über `visible`, das schaltet die Detailstufe wieder an). `egoArme.ts` = echte Arme der Figur mit Zwei-Knochen-IK an der Waffe (`viewGun.ts`); alte Hände nur noch als Ersatz.
 - **Bauen:** `BkTeil.o` (1 Fenster, 2 Tür, 3 Schießscharte), Maße in `LOCH`; Kollision, Strahl und Netz (`bk` mit `a: 'um'`) kennen sie. Alles löschen sendet `neu` mit `von0` und leerer Liste. Polizei: `bkPfad` (Suche rückwärts vom Ziel über gemeinsame Kanten), sonst `bkHindernis` → `bauFeuer` in `RaceView`.
