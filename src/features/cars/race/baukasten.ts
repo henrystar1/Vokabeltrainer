@@ -97,7 +97,8 @@ export function bkPush(x: number, z: number, y: number, r = 0.35, hoch = 1.75, s
     } else if (p.t === 0) { if (p.y + D > y + stufe && p.y < y + hoch) { const q = raus(x, z, i * S - r * 0.5, (i + 1) * S + r * 0.5, j * S - r * 0.5, (j + 1) * S + r * 0.5); if (q) return q } } else if (inZelle(p, x, z)) {
       const h = schraeg(p, x, z); if (h <= y + stufe || h - 0.3 >= y + hoch) continue
       // unter der Schräge: dorthin, wo sie höher ist, oder zur Seite hinaus
-      const q = raus(x, z, i * S, (i + 1) * S, j * S, (j + 1) * S)!, auf = (y + hoch + 0.3 - h) / (H / S); return q.depth < auf ? q : { nx: RX[p.r], nz: RZ[p.r], depth: auf + 0.01 }
+      const q = raus(x, z, i * S, (i + 1) * S, j * S, (j + 1) * S); if (!q) continue // genau auf der Kante
+      const auf = (y + hoch + 0.3 - h) / (H / S); return q.depth < auf ? q : { nx: RX[p.r], nz: RZ[p.r], depth: auf + 0.01 }
     }
   }
   return null

@@ -751,7 +751,7 @@ function nameSprite(THREE: THREE, name: string, y: number): T.Sprite {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64
   const g = c.getContext('2d')!
   g.font = 'bold 32px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#000b'; g.fillText(name.slice(0, 14), 129, 44); g.fillStyle = '#fff'; g.fillText(name.slice(0, 14), 128, 42)
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }))
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), /** Namen von Polizei und Armee sieht man nicht durch Wände */ depthTest: /^(Polizei|Panzer|SWAT|Kampf|Streife|Sniper)/.test(name), depthWrite: false, transparent: true }))
   s.scale.set(5, 1.25, 1); s.position.y = y; s.renderOrder = 10
   return s
 }

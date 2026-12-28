@@ -62,7 +62,7 @@ export function makeBoom(THREE: THREE, scene: T.Scene): Boom {
   const puff = (x: number, y: number, z: number, vx: number, vy: number, vz: number, max: number, s0: number, s1: number, hot: number, pale: number) => { const p = pf[pn]; pn = (pn + 1) % PUFF; Object.assign(p, { on: true, x, y, z, vx, vy, vz, t: 0, max, s0, s1, r: Math.random() * 6.28, vr: rnd(-0.6, 0.6), seed: Math.random(), hot, pale }) }
   interface B { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; s: number; g: number; a: number; b: number; roll: number }
   const mk = (n: number): B[] => Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, s: 1, g: 0, a: 0, b: 0, roll: 0 })), sp = mk(SPARK), bt = mk(BIT), wh = mk(WHEEL), sc = mk(SCORCH); let sn = 0, bn = 0, wn = 0, cn = 0, wv = 0
-  const o = new THREE.Object3D(), dir = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3(); let shake = 0, flash = 0, acc = 0
+  const o = new THREE.Object3D(), dir = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3(); let shake = 0, flash = 0, acc = 0, blitzAt = -1e9
   const sparks: Boom['sparks'] = (x, y, z, vx, vy, vz, n) => { for (let i = 0; i < n; i++) { const q = sp[sn]; sn = (sn + 1) % SPARK; Object.assign(q, { x, y, z, vx: vx + rnd(-4, 4), vy: vy + rnd(-1, 5), vz: vz + rnd(-4, 4), t: rnd(0.25, 0.8), s: 1, g: y - 0.4 }) } }
   const step = (m: T.InstancedMesh, l: B[], f: (q: B) => boolean) => { let k = 0; for (const q of l) { if (q.t <= 0 || !f(q)) continue; o.updateMatrix(); m.setMatrixAt(k++, o.matrix) } if (k || m.count) m.instanceMatrix.needsUpdate = true; m.count = k }
   return {
@@ -75,7 +75,7 @@ export function makeBoom(THREE: THREE, scene: T.Scene): Boom {
       for (let i = 0; i < 11 + 6 * big; i++) { const q = bt[bn]; bn = (bn + 1) % BIT; const a = Math.random() * 6.28, v = rnd(3, 15) * Math.sqrt(big); Object.assign(q, { x, y, z, vx: Math.cos(a) * v, vy: rnd(5, 17), vz: Math.sin(a) * v, t: rnd(3, 6), s: rnd(0.25, 1) * Math.sqrt(big), g: ground, a: rnd(-9, 9), b: rnd(-9, 9), roll: 0 }) }
       if (near) { Object.assign(sc[cn], { x, y: ground + 0.06, z, t: 60, s: 7 * big, a: Math.random() * 6.28 }); cn = (cn + 1) % SCORCH }
       const w = waves[wv]; wv = (wv + 1) % waves.length; w.t = 0; w.s = big; w.ring.position.set(x, ground + 0.15, z); w.dome.position.set(x, y, z); w.ring.visible = near; w.dome.visible = big >= 1.6
-      const d = eye.distanceTo(o.position.set(x, y, z)), k = Math.max(0, 1 - d / (34 * big)); shake = Math.min(1, shake + k * k * 1.1); flash = Math.min(1, flash + Math.max(0, 1 - d / (15 * big)) ** 1.5)
+      const d = eye.distanceTo(o.position.set(x, y, z)), k = Math.max(0, 1 - d / (34 * big)); shake = Math.min(1, shake + k * k * 1.1); { const t = performance.now(), ruhe = Math.min(1, (t - blitzAt) / 6000); const f = Math.max(0, 1 - d / (15 * big)) ** 1.5 * (0.25 + 0.75 * ruhe); if (f > 0.1) blitzAt = t; flash = Math.min(1, Math.max(flash, f)) } // mehrere Treffer hintereinander blenden kaum noch
     },
     burn: (x, y, z, size, dt) => { acc += dt * 26; while (acc > 1) { acc--; puff(x + rnd(-0.6, 0.6) * size, y, z + rnd(-0.6, 0.6) * size, rnd(-0.4, 0.4), rnd(1.6, 3.4), rnd(-0.4, 0.4), rnd(0.7, 1.3), 0.8 * size, 1.7 * size, 0.72, 0); if (Math.random() < 0.4) puff(x, y + size, z, rnd(-0.5, 0.5), rnd(2.4, 4.2), rnd(-0.5, 0.5), rnd(2, 3.4), 1.2 * size, 4.5 * size, 0, 0.12) } },
     sparks, smoke: (x, y, z, size, pale) => puff(x, y, z, rnd(-0.5, 0.5), rnd(0.8, 2.2), rnd(-0.5, 0.5), rnd(1, 1.9), size, size * 3.4, 0, pale),
@@ -87,6 +87,8 @@ export function makeBoom(THREE: THREE, scene: T.Scene): Boom {
         if (!p.on) continue
         p.t += dt; const u = p.t / p.max; if (u >= 1) { p.on = false; continue }
         const br = Math.exp(-dt * 2.8); p.vx *= br; p.vz *= br; p.vy = p.vy * br + dt * 5.5; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.vr * dt
+        // Direkt vor den Augen wäre der Ballen nur eine Wand über dem ganzen Bild: Das nimmt die Sicht und kostet am meisten
+        { const sz = p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 2.2); if (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) < sz * 0.62) continue }
         aPos.setXYZ(k, p.x, p.y, p.z); aDat.setXYZW(k, p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 2.2), p.r, u, p.seed); aTone.setXY(k, p.hot, p.pale); k++
       }
       if (k || geo.instanceCount) aPos.needsUpdate = aDat.needsUpdate = aTone.needsUpdate = true; geo.instanceCount = k; puffs.visible = k > 0

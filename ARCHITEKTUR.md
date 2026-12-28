@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 238 – Einfrieren, Dauerlähmung, Düsenstrahl zu Fuß
+- **Einfrieren:** `bkPush` las unter Schrägen `raus(…)!.depth`; genau auf der Zellkante liefert `raus` aber `null` (Ausnahme in jedem Bild). `panne()` versetzt jetzt alle 15 Fehlerbilder die Figuren leicht und schreibt den Text selbst in die Seite (die normale Meldung wird in `bild` erst nach der Fehlerstelle gezeichnet).
+- **Stocken bei Treffern:** `stun` durch Schüsse und Schläge nur noch über `ruck(alt, s)` in `RaceView.tsx` (höchstens alle 1,6 s). Nie direkt `Math.max(foot.stun, …)` je Treffer: Viele Schützen lähmen sonst dauerhaft.
+- **`car` folgt zu Fuß der Figur** (auch in der Höhe). `carFx` für das eigene Auto deshalb nur, wenn man drinsitzt.
+- **Fahrzeuge und Gebautes:** `tickBau` hält `pbots` vor Wänden auf (Autos prallen ab, Panzer halten mit Rohrlänge Abstand und drücken die Wand nach 0,9 s ein).
+- **Fernansicht:** `gfx/buendel.ts` bewegt die Knochen von Figuren mit (`Fern.figuren`).
+
 ## Update 237 – Hände in der Ferne, Vorschaubilder
 - **Am Auge:** Was an der Kamera klebt, trägt `userData.amAuge`. `gfx/visible.ts` fasst es nicht an; sonst zählt seine Position (Weltursprung) als Ort, und es wird außerhalb der Stadtmitte ausgeblendet.
 - **Websites:** keine `iframe`-Vorschau mehr, sondern `lib/vorschau.ts` (eigenes Bild, sonst mShots von WordPress.com, sonst farbige Karte).

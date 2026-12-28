@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 238,
+    title: 'Update 238: Einfrieren beim Bauen behoben, freie Sicht',
+    items: [
+      'Einfrieren behoben: Stand jemand unter einer gebauten Schräge genau auf der Kante, blieb das ganze Spiel hängen und nur die Knöpfe gingen noch.',
+      'Sollte doch noch einmal ein Fehler auftreten, versucht das Spiel, sich selbst zu befreien, und zeigt den Fehlertext an.',
+      'Wenn viele SWAT-Leute auf dich schießen, kannst du weiterlaufen. Vorher hat dich jeder Treffer kurz gelähmt, bei vielen Schützen fast ohne Pause.',
+      'Bauen in der Höhe: Dein Flugauto hat unsichtbar mitgeflogen und weiße Wolken und Feuerkugeln um dich herum gemacht. Die sind weg.',
+      'Polizeiautos und Panzer fahren nicht mehr durch deine Wände. Panzer halten davor und drücken die Wand dann ein.',
+      'Die Namen von Polizisten sieht man nicht mehr durch Wände, und viele Explosionen hintereinander blenden nicht mehr so stark.',
+      'Motorradfahrer haben in der Ferne keine lange Stange mehr am Kopf.',
+    ],
+  },
+  {
     nr: 237,
     title: 'Update 237: Hände bleiben da, Websites ohne Ruckeln',
     items: [

@@ -34,7 +34,7 @@ export function sorte(m: T.Material): string | null {
 }
 const taugt = (o: Mesh): boolean => { const g = o.geometry, x = o as unknown as { isInstancedMesh?: boolean; isSkinnedMesh?: boolean }; return !!o.isMesh && !x.isInstancedMesh && !x.isSkinnedMesh && !Array.isArray(o.material) && !(g as T.InstancedBufferGeometry).isInstancedBufferGeometry && !(o.material as T.Material).transparent && (o.material as T.Material).visible && o.frustumCulled && !o.renderOrder && !Object.keys(g.morphAttributes).length && g.drawRange.count === Infinity && !!g.attributes.position && g.attributes.position.count < 24000 && !(g.attributes.position as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute && !Object.prototype.hasOwnProperty.call(o, 'onBeforeRender') && !o.userData.einzeln && o.matrixAutoUpdate }
 
-interface Fern { o: T.Mesh; key: string; an: boolean; rest: T.Object3D[]; weg: T.Object3D[] }
+interface Fern { o: T.Mesh; key: string; an: boolean; rest: T.Object3D[]; /** Figuren mit Skelett: ihre Knochen müssen auch in der Ferne mitfahren */ figuren: T.Object3D[]; weg: T.Object3D[] }
 export interface Buendler {
   /** Fahrzeug weit weg: alles Undurchsichtige als eine einzige Form zeigen. Liefert true, solange das gilt (dann ist die Position schon gesetzt) */
   fernbild: (o: T.Object3D, fern: boolean) => boolean
@@ -139,14 +139,14 @@ export function makeBuendler(THREE: typeof T): Buendler {
       for (const k of c.children) geh(k)
     }; for (const c of o.children) geh(c); const zahl: number[] = [], g = geos.length ? mergeLean(THREE, geos, false, zahl) : null; for (const q of geos) q.dispose(); if (!g) return
     const n = g.attributes.position.count, c = new Float32Array(n * 3); let v = 0; zahl.forEach((z, i) => { for (let k = 0; k < z; k++) { c[v * 3] = farbe[i].r; c[v * 3 + 1] = farbe[i].g; c[v * 3 + 2] = farbe[i].b; v++ } }); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeBoundingSphere()
-    fernMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }); const q = new THREE.Mesh(g, fernMat); q.userData.buendel = q.userData.fernbild = true; q.castShadow = q.receiveShadow = true; q.visible = false; { const a = fernM.get(o); if (a) { fernSchalt(o, a, false); a.o.removeFromParent(); a.o.geometry.dispose() } } o.add(q); fernM.set(o, { o: q, key: fernKey(o), an: false, rest, weg: [] })
+    fernMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }); const q = new THREE.Mesh(g, fernMat); q.userData.buendel = q.userData.fernbild = true; q.castShadow = q.receiveShadow = true; q.visible = false; { const a = fernM.get(o); if (a) { fernSchalt(o, a, false); a.o.removeFromParent(); a.o.geometry.dispose() } } o.add(q); fernM.set(o, { o: q, key: fernKey(o), an: false, rest, figuren: [...new Set(rest.filter((r) => (r as T.SkinnedMesh).isSkinnedMesh && r.parent).map((r) => r.parent!))], weg: [] })
   }
   let lauf0 = 0
   return {
     fernbild(o, fern) {
       const f = fernM.get(o); if (!fern) { if (f?.an) fernSchalt(o, f, false); return false }
       if (!f?.an) { if (!f || f.key !== fernKey(o)) { if (!fernW.has(o)) { fernW.add(o); schlange.push(() => fernBau(o)) } return false } fernSchalt(o, f, true) }
-      if (o.matrixAutoUpdate) o.updateMatrix(); if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); f!.o.matrixWorld.copy(o.matrixWorld); for (const r of f!.rest) if (r.visible) r.updateWorldMatrix(true, false); return true
+      if (o.matrixAutoUpdate) o.updateMatrix(); if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); f!.o.matrixWorld.copy(o.matrixWorld); for (const r of f!.rest) if (r.visible && !(r as T.SkinnedMesh).isSkinnedMesh) r.updateWorldMatrix(true, false); for (const r of f!.figuren) { r.updateWorldMatrix(true, false); r.updateMatrixWorld(true) } return true
     },
     neuListe: (wurzel, teile) => ({ s: { wurzel, knoten: teile.map(neuK), kinder: [], buendel: [], alt: 0, fertig: false, liste: true, mehr: true, dran: false, w: neuK(wurzel) }, naechste: 0, n: 0 }),
     dazu(e, teile) { e.s.knoten.push(...teile.map(neuK)); e.s.mehr = true },

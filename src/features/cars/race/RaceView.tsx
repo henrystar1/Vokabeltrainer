@@ -1145,7 +1145,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (!foot || p.to !== online.userId || ride) return
           const dx = Math.max(-1, Math.min(1, Number(p.dx) || 0)), dz = Math.max(-1, Math.min(1, Number(p.dz) || 0))
           const dm = Math.max(1, Math.min(30, Number(p.d) || 8))
-          foot = { ...foot, vx: foot.vx + dx * 8, vz: foot.vz + dz * 8, hp: Math.max(0, foot.hp - dm * hpCfg.armor), stun: Math.max(foot.stun, 0.45) }
+          foot = { ...foot, vx: foot.vx + dx * 8, vz: foot.vz + dz * 8, hp: Math.max(0, foot.hp - dm * hpCfg.armor), stun: ruck(foot.stun, 0.45) }
           lastRegenHit = performance.now(); noteHurt('sonst'); say('Du wurdest geschlagen!')
         })
         // Schüsse (SWAT-Männer, SWAT-Geschütz) auf mich: zu Fuß Lebenspunkte, im Auto Schaden am Auto (SWAT-Wagen halten mehr aus)
@@ -3023,7 +3023,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Treffer durch Laser: Iron Man und KSK-Quad halten einiges aus (wie bei Raketen), alle anderen erleiden normalen Schaden */
       const laserHitMe = (dmg: number) => {
         if (inBunkerNow()) return
-        if (foot && ironOn) { if (footKo > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - dmg), stun: Math.max(foot.stun, 0.05) }; lastRegenHit = performance.now(); return }
+        if (foot && ironOn) { if (footKo > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - dmg), stun: ruck(foot.stun, 0.05) }; lastRegenHit = performance.now(); return }
         if (!foot && eff.kind === 'quad') { car = { ...car, dmg: Math.min(DMG_MAX, car.dmg + DMG_MAX * dmg / 200) }; return }
         hurtByShot(dmg, !!foot, true)
       }
@@ -3859,6 +3859,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else footMesh.visible = false
       }
       let footKo = 0
+      /** Ein Treffer lässt kurz stocken – aber höchstens alle 1,6 s, damit viele Schützen einen nicht dauerhaft lähmen */
+      let ruckT = -1e9
+      function ruck(alt: number, s: number): number { const t = performance.now(); if (alt > 0.6 || t - ruckT < 1600) return alt; ruckT = t; return Math.max(alt, s) }
       let lastPunch = -1e9, combo = 0, shootWas = false, aimT = -1e9, aimH = 0, aimUp = 0, camKick = 0
       let punchN = 0
       let lastBankPoll = 0
@@ -4756,7 +4759,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const steuern = () => { const m = inp.current, j = joyRef.current, a = (v: number) => (Math.abs(v) < 0.15 ? 0 : v); return { gas: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + a(j.y))), dreh: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(j.x))) } }
       const gesundU = () => footKo <= 0 && !rescue && !jail && !gond && ((foot?.lvl ?? 0) === 0 || foot?.lvl === -3)
       const gesund = () => footKo <= 0 && !rescue && !jail && !gond && (foot?.lvl ?? 0) === 0, pose0 = (m: import('three').Group, ph: number, sp: number) => { poseWalker(m, ph, sp, 0, false); if (m.userData.gunned) armUp(m) }
-      const wund = (n: number) => { if (foot && footKo <= 0) { foot = { ...foot, hp: Math.max(0, foot.hp - n * (kern?.aktiv() ? KRAFT.schaden : 1)), stun: Math.max(foot.stun, 0.1) }; lastRegenHit = performance.now(); noteHurt('sonst') } }
+      const wund = (n: number) => { if (foot && footKo <= 0) { foot = { ...foot, hp: Math.max(0, foot.hp - n * (kern?.aktiv() ? KRAFT.schaden : 1)), stun: ruck(foot.stun, 0.1) }; lastRegenHit = performance.now(); noteHurt('sonst') } }
       /** Krater altern; wer darin steht, wird nach der Mulde gezeichnet (sonst verschluckt sie die Füße) */
       let inDelle = false
       const tickDellen = (dt: number) => {
@@ -4858,18 +4861,26 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** In der Höhe erreichbar? Im Parkhaus stehen Autos übereinander. */
       const pkNah = (f: { y: number }) => (p: Parked) => !inParkXZ(p.car.x, p.car.z) || Math.abs((p.car.y ?? 0) - f.y) < 2.5
       // ── Baumodus: Platten, Schrägen und Wände setzen; alle in der Stadt sehen sie, gespeichert wird nichts ──
+      let staubAt = -1e9
       const bauK = makeBaumodus({
         THREE, scene, mich: online?.userId ?? 'ich', max: () => bkMax({ admin: adminRef.current, ...stufeRef.current }), lift: (x, z, y) => (isCity ? cityLift(x, z, y) : 0), boden: (x, z, y) => groundAt(x, z, y, 0), ui: setBauUi, say,
         ich: () => { const f = foot; return f ? { x: f.x, y: f.y, z: f.z, h: f.h + footOrbit * (locked ? 0 : 1), hoch: lookPitch, ok: calm(f) && !jail && !jack && !board && !rear && !crawl && !ironOn && !holeOn && !f.sw && (f.lvl ?? 0) === 0 && f.y > -3 && f.y < 380 && !hubOn.current } : { x: 0, y: 0, z: 0, h: 0, hoch: 0, ok: false } },
         verboten: (x, y, z) => { if (inSchoolArea(x, z, 4)) return 'In der Schule wird nicht gebaut'; const b = buildingAt(x, z); return (b && y < b.h - 0.7 && !(b.lo !== undefined && y < b.lo - 3)) || (inVilla(x, z) && villaRaum(x, y + 1, z)) ? 'Hier ist kein Platz' : '' },
-        ton: (k, x, z) => { const p = foot ?? car; sfx(k === 'klick' ? 'pick' : k === 'nein' ? 'empty' : k, x || z ? Math.hypot(x - p.x, z - p.z) : 0) }, staub: (x, y, z, n) => { for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * 2, y, z + (Math.random() - 0.5) * 2, 0, 0.8, 0, 0.35) },
+        ton: (k, x, z) => { const p = foot ?? car; sfx(k === 'klick' ? 'pick' : k === 'nein' ? 'empty' : k, x || z ? Math.hypot(x - p.x, z - p.z) : 0) }, staub: (x, y, z, n) => { const t = performance.now(), c = camera.position; if (n < 6 && t - staubAt < 110) return; staubAt = t; if (Math.hypot(x - c.x, y - c.y, z - c.z) < 4) n = Math.min(n, 1); for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * 2, y, z + (Math.random() - 0.5) * 2, 0, 0.8, 0, 0.35) },
         senden: (p) => { if (!online || !ready) return false; void ch?.send({ type: 'broadcast', event: 'bk', payload: p }).catch(() => undefined); return true },
       }); bauApi.current = bauK; onBau = (p) => bauK.empfang(p); cleanups.push(() => { bauApi.current = null; bauK.dispose(); setBauUi(null) })
-      let bauZug = 0
+      let bauZug = 0; const bauLeer = bkVersion(), rammt = new Map<string, number>()
       const tickBau = (dt: number, nowT: number) => {
         bauK.tick(dt, nowT)
         // Ein Zug fährt durch, was auf den Gleisen steht
         if (nowT - bauZug > 250) { bauZug = nowT; const me = online?.userId ?? 'ich'; if (bkZahl(me)) { const tb = trainBoxes(Date.now()), l: Array<{ id: string; n: number }> = []; for (const p of bkAlle()) if (p.u === me) { const m = bkMitte(p); if (tb.some((b) => { const dx = m.x - b.x, dz = m.z - b.z, s = Math.sin(b.h), c = Math.cos(b.h); return Math.abs(m.y - b.y - 1.5) < 3 && Math.abs(dx * s + dz * c) < b.len / 2 + 2 && Math.abs(dx * c - dz * s) < b.wid / 2 + (p.t === 2 ? 0.6 : 2.2) })) l.push({ id: p.id, n: 999 }) } if (l.length) bauK.schaden(l) } }
+        // Polizei und Armee fahren nicht mehr durch Gebautes hindurch: Autos prallen ab, Panzer drücken die Wand nach kurzem Halt ein
+        if (bkVersion() !== bauLeer) for (const pb of pbots) {
+          if (pb.carGone || pb.kind === 'heli' || isBoat(pb.kind) || (pb.car.y ?? 0) > 60) continue; const c = pb.car, v = c.v, s = v < 0 ? -1 : 1, tank = pb.kind === 'tank', sn = Math.sin(c.h) * s, cs = Math.cos(c.h) * s, rohr = tank ? 3.2 : 0, L = pb.st.len / 2 + rohr + Math.abs(v) * dt * 2 + 0.7, y = (c.y ?? 0) + 0.9; let hit: ReturnType<typeof bkStrahl> = null
+          for (const o of [0, -0.9, 0.9]) { const x = c.x + cs * o, z = c.z - sn * o, q = bkStrahl(x, y, z, x + sn * L, y, z + cs * L); if (q && q.p.t === 2) { hit = q; break } }
+          if (!hit) continue; const rest = L * hit.t - pb.st.len / 2 - rohr - 0.1, zur = Math.max(tank ? -6 * dt : -9, Math.min(0, rest)); pb.car = { ...c, v: tank ? 0 : -v * 0.2, x: c.x + sn * zur, z: c.z + cs * zur }
+          const k = `${pb.id}|${hit.p.id}`, seit = rammt.get(k); if (tank) { if (seit === undefined) rammt.set(k, nowT); else if (nowT - seit > 900) { rammt.delete(k); bauK.schaden([{ id: hit.p.id, n: 999 }]) } } else if (Math.abs(v) > 6 && nowT - (seit ?? -1e9) > 500) { rammt.set(k, nowT); bauK.schaden([{ id: hit.p.id, n: 30 }]) } if (rammt.size > 200) rammt.clear()
+        }
         // Mit Tempo durch die Wand
         if (!foot && !ride && (Math.abs(car.v) > 13 || (eff.kind === 'tank' && Math.abs(car.v) > 2)) && car.fly <= 0) { const s = Math.sign(car.v), k = myStats.len / 2 + Math.abs(car.v) * dt * 2 + 0.6, y = (car.y ?? 0) + 0.9, q = bkStrahl(car.x, y, car.z, car.x + Math.sin(car.h) * s * k, y, car.z + Math.cos(car.h) * s * k); if (q && q.p.t === 2) { bauK.schaden([{ id: q.p.id, n: 999 }]); car = { ...car, v: car.v * (eff.kind === 'tank' ? 0.95 : 0.72), dmg: Math.min(DMG_MAX, car.dmg + (eff.kind === 'tank' ? 0 : 4)) }; camKick = 1.2 } }
       }
@@ -5443,7 +5454,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             w = { ...w, ph: w.ph + 2 }
           }
         }
-        if (pedHurt > 0) { w = { ...w, hp: Math.max(0, w.hp - pedHurt * hpCfg.armor), stun: Math.max(w.stun, 0.2) }; pedHurt = 0; lastRegenHit = nowT }
+        if (pedHurt > 0) { w = { ...w, hp: Math.max(0, w.hp - pedHurt * hpCfg.armor), stun: ruck(w.stun, 0.2) }; pedHurt = 0; lastRegenHit = nowT }
         if (w.hp <= 0) { hospitalRespawn('Du bist gestorben – du wachst im Krankenhaus auf.'); return }
         else if (w.hp < hpCfg.max && w.stun <= 0 && nowT - lastRegenHit > 6000) w = { ...w, hp: Math.min(hpCfg.max, w.hp + 2 * dt) }
         foot = w
@@ -5611,7 +5622,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (foot && ironOn) {
           if (footKo > 0 || tn - lastRocketOnMe < 400) return
           lastRocketOnMe = tn
-          foot = { ...foot, hp: Math.max(0, foot.hp - (mega ? 22 : 14) * hpCfg.armor), stun: Math.max(foot.stun, 0.1) }
+          foot = { ...foot, hp: Math.max(0, foot.hp - (mega ? 22 : 14) * hpCfg.armor), stun: ruck(foot.stun, 0.1) }
           lastRegenHit = tn; say('Rakete trifft deinen Anzug!')
           return
         }
@@ -5863,7 +5874,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (foot) {
           if (ironOn || planeOn) d *= 0.5 // Iron-Man-Anzug: halber Schaden
           if (footKo > 0 || foot.inv > 0.2) return
-          foot = { ...foot, hp: Math.max(0, foot.hp - d * (d >= 100 ? 1 : hpCfg.armor)), stun: Math.max(foot.stun, 0.12), vx: foot.vx + (Math.random() - 0.5) * 2, vz: foot.vz + (Math.random() - 0.5) * 2 }
+          foot = { ...foot, hp: Math.max(0, foot.hp - d * (d >= 100 ? 1 : hpCfg.armor)), stun: ruck(foot.stun, 0.12), vx: foot.vx + (Math.random() - 0.5) * 0.8, vz: foot.vz + (Math.random() - 0.5) * 0.8 }
           lastRegenHit = performance.now(); say('Du wirst beschossen!')
         } else if (!ride && !onFootHit) {
           if (eff.kind === 'swat') swatHurt += d * 0.55
@@ -7594,10 +7605,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const hitAt = new WeakMap<object, number>()
       let fpsN = 0, fpsT0 = performance.now()
       // Ein Fehler in einem Bild darf das Spiel nicht einfrieren: weitermachen und notfalls die Mitspieler kurz ausblenden, bei denen es hakt
-      let pannen = 0; const panneText = new Set<string>()
+      let pannen = 0, panneEl: HTMLElement | null = null; cleanups.push(() => panneEl?.remove()); const panneText = new Set<string>()
       const panne = (e: unknown) => {
         const t = String((e as Error)?.message ?? e).slice(0, 160); if (!panneText.has(t) && panneText.size < 20) { panneText.add(t); console.error('Spielfehler', e) }
         if (++pannen === 8) { for (const r of remotes.values()) { if (r.mesh) scene.remove(r.mesh); r.mesh = undefined; remoteZu.set(r.id, performance.now() + 20000) } remotes.clear(); say(`Spielfehler: ${t}. Mitspieler sind für 20 Sekunden ausgeblendet. Schick diesen Text bitte weiter.`) }
+        // Hängt es weiter, stehen Figuren vielleicht genau an einer Stelle, die eine Rechnung nicht verträgt: alle ein Stück versetzen, danach die Polizei nach Hause schicken
+        if (pannen % 15 === 0 && pannen <= 90) { const r = () => (Math.random() - 0.5) * 0.5; if (foot) foot = { ...foot, x: foot.x + r(), z: foot.z + r() }; for (const pb of pbots) { if (pb.w) pb.w = { ...pb.w, x: pb.w.x + r(), z: pb.w.z + r() }; for (const mn of pb.men ?? []) mn.w = { ...mn.w, x: mn.w.x + r(), z: mn.w.z + r() } } }
+        // Die normale Anzeige kommt im Bild erst nach der Fehlerstelle dran, deshalb steht der Text hier direkt in der Seite
+        if (pannen === 8 && !panneEl) { panneEl = document.createElement('div'); panneEl.setAttribute('role', 'status'); panneEl.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:60;max-width:80%;padding:8px 14px;border-radius:12px;background:rgba(127,29,29,.92);color:#fff;font:600 13px system-ui;text-align:center'; panneEl.textContent = `Spielfehler: ${t}. Das Spiel versucht, sich zu befreien. Schick diesen Text bitte weiter.`; renderer.domElement.parentElement?.appendChild(panneEl); window.setTimeout(() => { panneEl?.remove(); panneEl = null }, 12000) }
         if (!covered.current) try { renderer.render(scene, camera) } catch { /* dann eben kein Bild */ }
       }
       const loop = () => { raf = requestAnimationFrame(loop); try { bild(); pannen = 0 } catch (e) { panne(e) } }
@@ -7695,7 +7710,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
                   // Polizist schlägt zu (der Bandit stirbt erst durch Lebenspunkte)
                   pb.pcd = 0.8; pb.pa = nowT
                   const sx = Math.sin(pb.w.h), sz = Math.cos(pb.w.h)
-                  if (tg.id === online.userId) { if (foot && !inBunkerNow()) { foot = { ...foot, vx: foot.vx + sx * 8, vz: foot.vz + sz * 8, hp: Math.max(0, foot.hp - 10 * hpCfg.armor), stun: Math.max(foot.stun, 0.45) }; lastRegenHit = nowT; noteHurt('sonst', `${pb.id}w`); say('Ein Polizist schlägt dich!') } }
+                  if (tg.id === online.userId) { if (foot && !inBunkerNow()) { foot = { ...foot, vx: foot.vx + sx * 8, vz: foot.vz + sz * 8, hp: Math.max(0, foot.hp - 10 * hpCfg.armor), stun: ruck(foot.stun, 0.45) }; lastRegenHit = nowT; noteHurt('sonst', `${pb.id}w`); say('Ein Polizist schlägt dich!') } }
                   else if (ready) void ch?.send({ type: 'broadcast', event: 'pn', payload: { to: tg.id, dx: sx, dz: sz, d: 10 } }).catch(() => undefined)
                 }
                 if (!pb.carGone) pb.car = stepCar(pb.car, idleIn, dt, track, pb.st, true)
@@ -7975,7 +7990,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (el) { const on = bike && !foot && wl.a > 0.03; el.style.opacity = on ? '1' : '0'; if (on) { (el.children[0].lastElementChild as HTMLElement).style.left = `${Math.min(100, (wl.a / OVER) * 100).toFixed(1)}%`; el.children[1].textContent = `${Math.round(wl.pts).toLocaleString('de-DE')} · ×${wheelieMult(wl.t)} · ${Math.round(wl.m)} m` } }
         }
         myMesh.userData.wl = car.wl ?? 0; place(myMesh, car.x, car.z, car.h, car.v, car.steer, car.dmg, car.slip, car.fly, car.lvl ?? 0, car.y ?? 0, pitchOf(car) - wheelie)
-        carFx(eff.kind, car.x, car.z, car.h, car.v, car.slip, car.fly, input.gas, dt, isCity && (car.lvl ?? 0) === 0 && (car.y ?? 0) > camGround(car.x, car.z) + 1 ? car.y ?? 0 : 0)
+        if (!foot && !ride) carFx(eff.kind, car.x, car.z, car.h, car.v, car.slip, car.fly, input.gas, dt, isCity && (car.lvl ?? 0) === 0 && (car.y ?? 0) > camGround(car.x, car.z) + 1 ? car.y ?? 0 : 0)
         // Blaulicht im eigenen Polizei-, SWAT- oder Einsatzwagen
         { const da = isCity && !foot && !ride && !!myMesh.userData.siren; if (myMesh !== blauWagen) { if (blauWagen && myRole !== 'cop') blauAn = false; blauWagen = myMesh } const an = da && blauAn; if (myMesh.userData.siren) { rs.tickSiren(myMesh, an ? now : -1); blauschein(THREE, myMesh, an, now) } setBlauUi((o) => (o.da === da && o.an === an ? o : { da, an })) }
         // Unfälle untereinander lassen Polizeiwagen nicht explodieren (und geben mir keine Sterne): das zählt nur, was ich selbst treffe

@@ -37,6 +37,9 @@ describe('Baumodus', () => {
     const a = teil(2, I, J, G), b = setz({ t: 0, i: I, j: J, y: G + 3, r: 0 }), c = setz({ t: 0, i: I, j: J + 1, y: G + 3, r: 0 }); expect(bkHaelt(b) && bkHaelt(c)).toBe(true); expect(bkHaelt({ ...c, id: 'x', i: I + 9 })).toBe(false); expect(bkLose()).toEqual([])
     bkWeg(a.id); expect(bkLose().sort()).toEqual([b.id, c.id].sort())
   })
+  it('genau auf der Kante unter einer Schräge stürzt nichts ab', () => {
+    for (let r = 0; r < 4; r++) { bkLeer(); teil(1, I, J, G, r); for (const x of [I * 5, I * 5 + 1.3, I * 5 + 2.5, I * 5 + 5]) for (const z of [J * 5, J * 5 + 1.3, J * 5 + 2.5, J * 5 + 5]) for (const y of [G, G + 1, G + 2]) expect(() => bkPush(x, z, y)).not.toThrow() }
+  })
   it('Limits und Nachrichten', () => {
     expect([bkMax({ admin: false, pro: false, plus: false }), bkMax({ admin: false, pro: false, plus: true }), bkMax({ admin: false, pro: true, plus: true }), bkMax({ admin: true, pro: false, plus: false })]).toEqual([20, 50, 100, 250])
     const p = teil(1, 3, -4, 2.125, 2); expect(bkLies(JSON.parse(JSON.stringify(bkPack(p))), 'a')).toEqual(p); expect(bkLies(['x', 9, 0, 0, 0, 0, 0], 'a')).toBeNull(); expect(bkLies(['abc', 0, 0, 0, NaN, 0, 0], 'a')).toBeNull(); expect(bkLies('nix', 'a')).toBeNull()

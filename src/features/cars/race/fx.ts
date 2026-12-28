@@ -42,7 +42,7 @@ export function createFx(THREE: THREE, scene: T.Scene): Fx {
     p.s0 = size * (kind === 'cloud' ? 0.6 : 1); p.s1 = size * (kind === 'cloud' ? 3.2 : kind === 'fire' ? 0.3 : kind === 'gold' ? 0.2 : 2.4)
     m.map = kind === 'cloud' ? texCloud : kind === 'fire' ? texFire : kind === 'gold' ? texGold : texSmoke
     m.blending = kind === 'fire' || kind === 'gold' ? THREE.AdditiveBlending : THREE.NormalBlending
-    m.rotation = Math.random() * 6.28; m.needsUpdate = true
+    m.rotation = Math.random() * 6.28 // kein needsUpdate: nur Bild und Mischung wechseln, der Shader bleibt
     p.s.position.set(x, y, z); p.s.visible = true
   }
   // Reifenspuren: flache dunkle Streifen als Instanzen (Ringpuffer)
