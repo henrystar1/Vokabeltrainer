@@ -16,7 +16,7 @@ function arbeiter(): Worker | null {
   } catch { W = null } return W
 }
 /** höchstens zwei Aufträge gleichzeitig draußen, damit Dringendes nie lange ansteht */
-function weiter(): void { while (offen.size < 2 && schlange.length) { const i = Math.max(0, schlange.findIndex((a) => a.eilig)), a = schlange.splice(i, 1)[0]; if (!a.eilig && offen.size) { schlange.unshift(a); return } offen.set(++nr, a); a.schick(nr) } }
+function weiter(): void { while (offen.size < 2 && schlange.length) { const i = Math.max(0, schlange.findIndex((a) => a.eilig)), a = schlange.splice(i, 1)[0]; if (!a.eilig && offen.size) { schlange.unshift(a); return } const id = ++nr; offen.set(id, a); a.schick(id); setTimeout(() => { if (offen.delete(id)) { weiter(); a.da({ nr: 0, fehler: 'zeit' }) } }, 12000) /* antwortet der Hintergrund nicht, rechnet das Spiel selbst: niemand bleibt unsichtbar */ } }
 function frag<X>(key: string, eilig: boolean, schick: (w: Worker, nr: number) => void, selbst: () => X, aus: (m: Antwort) => X | undefined, fertig: (x: X) => void): void {
   const w = arbeiter(); if (!w) { fertig(selbst()); return } const l = warten.get(key); if (l) { l.push(fertig as (x: never) => void); return } warten.set(key, [fertig as (x: never) => void])
   schlange.push({ eilig, schick: (n) => schick(w, n), da: (m) => { const x = aus(m) ?? selbst(), q = warten.get(key) ?? []; warten.delete(key); for (const f of q) (f as (x: X) => void)(x) } }); weiter()

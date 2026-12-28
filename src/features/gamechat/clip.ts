@@ -17,7 +17,7 @@ type Ton = { port: MessagePort; rate: number; weg: () => void }
 export interface Aufnahme { laeuft: boolean; start: () => void; nimm: (c: HTMLCanvasElement, now: number, zeile: () => string) => void; hol: () => Promise<{ blob: Blob; sek: number } | null>; stop: () => void }
 /** Aufnahme im Hintergrund: Das Spiel gibt nur jedes Bild weiter, verkleinert und gepackt wird in einem eigenen Rechner-Faden. Kann der Browser das nicht, übernimmt der einfache Rekorder. */
 export class Mitschnitt implements Aufnahme {
-  laeuft = false; private w: Worker | null = null; private alt: Rekorder | null = null; private draussen = 0; private naechst = 0; private bereit = false; private weg: 0 | 1 = 0; private probe = 0; private zeit: [number, number] = [0, 0]; private takt = 1000 / 30; private wart: ((c: { blob: Blob; sek: number } | null) => void) | null = null; private tonAn: Ton | null = null
+  laeuft = false; private w: Worker | null = null; private alt: Rekorder | null = null; private draussen = 0; private naechst = 0; private bereit = false; private weg: 0 | 1 = 0; private probe = 0; private zeit: [number, number] = [0, 0]; private takt = 1000 / 30; private wart: ((c: { blob: Blob; sek: number } | null) => void) | null = null; private tonAn: Ton | null = null; private phase = 0; private seit = 0; private vor = 0; private dauer: Array<[number, number]> = []
   constructor(private ton: () => Promise<Ton | null>, private spur: () => MediaStreamTrack | null, private sparsam: boolean) {}
   static geht(): boolean { return Mitschnitt.modern() || Rekorder.geht() }
   private static modern(): boolean { return typeof VideoFrame !== 'undefined' && typeof VideoEncoder !== 'undefined' && typeof Worker !== 'undefined' }
@@ -35,13 +35,20 @@ export class Mitschnitt implements Aufnahme {
   private endeW(): void { this.w?.terminate(); this.w = null; this.bereit = false; this.draussen = 0; this.tonAn?.weg(); this.tonAn = null; this.wart?.(null); this.wart = null }
   /** Direkt nach dem Zeichnen aufrufen: 30 Bilder je Sekunde, gleichmäßig verteilt */
   nimm(c: HTMLCanvasElement, now: number, zeile: () => string): void {
-    if (this.alt) { this.alt.nimm(c, now, zeile); return } if (!this.w || !this.bereit || now < this.naechst - 4 || this.draussen > 2) return
+    if (this.alt) { this.alt.nimm(c, now, zeile); return } if (!this.w || !this.bereit || !this.bremsProbe(now) || now < this.naechst - 4 || this.draussen > 2) return
     this.naechst = now - this.naechst > 100 ? now + this.takt : this.naechst + this.takt; const t = Math.round((performance.timeOrigin + now) * 1000), text = zeile(), w = this.w, a = performance.now(); this.draussen++
     try {
       if (this.weg) { const f = new VideoFrame(c, { timestamp: t }); w.postMessage({ a: 'bild', f, t, text }, [f]) } else void createImageBitmap(c).then((f) => { if (this.w === w) w.postMessage({ a: 'bild', f, t, text }, [f]); else f.close() }, () => { if (this.w === w) this.draussen-- })
     } catch { this.ersatz(); return }
     // Je nach Grafikkarte ist mal der eine, mal der andere Weg schneller: beide kurz messen, dann beim schnelleren bleiben
     if (this.probe < 40) { this.zeit[this.weg] += performance.now() - a; if (++this.probe === 20) this.weg = 1; else if (this.probe === 40) { this.weg = this.zeit[1] < this.zeit[0] ? 1 : 0; if (Math.min(...this.zeit) > 80) this.takt = 1000 / 20 } }
+  }
+  /** Bremst die Aufnahme das Spiel? Kurz nach dem Start wird je drei Sekunden mit und ohne Aufnahme verglichen; kostet sie spürbar Tempo, nimmt sie weniger Bilder auf */
+  private bremsProbe(now: number): boolean {
+    const d = now - this.vor; this.vor = now; if (this.phase > 3 || d <= 0) return true; if (d > 250) return this.phase % 2 === 0
+    if (!this.seit) this.seit = now + 4000; if (now < this.seit) return true
+    const s = (this.dauer[this.phase] ??= [0, 0]); s[0] += d; s[1]++; const mit = this.phase % 2 === 0
+    if (now - this.seit > 3000) { this.phase++; this.seit = now; if (this.phase > 3) { const m = (i: number) => this.dauer[i][0] / Math.max(1, this.dauer[i][1]), an = (m(0) + m(2)) / 2, ohne = (m(1) + m(3)) / 2; if (an > 18 && an > ohne * 1.1) this.takt = 1000 / (an > ohne * 1.25 ? 12 : 20) } } return mit
   }
   hol(): Promise<{ blob: Blob; sek: number } | null> { if (this.alt) return this.alt.hol(); if (!this.w || this.wart) return Promise.resolve(null); return new Promise((ok) => { this.wart = ok; this.w!.postMessage({ a: 'hol' }) }) }
   stop(): void { this.laeuft = false; this.endeW(); this.alt?.stop(); this.alt = null }

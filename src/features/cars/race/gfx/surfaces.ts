@@ -7,6 +7,8 @@ export type Surface = 'plaster' | 'brick' | 'concrete' | 'grass' | 'asphalt' | '
 const SIZE = 512
 /** Kachelgröße in Metern */
 const SCALE: Record<Surface, number> = { plaster: 5, brick: 2.4, concrete: 6, grass: 7, asphalt: 6, rock: 14, wood: 2.2, bark: 1.4 }
+/** feine Streifen und Fugen: genaue Rechnung, sonst entstehen Punktmuster */
+const GENAU: ReadonlySet<Surface> = new Set(['wood', 'bark', 'brick'])
 const cache = new Map<Surface, T.CanvasTexture>()
 
 function makeCanvas(kind: Surface): HTMLCanvasElement {
@@ -70,16 +72,17 @@ function makeCanvas(kind: Surface): HTMLCanvasElement {
 }
 export function surfaceTex(THREE: THREE, kind: Surface): T.CanvasTexture {
   let t = cache.get(kind)
-  if (!t) { t = new THREE.CanvasTexture(makeCanvas(kind)); t.userData.live = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; cache.set(kind, t) }
+  if (!t) { t = new THREE.CanvasTexture(makeCanvas(kind)); t.userData.live = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = kind === 'wood' ? 8 : 4; cache.set(kind, t) }
   return t
 }
 
 /** Gemeinsame Schnee-Stärke (0–1) aller Gelände- und Baumflächen */
 export const snowAmount = { value: 0 }
 
-export interface SurfaceOpts { /** drittes Muster nur zart (Schnee) */ soft?: boolean; /** zweites/drittes Muster, Auswahl je Ecke über das Attribut `kind` (0, 1, 2) */ more?: [Surface, Surface]; /** Stärke der Helligkeit (0–1) */ tint?: number; /** Reliefhöhe */ bump?: number; /** Schnee bleibt auf flachen Stellen liegen */ snow?: boolean; /** großflächige Farbschwankung */ macro?: number; scale?: number }
+export interface SurfaceOpts { /** drittes Muster nur zart (Schnee) */ soft?: boolean; /** zweites/drittes Muster, Auswahl je Ecke über das Attribut `kind` (0, 1, 2) */ more?: [Surface, Surface]; /** Stärke der Helligkeit (0–1) */ tint?: number; /** Reliefhöhe */ bump?: number; /** Schnee bleibt auf flachen Stellen liegen */ snow?: boolean; /** großflächige Farbschwankung */ macro?: number; scale?: number; /** matt: Spiegelung der Umgebung aus dem schon berechneten weichen Licht (wird selbst gesetzt) */ rau?: boolean }
 /** Legt ein Oberflächenmuster in Weltkoordinaten (von der jeweils passenden Seite) auf ein Standardmaterial. */
-export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat: M, kind: Surface, o: SurfaceOpts = {}): M {
+export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat: M, kind: Surface, o0: SurfaceOpts = {}): M {
+  const o: SurfaceOpts = mat.roughness >= 0.85 && mat.metalness < 0.1 ? { ...o0, rau: true } : o0
   const tex = surfaceTex(THREE, kind), t1 = o.more ? surfaceTex(THREE, o.more[0]) : null, t2 = o.more ? surfaceTex(THREE, o.more[1]) : null
   mat.userData.shared = true
   const prev = mat.onBeforeCompile
@@ -107,11 +110,12 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         #ifndef VT_SPAR
         { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-          float hx = sfH(sfp + dFdx(sfp)) - sfh, hy = sfH(sfp + dFdy(sfp)) - sfh;
+          ${GENAU.has(kind) ? 'float hx = sfH(sfp + dFdx(sfp)) - sfh, hy = sfH(sfp + dFdy(sfp)) - sfh;' : /* Steigung aus den Nachbarpunkten: spart zwei Texturzugriffe je Bildpunkt */ 'float hx = clamp(dFdx(sfh), -0.3, 0.3), hy = clamp(dFdy(sfh), -0.3, 0.3);'}
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1);
           vec3 gr = sign(dt) * (hx * r1 + hy * r2) * ${(o.bump ?? 0.03).toFixed(3)} * sfd;
           if (abs(dt) > 1e-9) normal = normalize(abs(dt) * normal - gr); }
         #endif`)
+    if (o.rau) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += iblIrradiance * RECIPROCAL_PI;'))
   }
   mat.customProgramCacheKey = () => `sf|${kind}|${JSON.stringify(o)}`
   return mat

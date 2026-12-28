@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { FERNBILD, GEBUENDELT, aus, ebene } from './ebene'
 import { mergeLean, needsUv } from './merge'
 import { withSurface, type Surface, type SurfaceOpts } from './surfaces'
 
@@ -6,7 +7,7 @@ import { withSurface, type Surface, type SurfaceOpts } from './surfaces'
  *  und zu wenigen großen Formen zusammengefasst. Die Einzelteile bleiben im Baum (auf einer Ebene, die keine Kamera zeichnet) und gehören weiter ihren Besitzern:
  *  Bewegt jemand ein Teil, blendet es aus, färbt oder verbeult es, wird es sofort aus dem Bündel gelöst und wieder einzeln gezeichnet.
  *  Nebenbei fällt das Neurechnen der Positionen weg, solange nichts passiert. */
-const WEG = 6, WEGMASKE = 1 << WEG, ZELLE = 60, REIFE = 45, MAX_ECKEN = 60000
+const ZELLE = 60, REIFE = 45, MAX_ECKEN = 60000
 type Mesh = T.Mesh<T.BufferGeometry, T.Material | T.Material[]>
 interface Buendel { o: Mesh; /** Original → Bereich im Index */ von: Map<Mesh, [number, number]>; mats: Array<{ m: T.MeshStandardMaterial; s: string }> }
 interface Knoten { o: T.Object3D; x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; sx: number; sy: number; sz: number; v: boolean; kids: number; mat: unknown; geo: unknown; gv: number }
@@ -33,8 +34,7 @@ export function sorte(m: T.Material): string | null {
 }
 const taugt = (o: Mesh): boolean => { const g = o.geometry, x = o as unknown as { isInstancedMesh?: boolean; isSkinnedMesh?: boolean }; return !!o.isMesh && !x.isInstancedMesh && !x.isSkinnedMesh && !Array.isArray(o.material) && !(g as T.InstancedBufferGeometry).isInstancedBufferGeometry && !(o.material as T.Material).transparent && (o.material as T.Material).visible && o.frustumCulled && !o.renderOrder && !Object.keys(g.morphAttributes).length && g.drawRange.count === Infinity && !!g.attributes.position && g.attributes.position.count < 24000 && !(g.attributes.position as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute && !Object.prototype.hasOwnProperty.call(o, 'onBeforeRender') && !o.userData.einzeln && o.matrixAutoUpdate }
 
-const FERNMASKE = 1 << 7
-interface Fern { o: T.Mesh; key: string; an: boolean; rest: T.Object3D[]; teile: Mesh[] }
+interface Fern { o: T.Mesh; key: string; an: boolean; rest: T.Object3D[]; weg: T.Object3D[] }
 export interface Buendler {
   /** Fahrzeug weit weg: alles Undurchsichtige als eine einzige Form zeigen. Liefert true, solange das gilt (dann ist die Position schon gesetzt) */
   fernbild: (o: T.Object3D, fern: boolean) => boolean
@@ -54,10 +54,10 @@ export interface Buendler {
 }
 
 export function makeBuendler(THREE: typeof T): Buendler {
-  const schlange: Array<() => void> = [], mats = new Map<string, T.Material>(), masken = new WeakMap<Mesh, number>(); let nB = 0, nT = 0, versatz = 0
+  const schlange: Array<() => void> = [], mats = new Map<string, T.Material>(); let nB = 0, nT = 0, versatz = 0
   const inv = new THREE.Matrix4(), mm = new THREE.Matrix4()
   const loese = (b: Buendel, o: Mesh) => {
-    const r = b.von.get(o); if (!r) return; b.von.delete(o); nT--; o.layers.mask = masken.get(o) ?? 1; delete o.userData.gb; o.updateWorldMatrix(true, false)
+    const r = b.von.get(o); if (!r) return; b.von.delete(o); nT--; aus(o, GEBUENDELT, false); delete o.userData.gb; o.updateWorldMatrix(true, false)
     if (!b.von.size) { b.o.parent?.remove(b.o); b.o.geometry.dispose(); nB--; return }
     const ix = b.o.geometry.index!, a = ix.array as Uint32Array; a.fill(a[0], r[0], r[0] + r[1]); ix.addUpdateRange(r[0], r[1]); ix.needsUpdate = true
   }
@@ -98,7 +98,7 @@ export function makeBuendler(THREE: typeof T): Buendler {
       const zu = new Set<T.Object3D>(); for (const k of s.knoten) if (!k.v || (k.o.parent && zu.has(k.o.parent))) zu.add(k.o)
       const liste = s.knoten.filter((k) => !zu.has(k.o)).map((k) => k.o as Mesh); if ((w as Mesh).isMesh && w.children.length) liste.push(w as Mesh)
       for (const o of liste) {
-        if (o === (w as Mesh) || !taugt(o) || o.userData.gb || (o.layers.mask !== 1 && o.layers.mask !== 32)) continue; const mt = o.material as T.Material, so = mt.userData.wechselt ? null : sorte(mt); if (mt.type === 'ShaderMaterial') continue
+        if (o === (w as Mesh) || !taugt(o) || o.userData.gb || ebene(o) !== 1) continue; const mt = o.material as T.Material, so = mt.userData.wechselt ? null : sorte(mt); if (mt.type === 'ShaderMaterial') continue
         o.updateWorldMatrix(true, false); mm.multiplyMatrices(inv, o.matrixWorld); const e = mm.elements, key = `${so ?? `x${mt.uuid}`}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${Math.floor(e[12] / Z)}|${Math.floor(e[14] / Z)}|${Math.floor((e[13] + 200) / 40)}${so ? '' : '|x'}`, l = gr.get(key); if (l) l.push(o); else gr.set(key, [o])
       }
       for (const [key, l] of gr) if (l.length > 1) { let t: Mesh[] = [], n = 0; for (const o of l) { const c = o.geometry.attributes.position.count; if (n + c > MAX_ECKEN && t.length) { const u = t; schlange.unshift(() => baue(s, key, u)); t = []; n = 0 } t.push(o); n += c } if (t.length > 1) { const u = t; schlange.unshift(() => baue(s, key, u)) } }
@@ -118,7 +118,7 @@ export function makeBuendler(THREE: typeof T): Buendler {
     }
     for (const q of geos) q.dispose(); g.computeBoundingSphere()
     const o = new THREE.Mesh(g, mat); o.name = 'Bündel'; o.userData.buendel = true; o.castShadow = l[0].castShadow; o.receiveShadow = l[0].receiveShadow; w.add(o); o.updateMatrix(); o.matrixWorld.multiplyMatrices(w.matrixWorld, o.matrix)
-    for (const q of l) { masken.set(q, q.layers.mask === 32 ? 1 : q.layers.mask); q.layers.mask = WEGMASKE; q.userData.gb = true } s.buendel.push({ o: o as Mesh, von, mats: merkM }); nB++; nT += l.length
+    for (const q of l) { aus(q, GEBUENDELT, true); q.userData.gb = true } s.buendel.push({ o: o as Mesh, von, mats: merkM }); nB++; nT += l.length
   }
   const lauf = (s: Starr, genau: boolean, hoch: boolean) => {
     // hoch = darüber hat sich etwas bewegt: Positionen neu
@@ -128,18 +128,19 @@ export function makeBuendler(THREE: typeof T): Buendler {
   }
   const fernM = new WeakMap<T.Object3D, Fern>(), fernW = new WeakSet<T.Object3D>(); let fernMat: T.MeshStandardMaterial | null = null
   const fernKey = (o: T.Object3D): string => { let s = ''; o.traverse((c) => { const m = c as Mesh; if (m.isMesh && !c.userData.buendel) s += `${m.visible ? 1 : 0}${geoV(m.geometry)}${Array.isArray(m.material) ? '' : ((m.material as T.MeshStandardMaterial).color?.getHex() ?? '')}` }); return s }
+  /** Einzelteile gegen das Fernbild tauschen. Gemerkt wird genau, was ausgeblendet wurde – auch wenn es inzwischen woanders hängt, kommt es wieder */
+  const fernSchalt = (o: T.Object3D, f: Fern, an: boolean) => { f.an = an; f.o.visible = an; for (const c of f.weg) aus(c, FERNBILD, false); f.weg = []; if (an) o.traverse((c) => { if (c !== f.o && ((c as Mesh).isMesh || c.userData.buendel) && !f.rest.includes(c)) { f.weg.push(c); aus(c, FERNBILD, true) } }) }
   const fernBau = (o: T.Object3D) => {
-    fernW.delete(o); if (!o.parent) return; o.updateMatrixWorld(true); inv.copy(o.matrixWorld).invert(); const geos: T.BufferGeometry[] = [], farbe: T.Color[] = [], teile: Mesh[] = [], rest: T.Object3D[] = []
+    fernW.delete(o); if (!o.parent) return; o.updateMatrixWorld(true); inv.copy(o.matrixWorld).invert(); const geos: T.BufferGeometry[] = [], farbe: T.Color[] = [], rest: T.Object3D[] = []
     const geh = (c: T.Object3D) => {
       if (!c.visible || c.userData.buendel || c.userData.fernbild) return; const m = c as Mesh, mt = m.material as T.MeshStandardMaterial
       if ((c as T.Sprite).isSprite || (m.isMesh && (Array.isArray(mt) || mt.type === 'MeshBasicMaterial' || (mt.emissive && mt.emissiveIntensity > 0 && mt.emissive.getHex() !== 0) || (c as T.SkinnedMesh).isSkinnedMesh || (c as T.InstancedMesh).isInstancedMesh))) { rest.push(c); if (!m.isMesh) return }
-      else if (m.isMesh && m.geometry.attributes.position && !(mt.transparent && mt.opacity < 0.12)) { const g = m.geometry.clone(); for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a); if (!g.attributes.normal) g.computeVertexNormals(); mm.multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(mm); geos.push(g); farbe.push(mt.transparent ? new THREE.Color(0x11161c) : mt.map ? new THREE.Color(0x6b7075) : mt.color); teile.push(m) }
+      else if (m.isMesh && m.geometry.attributes.position && !(mt.transparent && mt.opacity < 0.12)) { const g = m.geometry.clone(); for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a); if (!g.attributes.normal) g.computeVertexNormals(); mm.multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(mm); geos.push(g); farbe.push(mt.transparent ? new THREE.Color(0x11161c) : mt.map ? new THREE.Color(0x6b7075) : mt.color) }
       for (const k of c.children) geh(k)
     }; for (const c of o.children) geh(c); const zahl: number[] = [], g = geos.length ? mergeLean(THREE, geos, false, zahl) : null; for (const q of geos) q.dispose(); if (!g) return
     const n = g.attributes.position.count, c = new Float32Array(n * 3); let v = 0; zahl.forEach((z, i) => { for (let k = 0; k < z; k++) { c[v * 3] = farbe[i].r; c[v * 3 + 1] = farbe[i].g; c[v * 3 + 2] = farbe[i].b; v++ } }); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeBoundingSphere()
-    fernMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }); const q = new THREE.Mesh(g, fernMat); q.userData.buendel = q.userData.fernbild = true; q.castShadow = q.receiveShadow = true; q.visible = false; fernM.get(o)?.o.removeFromParent(); fernM.get(o)?.o.geometry.dispose(); o.add(q); fernM.set(o, { o: q, key: fernKey(o), an: false, rest, teile })
+    fernMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }); const q = new THREE.Mesh(g, fernMat); q.userData.buendel = q.userData.fernbild = true; q.castShadow = q.receiveShadow = true; q.visible = false; { const a = fernM.get(o); if (a) { fernSchalt(o, a, false); a.o.removeFromParent(); a.o.geometry.dispose() } } o.add(q); fernM.set(o, { o: q, key: fernKey(o), an: false, rest, weg: [] })
   }
-  const fernSchalt = (o: T.Object3D, f: Fern, an: boolean) => { f.an = an; f.o.visible = an; o.traverse((c) => { if (c === f.o || !((c as Mesh).isMesh || c.userData.buendel) || f.rest.includes(c)) return; if (an) { if (c.layers.mask === 1) c.layers.mask = FERNMASKE } else if (c.layers.mask === FERNMASKE) c.layers.mask = 1 }) }
   let lauf0 = 0
   return {
     fernbild(o, fern) {

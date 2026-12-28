@@ -23,8 +23,8 @@ export function makeTiler(THREE: typeof T, scene: T.Object3D, cell0 = 240): Tile
       const a = src.instanceMatrix.array as Float32Array; let by = new Map<string, number[]>(), cell = cell0
       // kleine Kacheln nur, wo viel steht: sonst kostet jede Handvoll Teile einen eigenen Zeichenbefehl
       for (;;) { by = new Map(); for (let i = 0; i < src.count; i++) { const k = `${Math.floor(a[i * 16 + 12] / cell)}|${Math.floor(a[i * 16 + 14] / cell)}`, l = by.get(k); if (l) l.push(i); else by.set(k, [i]) } if (src.count / by.size > 110 || cell >= cell0 * 3) break; cell += cell0 }
-      // was kleiner als ein, zwei Bildpunkte wäre, braucht es in der Ferne nicht
-      if (!src.geometry.boundingSphere) src.geometry.computeBoundingSphere(); let gr = 0; for (let i = 0; i < src.count; i += Math.max(1, src.count >> 7)) for (const k of [0, 4, 8]) gr = Math.max(gr, Math.hypot(a[i * 16 + k], a[i * 16 + k + 1], a[i * 16 + k + 2])); far = Math.min(far, Math.max(260, (gr * src.geometry.boundingSphere!.radius) / 0.0013))
+      // nur was deutlich kleiner als ein Bildpunkt wäre, fällt weg (auf Straßenhöhe gilt noch der Faktor 0,6)
+      if (!src.geometry.boundingSphere) src.geometry.computeBoundingSphere(); let gr = 0; for (let i = 0; i < src.count; i += Math.max(1, src.count >> 7)) for (const k of [0, 4, 8]) gr = Math.max(gr, Math.hypot(a[i * 16 + k], a[i * 16 + k + 1], a[i * 16 + k + 2])); far = Math.min(far, Math.max(500, (gr * src.geometry.boundingSphere!.radius) / 0.0003))
       const s: Set1 = { cell, src, tiles: [], far, cast, v: 0, vc: 0 }
       for (const [k, l] of by) {
         const m = new THREE.InstancedMesh(src.geometry, src.material, l.length), [gx, gz] = k.split('|').map(Number)

@@ -16,6 +16,9 @@ import { HELI_POL, aimShooter } from './policeHeli'
 import { loadFit, packFit, readFit, saveFit, type Fit } from './outfit'
 import { ladeMenschen } from './menschDaten'
 import { alleStufen, tickMenschen } from './menschMesh'
+import { makeGpuUhr } from './gfx/gpuUhr'
+import { anzugUhr, uhrVon, type Uhr } from './anzugUhr'
+import { hausFlug, lochVoraus, ruineBei } from './hausflug'
 import { leuteVorrat, makeHuman } from './humanMesh'
 import { dressFit } from './outfitMesh'
 import { makeCockpit } from './cockpitMesh'
@@ -107,7 +110,7 @@ interface Props {
 }
 
 export interface AirUi { kmh: number; alt: number; thr: number; climb: number; stall: boolean; gear: boolean; ground: boolean; ship: boolean; auto: boolean; /** Kunstflugzeug: künstlicher Horizont */ kunst: boolean }
-interface Remote { /** steuert das U-Boot: Neigung */ sf?: number; /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragene Kleidung (auch im Auto) */ fit?: string; /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; /** Panzerturm: Drehung und Rohr */ tw?: [number, number]; vx?: number; vz?: number; ug?: string; lean?: LeanRig; zz?: number; gr?: number; /** sitzt am Geschütz des Fahrzeugs `rd` */ gs?: boolean; /** Kunststück, Rutschen oder Tauchen (tricks.ts) */ tk?: number[]; /** Fallhöhe bis zum Eintauchen */ fallY?: number; bomb?: boolean; /** Sterne aus: Polizei-Bots lassen ihn in Ruhe */ ns?: boolean; /** Rückstoß nach einem Panzerschuss */ kickAt?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
+interface Remote { /** seit wann er seinen Anzug trägt */ uhr?: Uhr; /** steuert das U-Boot: Neigung */ sf?: number; /** Kleidung (outfit.ts) */ of?: string; /** zuletzt getragene Kleidung (auch im Auto) */ fit?: string; /** lehnt sich aus dem Fenster: Weltwinkel, Neigung, Ausrüstungs-Maske */ lw?: [number, number, number]; /** Panzerturm: Drehung und Rohr */ tw?: [number, number]; vx?: number; vz?: number; ug?: string; lean?: LeanRig; zz?: number; gr?: number; /** sitzt am Geschütz des Fahrzeugs `rd` */ gs?: boolean; /** Kunststück, Rutschen oder Tauchen (tricks.ts) */ tk?: number[]; /** Fallhöhe bis zum Eintauchen */ fallY?: number; bomb?: boolean; /** Sterne aus: Polizei-Bots lassen ihn in Ruhe */ ns?: boolean; /** Rückstoß nach einem Panzerschuss */ kickAt?: number; id: string; name: string; kind: string; color: string; x: number; z: number; h: number; v: number; tx: number; tz: number; th: number; total: number; ft: number | null; seen: number; dmg: number; slip: number; fl: number; lv?: number; yy?: number; pt?: number; rl?: number; hd?: boolean; ad?: boolean; wk?: boolean; wc?: string; ex?: number; pc?: number; pcAt?: number; rd?: string; ro?: 'b' | 'c'; bt?: boolean; dn?: boolean; dc?: string; od?: string; mesh?: import('three').Group }
 
 import { buildingAt, layoutOf, walkNav } from './interior'
 import { RaceNet, makePeer, peerRate, type NetMode } from './raceNet'
@@ -706,10 +709,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Handy und Tablet haben wenig Speicher: nie mit doppelter Auflösung zeichnen */
       const tablet = window.matchMedia?.('(pointer: coarse)').matches ?? false
       const renderer = new THREE.WebGLRenderer({ antialias: gfxRef.current !== 'fluessig', stencil: true })
-      const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27), dynRes = new DynRes(), dynSpar = new DynRes(1 / 42, 1 / 50, 0.7), dynFest = new DynRes(1 / 45, 1 / 56, 0.8)
+      const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27, tablet ? 'fluessig' : 'niedrig'), dynRes = new DynRes(1 / 30, 1 / 42, 0.9)
       const speicher = tablet || gfxRef.current === 'fluessig' ? makeSpeicher(scene, renderer) : null; rs.klein = !!speicher; rs.stages.knapp = () => speicher?.notfall(performance.now() / 1000)
       let gfx: Quality = 'hoch', bootFrames = 0, bootWait = 0, bootSlow = 1 / 60
-      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (gfxRef.current === 'auto' ? dynRes.scale : gfxRef.current === 'fluessig' ? dynSpar.scale : dynFest.scale)
+      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (tablet && (gfxRef.current === 'auto' || gfxRef.current === 'fluessig') ? dynRes.scale : 1) /* am PC immer volle Schärfe */
       const applyGfx = (q: Quality) => { gfx = q; renderer.setPixelRatio(pixelRatio()); rs.setQuality(renderer, q); resize() }
       // Start: kleiner Umkreis und grobe Grafik; hoch geht es erst, wenn die Welt steht und es flüssig läuft
       /** Ladebildschirm wegnehmen, erst jetzt geht es los */
@@ -1083,7 +1086,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           { const wasDn = r.dn; r.dn = !!payload.dn; if (r.dn && !wasDn && lastHit.id === r.id && performance.now() - lastHit.t < 8000 && !r.id.startsWith('pb-')) { lastHit.id = ''; killedPlayer(r.name ?? 'Spieler') } } r.dc = String(payload.dc ?? ''); { const od = String(payload.od ?? ''); if (od !== (r.od ?? '') && r.mesh && r.wk) { scene.remove(r.mesh); r.mesh = undefined } r.od = od } r.bt = !!payload.bt; if (r.bt && r.mesh && r.wk && !r.mesh.userData.bt) addBaton(THREE, r.mesh)
           r.lw = Array.isArray(payload.lw) && payload.lw.length === 3 && payload.lw.every((v: unknown) => typeof v === 'number' && Number.isFinite(v)) ? (payload.lw as [number, number, number]) : undefined
           r.tw = Array.isArray(payload.tw) && payload.tw.length === 2 && payload.tw.every((v: unknown) => typeof v === 'number' && Number.isFinite(v)) ? (payload.tw as [number, number]) : undefined
-          r.ns = payload.ns === 1; r.gr = Number(payload.gr) || 0; if (r.mesh && r.wk && (r.mesh.userData.gr ?? 0) !== r.gr) addGear(THREE, r.mesh, r.gr)
+          r.ns = payload.ns === 1; r.gr = Number(payload.gr) || 0; if (r.mesh && r.wk && (r.mesh.userData.gr ?? 0) !== r.gr) { addGear(THREE, r.mesh, r.gr); if (!(r.gr & (64 | SPACE_BIT | FALCON_BIT))) r.uhr = undefined; else r.uhr = anzugUhr(r.uhr ?? {}, r.mesh) }
           r.total = Number(payload.t) || 0; r.ft = typeof payload.f === 'number' ? payload.f : null; r.seen = performance.now()
           if (typeof payload.k === 'string' && (payload.k !== r.kind || String(payload.c || '#94a3b8') !== r.color || (r.mesh && r.mesh.userData.ro !== r.ro))) {
             r.kind = payload.k; r.color = String(payload.c || '#94a3b8')
@@ -3062,7 +3065,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const shed = () => { if (holeOn) toggleHole(); if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } if (mount) mountStop(); driveStop(); if (seat) standUp(); if (chute) { chute.parent?.remove(chute); chute = null } }
       /** Schwebeflug (Raumschiff, Anzug): wie stepHover, zusätzlich stößt man von unten an die Landeplatten */
       const hoverStep = (w: Walker, i: HoverIn, dt: number, o: { speed: number; climb: number; ceil: number }): { p: { x: number; y: number; z: number; h: number }; s: Hover; bump: number } => {
-        const r = stepHover(w, hover, i, dt, { ...o, ground: (x, z, y) => groundAt(x, z, y, 0), roof: roofH, bodies: w.y > 1000 ? SPACE_BODIES : [] })
+        const r = stepHover(w, hover, i, dt, { ...o, ground: (x, z, y) => groundAt(x, z, y, 0), roof: (x, z) => (ironOn && ruineBei(x, z) ? 0 : roofH(x, z)), bodies: w.y > 1000 ? SPACE_BODIES : [] })
         if (w.y > 1000) for (const t of ALL_TARGETS) if (t.walkR && w.y < t.y - 1.2 && r.p.y > t.y - 9 && r.p.y < t.y + 30 && Math.hypot(r.p.x - t.x, r.p.z - t.z) < t.walkR + 3) { r.p.y = Math.min(w.y, t.y - 9); r.bump = Math.max(r.bump, Math.abs(r.s.vy)); r.s.vy = Math.min(0, r.s.vy) }
         return r
       }
@@ -4296,12 +4299,14 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
       remakeFoot.current = () => { if (footMesh) makeFootMesh() }
       /** Eigene Kleidung anziehen – nicht in Uniform */
-      const dressMe = (m: import('three').Group) => { const f = fitRef.current; if (f && myRole !== 'cop' && dutyRef.current !== 'f' && dutyRef.current !== 'm') dressFit(THREE, m, f, (myMask() & (2 | 128 | 256)) !== 0); return m }
+      const dressMe = (m: import('three').Group) => { const f = fitRef.current; if (f && myRole !== 'cop' && dutyRef.current !== 'f' && dutyRef.current !== 'm') dressFit(THREE, m, f, (myMask() & (2 | 64 | 128 | 256 | SPACE_BIT | FALCON_BIT)) !== 0); return m }
+      let anzugSeit: Uhr = {}
       const makeFootMesh = () => {
+        const vorher = footMesh
         if (footMesh) scene.remove(footMesh)
         footMesh = rs.makeWalker(myRole === 'cop' ? '#1d4ed8' : myRole === 'bandit' ? '#111827' : dutyRef.current === 'f' ? '#b91c1c' : (wcRef.current || eff.color), undefined, undefined, dutyRef.current === 'm' || dutyRef.current === 'p' ? undefined : skinNow() || undefined, myRole === 'cop' || dutyRef.current === 'p' ? 'polizei' : dutyRef.current === 'm' ? 'medic' : 'zivil')
         if (haveBaton()) addBaton(THREE, footMesh)
-        addGear(THREE, footMesh, myMask()); dressMe(footMesh)
+        dressMe(footMesh); addGear(THREE, footMesh, myMask()); anzugSeit = ironOn || suitOn ? anzugUhr({ ...anzugSeit, ...uhrVon(vorher) }, footMesh) : {}
         scene.add(footMesh)
       }
       const leaveRide = (m?: string) => {
@@ -5168,7 +5173,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current) && (w.y > groundAt(w.x, w.z, w.y, 0) + 0.3 || m.fly || m.jump)) {
           // Fluganzug: schwebt, beschleunigt weich, legt sich in die Kurve; am Boden läuft man ganz normal
           const up = (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0), fast = runRef.current, gy = groundAt(w.x, w.z, w.y, 0)
-          const r = hoverStep(w, { fwd: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + (Math.abs(joyRef.current.y) > 0.2 ? joyRef.current.y : 0))), turn: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(joyRef.current.x))) * 1.5, lift: up }, dt, { speed: fast ? IRON.boost * (w.y > 150 ? 2.2 : 1.25) : IRON.fly, climb: IRON.climb * (fast && w.y > 150 ? 5 : up < 0 ? Math.min(1.6, 0.35 + (w.y - gy) * 0.08) : 1.25), ceil: SPACE_CEIL })
+          const lv = lochVoraus(w, hover.vx || Math.sin(w.h), hover.vz || Math.cos(w.h)), inR = !!ruineBei(w.x, w.z) && w.y < (ruineBei(w.x, w.z)?.h ?? 0), eng = inR ? 13 : lv ? Math.max(11, lv.d * 2.1) : 1e9 // vor und in kaputten Häusern langsamer
+          const r = hoverStep(w, { fwd: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + (Math.abs(joyRef.current.y) > 0.2 ? joyRef.current.y : 0))), turn: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(joyRef.current.x))) * 1.5, lift: up }, dt, { speed: Math.min(eng, fast ? IRON.boost * (w.y > 150 ? 2.2 : 1.25) : IRON.fly), climb: (inR ? 0.45 : 1) * IRON.climb * (fast && w.y > 150 ? 5 : up < 0 ? Math.min(1.6, 0.35 + (w.y - gy) * 0.08) : 1.25), ceil: SPACE_CEIL })
+          if (ruinen.size) { const v = Math.hypot(r.s.vx, r.s.vz); if (v > eng) { const k = Math.max(eng / v, 1 - dt * 9); r.p.x = w.x + (r.p.x - w.x) * k; r.p.z = w.z + (r.p.z - w.z) * k; r.s.vx *= k; r.s.vz *= k }
+            if (lv && v > 2 && !up) { const e = Math.min(1, dt * 3), q = Math.max(-1, Math.min(1, lv.quer)) * e; r.p.y += Math.max(-1.2, Math.min(1.2, lv.dy)) * e * 1.6; r.p.x += (r.s.vz / v) * q; r.p.z -= (r.s.vx / v) * q } // hilft beim Einfädeln
+            const f = hausFlug(w, r.p); if (f.stoss) { const k = Math.max(0, Math.min(1, Math.hypot(f.p.x - w.x, f.p.z - w.z) / Math.max(0.001, v * dt))); r.s.vx *= k; r.s.vz *= k; if (Math.abs(f.p.y - r.p.y) > 0.01) r.s.vy = 0 } r.p = f.p }
           hover = r.s; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
         }
         else if (trick) w = stepWalker(w, { fwd: trick.go, back: false, left: false, right: false }, dt)
@@ -5313,7 +5322,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const rockets: Rocket[] = []
       let rocketN = 0
       // Zeile unten im Clip: hilft beim Fehlersuchen
-      let clipFps = 0, clipT = 0, clipN = 0; const clipZeile = () => { const t = performance.now(), n = renderer.info.render.frame; if (t - clipT > 1000) { clipFps = ((n - clipN) * 1000) / (t - clipT); clipT = t; clipN = n } const q = foot ?? car; return `Update ${APP_UPDATE}  ·  x ${Math.round(q.x)}  z ${Math.round(q.z)}  y ${(q.y ?? 0).toFixed(1)}  ·  ${foot ? (planeOn ? 'fliegt' : 'zu Fuß') : eff.kind}  ·  ${stars} Sterne  ·  ${Math.round(clipFps)} Bilder/s  ·  ${new Date().toLocaleTimeString('de-DE')}` }
+      const uhrGpu = makeGpuUhr(renderer.getContext() as WebGL2RenderingContext); let clipFps = 0, clipT = 0, clipN = 0, bildN = 0; const clipZeile = () => { const t = performance.now(), n = bildN; if (t - clipT > 1000) { clipFps = ((n - clipN) * 1000) / (t - clipT); clipT = t; clipN = n } const q = foot ?? car; return `Update ${APP_UPDATE}  ·  x ${Math.round(q.x)}  z ${Math.round(q.z)}  y ${(q.y ?? 0).toFixed(1)}  ·  ${foot ? (planeOn ? 'fliegt' : 'zu Fuß') : eff.kind}  ·  ${stars} Sterne  ·  ${Math.round(clipFps)} Bilder/s (CPU ${Math.round(uhrGpu.cpu)} ms, GPU ${uhrGpu.gpu ? Math.round(uhrGpu.gpu) : '?'} ms, ${gfxRef.current === 'auto' ? 'auto/' : ''}${gfx}, ${renderer.domElement.width}×${renderer.domElement.height})  ·  ${new Date().toLocaleTimeString('de-DE')}` }
       const shots = new ShotBox(), realPlayer = (r: Remote) => !/^(pk-|pb-|sw-|bot-)/.test(r.id) && !r.id.endsWith('w') && r.id !== online?.userId && fresh(r)
       if (online && isCity) {
         gameChat.connect({
@@ -7350,7 +7359,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         levelAir = isCity // ein Rennen in einem Fenster der Stadt stellt diese Weiche um
         // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts. Neben dem Handy sieht man sie mit etwa 30 Bildern je Sekunde.
         if (hubOn.current && now - prev < (phoneLive.current ? 30 : 110)) return
-        const rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt)
+        const now0 = performance.now(), rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt)
         prev = now
         fpsN++; if (now - fpsT0 >= 500) { if (fpsOnRef.current) setFpsVal(Math.round((fpsN * 1000) / (now - fpsT0))); fpsN = 0; fpsT0 = now }
         const go = now >= startAt
@@ -8030,7 +8039,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             tell('settle', settle.tick(rawDt)); if (settle.done) reveal()
           }
           const q = booting || hubOn.current ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
-          else if (!booting && !hubOn.current && (gfxRef.current === 'auto' ? dynRes : gfxRef.current === 'fluessig' ? dynSpar : dynFest).frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
+          else if (!booting && !hubOn.current && tablet && (gfxRef.current === 'auto' || gfxRef.current === 'fluessig') && dynRes.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
         }
         fx.update(dt)
         { const rr = rrRef.current, far = rr ? rr + 60 : spaceVoid ? 200000 : camera.position.y > 300 ? 16000 : isCity ? 6500 : 4000, near = spaceVoid ? 3 : 0.3; if (camera.far !== far || camera.near !== near) { camera.far = far; camera.near = near; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 || spaceVoid ? 1e6 : (isCity ? CITY_FOG : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 || spaceVoid ? 9e5 : isCity ? 500 : 200 } renderer.setPixelRatio(pixelRatio()); resize() } }
@@ -8065,7 +8074,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
         if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
         if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
-        if (!gfxLost && !clips.offen && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); clips.mitschnitt?.nimm(renderer.domElement, now, clipZeile); speicher?.tick(now / 1000) }
+        if (!gfxLost && !clips.offen && (!hubOn.current || phoneLive.current)) { renderer.info.render.frame++ /* sonst lässt three nach jedem Schattenbild das Skelett der Figuren aus */; uhrGpu.an(); renderer.render(scene, camera); uhrGpu.aus(); bildN++; uhrGpu.bild(performance.now() - now0); clips.mitschnitt?.nimm(renderer.domElement, now, clipZeile); speicher?.tick(now / 1000) }
         memCheck(now)
         if (keep && fog0) { fog0.near = keep.n; fog0.far = keep.f; fog0.color.setHex(keep.c); scene.background = keep.b; rs.sky.visible = keep.s }
         rs.vis?.end()

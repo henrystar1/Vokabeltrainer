@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 233,
+    title: 'Update 233: Scharfes Bild und nichts fehlt mehr',
+    items: [
+      'Am PC bleibt das Bild immer in voller Schärfe, das Spiel senkt die Auflösung dort nicht mehr. Am iPad ist die Stufe „Flüssig“ deutlich schärfer.',
+      'Körper, Helm, Weste und Anzug bleiben beim Laufen genau zusammen. Vorher hing der Körper in jedem zweiten Bild hinterher.',
+      'Fehlende Dinge: Fenster und Zäune verschwinden nicht mehr schon nach ein paar hundert Metern, und Autos im Verkehr stehen nicht mehr sekundenlang an der falschen Stelle oder bleiben unsichtbar.',
+      'Der Fluganzug wird nur noch angezogen, wenn du ihn wirklich anziehst, nicht noch einmal bei Jagd, Waffenwechsel oder Festnahme.',
+      'Mit dem Fluganzug kannst du durch gesprengte Löcher in Häuser hinein und wieder hinaus fliegen. Der Anzug bremst davor und hilft beim Zielen.',
+      'Straßen, Putz und Beton kosten die Grafikkarte weniger Zeit und sehen gleich aus. Bremst die Clip-Aufnahme das Spiel, nimmt sie von selbst weniger Bilder auf.',
+      'Unten im Clip stehen jetzt auch die Zeiten von Prozessor und Grafikkarte.',
+    ],
+  },
+  {
     nr: 232,
     title: 'Update 232: Großes Tempo-Update',
     items: [

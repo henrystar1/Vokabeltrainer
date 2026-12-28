@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 233 – Richtig zeichnen
+- **Skelett und Schatten:** three merkt sich je Bildnummer, welches Skelett schon gerechnet ist, und erhöht die Nummer zwischen Hauptbild und Schatten. Werden Schatten nur jedes zweite Bild erneuert, ließ es das Skelett im Bild danach aus. Darum `renderer.info.render.frame++` direkt vor `renderer.render`.
+- **`gfx/ebene.ts`:** einziger Ort für Ausblenden über Ebenen, mit einem Grund je Helfer (`KLEIN`, `GEBUENDELT`, `FERNBILD`). Nie `layers.mask` direkt setzen.
+- **`visible.ts`:** `drin` = was angemeldet ist; Neues und Wiederverwendetes kommt im selben Bild hinein. `begin` macht zuerst alles sichtbar, was ein abgebrochenes Bild ausgeblendet ließ. Tests: `gfx/sicht.test.ts`.
+- **Auflösung:** am PC fest, am Tablet nur bei „Auto“ und „Flüssig“ bis 90 %.
+- **`surfaces.ts`:** Relief aus Nachbarpunkten (außer Holz, Rinde, Ziegel), matte Flächen (`rau`) nehmen für die Spiegelung das weiche Umgebungslicht.
+- **`anzugUhr.ts`:** Anzieh-Uhr wandert beim Neubau der Figur mit. **`hausflug.ts`:** Fluganzug in kaputten Häusern (Wände, Decken, Löcher). **`gfx/gpuUhr.ts`:** Grafikzeit für die Clip-Zeile.
+
 ## Update 232 – Tempo
 - **`gfx/buendel.ts`**: fasst unbewegte Teile je Gruppe und 60-m-Zelle zu einer Form mit Eckenfarben zusammen („Sorte" = gleiche Oberfläche). Originale liegen dann auf Ebene 6 (`userData.gb`) und kommen sofort zurück, wenn sie bewegt, umgefärbt oder versteckt werden. `fernbild` zeigt Fahrzeuge ab 48 m (iPad 26 m) als eine Form.
 - **`gfx/fernbund.ts`**: ferne Viertel (360-m-Zellen, ab 420 m) je Oberfläche als eine Form. Prüft Lage, Form und Material jedes Teils; Verändertes löst den Bund auf. Obergrenze für Ecken in `visible.ts` (iPad kleiner).
