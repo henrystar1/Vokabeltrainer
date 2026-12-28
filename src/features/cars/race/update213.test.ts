@@ -76,8 +76,11 @@ describe('Kunststücke', () => {
 })
 describe('Ich-Ansicht und Schlagstock', () => {
   it('Körper ohne Kopf und Arme, danach alles wie vorher', () => {
-    const m = makeWalkerModel(THREE, '#ff0000'), b = new EgoBody(THREE), u = m.userData as Record<string, THREE.Object3D>, seen = () => { let n = 0; m.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++ }); return n }, all = seen(); b.set(m)
-    expect(u.armL.visible).toBe(false); expect(u.legL.visible).toBe(true); let top = 0; m.updateMatrixWorld(true); m.traverseVisible((o) => { const g = (o as THREE.Mesh).geometry; if (g) { g.computeBoundingBox(); top = Math.max(top, g.boundingBox!.clone().applyMatrix4(o.matrixWorld).getCenter(new THREE.Vector3()).y) } }); expect(top).toBeLessThan(1.47); expect(top).toBeGreaterThan(1); b.set(null); expect(seen()).toBe(all)
+    const m = makeWalkerModel(THREE, '#ff0000'), b = new EgoBody(THREE), da = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).colorWrite, stoffe = () => { const l: unknown[] = []; m.traverse((o) => { if ((o as THREE.Mesh).isMesh) l.push((o as THREE.Mesh).material) }); return l }, vor = stoffe(), oben = () => { let y = 0, n = 0; m.updateMatrixWorld(true); m.traverseVisible((o) => { if (!da(o)) return; n++; const g = (o as THREE.Mesh).geometry; g.computeBoundingBox(); y = Math.max(y, g.boundingBox!.clone().applyMatrix4(o.matrixWorld).getCenter(new THREE.Vector3()).y) }); return [y, n] }
+    b.set(m); let [y, n] = oben(); expect(n).toBeGreaterThan(2); expect(y).toBeLessThan(1.47); expect(y).toBeGreaterThan(1)
+    // Kommt der Kopf im Hintergrund neu dazu oder wird er eingeschaltet, bleibt er trotzdem weg
+    const neu = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshStandardMaterial()); neu.position.y = 1.7; neu.userData.kopf = true; m.children[0].add(neu); b.set(m); expect(oben()[0]).toBeLessThan(1.47); m.children[0].remove(neu)
+    b.set(m, true); [y, n] = oben(); expect(n).toBe(0); b.set(null); expect(stoffe()).toEqual(vor)
   })
   it('ohne Schlagstock passt eine Waffe mehr', () => {
     let c = syncCarry({ on: [], known: [] }, () => true); expect(c.on).toHaveLength(MAX_GUNS); const k = c.known.find((q) => !c.on.includes(q))!; expect(toggleCarry(c, k)).toBeNull()

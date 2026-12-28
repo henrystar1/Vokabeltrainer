@@ -147,6 +147,8 @@ export interface CarPose { x: number; z: number; y: number; h: number; d: number
 export const CAR_LEN = 14, CAR_GAP = 1.2
 const PITCH = CAR_LEN + CAR_GAP
 /** Lage des Wagens j (0 = vorn) des Zuges. y = Fußboden des Wagens. Die Richtung kommt aus den beiden Drehgestellen, so liegt der Wagen in Kurven und Weichen richtig. */
+/** Mitte eines fahrenden Zuges aus seiner Kennung `zug:Linie:Nummer` */
+export const zugOrt = (id: string, t = Date.now()): { x: number; z: number; name: string } | null => { const [a, l, n] = id.split(':'), L = a === 'zug' ? LINES.find((q) => q.id === l) : undefined, q = Number(n); if (!L || !(q >= 0 && q < L.trains)) return null; const p = carPose(L, trainAt(L, q, t), L.cars >> 1); return { x: p.x, z: p.z, name: L.name } }
 export function carPose(l: TransitLine, st: Pick<TrainState, 'd' | 'dir' | 'wrack'>, j: number): CarPose {
   const L = lineLen(l), d = Math.max(-34, Math.min(L + 34, st.d + st.dir * ((l.cars - 1) / 2 - j) * PITCH))
   const at = (q: number) => { const p = pointOn(l, q), o = gleisAt(l, q, st.dir); return { x: p.x - p.ez * o, z: p.z + p.ex * o } }

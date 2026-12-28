@@ -51,8 +51,10 @@ export const V_WAENDE: ReadonlyArray<VWand> = [
   ...laengs(VILLA.x1, VILLA.z0, VILLA.z1, 0, 3.3, 'mauer', [[TOR.z0, TOR.z1]], 0.6), ...laengs(VILLA.x0, VILLA.z0, VILLA.z1, 0, 3.3, 'mauer', [], 0.6), ...quer(VILLA.z0, VILLA.x0, VILLA.x1, 0, 3.3, 'mauer', [], 0.6), ...quer(VILLA.z1, VILLA.x0, VILLA.x1, 0, 3.3, 'mauer', [], 0.6),
   { ...PFORTE, y0: 0, y1: 3.1, art: 'stein' }, ...TUERME.map((t) => ({ x0: t.x - 1.7, x1: t.x + 1.7, z0: t.z - 1.7, z1: t.z + 1.7, y0: 0, y1: TURM_Y - 0.3, art: 'stein' as const })),
 ]
+/** Waffenschrank zum Ablegen, gleich links neben der Tür (von innen gesehen) */
+export const SCHRANK = { x: -1088, z: 145.62, w: 2.7, d: 0.62, h: 2.35, y: H.y0 }
 /** Einrichtung der Waffenkammer, an der man nicht vorbei kommt: Werkbank in der Mitte, Regale an den Seiten */
-export const KAMMER_FEST: ReadonlyArray<R4> = [{ x0: -1093.4, x1: -1089.6, z0: 148.7, z1: 150 }, { x0: KAMMER.x0, x1: KAMMER.x0 + 0.65, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x1 - 0.65, x1: KAMMER.x1, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x0, x1: KAMMER.x1, z0: KAMMER.z1 - 0.55, z1: KAMMER.z1 }]
+export const KAMMER_FEST: ReadonlyArray<R4> = [{ x0: SCHRANK.x - SCHRANK.w / 2, x1: SCHRANK.x + SCHRANK.w / 2, z0: KAMMER.z0, z1: SCHRANK.z + SCHRANK.d / 2 }, { x0: -1093.4, x1: -1089.6, z0: 148.7, z1: 150 }, { x0: KAMMER.x0, x1: KAMMER.x0 + 0.65, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x1 - 0.65, x1: KAMMER.x1, z0: 146, z1: KAMMER.z1 }, { x0: KAMMER.x0, x1: KAMMER.x1, z0: KAMMER.z1 - 0.55, z1: KAMMER.z1 }]
 /** Boden zum Stehen; y1 = Rampe entlang x */
 export interface VFlaeche extends R4 { y: number; y1?: number }
 export const V_FLAECHEN: ReadonlyArray<VFlaeche> = [

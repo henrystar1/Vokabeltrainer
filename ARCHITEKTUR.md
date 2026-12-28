@@ -1267,6 +1267,17 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 235 – Öffnungen, Zoom, Blaulicht, Verfolgung
+- **Ich-Ansicht:** `egoBody.ts` blendet Kopf, Arme und Ausrüstung jedes Bild über ein unsichtbares Material aus (nicht über `visible`, das schaltet die Detailstufe wieder an). `egoArme.ts` = echte Arme der Figur mit Zwei-Knochen-IK an der Waffe (`viewGun.ts`); alte Hände nur noch als Ersatz.
+- **Bauen:** `BkTeil.o` (1 Fenster, 2 Tür, 3 Schießscharte), Maße in `LOCH`; Kollision, Strahl und Netz (`bk` mit `a: 'um'`) kennen sie. Alles löschen sendet `neu` mit `von0` und leerer Liste. Polizei: `bkPfad` (Suche rückwärts vom Ziel über gemeinsame Kanten), sonst `bkHindernis` → `bauFeuer` in `RaceView`.
+- **Einschusslöcher:** `einschuss.ts`, hängt an `gunFx.shot`, also an jeder sichtbaren Kugel; je Fahrzeug höchstens 48, `kopierLoecher` beim Modellwechsel, `ohneLoecher` nach der Reparatur. Jedes Gerät rechnet sie selbst.
+- **Zoom:** `scopeZ` = Ziel, `scopeF` = weich, `fussFov` = Bildwinkel zu Fuß. Die Autokamera zieht `camera.fov` jedes Bild Richtung 62, deshalb nie direkt auf `camera.fov` weiterrechnen.
+- **Waffenschrank:** `schrank.ts` (geliehene Waffen, `vt-schrank-<id>`), eigene Waffen laufen weiter über `carry.ts`. Modell in `kammerMesh.ts`.
+- **Live verfolgen:** `folge` in `RaceView` (`cv`, Spieler-ID oder `zug:Linie:Nummer`), `zugOrt` in `transit.ts`.
+- **Polizei fährt:** `jagdfahrt.ts` (Weg über `streetRoute`, Spurwahl, Kurventempo), aufgerufen aus `copDrive`; ohne Straßenweg gilt die alte Regel.
+- **Blaulicht:** `blaulicht.ts` (Schein ohne echte Lampen), Feld `bl` in der Positionsmeldung, `.blau-schein` in `index.css` (höchstens zwei Lichtwechsel je Sekunde).
+- **Bahnhof:** `bahnansage.ts`, gesprochen über `lumi.sag`.
+
 ## Update 234 – Bauen, Züge, Stadtplan
 - **Baumodus:** `baukasten.ts` (Raster 5 m, Höhe 3 m, Kollision, Strahl, Halt über gemeinsame Kanten, Limit; reine Formeln) und `baumodus.ts` (Vorschau, Zeichnen als drei `InstancedMesh`, Schaden, Abgleich). Eingebunden in `foot.ts` (`groundAt`, `pushAt`), `physics.ts` (`surfAt`, Ecken), `shoot.ts` (`shotHit`), Kamera, Verkehr. Netz: Ereignis `bk` (`start`, `neu`, `weg`, `stand`, `frag`); jeder verwaltet nur seine Teile, wer geht, dessen Teile verschwinden. Nicht verwechseln: `bau.ts` = Editor, `bauSys.ts` = Baustellen an Häusern.
 - **Züge:** `transit.ts` rechnet weiter nur nach der Uhr. `d` ist die Zugmitte, `gleisAt` das Gleis je Richtung mit Weiche an den Enden, `seiten` die Bahnsteige, `fahrplan`/`abfahrt` die Zeiten, `zugBruch` merkt nur den Zeitpunkt des Entgleisens (Ereignis `zg`). `imWagen` = Laufen im Zug. `transitMesh.ts`: ein Modell für innen und außen, Tafeln tragen `userData.live` (werden sonst von `speicher.ts` geschrumpft).

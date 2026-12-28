@@ -1,6 +1,6 @@
 import type * as T from 'three'
 import type { VillaBau } from './villaMesh'
-import { AUSWEISE, HALT, HAUS, KAMMER, PFORTE, SCHALTER, TOR, TUERME, TURM_Y, VILLA, inVilla, rammt, sichtFrei, vStand, villaPush } from './villa'
+import { AUSWEISE, HALT, HAUS, KAMMER, PFORTE, SCHALTER, SCHRANK, TOR, TUERME, TURM_Y, VILLA, inVilla, rammt, sichtFrei, vStand, villaPush } from './villa'
 type THREE = typeof T
 type G = T.Group
 
@@ -17,6 +17,7 @@ export interface VillaDeps {
   schuss: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, art: 'rifle' | 'sniper') => void; treffer: (dmg: number) => void
   /** Polizei rund um das Grundstück, gegen die die Security Chef und Gäste verteidigt */
   polizei: () => VillaZiel[]
+  /** Waffenschrank öffnen: ablegen, was man nicht braucht */ schrank: () => void
   /** Waffenkammer: alles mitnehmen */ waffen: () => void
   senden: (p: { a: 'auf' | 'bruch' | 'ausweis' | 'sperre'; to?: string }) => void; bremse: (k: number) => void; funken: (x: number, y: number, z: number, n: number) => void
 }
@@ -47,6 +48,7 @@ export function makeVilla(d: VillaDeps) {
   const aktion = (): { t: string; tu: () => void } | null => {
     if (d.admin() && karten > 0) { const n = naechster(); if (n) return { t: `Ausweis an ${n.name} geben (G)`, tu: () => { karten--; d.senden({ a: 'ausweis', to: n.id }); d.ton('pick', 0); d.say(`${n.name} hat jetzt einen Ausweis für die Villa.${karten ? ` Du hast noch ${karten}.` : ''}`) } } }
     if (nahOrt(AUSWEISE, 2.1)) return d.admin() ? (karten < 5 ? { t: `Ausweis nehmen (${karten}/5) (G)`, tu: () => { karten++; d.ton('pick', 0); d.say(karten === 1 ? 'Ausweis eingesteckt. Geh zu einem Mitspieler und gib ihn mit G weiter.' : `Du hast ${karten} Ausweise.`) } } : { t: 'Alle verteilten Ausweise sperren (G)', tu: () => { karten = 0; d.senden({ a: 'sperre' }); d.ton('jam', 0); d.say('Alle Ausweise von Spielern, die gerade online sind, sind gesperrt.') } }) : { t: 'Ausweise (nur für den Admin)', tu: () => { d.say('Diese Ausweise darf nur der Admin nehmen.') } }
+    if (darf() && nahOrt({ x: SCHRANK.x, z: SCHRANK.z + 0.9, y: SCHRANK.y }, 1.7)) return { t: 'Waffenschrank öffnen (G)', tu: d.schrank }
     { const p = d.ich(); if (p.fuss && p.ok && p.y < 2 && p.x > KAMMER.x0 && p.x < KAMMER.x1 && p.z > KAMMER.z0 + 0.3 && p.z < KAMMER.z1) return darf() ? { t: 'Alle Waffen nehmen (G)', tu: d.waffen } : { t: 'Waffen (nur für den Admin und seine Gäste)', tu: () => d.ton('jam', 0) } }
     if (nahOrt(SCHALTER, 1.9) && darf()) return { t: rolloZiel ? 'Rollläden öffnen (G)' : 'Rollläden schließen (G)', tu: () => { rolloZiel = rolloZiel ? 0 : 1; d.ton('open', 0) } }
     return null
@@ -98,7 +100,7 @@ export function makeVilla(d: VillaDeps) {
   }
   const empfang = (p: { a?: unknown; to?: unknown }, ich: string, vomAdmin: boolean) => { if (p.a === 'auf') { torZu = Math.max(torZu, 9) } else if (p.a === 'bruch') bruch(12, false); else if (!vomAdmin) return; else if (p.a === 'ausweis' && p.to === ich) { setAusweis(true); d.ton('pick', 0); d.say('Der Admin hat dir einen Ausweis für seine Villa gegeben! Du findest sie auf der Karte westlich der Stadt.') } else if (p.a === 'sperre' && hatAusweis()) { setAusweis(false); d.ton('jam', 0); d.say('Dein Ausweis für die Villa wurde gesperrt.') } }
   return {
-    tick, empfang, alarmAn, darf, hinweis: () => aktion()?.t ?? null, taste: () => { const a = aktion(); if (!a) return false; a.tu(); return true },
+    tick, empfang, alarmAn, darf, schrank: d.bau.schrank, hinweis: () => aktion()?.t ?? null, taste: () => { const a = aktion(); if (!a) return false; a.tu(); return true },
     /** Treffer durch eigene Waffen */ ziele: () => wachen.filter(lebend).map((w) => ({ x: w.x, y: w.y + 1, z: w.z, r: 0.75, hit: () => { w.hp -= 34; if (w.hp <= 0) w.tot = 40; alarmAn('Alarm! Angriff auf die Security!') } })),
     stand: () => ({ alarm, schutz: Math.max(0, schutz), check: check?.t ?? null, tor: vStand.tor, kaputt: vStand.kaputt, rollo: vStand.rollo, karten, wachen: wachen.map((w) => [Math.round(w.x), Math.round(w.z), w.tot > 0 ? 1 : 0]) }), laut: () => alarm > 0,
     dispose: () => { for (const l of laser) scene.remove(l); vStand.tor = 0; vStand.kaputt = false; vStand.rollo = 0 },

@@ -116,6 +116,8 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       if (lose) buendler.pflegeListe(lose) // vor dem Ausblenden, da zählt noch die Sicht der Besitzer
       const x = cam.position.x, z = cam.position.z, y = cam.position.y, street = y - cityLift(x, z) < 45 && Math.abs(x) < 2400 && Math.abs(z) < 2600
       const px = Math.tan((cam.fov * Math.PI) / 360) * 0.0105 * this.fein // Umkreis unter ~5 Pixel
+      // Im Zielfernrohr wirkt alles näher: Feinheiten und ferne Gegenden danach richten
+      const zk = Math.min(1, Math.tan((cam.fov * Math.PI) / 360) / 0.62)
       if (street) for (const c of cells.values()) if (c.slot === frame % SLOTS) {
         const cx = (c.i + 0.5) * P - x, cz = (c.j + 0.5) * P - z
         if (Math.hypot(cx, cz) < 125) { c.low = c.mid = c.high = true; continue }
@@ -123,14 +125,14 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       }
       // Weit entfernte Gegenden (Flughafen, Hof, Hafen …) ganz weglassen; aus der Luft sieht man weiter
       const spar = this.fein > 2, weit = (y > 45 ? 2.6 : 1) * (spar ? 0.7 : 1), nahK = spar ? 0.42 : 1
-      for (const o of ferne) { if (!o.visible) continue; const f = o.userData.fern as [number, number, number] | undefined, w = o.userData.wenn as ((x: number, y: number, z: number) => boolean) | undefined; if ((f && Math.hypot(f[0] - x, f[1] - z) > f[2] * weit) || (w && !w(x, y, z))) hide(o) }
+      for (const o of ferne) { if (!o.visible) continue; const f = o.userData.fern as [number, number, number] | undefined, w = o.userData.wenn as ((x: number, y: number, z: number) => boolean) | undefined; if ((f && Math.hypot(f[0] - x, f[1] - z) > (f[2] * weit) / zk) || (w && !w(x, y, z))) hide(o) }
       for (const u of list) {
         const o = u.o; if (!o.visible || !o.parent || o.userData.gb) continue
         if (u.fixed && o.matrixAutoUpdate && (o.position.x !== 0 || o.position.z !== 0) && !(o as T.Sprite).isSprite) { const n = measure(o); if (n) Object.assign(u, n) } // stand beim Messen noch im Ursprung
         const ux = u.fixed ? u.x : o.position.x, uy = u.fixed ? u.y : o.position.y, uz = u.fixed ? u.z : o.position.z, d = Math.hypot(ux - x, uy - y, uz - z)
         if (d - u.r > far) { hide(o); continue }
         if (d - u.r > NEAR) {
-          if (spar && u.flach && d - u.r > 260 && y < 45) { hide(o); continue }
+          if (spar && u.flach && (d - u.r) * zk > 260 && y < 45) { hide(o); continue }
           if (u.r < d * px) { hide(o); continue }
           if (street && u.fixed && u.r >= 95) {
             if (u.slot === frame % SLOTS) {
@@ -152,10 +154,10 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
           }
         }
         const lod = o.userData.lod as [number, number, number, number] | undefined // [ab, bis, Kachelmitte x, z]
-        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1]) || (spar && e > 900 && y < 45)) { hide(o); continue } }
-        if (o.userData.neu) liftObject(o, false); else if (this.buendeln && u.r < 13 && isCar(o) && buendler.fernbild(o, d > (spar ? 26 : 48))) continue; else pflege(o, d - u.r < 30)
+        if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y) * zk; if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1]) || (spar && e > 900 && y < 45)) { hide(o); continue } }
+        if (o.userData.neu) liftObject(o, false); else if (this.buendeln && u.r < 13 && isCar(o) && buendler.fernbild(o, d * zk > (spar ? 26 : 48))) continue; else pflege(o, d - u.r < 30)
       }
-      if (fertig) { fernB.zeige(x, z, y, hide); if (frame > fernAt) { fernAt = frame + 6; if (!planAt) planAt = frame + 240; if (!fernB.baue() && frame > planAt) { planAt = frame + (++planN < 3 ? 200 : 1800); fernB.plane(list.filter((u) => u.fixed || !u.o.parent || u.o.parent === scene || fest(u.o)), spar ? 250_000 : 1_700_000) } } }
+      if (fertig) { fernB.zeige(x, z, y, hide, zk); if (frame > fernAt) { fernAt = frame + 6; if (!planAt) planAt = frame + 240; if (!fernB.baue() && frame > planAt) { planAt = frame + (++planN < 3 ? 200 : 1800); fernB.plane(list.filter((u) => u.fixed || !u.o.parent || u.o.parent === scene || fest(u.o)), spar ? 250_000 : 1_700_000) } } }
       for (const o of loose) if (o.visible && o.parent) { if ((o as T.Light).isLight || (o as T.Camera).isCamera || skip.has(o) || (o as T.Mesh).isMesh || (o as T.Sprite).isSprite) { if (isCar(o)) buendler.fernbild(o, false); o.updateMatrixWorld() } else pflege(o, true) }
       for (const o of groups) if (o.parent && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix) }
       stats.hidden = hidden.length; if (this.buendeln) buendler.arbeite(1.2)

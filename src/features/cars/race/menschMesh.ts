@@ -8,7 +8,7 @@ import type { Koerper } from './outfit'
 type THREE = typeof T
 /** Baut aus den Körpermodellen eine Spielfigur mit Skelett. Die Gelenkgruppen (armL, elbowL, legL, kneeL …) heißen wie bei der einfachen Figur, die Knochen hängen daran:
  *  Alles, was bisher Arme und Beine bewegt hat, bewegt damit auch das Skelett. */
-export interface Aussehen { k: Koerper; kleid: Wahl; top: string; pants: string; shoes: string; /** eigene Figur, Mitspieler, Laden: feineres Gesicht */ fein?: boolean; /** trägt etwas auf dem Kopf */ hut?: boolean; tarn?: T.Texture | null }
+export interface Aussehen { k: Koerper; kleid: Wahl; top: string; pants: string; shoes: string; /** eigene Figur, Mitspieler, Laden: feineres Gesicht */ fein?: boolean; /** trägt etwas auf dem Kopf */ hut?: boolean; tarn?: T.Texture | null; /** nur die Arme (Ich-Ansicht) mit den Stoffen dieser Figur */ arme?: Record<string, T.MeshStandardMaterial> }
 const bauten = new Map<string, Bau>(), geos = new Map<string, T.BufferGeometry>(), knochenNr = new Map<string, number>()
 const bau = (k: Koerper): Bau => { const f = k.form * 3 + k.gesicht, s = `${f}|${k.kopf}`; let b = bauten.get(s); if (!b) bauten.set(s, (b = new Bau(menschDaten()!, f, k.kopf))); return b }
 function zuGeo(THREE: THREE, m: Netz, schichten = 0): T.BufferGeometry {
@@ -50,7 +50,7 @@ export function bauMensch(THREE: THREE, a: Aussehen, pivot?: T.Group): T.Group {
     kn(`clav${s}`).position.set(...J[`clav${s}`]); kn(`sh${s}`).position.copy(arm.position); g.add(kn(`clav${s}`), kn(`sh${s}`)); kn(`uarm${s}`).quaternion.copy(q1); for (const n of ['uarm', 'farm', 'sh']) kn(n + s).scale.setScalar(ab2); arm.add(kn(`uarm${s}`)); const f = kn(`farm${s}`), f2 = kn(`farm2${s}`); f.quaternion.copy(q2); f2.quaternion.copy(q2); f2.position.copy(ab(`farm${s}`, `farm2${s}`).applyQuaternion(q2)); el.add(f, f2)
     const h = kn(`hand${s}`); h.quaternion.copy(qh); ha.add(h); const kind = (n: string, in_: T.Bone, von: string) => { const b = kn(`${n}${s}`); b.position.copy(ab(`${von}${s}`, `${n}${s}`)); in_.add(b); return b }, F1 = kind('f1', h, 'hand'), F2 = kind('f2', F1, 'f1'), T1 = kind('th1', h, 'hand'), T2 = kind('th2', T1, 'th1')
     // Fingerachse: quer zur Hand, so dass die Finger zur Handfläche beugen
-    const d = hd.clone().normalize(), seit = V(J[`i1${s}`] ?? B.J(`i1${s}`)).sub(V(B.J(`p1${s}`))), nn = seit.cross(d).normalize(); if (nn.dot(ab(`hand${s}`, `tip${s}`)) < 0) nn.negate(); const ax = d.clone().cross(nn).normalize(); (u.finger as Record<string, unknown> | undefined) ?? (u.finger = {}); (u.finger as Record<string, unknown>)[s] = { F1, F2, T1, T2, ax, tx: ab(`th1${s}`, `th2${s}`).cross(d).normalize() }
+    const d = hd.clone().normalize(), seit = V(J[`i1${s}`] ?? B.J(`i1${s}`)).sub(V(B.J(`p1${s}`))), nn = seit.cross(d).normalize(); if (nn.dot(ab(`hand${s}`, `tip${s}`)) < 0) nn.negate(); const ax = d.clone().cross(nn).normalize(); (u.finger as Record<string, unknown> | undefined) ?? (u.finger = {}); (u.finger as Record<string, unknown>)[s] = { F1, F2, T1, T2, ax, nn, d, qh, len: hd.length(), tx: ab(`th1${s}`, `th2${s}`).cross(d).normalize() }
     const t1 = ab(`thigh${s}`, `shin${s}`), t2 = ab(`shin${s}`, `foot${s}`), leg = gruppe(`leg${s}`, g, [J[`thigh${s}`][0], J[`thigh${s}`][1], J[`thigh${s}`][2]]), knee = gruppe(`knee${s}`, leg, [0, -t1.length(), 0]), fuss = gruppe(`fuss${s}`, knee, [0, -t2.length(), 0]); masse.l1 = t1.length(); masse.l2 = t2.length(); masse.kn = J[`foot${s}`][1]
     const th = kn(`thigh${s}`), sh = kn(`shin${s}`); th.quaternion.copy(dreh(t1)); th.scale.set(st.b, 1, st.b); sh.quaternion.copy(dreh(t2)); sh.scale.set((1 + st.b) / 2, 1, (1 + st.b) / 2); leg.add(th); knee.add(sh); fuss.add(kn(`foot${s}`)); const toe = kn(`toe${s}`); toe.position.copy(ab(`foot${s}`, `toe${s}`)); kn(`foot${s}`).add(toe); u[`zeh${s}`] = toe
   }
@@ -68,6 +68,7 @@ export function bauMensch(THREE: THREE, a: Aussehen, pivot?: T.Group): T.Group {
   }
   // Farbkasten der zusammengefassten Formen, in der Reihenfolge von STOFFE, dann Kopf und Haar
   const tk = tarn ? '#5a5c40' : null, kasten = [tk ?? a.top, innenC, besatzC, '#c5ccd4', '#15171b', tk ?? a.pants, '#f0f0f0', k.haut, a.shoes, k.haut, haarF], farben = M(`k${kasten.join('')}`, () => { const c = kasten.map((x) => new THREE.Color(x)); c[9].multiplyScalar(0.94); c[10].multiplyScalar(0.8); return farbMat(THREE, c) })
+  if (a.arme) Object.assign(mats, a.arme); else u.aussehen = a
   u.mats = mats; u.human = true; u.neu = true; let gemalt = false
   const malen = () => { if (gemalt || !D.maske) return; gemalt = true; if (mats.face.map) return; gesichtTex(THREE, { haut: k.haut, haar: haarF, braue: (k.kopf + k.gesicht) % 3, bart: k.bart === 0 ? (k.form === 1 ? 0 : 0.08) : k.bart === 1 ? 0.44 : 0.34, mann: [1, 0, 0.45][k.form], ansatz: k.haar === 0 ? 0.06 : 0.5, n: fein ? 1024 : 512 }, (t) => { mats.face.map = t; mats.face.color.set(0xffffff); mats.face.needsUpdate = true }) }
   const HM: Record<Stoff, T.Material> = { top: mats.top, innen: mats.innen, besatz: mats.besatz, metall: mats.metall, dunkel: mats.dunkel, pants: mats.pants, sock: mats.sock, haut: mats.skin, schuh: mats.shoe }, start: Stufe = fein ? 0 : 1, I4 = new THREE.Matrix4(), kugel = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5)
@@ -75,8 +76,9 @@ export function bauMensch(THREE: THREE, a: Aussehen, pivot?: T.Group): T.Group {
   /** Teile einer Feinheit anlegen (die Formen sind da) */
   const mach = (n: Stufe) => {
     const R = u.rig as Rig, l: T.Object3D[] = (R.von[n] = []), F = fakten.get(blickKey(blick))!, m1 = n === 3 ? 1 : n, unter = u.unter as T.Material | undefined
-    const haut = (key: string, mat: T.Material, kopf = false) => { const o = new THREE.SkinnedMesh(geos.get(key)!, unter && !kopf ? unter : mat); o.bind(skel, I4); o.boundingSphere = kugel; o.castShadow = o.receiveShadow = true; o.userData.kopf = kopf; if (kopf && R.ohneKopf) o.userData.weg = true; o.visible = false; g.add(o); l.push(o); return o }
+    const haut = (key: string, mat: T.Material, kopf = false) => { const o = new THREE.SkinnedMesh(a.arme ? nurArme(THREE, key, D.meta.bones) : geos.get(key)!, unter && !kopf ? unter : mat); o.bind(skel, I4); o.boundingSphere = kugel; o.castShadow = o.receiveShadow = true; o.userData.kopf = kopf; if (kopf && R.ohneKopf) o.userData.weg = true; o.visible = false; g.add(o); l.push(o); return o }
     if (n === 2) { const o = haut(`${blickKey(blick)}|alles#2`, farben); o.userData.basis = `${blickKey(blick)}|alles#2`; if (R.ohneKopf || R.ohneHaar) o.geometry = geos.get(`${o.userData.basis as string}${R.ohneKopf ? '-kopf' : '-haar'}`)!; return }
+    if (a.arme) { for (const s of STOFFE) if (F.stoffe.includes(s) && s !== 'pants' && s !== 'schuh' && s !== 'sock') haut(`${kleidKey(blick)}|${s}#0`, HM[s]); return }
     malen(); haut(`${kopfKey(blick)}#${m1}`, mats.face, true); if (n === 1) haut(`${kleidKey(blick)}|alles#1`, farben); else for (const s of STOFFE) if (F.stoffe.includes(s)) haut(`${kleidKey(blick)}|${s}#${m1}`, HM[s])
     const hm = (key: string, mat: T.Material, fest = false) => { const o = new THREE.Mesh(geos.get(key)!, mat); if (fest) o.castShadow = true; o.position.set(-J.head[0], -J.head[1], -J.head[2]); o.userData.kopf = o.userData.haar = true; if (R.ohneHaar || R.ohneKopf) o.userData.weg = true; o.visible = false; kopf.add(o); l.push(o) }
     if (F.haar) { mats.hair = M(`f${haarF}${F.flach}|${F.dichte}`, () => haarMat(THREE, haarF, F.flach, F.dichte)); hm(`${haarKey(blick)}#${m1}`, mats.hair) } if (F.tuch) hm(`${haarKey(blick)}s#${m1}`, M(`t${haarF}`, () => stoffMat(THREE, haarF, 0.9)), true); if (F.bart) { const w = k.bart === 5 ? 0.75 : 0.45; hm(`${bartKey(blick)}#${m1}`, M(`f${haarF}${w}|5`, () => haarMat(THREE, haarF, w, 5))) }
@@ -86,11 +88,19 @@ export function bauMensch(THREE: THREE, a: Aussehen, pivot?: T.Group): T.Group {
   const augM = augMat(THREE, k.auge), eg = (augeGeo ??= (() => { const e = new THREE.SphereGeometry(1, 18, 12), q = e.attributes.position, uv = e.attributes.uv; for (let i = 0; i < q.count; i++) { const f = q.getZ(i) > 0; uv.setXY(i, f ? 0.5 + q.getX(i) * 0.5 : 0.02, f ? 0.5 + q.getY(i) * 0.5 : 0.02) } return e })())
   for (const i of [0, 1]) { const e = B.auge(i), m = new THREE.Mesh(eg, augM); m.position.set(...e.p); m.scale.setScalar(e.r); nebst.push(dran(m)) }
   if (k.brille && !a.hut) nebst.push(dran(brille(THREE, k.brille, B)))
-  const R: Rig = { blick, von: {}, stufe: -1, alt: altTeile, warte: new Set(), fein: nebst, J, bones, ohneHaar: false, ohneKopf: false, start, mach }; u.rig = R; g.userData = u; u.unter = undefined; if (!vorher) alle.add(new WeakRef(p))
+  const R: Rig = { blick, von: {}, stufe: -1, alt: altTeile, warte: new Set(), fein: nebst, J, bones, ohneHaar: false, ohneKopf: false, start, mach }; u.rig = R; g.userData = u; u.unter = undefined; if (!vorher && !a.arme) alle.add(new WeakRef(p))
   const wegDamit = (kopfAuch: boolean) => { if (kopfAuch) R.ohneKopf = true; R.ohneHaar = true; for (const l of [...Object.values(R.von), R.alt]) for (const o of l) { if (o.userData.haar || (kopfAuch && o.userData.kopf)) { o.visible = false; o.userData.weg = true } if (o.userData.basis) (o as T.Mesh).geometry = geos.get(`${o.userData.basis as string}${R.ohneKopf ? '-kopf' : '-haar'}`)! } for (const o of nebst.slice(kopfAuch ? 0 : 2)) { o.visible = false; o.userData.weg = true } }
   u.haarWeg = () => wegDamit(false); u.kopfWeg = () => wegDamit(true)
   if (!vorher) g.visible = false; zeige(THREE, p, start)
   haltungNeu(p); return p
+}
+/** Nur die Dreiecke, die zu Unterarm, Oberarm und Hand gehören */
+function nurArme(THREE: THREE, key: string, bones: string[]): T.BufferGeometry {
+  const k = `${key}|arme`, da = geos.get(k); if (da) return da
+  const g = geos.get(key)!, w = new Set(bones.flatMap((n, i) => (/^(uarm|farm|farm2|hand|f1|f2|th1|th2)[LR]$/.test(n) ? [i] : []))), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index!, an = new Uint8Array(g.attributes.position.count), out: number[] = []
+  for (let i = 0; i < an.length; i++) { let q = 0; for (let j = 0; j < 4; j++) if (w.has(si.getComponent(i, j))) q += sw.getComponent(i, j); an[i] = q > 0.55 ? 1 : 0 }
+  for (let i = 0; i < ix.count; i += 3) { const x = ix.getX(i), y = ix.getX(i + 1), z = ix.getX(i + 2); if (an[x] && an[y] && an[z]) out.push(x, y, z) }
+  const q = new THREE.BufferGeometry(); q.attributes = g.attributes; q.setIndex(out); q.boundingSphere = g.boundingSphere; q.userData.shared = true; geos.set(k, q); return q
 }
 /** Feinheit wechseln. Fehlt die Form noch, wird sie im Hintergrund gerechnet und so lange bleibt, was zu sehen ist. */
 function zeige(THREE: THREE, m: T.Group, n: Stufe): boolean {
@@ -141,9 +151,9 @@ export function rumpf(m: T.Group, bx: number, by: number, bz: number, cx: number
 export function haltungNeu(m: T.Group): void { rumpf(m, 0, 0, 0, 0, 0, 0); for (const s of ['L', 'R'] as const) finger(m, s, 0.32) }
 
 /** Feinheit nach Entfernung: nahe Figuren voll, ferne stark vereinfacht. Ein paar Mal je Sekunde aufrufen. */
-export function tickMenschen(THREE: THREE, cam: T.Vector3, sparsam: boolean): void {
+export function tickMenschen(THREE: THREE, cam: T.Vector3, sparsam: boolean, /** Zielfernrohr: so viel näher wirkt alles (1 = normal) */ nah0 = 1): void {
   const v = new THREE.Vector3(), nah: Array<[number, T.Group]> = []
-  for (const w of alle) { const m = w.deref(); if (!m) { alle.delete(w); continue } let o: T.Object3D = m, sicht = true; while (o.parent) { if (!o.visible) sicht = false; o = o.parent } if (!sicht || !(o as T.Scene).isScene) continue; m.getWorldPosition(v); nah.push([v.distanceTo(cam), m]) }
+  for (const w of alle) { const m = w.deref(); if (!m) { alle.delete(w); continue } let o: T.Object3D = m, sicht = true; while (o.parent) { if (!o.visible) sicht = false; o = o.parent } if (!sicht || !(o as T.Scene).isScene) continue; m.getWorldPosition(v); nah.push([v.distanceTo(cam) * nah0, m]) }
   nah.sort((a, b) => a[0] - b[0]); const [d0, d1, n0, n1] = sparsam ? [7, 26, 2, 11] : [13, 50, 6, 28]
   nah.forEach(([d, m], i) => { const r = m.userData.rig as Rig, s: Stufe = d < d0 && i < n0 ? 0 : d < d1 && i < n1 ? 1 : 2; if (s !== r.stufe && r.stufe !== 3) zeige(THREE, m, s) })
 }

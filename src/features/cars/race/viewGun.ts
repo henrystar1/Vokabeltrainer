@@ -3,12 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeGunModel, moveGun } from './gunMesh'
 import { GUNS, type GunKind } from './guns'
 import { reloadPose } from './reload'
+import { EgoArme } from './egoArme'
 
 type THREE = typeof T
 /** Leere Hände: Fäuste, Schlagstock, Kraulen, Tauchen */
 export type HandMode = 'fist' | 'baton' | 'swim' | 'dive'
 /** Ich-Ansicht: Waffe mit Händen vor der Kamera */
-export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; /** über das Visier zielen */ ads?: boolean; speed: number; sleeve: string; /** ohne Waffe: was die Hände tun; Schlag 0–1 und Art (0 links, 1 rechts, 2 Haken, 3 Tritt, 4 Schlagstock), Bewegungsphase, Hautfarbe */ hands?: HandMode | null; strike?: number; blow?: number; ph?: number; skin?: string }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
+export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; /** über das Visier zielen */ ads?: boolean; speed: number; sleeve: string; /** ohne Waffe: was die Hände tun; Schlag 0–1 und Art (0 links, 1 rechts, 2 Haken, 3 Tritt, 4 Schlagstock), Bewegungsphase, Hautfarbe */ hands?: HandMode | null; strike?: number; blow?: number; ph?: number; skin?: string; /** eigene Figur: ihre Arme werden gezeigt */ figur?: T.Group | null }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
 /** Höhe der Visierlinie über dem Griff und Abstand der Waffe vom Auge beim Zielen */
 const SIGHT: Record<GunKind, [number, number]> = { pistol: [0.1075, 0.4], revolver: [0.118, 0.4], smg: [0.128, 0.2], shotgun: [0.112, 0.24], rifle: [0.146, 0.17], scout: [0.124, 0.2], sniper: [0.143, 0.2], heavy: [0.16, 0.2], rocket: [0.2, 0.3] }
 const LIFTED = 1 + 2 ** -20
@@ -56,6 +57,20 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
       const r = rest[i]; r.lerp(at, Math.min(1, o.dt * (wet ? 22 : 30))); a.h.position.copy(r); a.h.quaternion.setFromEuler(e); if (s < 0 && wet) a.h.scale.set(-1, 1, 1); else a.h.scale.set(1, 1, 1); fore0(a, el)
       if (m === 'baton' && s < 0) { stick.position.copy(a.h.position); stick.quaternion.copy(a.h.quaternion); stick.rotateX(0.35) }
     })
+    arme(o, m === 'swim' || m === 'dive' ? 'flach' : 'faust', 0, m === 'baton' ? 1.1 : 0.5 + 0.85 * fade)
+  }
+  // Echte Arme der eigenen Figur; bis sie geladen sind (oder bei Würfelfiguren) bleiben die einfachen
+  const echt = new EgoArme(THREE); all.add(echt.root); const gd = new THREE.Vector3(), gn = new THREE.Vector3(), gp = new THREE.Vector3(), qz = new THREE.Quaternion()
+  const arme = (o: Parameters<ViewGun['tick']>[1], art: 'faust' | 'flach' | 'waffe', stuetz: number, ballt = 1) => {
+    const da = echt.setze(o.figur ?? null); for (const a of arms) { a.h.visible = a.a.visible = a.c.visible = !da } if (!da) return
+    // Die Schultern stehen fest am Körper, auch wenn die Waffe wippt
+    qz.copy(all.quaternion).invert(); echt.root.quaternion.copy(qz); echt.root.position.copy(all.position).negate().applyQuaternion(qz); all.updateMatrix()
+    for (const a of arms) {
+      const s = a.s as 1 | -1, q = a.h.quaternion; gp.copy(a.h.position).applyMatrix4(all.matrix)
+      if (art === 'flach') { gd.set(0, 0, 1); gn.set(0, -1, 0) } else if (art === 'waffe' && s > 0) { gd.set(-0.62, 0.1, 0.78).lerp(v.set(-0.35, 0.55, 0.75), stuetz); gn.set(-0.42, 0.9, -0.1).lerp(v.set(-0.9, 0.2, 0.2), stuetz) } else { gd.set(0, 0, 1); gn.set(-s, 0, 0) }
+      if (art === 'waffe' && s > 0) { const gq = gun!.quaternion; gd.applyQuaternion(gq); gn.applyQuaternion(gq) } else { gd.applyQuaternion(q); gn.applyQuaternion(q) }
+      echt.greif(s, { pos: gp, d: gd.applyQuaternion(all.quaternion), n: gn.applyQuaternion(all.quaternion), faust: art === 'flach' ? 0.12 : art === 'waffe' ? (s > 0 ? 0.72 : 0.86) : ballt, folgt: art === 'faust' ? 0.85 : art === 'flach' ? 0.4 : 0 })
+    }
   }
   const fwd = new THREE.Vector3(0, 0, 1), at = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), turn = new THREE.Matrix4().makeRotationY(Math.PI), m4 = new THREE.Matrix4(), cam4 = new THREE.Matrix4()
   const build = (k: GunKind) => {
@@ -82,6 +97,7 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
         // Unterarm vom festen Ellbogen zur Hand
         v.copy(at).sub(a.elbow); const l = v.length(); a.a.position.copy(at).addScaledVector(v, -0.028 / l); a.a.scale.set(1, 1, l); a.a.quaternion.setFromUnitVectors(fwd, v.normalize()); a.c.position.copy(a.a.position); a.c.quaternion.copy(a.a.quaternion)
       }
+      arme(o, 'waffe', q.hand)
     },
     place(cam) {
       if (!root.visible) return
@@ -89,6 +105,6 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
       for (const c of root.children) c.updateMatrixWorld(true)
     },
     muzzle(o) { if (!gun || !gun.visible || !root.visible) return null; const m = (gun.userData.info as { muz: [number, number] }).muz; m4.copy(gun.matrix).premultiply(all.matrix).premultiply(root.matrix); return o.set(0, m[1], m[0]).applyMatrix4(m4) },
-    dispose() { scene.remove(root); for (const m of mats.values()) m.dispose(); sleeve.dispose(); skin.dispose(); stickM.dispose(); flashM.dispose(); dotM.dispose(); lensM.dispose() },
+    dispose() { scene.remove(root); echt.dispose(); for (const m of mats.values()) m.dispose(); sleeve.dispose(); skin.dispose(); stickM.dispose(); flashM.dispose(); dotM.dispose(); lensM.dispose() },
   }
 }

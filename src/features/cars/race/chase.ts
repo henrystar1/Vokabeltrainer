@@ -2,6 +2,8 @@ import { PARK, PARK_LANES, PARK_TOP, inParkXZ } from './parkhaus'
 import { CITY, GARAGES, TUNNELS, bridgeAt, cityPush, type TunnelSeg } from './city'
 import { flyHeight } from '../stats'
 import type { Car, Input } from './physics'
+import { jagdweg, type Wegmerk } from './jagdfahrt'
+import type { Hindernis } from './verkehr'
 
 /** Polizeijagd in der offenen Stadt: Rollen, Autos, Fang-Regel und die Fahr-KI der Polizei-Bots. */
 export type Role = 'bandit' | 'cop'
@@ -36,7 +38,11 @@ export function clearLine(ax: number, az: number, bx: number, bz: number): boole
   return true
 }
 
-export interface BotMem { stuck: number; fix?: number; px?: number; pz?: number; pt?: number; /** eigene Spur: Versatz quer (m) */ off?: number; /** im Bild des Spielers: nicht versetzen, sondern zurücksetzen */ sicht?: boolean; back?: number; tries?: number }
+const dist0 = Math.hypot
+/** Quer durch die Blöcke nur auf den letzten Metern; sonst muss das Ziel auf derselben Straße sein */
+const frei = (a: { x: number; z: number }, b: { x: number; z: number }, P: number): boolean => { const g = (q: number, r: number) => Math.abs(q - Math.round(q / P) * P) < 12 && Math.abs(r - Math.round(q / P) * P) < 12; return Math.hypot(a.x - b.x, a.z - b.z) < 22 || g(a.x, b.x) || g(a.z, b.z) }
+
+export interface BotMem extends Wegmerk { stuck: number; fix?: number; px?: number; pz?: number; pt?: number; /** eigene Spur: Versatz quer (m) */ off?: number; /** im Bild des Spielers: nicht versetzen, sondern zurücksetzen */ sicht?: boolean; back?: number; tries?: number }
 export interface BotDrive { inp: Input; reset?: { x: number; z: number; h: number }; repair?: boolean }
 export const BOT_REPAIR_DMG = 55
 export const BOT_REPAIR_SEC = 2
@@ -165,7 +171,7 @@ export function parkNav(car: Car, tgt: { x: number; z: number; y?: number }): { 
 }
 
 /** Fahr-KI eines Polizei-Bots: fährt über die Straßen (und durch die Tunnel) auf `tgt` (den Bandit) zu, repariert sich selbst und löst sich, wenn er hängt. */
-export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y?: number }, mem: BotMem, dt: number): BotDrive {
+export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y?: number }, mem: BotMem, dt: number, /** Autos ringsum und man selbst (zum Ausweichen) */ hind?: readonly Hindernis[], ich?: object): BotDrive {
   const P = CITY.pitch, K = CITY.K
   const node = (v: number) => Math.max(-K, Math.min(K, Math.round(v / P)))
   const lvl = car.lvl ?? 0
@@ -208,7 +214,7 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
     wx = tgt.x; wz = tgt.z
   } else if (carOut) {
     wx = tgt.x; wz = tgt.z  // draußen frei fahren
-  } else if (!(Math.hypot(tgt.x - car.x, tgt.z - car.z) < 70 && clearLine(car.x, car.z, tgt.x, tgt.z))) {
+  } else if (!(Math.hypot(tgt.x - car.x, tgt.z - car.z) < 70 && frei(car, tgt, P) && clearLine(car.x, car.z, tgt.x, tgt.z))) {
     const onCol = Math.abs(car.x - ci * P) < 11, onRow = Math.abs(car.z - cj * P) < 11
     const toward = (v: number, goal: number) => (goal > v ? Math.ceil((v + 0.5) / P) * P : Math.floor((v - 0.5) / P) * P)
     if (!onCol && !onRow) {
@@ -227,17 +233,26 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
     }
   }
   // Auf der Straße rechts fahren und weich auf einen Punkt ein Stück voraus zulenken statt auf die ferne Kreuzung
-  let ax = wx, az = wz
+  let ax = wx, az = wz, vMax = 99
   if (lvl === 0 && !carOut && !entDirect && !(wx === tgt.x && wz === tgt.z)) {
-    const o = 5 + (mem.off ?? 0), dx = wx - car.x, dz = wz - car.z, v = 14 + car.v * 0.7
-    if (Math.abs(dz) > 26 && Math.abs(dx) < 14) { ax = wx - Math.sign(dz) * o; az = car.z + Math.sign(dz) * v } else if (Math.abs(dx) > 26 && Math.abs(dz) < 14) { az = wz + Math.sign(dx) * o; ax = car.x + Math.sign(dx) * v }
+    const q = jagdweg(car, tgt, mem, dt, P, K, 5 + (mem.off ?? 0) * 0.8, hind, ich)
+    if (q) { ax = q.x; az = q.z; vMax = q.v } else {
+      const o = 5 + (mem.off ?? 0), dx = wx - car.x, dz = wz - car.z, v = 14 + car.v * 0.7; if (dist0(dx, dz) < 45) vMax = 24
+      if (Math.abs(dz) > 26 && Math.abs(dx) < 14) { ax = wx - Math.sign(dz) * o; az = car.z + Math.sign(dz) * v } else if (Math.abs(dx) > 26 && Math.abs(dz) < 14) { az = wz + Math.sign(dx) * o; ax = car.x + Math.sign(dx) * v }
+    }
   }
+  // Ziel liegt hinter ihm: erst geradeaus auf der Straße abbremsen, dann wenden (statt mit Tempo in den Gehweg zu schleudern)
+  if (lvl === 0 && !carOut && !entDirect && car.v > 9 && Math.abs(wrap(Math.atan2(ax - car.x, az - car.z) - car.h)) > (car.v > 16 ? 0.85 : 1.25)) {
+    const a = (Math.round(car.h / (Math.PI / 2)) * Math.PI) / 2, s = Math.round(Math.sin(a)), c = Math.round(Math.cos(a)), q = s ? Math.round(car.z / P) * P : Math.round(car.x / P) * P, o = 4.5, r = s ? Math.abs(car.z - q) : Math.abs(car.x - q)
+    if (r < 13 && Math.abs(wrap(a - car.h)) < 0.6) { if (s) { ax = car.x + s * 22; az = q + s * o } else { ax = q - c * o; az = car.z + c * 22 } vMax = 6 }
+  }
+  // Tempo an den Verfolgten anpassen, damit er nicht an ihm vorbeischießt (rammen darf er ihn)
+  { const d = mem.tx === undefined ? 0 : Math.hypot(tgt0.x - mem.tx, tgt0.z - (mem.tz ?? 0)) / Math.max(dt, 1e-3); mem.tv = d > 120 ? mem.tv ?? 0 : (mem.tv ?? 0) + (d - (mem.tv ?? 0)) * Math.min(1, dt * 3); mem.tx = tgt0.x; mem.tz = tgt0.z; if (lvl === 0) vMax = Math.min(vMax, mem.tv + 9 + Math.hypot(tgt0.x - car.x, tgt0.z - car.z) * 0.42) }
   const diff = wrap(Math.atan2(ax - car.x, az - car.z) - car.h)
   const dist = Math.hypot(wx - car.x, wz - car.z)
   const sharp = Math.abs(diff) > 0.55
   // vor Kreuzungen (Zwischenziel) runter auf Abbiege-Tempo, sonst fliegt der Bot aus der Kurve
-  const nodeWp = lvl === 0 && !(wx === tgt.x && wz === tgt.z)
-  let exitBrake = false
+    let exitBrake = false
   if (lvl === -1 && (tgt0.lvl ?? 0) !== -1) {
     const sg = segOf(car)
     if (sg) { const ca = sg.dir === 'x' ? car.x : car.z, f = (sg.dir === 'x' ? Math.sin(car.h) : Math.cos(car.h)) >= 0; exitBrake = (f ? sg.a1 - ca : ca - sg.a0) < 110 && car.v > 24 }
@@ -246,8 +261,8 @@ export function copDrive(car: Car, tgt0: { x: number; z: number; lvl?: number; y
   const gApproach = lvl === 0 && !!ent && !entDirect
   const parkSlow = !!pk?.slow
   if (pk?.hold) { mem.stuck = 0; mem.pt = 0; return { inp: { gas: false, brake: true, left: false, right: false } } }
-  const slow = (cornerWp && dist < 150 && car.v > 17) || (nodeWp && dist < 55 && car.v > 21) || exitBrake || (parkSlow && car.v > 11) || (gApproach && dist < 60 && car.v > 12) || (cross !== undefined && cross < 90 && car.v > 17)
-  const brake = car.v > 9 && ((cornerWp && dist < 120 && car.v > 24) || (parkSlow && car.v > 15) || (gApproach && dist < 40 && car.v > 9) || (cross !== undefined && cross < 60 && car.v > 20) || Math.abs(diff) > 1.0 || (sharp && dist < 38 && car.v > 15) || (nodeWp && dist < 45 && car.v > 26) || (exitBrake && car.v > 28))
+  const slow = (cornerWp && dist < 150 && car.v > 17) || (car.v > vMax - 0.5) || exitBrake || (parkSlow && car.v > 11) || (gApproach && dist < 60 && car.v > 12) || (cross !== undefined && cross < 90 && car.v > 17)
+  const brake = car.v > 9 && ((cornerWp && dist < 120 && car.v > 24) || (parkSlow && car.v > 15) || (gApproach && dist < 40 && car.v > 9) || (cross !== undefined && cross < 60 && car.v > 20) || Math.abs(diff) > 1.0 || (sharp && dist < 38 && car.v > 15) || car.v > vMax + 1.5 || (exitBrake && car.v > 28))
   const inp: Input = { gas: !brake && !slow && (Math.abs(diff) < 1.3 || car.v < 6), brake, left: diff > 0.07, right: diff < -0.07, lenk: Math.max(-1, Math.min(1, diff * 2.4)) }
   // festgefahren: ein Stück zurück und dabei gegenlenken
   if ((mem.back ?? 0) > 0) { mem.back = (mem.back ?? 0) - dt; mem.stuck = 0; mem.pt = 0; mem.px = undefined; return { inp: { gas: false, brake: true, left: false, right: false, lenk: diff > 0 ? -1 : 1 } } }

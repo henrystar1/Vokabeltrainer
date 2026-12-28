@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import type { GunKind } from './guns'
 import { baueKammer } from './kammerMesh'
 import { AUSWEISE, BALKON_T, BRUNNEN, GARAGE, HAUS, HECKEN, HELIPAD, KAMMER, PFORTE, SCHALTER, TOR, TUERME, TUEREN_O, TUEREN_W, TURM_Y, VILLA, V_MOEBEL, V_POOLS, V_WAENDE, ZUFAHRT, vStand } from './villa'
 import { Batch } from './gfx/meshKit'
@@ -12,7 +13,7 @@ type G = T.Group
 
 export interface VillaBau {
   root: G; /** Schublade 0–1, Fenster 0–1, Karte sichtbar, Lampe */ pforte: { lade: G; karte: T.Mesh; strahl: T.Mesh; scheibe: T.Mesh; ampel: (z: 'aus' | 'gruen' | 'rot' | 'gelb') => void }
-  alarm: (an: boolean, sec: number) => void; tick: (dt: number, sec: number) => void; karten: G; torWeg: (v: number) => void
+  alarm: (an: boolean, sec: number) => void; tick: (dt: number, sec: number) => void; karten: G; torWeg: (v: number) => void; /** was im Waffenschrank liegt, Türen offen? */ schrank: (l: readonly (GunKind | 'baton')[], offen: boolean) => void
 }
 export function baueVilla(THREE: THREE, scene: T.Scene): VillaBau {
   const root = new THREE.Group(); root.name = 'Villa'; root.userData.fern = [VILLA.cx, VILLA.cz, 1100]
@@ -52,7 +53,7 @@ export function baueVilla(THREE: THREE, scene: T.Scene): VillaBau {
   { const n = 24, dx = -12 / n, dy = (H.y1 - H.y0) / n; for (let i = 0; i < n; i++) b.box(marmor, 0.56, 0.12, 3.4, -1090.2 + (i + 0.5) * dx, H.y0 + (i + 1) * dy - 0.06, 120.95); const g = new THREE.Mesh(new THREE.PlaneGeometry(13, 1), glas); g.position.set(-1096.2, H.y0 + 2.8, 119.2); g.rotation.z = -Math.atan2(4.6, 12); root.add(g); const L2 = Math.hypot(12, 4.6); b.box(gold, L2, 0.07, 0.07, -1096.2, H.y0 + 3.35, 119.2, 0, 0, -Math.atan2(4.6, 12)); b.box(schwarz, L2, 0.24, 0.12, -1096.2, H.y0 + 2.15, 119.24, 0, 0, -Math.atan2(4.6, 12)) }
   // Anbau hinter der Küche (von außen ein Technikraum)
   f4(marmor, { x0: -1103.4, x1: -1100.2, z0: 144.7, z1: 148.3 }, H.y0 - 0.02, 0.3); for (const s of [-1, 1]) b.box(schwarz, 0.12, 2.9, 0.4, -1101.8 + s * 1.66, 1.75, 144.75)
-  baueKammer(THREE, root)
+  const schrank = baueKammer(THREE, root)
   // Kronleuchter, Bilder, Schalter
   const kit = makeFurnKit(THREE), MASS: Record<string, [number, number, number]> = { rug: [2.4, 1.6, 0.04], lsofa: [3.2, 1.9, 0.85], sofa: [2.2, 0.9, 0.8], table: [1.6, 0.9, 0.75], tv: [1.2, 0.35, 0.8], fireplace: [1.8, 0.6, 1.3], piano: [1.5, 1.5, 1], aquarium: [1.8, 0.5, 1.3], pooltable: [2.4, 1.3, 0.85], statue: [0.7, 0.7, 1.9], plant: [0.5, 0.5, 1.1], lamp: [0.4, 0.4, 1.7], kitchen: [2.4, 1, 0.96], fridge: [0.7, 0.7, 1.8], bar: [2.4, 0.8, 1.06], wine: [0.9, 0.5, 2], chair: [0.5, 0.5, 0.9], kingbed: [2.2, 2.1, 1.1], wardrobe: [2, 0.6, 2.3], jacuzzi: [2, 2, 0.7], bath: [1.8, 0.8, 0.6], desk: [1.8, 0.8, 0.78], shelf: [1.6, 0.4, 2] }
   const drin = new THREE.Group(); drin.userData.lod = [0, 170, VILLA.cx - 14, VILLA.cz]; drin.position.set(0, 0, 0); root.add(drin)
@@ -90,11 +91,11 @@ export function baueVilla(THREE: THREE, scene: T.Scene): VillaBau {
   const ampelM = [0x35d06a, 0xff3b2a, 0xffb020].map((c, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), new THREE.MeshBasicMaterial({ color: c })); m.position.set(PFORTE.x0 - 0.2, 2.7 - i * 0.42, PFORTE.z0 - 0.35); root.add(m); return m }); { const p = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.4, 0.2), schwarz); p.position.set(PFORTE.x0 - 0.2, 2.28, PFORTE.z0 - 0.22); root.add(p) }
   const sirenen = [...TUERME.map((t) => [t.x, TURM_Y + 4, t.z]), [PX, 3.45, PFORTE.z0], [H.x1 + 2, H.dach + 0.3, 115]].map(([x, y, z]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 10), new THREE.MeshBasicMaterial({ color: 0xff2015 })); m.position.set(x, y, z); m.visible = false; root.add(m); return m })
   return {
-    root, karten, pforte: { lade, karte, strahl, scheibe, ampel: (z) => ampelM.forEach((m, i) => m.material.color.setHex(z === ['gruen', 'rot', 'gelb'][i] ? [0x35ff7a, 0xff3b2a, 0xffb020][i] : [0x0d3a1e, 0x3f100c, 0x3f2c0a][i])) },
+    root, karten, schrank: schrank.zeige, pforte: { lade, karte, strahl, scheibe, ampel: (z) => ampelM.forEach((m, i) => m.material.color.setHex(z === ['gruen', 'rot', 'gelb'][i] ? [0x35ff7a, 0xff3b2a, 0xffb020][i] : [0x0d3a1e, 0x3f100c, 0x3f2c0a][i])) },
     alarm: (an, sec) => sirenen.forEach((m, i) => (m.visible = an && Math.floor(sec * 3 + i * 0.5) % 2 === 0)),
     torWeg: (v) => fluegel.forEach((f) => { f.vx = -v * 0.7; f.vy = 3 + v * 0.15; f.w = -3 - f.s }),
     tick(dt, sec) {
-      wat.tick(sec); for (const f of fluegel) if (vStand.kaputt) { if (f.g.position.y > 0.06 || f.vy > 0) { f.vy -= 14 * dt; f.g.position.x += f.vx * dt; f.g.position.y = Math.max(0.06, f.g.position.y + f.vy * dt); f.g.rotation.z = Math.max(-1.52, f.g.rotation.z + f.w * dt * -1 * -1); f.g.rotation.y += f.s * dt * 0.5 } else f.g.rotation.z = Math.PI / 2 * -1 } else { f.g.position.set(TOR.x, 0, TOR.z + f.s * (2.45 + 4.7 * vStand.tor)); f.g.rotation.set(0, 0, 0); f.vy = 0 }
+      wat.tick(sec); schrank.tick(dt); for (const f of fluegel) if (vStand.kaputt) { if (f.g.position.y > 0.06 || f.vy > 0) { f.vy -= 14 * dt; f.g.position.x += f.vx * dt; f.g.position.y = Math.max(0.06, f.g.position.y + f.vy * dt); f.g.rotation.z = Math.max(-1.52, f.g.rotation.z + f.w * dt * -1 * -1); f.g.rotation.y += f.s * dt * 0.5 } else f.g.rotation.z = Math.PI / 2 * -1 } else { f.g.position.set(TOR.x, 0, TOR.z + f.s * (2.45 + 4.7 * vStand.tor)); f.g.rotation.set(0, 0, 0); f.vy = 0 }
       for (const m of rollos) { m.visible = vStand.rollo > 0.01; m.scale.y = Math.max(0.001, vStand.rollo) }
       for (let i = 0; i < 120; i++) { const t = (sec * 0.9 + i / 120) % 1, ob = i % 3 === 0, a = i * 2.4, r = ob ? 0.3 + t * 1.2 : 1.6 + t * 1.5, y = ob ? 3.6 + 2.2 * t - 4.6 * t * t : 2.3 + 0.6 * t - 2.2 * t * t; tropfen.setMatrixAt(i, M4.makeTranslation(BRUNNEN.x + Math.cos(a) * r, y, BRUNNEN.z + Math.sin(a) * r)) } tropfen.instanceMatrix.needsUpdate = true
     },

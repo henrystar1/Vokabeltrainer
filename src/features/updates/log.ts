@@ -3,6 +3,24 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 235,
+    title: 'Update 235: Fenster im Bau, Riesen-Zoom und Blaulicht',
+    items: [
+      'Ich-Ansicht: Dein Gesicht schwebt nicht mehr im Bild. Du siehst jetzt die echten Hände und Ärmel deiner Figur an der Waffe, und wenn du nach unten schaust, deinen eigenen Körper.',
+      'Bauen: Mit dem neuen Werkzeug „Öffnung“ (Taste 4) baust du Fenster, Türen und Schießscharten in deine Wände. Durch Türen läufst du, durch Fenster und Schießscharten schießt du. Mit R wechselst du die Art, noch ein Klick macht die Wand wieder zu.',
+      'Bauen: „Alles weg“ löscht alles, was du gebaut hast. Am PC geht das mit Entf. Es fragt einmal nach.',
+      'Die Polizei läuft deine Schrägen hoch. Kommt sie nicht zu dir, schießt sie Wände und Boden weg, bis du herunterfällst.',
+      'Waffenkammer der Villa: In den neuen Waffenschrank legst du Waffen, die du nicht brauchst. Sie liegen sichtbar darin und bleiben auf deinem Gerät gespeichert.',
+      'Schweres Scharfschützengewehr: 80-facher Zoom und 3000 m Reichweite. Das normale Scharfschützengewehr zoomt 25-fach und schießt 1200 m weit.',
+      'Zoom repariert: Er kam nie ganz bei der angezeigten Stärke an, und beim Wischen sprang das Bild. Jetzt läuft er weich, und am iPad gibt es dafür + und −.',
+      'Schüsse auf Autos hinterlassen Einschusslöcher genau an der Stelle, die du triffst. In Scheiben gibt es Sprünge.',
+      'Karte: Tippe einen Mitspieler, den Geldtransporter oder einen Zug an und wähle „Live verfolgen“. Karte und Pfeil gehen dann mit.',
+      'Polizeiautos fahren besser: Sie bleiben auf ihrer Spur, bremsen vor Kurven, überholen und landen nicht mehr in Hauswänden.',
+      'Blaulicht: Im Polizei-, SWAT-, Feuerwehr- und Krankenwagen schaltest du es mit K oder der Kachel „Blaulicht“ ein. Es leuchtet auf der Straße und oben im Bild, und alle sehen es.',
+      'Am Bahnhof gibt es etwas zu hören. Hab etwas Geduld.',
+    ],
+  },
+  {
     nr: 234,
     title: 'Update 234: Bauen, neue Züge und ein Stadtplan',
     items: [

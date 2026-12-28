@@ -1414,6 +1414,7 @@ function addSiren(THREE: THREE, g: T.Group) {
 function tickSiren(g: T.Group, ms: number) {
   const s = g.userData[SIREN] as Siren | undefined
   if (!s) return
+  if (ms < 0) { s.red.visible = s.blue.visible = false; return } // ausgeschaltet
   const ph = Math.floor(ms / 120) % 6
   s.red.visible = ph === 0 || ph === 1 || ph === 4
   s.blue.visible = ph === 2 || ph === 3 || ph === 5

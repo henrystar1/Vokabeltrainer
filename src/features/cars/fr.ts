@@ -4,6 +4,13 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 235
+  'Öffnung': 'Ouverture', 'Fenster': 'Fenêtre', 'Tür': 'Porte', 'Schießscharte': 'Meurtrière', 'Alles weg': 'Tout enlever', 'Sicher?': 'Sûr ?', 'ART': 'TYPE', 'EINBAUEN': 'INSTALLER',
+  'Alles löschen, was ich gebaut habe': 'Supprimer tout ce que j’ai construit', 'Art der Öffnung wechseln (R)': 'Changer le type d’ouverture (R)', 'Schau auf eine deiner Wände': 'Regarde un de tes murs', 'Das ist nicht deine Wand': 'Ce n’est pas ton mur', 'Du hast gerade nichts gebaut.': 'Tu n’as rien construit pour l’instant.',
+  'Linksklick: einbauen oder wieder zumachen · R: Art wechseln · E: fertig': 'Clic gauche : installer ou refermer · R : changer de type · E : fini', 'Linksklick: setzen · Rechtsklick: Form · R: drehen · Entf: alles löschen · E: fertig': 'Clic gauche : poser · clic droit : forme · R : tourner · Suppr : tout effacer · E : fini',
+  'Die Polizei kommt nicht hoch und schießt dir den Boden weg!': 'La police ne peut pas monter et tire sur ton sol !', 'Waffenschrank': 'Armoire à armes', 'Waffenschrank öffnen (G)': 'Ouvrir l’armoire à armes (G)', 'Alles ablegen': 'Tout ranger', 'Ablegen': 'Ranger', 'Nehmen': 'Prendre', 'Bei dir': 'Sur toi', 'Im Schrank': 'Dans l’armoire', 'in der Hand': 'en main',
+  'Du trägst keine Waffen.': 'Tu ne portes pas d’arme.', 'Der Schrank ist leer. Tippe links auf eine Waffe, um sie abzulegen.': 'L’armoire est vide. Touche une arme à gauche pour la ranger.', 'Live verfolgen': 'Suivre en direct', 'Nicht mehr verfolgen': 'Ne plus suivre', 'Verfolgung beendet.': 'Suivi terminé.', 'Voller Bargeld, mit Begleitschutz': 'Plein d’argent, avec escorte',
+  'Blaulicht': 'Gyrophare', 'Blaulicht an oder aus (K)': 'Gyrophare marche ou arrêt (K)', 'Blaulicht an.': 'Gyrophare allumé.', 'Blaulicht aus.': 'Gyrophare éteint.',
   // Update 234
   'Baumodus (E)': 'Mode construction (E)', 'Baumodus': 'Mode construction', 'Platte': 'Plaque', 'Schräge': 'Rampe',
   'Wand': 'Mur', 'übrig': 'restants', 'FORM': 'FORME', 'DREHEN': 'TOURNER',
@@ -506,6 +513,7 @@ export const FR: Record<string, string> = {
 
 /** Sätze mit eingebauten Zahlen/Namen. */
 export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
+  [/^Alle (\d+) Teile gelöscht\.$/, (_, n) => `Les ${n} pièces sont supprimées.`], [/^Live: (.+)$/, (_, n) => `En direct : ${n}`], [/^(.+) ist nicht mehr auf der Karte\.$/, (_, n) => `${n} n’est plus sur la carte.`],
   [/^nach (.+)$/, (_, n) => `vers ${n}`], [/^(\d+) Aufträge(.*)$/, (_, n, r) => `${n} missions${r}`], [/^Nächster Halt: (.+)\.$/, (_, n) => `Prochain arrêt : ${n}.`], [/^Ausgestiegen: (.+)\.$/, (_, n) => `Descendu : ${n}.`],
   [/^(Eisenbahn|Straßenbahn|U-Bahn) nach (.+): einsteigen \(G\)$/, (_, l, n) => `${l === 'Eisenbahn' ? 'Train' : l === 'U-Bahn' ? 'Métro' : 'Tram'} vers ${n} : monter (G)`],
   [/^(.+) fährt zur Bank …$/, (_, n) => `${n} se rend à la banque …`],

@@ -9,7 +9,7 @@ interface Bund { o: T.Object3D; ecken: number; /** Sichtbarkeit hängt an diesen
 const stand = (g: T.BufferGeometry): number => { let s = (g.index as T.BufferAttribute | null)?.version ?? 0; for (const k in g.attributes) s += (g.attributes[k] as T.BufferAttribute).version ?? 0; return s + (g.drawRange.count === Infinity ? 0 : g.drawRange.count + 7) }
 /** Lage als eine Zahl: ändert sich, sobald sich das Teil bewegt oder dreht */
 const lage = (o: T.Object3D): number => { const p = o.position, q = o.quaternion; return p.x + p.y * 3.7 + p.z * 1.3 + q.x * 11 + q.y * 17 + q.z * 23 + o.scale.x * 5 + o.scale.y * 7 }
-export interface Fernbund { /** Kandidaten melden (feste Einzelteile, Mittelpunkt) */ plane: (l: ReadonlyArray<{ o: T.Object3D; x: number; z: number; r: number; fixed: boolean }>, grenze: number) => void; /** nach dem Ausblenden aufrufen: ersetzt sichtbare Einzelteile ferner Viertel */ zeige: (x: number, z: number, y: number, hide: (o: T.Object3D) => void) => void; /** eine Form bauen; true = es bleibt etwas zu tun */ baue: () => boolean; wurzel: T.Group; zahl: () => { bunde: number; glieder: number; ecken: number } }
+export interface Fernbund { /** Kandidaten melden (feste Einzelteile, Mittelpunkt) */ plane: (l: ReadonlyArray<{ o: T.Object3D; x: number; z: number; r: number; fixed: boolean }>, grenze: number) => void; /** nach dem Ausblenden aufrufen: ersetzt sichtbare Einzelteile ferner Viertel */ zeige: (x: number, z: number, y: number, hide: (o: T.Object3D) => void, /** Zielfernrohr: Entfernung mal zk */ zk?: number) => void; /** eine Form bauen; true = es bleibt etwas zu tun */ baue: () => boolean; wurzel: T.Group; zahl: () => { bunde: number; glieder: number; ecken: number } }
 export function makeFernbund(THREE: typeof T, scene: T.Object3D): Fernbund {
   const wurzel = new THREE.Group(); wurzel.name = 'Ferne'; wurzel.matrixAutoUpdate = false; scene.add(wurzel); let bunde: Bund[] = [], plan: Array<{ l: Glied[]; key: string; gruppen?: T.Object3D[]; teile?: Array<[string, Glied[]]> }> = [], uhr = 0, ecken = 0, max = 0; const dabei = new WeakSet<T.Object3D>(), vorhin = new WeakMap<T.Object3D, number>(), matt = new Map<string, T.Material>()
   const bunt = (a: T.Material) => { const k = `${a.side}${a.type}`; let m = matt.get(k); if (!m) matt.set(k, (m = a.type === 'MeshBasicMaterial' ? new THREE.MeshBasicMaterial({ vertexColors: true, side: a.side }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: a.side }))); return m }
@@ -56,11 +56,11 @@ export function makeFernbund(THREE: typeof T, scene: T.Object3D): Fernbund {
       for (const z of zellen.values()) if (z.g.length > 1 || z.t.size > 2) { for (const o of z.g) dabei.add(o); plan.push({ key: '', l: [], gruppen: z.g, teile: [...z.t] }) }
       for (const [key, m] of gr) if (m.length > 1) { for (const q of m) dabei.add(q.o); plan.push({ key, l: m }) } const last = (p: (typeof plan)[number]) => { const t = p.teile ? p.teile.flatMap((q) => q[1]) : p.l; return t.reduce((z, q) => z + q.g.attributes.position.count, 0) / t.length }, w = new Map(plan.map((p) => [p, last(p)])); plan.sort((x, y) => w.get(y)! - w.get(x)!) // zuletzt = zuerst dran: viele Befehle mit wenig Ecken
     },
-    zeige(x, z, y, hide) {
+    zeige(x, z, y, hide, zk = 1) {
       uhr++; let nr = 0
       for (const b of [...bunde]) {
         nr++
-        b.o.visible = false; if (Math.hypot(b.x - x, b.z - z, y) - b.r < AB) continue; let da = 0, alt = false
+        b.o.visible = false; if (Math.hypot(b.x - x, b.z - z, y) - b.r < AB / zk) continue; let da = 0, alt = false
         for (let i = 0; i < b.einheit.length; i++) { const o = b.einheit[i]; if (!o.parent || lage(o) !== b.lage[i]) { alt = true; break } if (o.visible) da++ }
         if (!alt && (!b.gruppe || (uhr + nr) % 40 === 0)) for (const { o, g, m, v } of b.glieder) if (!o.parent || (!b.gruppe && o.userData.gb) || o.geometry !== g || o.material !== m || stand(g) !== v) { alt = true; break } if (alt) { loese(b); continue }
         // lohnt sich nur, wenn wirklich mehrere Teile zu sehen wären

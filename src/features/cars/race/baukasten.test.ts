@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { BK, bkBelegt, bkDazu, bkHaelt, bkLeer, bkLies, bkLose, bkMax, bkPack, bkPlan, bkPush, bkStrahl, bkTop, bkWeg, type BkForm, type BkPlan, type BkTeil } from './baukasten'
+import { BK, bkAlle, bkHindernis, bkOhne, bkPfad, bkUmbau, bkBelegt, bkDazu, bkHaelt, bkLeer, bkLies, bkLose, bkMax, bkPack, bkPlan, bkPush, bkStrahl, bkTop, bkWeg, type BkForm, type BkPlan, type BkTeil } from './baukasten'
 import { groundAt, newWalker, stepWalker, type Walker } from './foot'
 import { shotHit } from './shoot'
 import { startCar, statsFor, stepCar, type Car } from './physics'
@@ -40,5 +40,15 @@ describe('Baumodus', () => {
   it('Limits und Nachrichten', () => {
     expect([bkMax({ admin: false, pro: false, plus: false }), bkMax({ admin: false, pro: false, plus: true }), bkMax({ admin: false, pro: true, plus: true }), bkMax({ admin: true, pro: false, plus: false })]).toEqual([20, 50, 100, 250])
     const p = teil(1, 3, -4, 2.125, 2); expect(bkLies(JSON.parse(JSON.stringify(bkPack(p))), 'a')).toEqual(p); expect(bkLies(['x', 9, 0, 0, 0, 0, 0], 'a')).toBeNull(); expect(bkLies(['abc', 0, 0, 0, NaN, 0, 0], 'a')).toBeNull(); expect(bkLies('nix', 'a')).toBeNull()
+  })
+  it('Tür lässt durch, Fenster und Schießscharte nur Kugeln', () => {
+    const w = teil(2, I, J, G), vor = () => lauf(newWalker(I * 5 + 2.5, J * 5 + 2, 0), 0, 3).z; expect(vor()).toBeLessThan((J + 1) * 5); const schuss = (y: number) => bkStrahl(I * 5 + 2.5, G + y, J * 5, I * 5 + 2.5, G + y, J * 5 + 9) === null
+    bkUmbau(w.id, 1); expect(schuss(1.5)).toBe(true); expect(schuss(0.5)).toBe(false); expect(vor()).toBeLessThan((J + 1) * 5); bkUmbau(w.id, 3); expect(schuss(1.45)).toBe(true); expect(schuss(1.9)).toBe(false)
+    bkUmbau(w.id, 2); expect(schuss(1.5)).toBe(true); expect(vor()).toBeGreaterThan((J + 1) * 5 + 2); expect(bkLies(bkPack(w), 'a')).toMatchObject({ o: 2 })
+  })
+  it('Polizei findet den Weg die Schrägen hinauf, sonst sucht sie sich ein Ziel', () => {
+    teil(1, I, J + 1, G); const o = teil(0, I, J + 2, G + 3), b = (x: number, z: number, y: number) => bkOhne(() => groundAt(x, z, y)), zu = { x: X, z: (J + 2) * 5 + 2, y: G + 3 + BK.D }
+    let w = newWalker(I * 5 + 4, J * 5 - 3, 0); for (let k = 0; k < 600 && Math.hypot(w.x - zu.x, w.z - zu.z) > 1; k++) { const n = bkPfad(w, zu, b)!; expect(n).not.toBeNull(); w = stepWalker({ ...w, h: Math.atan2(n.x - w.x, n.z - w.z) }, { fwd: true, back: false, left: false, right: false } as never, 1 / 30) } expect(w.y).toBeCloseTo(zu.y, 1)
+    bkWeg([...bkAlle()].find((p) => p.t === 1)!.id); expect(bkPfad(newWalker(X, J * 5 - 3, 0), zu, b)).toBeNull(); expect(bkHindernis({ x: X, z: J * 5 - 3, y: G }, zu)).toBe(o)
   })
 })
