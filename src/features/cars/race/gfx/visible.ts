@@ -73,6 +73,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   /** Als Ganzes behandeln: passt in den üblichen Umkreis */
   const ganz = (o: T.Object3D): boolean => { let u = units.get(o); if (u === undefined) { u = measure(o); units.set(o, u) } return !!u && u.r < 170 }
   const collect = (o: T.Object3D, depth: number) => {
+    if (o.userData.amAuge) return // klebt an der Kamera (Hände, Waffe): steht rechnerisch im Ursprung, darf nie als „weit weg“ ausgeblendet werden
     if (o.userData.fern || o.userData.wenn) ferne.push(o)
     if (o === fernB.wurzel) return
     if (skip.has(o) || (o as T.Light).isLight || (o as T.Camera).isCamera) { loose.push(o); return }

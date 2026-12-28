@@ -14,7 +14,7 @@ export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */
 const SIGHT: Record<GunKind, [number, number]> = { pistol: [0.1075, 0.4], revolver: [0.118, 0.4], smg: [0.128, 0.2], shotgun: [0.112, 0.24], rifle: [0.146, 0.17], scout: [0.124, 0.2], sniper: [0.143, 0.2], heavy: [0.16, 0.2], rocket: [0.2, 0.3] }
 const LIFTED = 1 + 2 ** -20
 export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
-  const root = new THREE.Group(); root.visible = false; root.name = 'Ich-Waffe'; root.userData.noCast = true; root.matrixAutoUpdate = false; scene.add(root)
+  const root = new THREE.Group(); root.visible = false; root.name = 'Ich-Waffe'; root.userData.noCast = root.userData.amAuge = true; root.matrixAutoUpdate = false; scene.add(root)
   /** Teile näher als die Nahgrenze der Kamera (0,3 m) würden abgeschnitten, dann sieht man in die Waffe hinein: Tiefe zusammendrücken. So steckt sie auch nie in einer Wand. */
   const near = <M extends T.Material>(src: M): M => { const m = src.clone() as M; m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * 0.004 - gl_Position.w * 0.98;') }; m.customProgramCacheKey = () => 'ich-waffe'; m.transparent = false; m.depthWrite = true; return m }
   const mats = new Map<T.Material, T.Material>(), own = (m: T.Material) => { let q = mats.get(m); if (!q) mats.set(m, (q = near(m))); return q }
@@ -79,6 +79,7 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
   }
   return {
     tick(k, o) {
+      if (!Number.isFinite(o.speed)) o.speed = 0 // ein ungültiges Tempo würde die Hände für immer verschwinden lassen
       root.visible = !!k || !!o.hands; if (o.skin) skin.color.set(o.skin); sleeve.color.set(o.sleeve); if (!k) { kind = null; if (o.hands) hands(o, o.hands); else mode = null; return }
       if (mode) { mode = null; stick.visible = false; for (const a of arms) { a.h.geometry = fist; a.h.scale.set(1, 1, 1) } if (gun) gun.visible = true } stick.visible = false
       if (k !== kind) { kind = k; build(k) }

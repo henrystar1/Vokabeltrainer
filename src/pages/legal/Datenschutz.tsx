@@ -27,6 +27,7 @@ export default function Datenschutz() {
       <h2>Dienstleister</h2>
       <ul>
         <li><b>Supabase</b> (Datenbank und Anmeldung), Region: <V v={i.SUPABASE_REGION} label="SUPABASE_REGION" />. Mit Supabase besteht ein Auftragsverarbeitungsvertrag.</li>
+        <li><b>Vorschaubilder auf der Seite „Websites“:</b> Hat ein Eintrag kein eigenes Bild, lädt dein Browser ein Bildschirmfoto der verlinkten Seite von WordPress.com (Automattic). Dabei werden deine IP-Adresse und die Adresse der verlinkten Seite übertragen.</li>
         <li><b>Zweites Supabase-Projekt für die Parkour-Echtzeit:</b> Betreiber <V v={i.SPIEL_SUPABASE_BETREIBER} label="SPIEL_SUPABASE_BETREIBER" />, Region <V v={i.SPIEL_SUPABASE_REGION} label="SPIEL_SUPABASE_REGION" />. Dorthin gehen nur Spiel-Nachrichten (Position, Herzen, Spielername) während einer Parkour-Runde, keine Konto- oder Lerndaten.</li>
         <li><b>GitHub Pages</b> (Hosting der Website, GitHub Inc./Microsoft, USA): Dabei wird deine IP-Adresse verarbeitet.</li>
         <li><b>flagcdn.com</b> (Flaggenbilder im Flaggen-Lernen): Dein Browser lädt sie direkt von dort, dabei wird deine IP-Adresse übertragen. Die Schriftarten liegen auf dem eigenen Server und werden nicht von Google geladen.</li>

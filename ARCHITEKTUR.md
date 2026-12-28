@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 237 – Hände in der Ferne, Vorschaubilder
+- **Am Auge:** Was an der Kamera klebt, trägt `userData.amAuge`. `gfx/visible.ts` fasst es nicht an; sonst zählt seine Position (Weltursprung) als Ort, und es wird außerhalb der Stadtmitte ausgeblendet.
+- **Websites:** keine `iframe`-Vorschau mehr, sondern `lib/vorschau.ts` (eigenes Bild, sonst mShots von WordPress.com, sonst farbige Karte).
+
 ## Update 236 – Telefon für die Website, Schutz vor weißen Seiten
 - **Telefon:** `features/telefon/Telefon.tsx` (in `main.tsx`) hält den Kanal `vt-telefon` im Haupt-Supabase: Presence = wer die Seite offen hat (`n` = Name), Broadcast `ca`/`tx` = Klingeln und private Nachrichten. `gameChat` hat dafür zwei Leitungen: `net` (Stadt) und `basis` (Website); Einzelnes geht bevorzugt über `basis`. Ton wie bisher in `voice.ts`. Seite `/anrufen`, Sperre `chat`.
 - **Absturz:** `lib/absturz.ts` (fehlende Dateien, verschobene Textknoten durch Übersetzer) und `Fehlerschutz` um die ganze App. `index.html` hat `translate="no"`.

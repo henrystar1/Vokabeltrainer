@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 237,
+    title: 'Update 237: Hände bleiben da, Websites ohne Ruckeln',
+    items: [
+      'Ich-Ansicht: Deine Hände verschwinden nicht mehr, wenn du weiter weg von der Stadtmitte bist. Das gilt auch beim Schwimmen.',
+      'Seite „Websites“: Jede Karte zeigt nur noch ein Vorschaubild. Vorher liefen dort alle Websites gleichzeitig im Hintergrund mit, deshalb hat es so geruckelt.',
+    ],
+  },
+  {
     nr: 236,
     title: 'Update 236: Überall anrufen und Schutz vor weißen Seiten',
     items: [

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { istPlatzhalter, kartenFarbe, vorschauBild } from '../lib/vorschau'
 import { normKey } from '../lib/chatLinks'
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button'
@@ -13,24 +14,18 @@ import { errorMessage } from '../lib/errors'
 import { useAsync } from '../lib/useAsync'
 import { siteLinkDelete, siteLinkSave, siteLinksList, type SiteLink } from '../services/tasks'
 
-/** Vorschaufenster: ein Bild, wenn eines angegeben ist, sonst die Seite selbst verkleinert (nicht bedienbar). */
+/** Vorschau: nur ein Bild. Früher lief hier jede Website komplett mit, das hat alles ausgebremst.
+ *  Ohne eigenes Bild gibt es ein Bildschirmfoto der Seite; solange das fehlt, eine farbige Karte mit dem Anfangsbuchstaben. */
 function Preview({ s }: { s: SiteLink }) {
+  const [versuch, setVersuch] = useState(0), [da, setDa] = useState(false), warte = useRef(0)
+  const src = vorschauBild(s, versuch), farbe = kartenFarbe(s.title)
+  useEffect(() => { setVersuch(0); setDa(false); return () => window.clearTimeout(warte.current) }, [s.url, s.image_url])
+  /** Das Foto wird beim ersten Mal erst gemacht: später noch einmal holen */
+  const spaeter = () => { setDa(false); window.clearTimeout(warte.current); if (!s.image_url && versuch < 3) warte.current = window.setTimeout(() => setVersuch(versuch + 1), 6000 * (versuch + 1)) }
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-space-900">
-      {s.image_url ? (
-        <img src={s.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-      ) : (
-        <iframe
-          src={s.url}
-          title={`Vorschau ${s.title}`}
-          loading="lazy"
-          tabIndex={-1}
-          aria-hidden="true"
-          sandbox="allow-scripts allow-same-origin"
-          referrerPolicy="no-referrer"
-          className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0 bg-white"
-        />
-      )}
+    <div className="relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-xl border border-white/10" style={{ background: `linear-gradient(140deg, hsl(${farbe} 55% 34%), hsl(${(farbe + 45) % 360} 60% 18%))` }}>
+      <span aria-hidden translate="no" className="text-6xl font-bold text-white/85">{(s.title.trim()[0] ?? '?').toUpperCase()}</span>
+      {src && <img key={src} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={spaeter} onLoad={(e) => { if (!s.image_url && istPlatzhalter(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)) spaeter(); else setDa(true) }} className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300 ${da ? 'opacity-100' : 'opacity-0'}`} />}
     </div>
   )
 }
@@ -116,7 +111,7 @@ export default function WebsitesPage() {
             <Field label="Name"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} /></Field>
             <Field label="Adresse" hint="Muss mit https:// beginnen."><TextInput value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" maxLength={500} /></Field>
             <Field label="Beschreibung (optional)"><TextInput value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} /></Field>
-            <Field label="Vorschaubild (optional)" hint="Adresse eines Bildes. Leer = die Seite selbst wird verkleinert gezeigt (geht nur, wenn sie das erlaubt)."><TextInput value={image} onChange={(e) => setImage(e.target.value)} inputMode="url" maxLength={500} /></Field>
+            <Field label="Vorschaubild (optional)" hint="Adresse eines Bildes. Leer = es wird automatisch ein Bildschirmfoto der Seite gezeigt."><TextInput value={image} onChange={(e) => setImage(e.target.value)} inputMode="url" maxLength={500} /></Field>
             <Field label="Reihenfolge" hint="Kleine Zahl = weiter vorn."><TextInput value={sort} onChange={(e) => setSort(e.target.value.replace(/[^\d-]/g, ''))} inputMode="numeric" /></Field>
             {error && <ErrorBox message={error} />}
             <Button busy={busy} disabled={title.trim() === '' || !/^https?:\/\//i.test(url.trim())} onClick={() => void save()}>Speichern</Button>
