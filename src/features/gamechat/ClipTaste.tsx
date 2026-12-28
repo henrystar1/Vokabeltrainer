@@ -3,7 +3,7 @@ import { clips } from './clip'
 
 const PLATZ = 'vt-clip-platz', G = 56
 /** Platz als Anteil der freien Fläche (0–1): So sitzt der Knopf auch nach dem Drehen des iPads noch im Bild */
-export const liesPlatz = (s: string | null): { x: number; y: number } => { try { const p = JSON.parse(s ?? '') as { x?: unknown; y?: unknown }; if (typeof p.x === 'number' && typeof p.y === 'number' && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) return { x: p.x, y: p.y } } catch { /* Voreinstellung */ } return { x: 0.985, y: 0.52 } }
+export const liesPlatz = (s: string | null): { x: number; y: number } => { try { const p = JSON.parse(s ?? '') as { x?: unknown; y?: unknown }; if (typeof p.x === 'number' && typeof p.y === 'number' && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) return { x: p.x, y: p.y } } catch { /* Voreinstellung */ } return { x: 0.985, y: 0.6 } }
 /** Eigener Clip-Knopf: antippen speichert die letzte Minute, ziehen verschiebt ihn. Der Platz bleibt auf dem Gerät gespeichert. */
 export default function ClipTaste() {
   useSyncExternalStore(clips.subscribe, clips.snapshot, clips.snapshot)

@@ -12,5 +12,5 @@ describe('Clip-Datei', () => {
     expect(s.slice(4, 8)).toBe('ftyp'); expect(s.indexOf('moov')).toBeLessThan(s.indexOf('mdat')); expect(s).toContain('avcC'); expect(s).toContain('dOps')
     const co = s.indexOf('stco') + 4; expect(v.getUint32(co + 4)).toBe(5); for (let i = 0; i < 5; i++) expect(o[v.getUint32(co + 8 + i * 4)]).toBe(i); expect(v.getUint32(s.indexOf('mdat') - 4)).toBe(o.length - s.indexOf('mdat') + 4)
   })
-  it('Platz des Knopfes: nur gültige Werte', () => { expect(liesPlatz('{"x":0.2,"y":0.3}')).toEqual({ x: 0.2, y: 0.3 }); for (const s of [null, '', 'x', '{"x":5,"y":0}', '{"x":"1","y":0}']) expect(liesPlatz(s)).toEqual({ x: 0.985, y: 0.52 }) })
+  it('Platz des Knopfes: nur gültige Werte', () => { expect(liesPlatz('{"x":0.2,"y":0.3}')).toEqual({ x: 0.2, y: 0.3 }); for (const s of [null, '', 'x', '{"x":5,"y":0}', '{"x":"1","y":0}']) expect(liesPlatz(s)).toEqual({ x: 0.985, y: 0.6 }) })
 })

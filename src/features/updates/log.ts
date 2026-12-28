@@ -6,7 +6,7 @@ export const UPDATE_LOG: UpdateEntry[] = [
     nr: 232,
     title: 'Update 232: Großes Tempo-Update',
     items: [
-      'Das Spiel muss viel weniger auf einmal zeichnen: In der Villa ist es nur noch etwa ein Drittel der Befehle, in der Stadt deutlich weniger. Es sieht dabei fast genauso aus.',
+      'Das Spiel muss viel weniger auf einmal zeichnen: In der Villa sind es weniger als halb so viele Zeichenbefehle wie vorher, in der Stadt auch deutlich weniger. Es sieht dabei fast genauso aus.',
       'Weniger Aussetzer: Neue Menschen werden im Hintergrund berechnet, und Autos für den Verkehr stehen fertig in einer Garage bereit, statt mitten in der Fahrt gebaut zu werden.',
       'Waffen, Uniformen und die Ich-Ansicht werden schon nach dem Start vorbereitet, damit das Bild beim ersten Benutzen nicht stehen bleibt.',
       'Scheinwerfer kosten nur noch nachts Leistung. Wird es auf „Hoch“ oder „Mittel“ doch einmal eng, senkt das Spiel kurz die Auflösung um höchstens ein Fünftel.',
