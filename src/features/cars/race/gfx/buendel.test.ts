@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
+import { swatRig } from '../swatDoors'
 import { makeBuendler, sorte } from './buendel'
 
 const mat = (c: number, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r })
@@ -14,4 +15,5 @@ describe('Bündeln', () => {
   })
   it('neue und entfernte Kinder stimmen, die ganze Gruppe darf fahren', () => { const b = makeBuendler(THREE), { g, l } = zimmer(), e = b.neu(g); let f = ruhe(b, e, 1); const x = new THREE.Mesh(new THREE.BoxGeometry(), mat(1)); x.position.x = 9; g.add(x); b.pflege(e, f++, true); expect(x.matrixWorld.elements[12]).toBe(9); g.remove(l[0]); b.pflege(e, f++, true); expect(l[0].layers.mask & 1).toBe(1); g.position.z = 50; b.pflege(e, f++, true); expect((g.children.find((o) => o.userData.buendel) as THREE.Mesh).matrixWorld.elements[14]).toBe(50); expect(x.matrixWorld.elements[14]).toBe(50) })
   it('Durchsichtiges, Texturen und Leuchtendes behalten ihr eigenes Material', () => { expect(sorte(mat(1))).not.toBeNull(); const t = mat(1); t.transparent = true; expect(sorte(t)).toBeNull(); const m = mat(1); m.map = new THREE.Texture(); expect(sorte(m)).toBeNull(); const l = mat(1); l.emissive.set(0xffffff); expect(sorte(l)).toBeNull() })
+  it('SWAT-Türen schneiden nie in ein Bündel', () => { const b = makeBuendler(THREE), { g, l } = zimmer(); for (const m of l) { m.geometry.translate(m.position.x * 0.1, 1.4, -3); m.position.set(0, 0, 0) } const e = b.neu(g); let f = ruhe(b, e, 1); const q = g.children.find((o) => o.userData.buendel) as THREE.Mesh, alt = q.geometry, rig = swatRig(THREE, g, true); expect(q.geometry).toBe(alt); for (let i = 0; i < 5; i++) b.pflege(e, f++, true); rig.drop(); for (let i = 0; i < 5; i++) b.pflege(e, f++, true); expect(l.every((m) => m.layers.mask & 1)).toBe(true) })
 })

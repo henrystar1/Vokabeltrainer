@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Avatar } from '../../components/profile/PlayerTag'
 import { funk, type Funk } from './funk'
 import { Icon } from './icons'
@@ -11,8 +12,12 @@ const Schalter = ({ an, titel, text, tu, warte }: { an: boolean; titel: string; 
 export default function FunkLeiste({ offen, platz = 0 }: { offen: boolean; /** so viele Pixel darunter sind schon belegt (Wegweiser, Tacho) */ platz?: number }) {
   const f = useFunk(), l = f.koepfe(), im = f.imRuf().length, max = platz > 100 ? 4 : 5, vorn = l.length > max ? new Set([...l].sort((a, b) => Number(b.ich) - Number(a.ich) || Number(b.spricht) - Number(a.spricht)).slice(0, max)) : null, zeig = vorn ? l.filter((k) => vorn.has(k)) : l
   useEffect(() => { const t = window.setInterval(() => f.tick(), 200); return () => window.clearInterval(t) }, [f])
+  const zeigSicher = f.sicher && f.an && !f.startet
+  useEffect(() => { if (!zeigSicher) return; const t = window.setTimeout(() => f.gelesen(), 9000); return () => window.clearTimeout(t) }, [f, zeigSicher])
   return (
     <>
+      {zeigSicher && createPortal(
+        <div data-selbst className="funk-sicher" role="status"><Icon n={f.mic ? 'mikro' : 'stumm'} size={16} /><span>{f.mic ? (f.ruf ? 'Dein Mikrofon ist noch an. Alle im Stadt-Anruf hören dich.' : 'Dein Mikrofon ist noch an. Leute in der Nähe hören dich.') : 'Sprechen ist noch an, dein Mikrofon ist stumm.'}</span><button type="button" onClick={() => { void f.setNah(false).then(() => f.setRuf(false)); f.gelesen() }}>Aus</button></div>, document.body)}
       {f.einladung && (
         <div data-selbst className="funk-karte" role="alertdialog" aria-label="Einladung zum Stadt-Anruf">
           <p><b>Stadt-Anruf</b><br /><span translate="no">{f.einladung.name}</span> lädt alle ein.</p>

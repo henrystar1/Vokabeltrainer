@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 234 – Bauen, Züge, Stadtplan
+- **Baumodus:** `baukasten.ts` (Raster 5 m, Höhe 3 m, Kollision, Strahl, Halt über gemeinsame Kanten, Limit; reine Formeln) und `baumodus.ts` (Vorschau, Zeichnen als drei `InstancedMesh`, Schaden, Abgleich). Eingebunden in `foot.ts` (`groundAt`, `pushAt`), `physics.ts` (`surfAt`, Ecken), `shoot.ts` (`shotHit`), Kamera, Verkehr. Netz: Ereignis `bk` (`start`, `neu`, `weg`, `stand`, `frag`); jeder verwaltet nur seine Teile, wer geht, dessen Teile verschwinden. Nicht verwechseln: `bau.ts` = Editor, `bauSys.ts` = Baustellen an Häusern.
+- **Züge:** `transit.ts` rechnet weiter nur nach der Uhr. `d` ist die Zugmitte, `gleisAt` das Gleis je Richtung mit Weiche an den Enden, `seiten` die Bahnsteige, `fahrplan`/`abfahrt` die Zeiten, `zugBruch` merkt nur den Zeitpunkt des Entgleisens (Ereignis `zg`). `imWagen` = Laufen im Zug. `transitMesh.ts`: ein Modell für innen und außen, Tafeln tragen `userData.live` (werden sonst von `speicher.ts` geschrumpft).
+- **Sitzplätze:** `sitzwahl.ts`; Feld `ps` in der Positionsmeldung. `platz > 0` ohne `ride` heißt: Besitzer sitzt drin, keiner fährt. Ereignis `fs`: ein anderer übernimmt das Steuer.
+- **Parkhaus-Autos:** `parkAutos.ts`, `Parked.fest` = Platznummer; steht auf jedem Gerät von selbst, gemeldet wird nur `cl` mit `pk-park-<n>`.
+- **Karte:** `BigMap.tsx` (Untergrund nur bei neuem Ausschnitt), `questOrte.ts` (Aufträge je Ort, Beschriftung ohne Überlappung), `paintWorld(…, true)` = helle Farben.
+- **Sprechen:** `funk.weiter()` schaltet nach dem Verbinden ein, was in `vt-funk-an` steht; nur eigenes Schalten ändert den Eintrag.
+- **`swatDoors.ts`:** beim Aufschneiden der Karosserie die Bündel (`userData.buendel`) auslassen, sonst stimmen deren Bereiche nicht mehr.
+
 ## Update 233 – Richtig zeichnen
 - **Skelett und Schatten:** three merkt sich je Bildnummer, welches Skelett schon gerechnet ist, und erhöht die Nummer zwischen Hauptbild und Schatten. Werden Schatten nur jedes zweite Bild erneuert, ließ es das Skelett im Bild danach aus. Darum `renderer.info.render.frame++` direkt vor `renderer.render`.
 - **`gfx/ebene.ts`:** einziger Ort für Ausblenden über Ebenen, mit einem Grund je Helfer (`KLEIN`, `GEBUENDELT`, `FERNBILD`). Nie `layers.mask` direkt setzen.

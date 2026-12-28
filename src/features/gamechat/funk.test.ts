@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FUNK, Funk, fingerAus, laut, type Leitung, type Technik } from './funk'
 
 const FP = Array(32).fill('ab').join(':')
@@ -40,4 +40,13 @@ describe('Sprechen in der Stadt', () => {
     const { F } = welt(['a', 'b']); await F.a.setRuf(true); F.a.receive({ u: 'b', p: '<script>', g: 1, a: 'x y', f: 'z' }); const t = F.a.imRuf()[0]; expect([t.p, t.a, t.f]).toEqual(['', null, '']); F.a.receive({ u: 'geist', g: 1 }); expect(F.a.imRuf()).toHaveLength(1)
   })
   it('liest den Fingerabdruck', () => { expect(fingerAus('v=0\r\na=fingerprint:sha-256 AB:CD\r\n')).toBe('ab:cd'); expect(fingerAus(undefined)).toBe('') })
+  it('bleibt nach dem Neuladen an, bis man es selbst ausschaltet', async () => {
+    const box = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) }, removeItem: (k: string) => { box.delete(k) } })
+    try {
+      const a = welt(['a']).F.a; a.weiter(); expect(a.an).toBe(false); await a.setNah(true); expect(a.sicher).toBe(false); a.connect(null)
+      const b = welt(['a']).F.a; b.weiter(); expect(b.nah).toBe(true); expect(b.sicher).toBe(true); await new Promise((f) => setTimeout(f, 0)); expect(b.mic).toBe(true); await b.setMic(false); b.connect(null)
+      const c = welt(['a']).F.a; c.weiter(); await new Promise((f) => setTimeout(f, 0)); expect([c.nah, c.mic]).toEqual([true, false]); await c.setNah(false); c.connect(null)
+      const d = welt(['a']).F.a; d.weiter(); expect(d.an).toBe(false)
+    } finally { vi.unstubAllGlobals() }
+  })
 })

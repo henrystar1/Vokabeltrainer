@@ -11,7 +11,8 @@ export const PFORTE: R4 = { x0: -1004, x1: -998.6, z0: 121.4, z1: 126.4 }
 /** hier hält man zur Kontrolle */
 export const HALT = { x: -999.5, z: 115 }
 export const ZUFAHRT: R4 = { x0: -1005, x1: -812, z0: 110, z1: 120 }
-export const BRUNNEN = { x: -1040, z: 115, r: 4.6 }
+/** steht im Garten neben der Auffahrt, damit der Weg vom Tor zum Haus frei ist */
+export const BRUNNEN = { x: -1040, z: 143, r: 4.6 }
 export const HELIPAD = { x: -1032, z: 168, r: 9 }
 export const V_POOLS: ReadonlyArray<R4> = [{ x0: -1158, x1: -1146, z0: 94, z1: 136 }, { x0: -1066, x1: -1050, z0: 52, z1: 62 }]
 export const TUERME: ReadonlyArray<{ x: number; z: number }> = [{ x: -1171, z: 39 }, { x: -1171, z: 191 }, { x: -1009, z: 39 }, { x: -1009, z: 191 }]

@@ -7,6 +7,8 @@ import { isBicycle } from '../bicycles'
 import { treePush } from './forest'
 import { stationPush } from './skiarea'
 import { customPush } from './customData'
+import { bkPush, bkTop } from './baukasten'
+import { uebergangTop } from './transit'
 import { portPush } from './port'
 import { SEA_Y, inSea } from './lake'
 import { villaPush } from './villa'
@@ -113,6 +115,7 @@ function surfAt(x: number, z: number, y: number, chase: boolean): number {
   const r = chase ? 0 : roofH(x, z)
   if (r > 0 && r <= y + 1.4) g = Math.max(g, r)
   for (const h of parkSurfaces(x, z)) if (h <= y + 1.4) g = Math.max(g, h)
+  g = Math.max(g, bkTop(x, z, y, 1.4), x < -840 || z < -840 || z > 740 ? uebergangTop(x, z) : -Infinity)
   return g === -Infinity ? hillH(x, z) : g
 }
 
@@ -250,7 +253,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
     if (lvl <= 0) {
       let bd = 0, bnx = 0, bnz = 0
       for (const [cx, cz] of corners({ x, z, h, l: st.len, w: st.wid })) {
-        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) ?? customPush(cx, cz, -99, 1.2) ?? portPush(cx, cz, -99, 0.3) ?? (cx < -990 ? villaPush(cx, cz, -99, 0.2) : null) ?? (cz > 1370 ? minePush(cx, cz, -99, 0.2) : null) ?? kanalPush(cx, cz, 1) ?? deckPush(cx, cz, -99, 0.3) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) : null)
+        const p = cityPush(cx, cz) ?? (lvl === 0 && (c.y ?? 0) < 6 + hillH(cx, cz) ? treePush(cx, cz) ?? stationPush(cx, cz, -99, 1.2) ?? customPush(cx, cz, -99, 1.2) ?? portPush(cx, cz, -99, 0.3) ?? (cx < -990 ? villaPush(cx, cz, -99, 0.2) : null) ?? (cz > 1370 ? minePush(cx, cz, -99, 0.2) : null) ?? kanalPush(cx, cz, 1) ?? deckPush(cx, cz, -99, 0.3) : null) ?? (lvl === 0 ? parkPush(cx, cz, c.y ?? 0, c.x, c.z) ?? bkPush(cx, cz, c.y ?? 0, 0.1, 1.3, 1.6, c) : null)
         if (p && !((p as { lo?: number }).lo !== undefined && (c.y ?? 0) + 2 < ((p as { lo?: number }).lo as number)) && (lvl === 0 || Math.abs(cx) > CITY.half || Math.abs(cz) > CITY.half) && (('top' in p ? p.top : undefined) === undefined || inp.chase || (c.y ?? 0) < (('top' in p ? p.top : 0) as number) - 0.4 || lvl !== 0) && p.depth > bd) { bd = p.depth; bnx = p.nx; bnz = p.nz }
       }
       if (bd > 0) {

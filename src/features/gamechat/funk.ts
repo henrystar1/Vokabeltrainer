@@ -30,7 +30,17 @@ const kurz = (x: unknown, re: RegExp): string => (typeof x === 'string' && re.te
 export interface Kopf { u: string; name: string; a: string | null; c: string | null; ich: boolean; spricht: boolean; mic: boolean; leise: boolean; verbunden: boolean; ruf: boolean }
 
 const HKEY = 'vt-funk-hoeren', liesHoeren = (): boolean => { try { return localStorage.getItem(HKEY) !== '0' } catch { return true } }
+/** Was auf diesem Gerät eingeschaltet war: bleibt nach dem Neuladen an */
+const AKEY = 'vt-funk-an'
+interface Gemerkt { nah: boolean; ruf: boolean; mic: boolean }
+const liesAn = (): Gemerkt | null => { try { const q = JSON.parse(localStorage.getItem(AKEY) ?? 'null') as Partial<Gemerkt> | null; return q && (q.nah || q.ruf) ? { nah: !!q.nah, ruf: !!q.ruf, mic: q.mic !== false } : null } catch { return null } }
 export class Funk {
+  /** kleiner Hinweis oben: Das Mikrofon ist nach dem Neuladen von selbst wieder an */
+  sicher = false
+  private wunschMic = true
+  /** Verbindung klappte nicht: nach der Pause noch einmal versuchen, solange es auf dem Gerät eingeschaltet ist */
+  private nochmal = false
+  private versuche = 0
   nah = false
   ruf = false
   mic = true
@@ -67,14 +77,23 @@ export class Funk {
   imRuf(): Teil[] { return [...this.teile.values()].filter((t) => t.ruf) }
 
   // — Bedienen (immer aus einem Tippen heraus, sonst sperrt das iPad Ton und Mikrofon) —
-  async setNah(on: boolean): Promise<void> { if (on === this.nah || !this.netz) return; this.nah = on; await this.wechsel() }
+  async setNah(on: boolean): Promise<void> { if (on === this.nah || !this.netz) return; this.nah = on; this.wunschMic = true; this.merk(); await this.wechsel() }
   async setRuf(on: boolean): Promise<void> {
     if (on === this.ruf || !this.netz) return
     if (on && this.imRuf().length >= FUNK.rufMax - 1) { this.hinweis = `Der Stadt-Anruf ist voll (${FUNK.rufMax} Leute).`; this.bump(); return }
-    this.ruf = on; this.einladung = null; this.nein = !on; await this.wechsel()
+    this.ruf = on; this.einladung = null; this.nein = !on; this.wunschMic = true; this.merk(); await this.wechsel()
   }
+  /** Nur wer selbst schaltet, ändert, was sich das Gerät merkt */
+  private merk(): void { try { if (this.an) localStorage.setItem(AKEY, JSON.stringify({ nah: this.nah, ruf: this.ruf, mic: this.wunschMic })); else localStorage.removeItem(AKEY) } catch { /* egal */ } }
+  /** Nach dem Neuladen: einschalten, was zuletzt an war */
+  weiter(): void {
+    if (!this.netz || this.an || this.startet) return
+    const q = liesAn(); if (!q) return
+    this.nah = q.nah; this.ruf = q.ruf; this.wunschMic = q.mic; this.sicher = true; void this.wechsel()
+  }
+  gelesen(): void { if (this.sicher) { this.sicher = false; this.bump() } }
   ablehnen(): void { this.einladung = null; this.nein = true; this.bump() }
-  aus(): void { if (!this.an && !this.tk && !this.startet) return; this.nah = this.ruf = false; void this.wechsel() }
+  aus(): void { this.nochmal = false; if (!this.an && !this.tk && !this.startet) return; this.nah = this.ruf = false; this.sicher = false; void this.wechsel() }
   setHoeren(on: boolean): void { this.hoeren = on; try { localStorage.setItem(HKEY, on ? '1' : '0') } catch { /* egal */ } if (!on && !this.an) this.schluss(); this.melden(); this.tick(); this.bump() }
   private async wechsel(): Promise<void> {
     this.hinweis = ''; this.meldeAt = -1e9
@@ -97,16 +116,16 @@ export class Funk {
       t = await this.technik(); t.ich = this.netz?.me ?? ''; t.annahme = (u, peer) => this.annahme(u, peer); await t.start(mic)
       if (lauf !== this.lauf) { t.stop(); return }
       this.startet = false; this.tk = t
-      if (this.an) { if (mic) { this.mic = t.hatMikro; if (!t.hatMikro) this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.' } else await this.mikroDazu(t) }
+      if (this.an) { if (mic) { this.mic = t.hatMikro && this.wunschMic; if (!t.hatMikro) this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.' } else await this.mikroDazu(t) }
       this.melden(); this.tick()
-    } catch { t?.stop(); if (lauf !== this.lauf) return; this.startet = false; if (this.an) this.hinweis = 'Sprechen klappt gerade nicht. Vielleicht sperrt das WLAN die Verbindung.'; this.nah = this.ruf = false; this.pauseBis = this.now() + 30000 }
+    } catch { t?.stop(); if (lauf !== this.lauf) return; this.startet = false; if (this.an) this.hinweis = 'Sprechen klappt gerade nicht. Vielleicht sperrt das WLAN die Verbindung.'; this.nah = this.ruf = false; this.sicher = false; this.pauseBis = this.now() + 30000; if (liesAn() && this.versuche < 5) { this.versuche++; this.nochmal = true } }
     this.bump()
   }
   private schluss(): void { this.lauf++; this.startet = false; for (const u of [...this.links.keys()]) this.trennen(u); this.warte.clear(); this.tk?.stop(); this.tk = null }
   async setMic(on: boolean): Promise<void> {
     const t = this.tk; if (!t || (on && fernEingabe())) return
     if (on && !t.hatMikro) { const ok = await t.mikroHolen(); if (this.tk !== t) return; if (!ok) { this.hinweis = 'Kein Mikrofon erlaubt: Du hörst nur zu.'; this.bump(); return } for (const u of [...this.links.keys()]) this.trennen(u); this.hinweis = '' }
-    this.mic = on; this.melden(); this.tick(); this.bump()
+    this.mic = on; this.wunschMic = on; this.merk(); this.melden(); this.tick(); this.bump()
   }
   /** Eine Person nur für mich leise stellen */
   leise(u: string): void { if (this.leiseL.has(u)) this.leiseL.delete(u); else this.leiseL.add(u); this.tick(); this.bump() }
@@ -156,6 +175,7 @@ export class Funk {
   /** mehrmals je Sekunde */
   tick(): void {
     const n = this.netz, t = this.now(); if (!n) return
+    if (this.nochmal && !this.an && !this.startet && t > this.pauseBis) { this.nochmal = false; this.weiter() }
     for (const [u, x] of this.teile) if (t - x.at > FUNK.weg || !n.wer(u)) { this.teile.delete(u); this.trennen(u); if (!this.imRuf().length) { this.nein = false; this.einladung = null } }
     if (this.einladung && t > this.einladung.bis) this.einladung = null
     const k = this.tk

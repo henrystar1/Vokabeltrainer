@@ -70,6 +70,7 @@ export function swatRig(THREE: THREE, mesh: T.Object3D, back: boolean): DoorRig 
   const m = M(THREE), add = new THREE.Group(), cache = (mesh.userData.carved ??= new Map()) as Map<string, T.BufferGeometry>, old: Array<{ o: T.Mesh; g: T.BufferGeometry }> = [], hole = back ? REAR : FRONT, box = new THREE.Box3(new THREE.Vector3(hole.x0, hole.y0, hole.z0), new THREE.Vector3(hole.x1, hole.y1, hole.z1)), bb = new THREE.Box3(), inner = new THREE.Box3(new THREE.Vector3(ROOM.x0, ROOM.y0, ROOM.z0), new THREE.Vector3(ROOM.x1, ROOM.y1, ROOM.z1))
   const jets = mesh.userData.jets as T.Object3D | undefined
   for (const c of [...mesh.children]) {
+    if (c.userData.buendel) continue // zusammengefasste Formen gehören dem Bündler, geschnitten werden die Einzelteile
     const o = c as T.Mesh; if (!o.isMesh || c === jets || !o.geometry.attributes.position || c.position.lengthSq() + Math.abs(c.rotation.x) + Math.abs(c.rotation.y) > 1e-6) { if (o.isMesh && c.visible && (back ? c.position.z < -HL - 0.04 : c.position.x > 1.2 && c.position.z > 0.9 && c.position.z < 1.4)) { c.visible = false; add.userData[`v${c.id}`] = c } continue }
     o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); if (!(bb.copy(o.geometry.boundingBox!), bb.intersectsBox(box) || bb.intersectsBox(inner))) continue
     const k = `${c.id}|${back}`; let g = cache.get(k); if (!g) cache.set(k, (g = carve(THREE, o.geometry, [hole, ROOM]))); old.push({ o, g: o.geometry }); o.geometry = g

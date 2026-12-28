@@ -4,6 +4,19 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 234
+  'Baumodus (E)': 'Mode construction (E)', 'Baumodus': 'Mode construction', 'Platte': 'Plaque', 'Schräge': 'Rampe',
+  'Wand': 'Mur', 'übrig': 'restants', 'FORM': 'FORME', 'DREHEN': 'TOURNER',
+  'SETZEN': 'POSER', 'Teil setzen': 'Poser la pièce', 'Nächste Form': 'Forme suivante', 'Teil drehen (R)': 'Tourner la pièce (R)',
+  'Baumodus beenden (E)': 'Quitter la construction (E)', 'Linksklick: setzen · Rechtsklick: Form · R: drehen · E: fertig': 'Clic gauche : poser · clic droit : forme · R : tourner · E : fini', 'Limit erreicht: zerstöre erst alte Teile': 'Limite atteinte : détruis d’abord d’anciennes pièces', 'Hier steht schon etwas': 'Il y a déjà quelque chose ici',
+  'Hier fehlt der Halt': 'Il manque un appui ici', 'Hier ist kein Platz': 'Pas de place ici', 'In der Schule wird nicht gebaut': 'On ne construit pas à l’école', 'Beifahrer': 'Passager',
+  'Hinten': 'Arrière', 'Hinten rein': 'Monter à l’arrière', 'Ans Steuer': 'Au volant', 'Du sitzt jetzt am Steuer.': 'Tu es maintenant au volant.',
+  'Geklaut, und keiner hat es gemerkt. Der Hehler kauft das Auto.': 'Volée, et personne n’a rien vu. Le receleur achète la voiture.', 'Die Alarmanlage geht los! Die Polizei weiß Bescheid.': 'L’alarme se déclenche ! La police est prévenue.', 'Dein Mikrofon ist noch an. Leute in der Nähe hören dich.': 'Ton micro est encore allumé. Les gens autour de toi t’entendent.', 'Dein Mikrofon ist noch an. Alle im Stadt-Anruf hören dich.': 'Ton micro est encore allumé. Tout le monde dans l’appel de la ville t’entend.',
+  'Sprechen ist noch an, dein Mikrofon ist stumm.': 'La voix est encore active, ton micro est coupé.', 'Türen offen': 'Portes ouvertes', 'Tippe dein Ziel an, dann steigst du dort von selbst aus.': 'Touche ta destination, tu y descendras tout seul.', 'Du steigst dort von selbst aus.': 'Tu y descendras tout seul.',
+  'Die Türen sind zu. Warte, bis der Zug hält.': 'Les portes sont fermées. Attends l’arrêt du train.', 'Du schießt auf einen Zug!': 'Tu tires sur un train !', 'Der Zug ist entgleist! Du wurdest hinausgeschleudert.': 'Le train a déraillé ! Tu as été éjecté.', 'Stadtplan': 'Plan de la ville',
+  'Tippe auf eine freie Stelle für ein Ziel': 'Touche un endroit libre pour une destination', 'Ziel gesetzt': 'Destination choisie', 'Mitspieler': 'Joueurs', 'Orte': 'Lieux',
+  'Bahnen': 'Trains', 'Ganze Karte zeigen': 'Voir toute la carte', 'Zu mir': 'Vers moi', 'Karte schließen (M)': 'Fermer la carte (M)',
+  'Ort außerhalb der Stadt': 'Lieu hors de la ville', 'Ein Auftrag': 'Une mission', 'steht da': 'à quai', 'jetzt': 'maintenant',
   // Update 232
   'Clip der letzten Minute speichern (F9). Ziehen verschiebt den Knopf.': 'Enregistrer le clip de la dernière minute (F9). Glisser pour déplacer le bouton.', 'Clip speichern (F9), ziehen zum Verschieben': 'Enregistrer le clip (F9), glisser pour déplacer',
   // Update 231
@@ -493,6 +506,8 @@ export const FR: Record<string, string> = {
 
 /** Sätze mit eingebauten Zahlen/Namen. */
 export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
+  [/^nach (.+)$/, (_, n) => `vers ${n}`], [/^(\d+) Aufträge(.*)$/, (_, n, r) => `${n} missions${r}`], [/^Nächster Halt: (.+)\.$/, (_, n) => `Prochain arrêt : ${n}.`], [/^Ausgestiegen: (.+)\.$/, (_, n) => `Descendu : ${n}.`],
+  [/^(Eisenbahn|Straßenbahn|U-Bahn) nach (.+): einsteigen \(G\)$/, (_, l, n) => `${l === 'Eisenbahn' ? 'Train' : l === 'U-Bahn' ? 'Métro' : 'Tram'} vers ${n} : monter (G)`],
   [/^(.+) fährt zur Bank …$/, (_, n) => `${n} se rend à la banque …`],
   [/^(.+) überfällt die Bank!$/, (_, n) => `${n} braque la banque !`],
   [/^(.+) hat die Bank ausgeraubt und flüchtet!$/, (_, n) => `${n} a braqué la banque et prend la fuite !`],

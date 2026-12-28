@@ -200,7 +200,7 @@ export interface RaceScene {
   /** Tablet: Schrifttafeln nach dem Bauen verkleinern (Safari begrenzt Zeichenflächen) */
   klein: boolean
   /** See: Wellen bewegen (Zeit in ms), nur Stadt */
-  tickLake: (ms: number) => void
+  tickLake: (ms: number, cam?: T.Vector3) => void
   /** Garten und Balkone eines Hauses aus-/einblenden */
   decorHide: (b: Bld, on: boolean) => void
   /** Haus-Außenhülle (Mauern, Fenster, Dachrand) dauerhaft ausblenden: ersetzt durch eigenes Modell (Villa) */
@@ -407,7 +407,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   let smashGlass: RaceScene['smashGlass'] = () => 0
   let setVault: RaceScene['setVault'] = () => {}
   let cityNight: (n: number) => void = () => undefined
-  let tickLake: (ms: number) => void = () => undefined
+  let tickLake: (ms: number, cam?: T.Vector3) => void = () => undefined
   let decorHide: (b: Bld, on: boolean) => void = () => undefined
   let hideBuilding: (b: Bld, on: boolean) => void = () => undefined
   let haus: HausQuelle = { teile: () => [], innen: () => new THREE.Group(), versteck: () => undefined }
@@ -1337,7 +1337,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now()) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
+  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number, cam?: T.Vector3) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now(), cam) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 

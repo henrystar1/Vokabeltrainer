@@ -4,8 +4,11 @@ import { sitOn } from './jack'
 import { poseWalker } from './walkerMesh'
 
 /** Wer sitzt wo? Der Fahrer auf Platz 0, die Mitfahrer nach Kennung sortiert: so sehen alle dieselbe Aufteilung, ohne eigene Nachricht. */
-export function seating(driver: string, riders: readonly string[]): Array<{ id: string; seat: number }> {
-  return [{ id: driver, seat: 0 }, ...[...new Set(riders)].filter((r) => r !== driver).sort().map((id, i) => ({ id, seat: i + 1 }))]
+export function seating(driver: string, riders: readonly string[], /** gewünschte Plätze; steht der Besitzer mit drin, sitzt er dort und nicht am Steuer */ wunsch: ReadonlyMap<string, number> = new Map()): Array<{ id: string; seat: number }> {
+  const w0 = wunsch.get(driver) ?? 0, belegt = new Set([w0]), out = [{ id: driver, seat: w0 }], rest: string[] = []
+  for (const id of [...new Set(riders)].filter((r) => r !== driver).sort()) { const w = wunsch.get(id) ?? 0; if (w > 0 && !belegt.has(w)) { belegt.add(w); out.push({ id, seat: w }) } else rest.push(id) }
+  let i = 1; for (const id of rest) { while (belegt.has(i)) i++; belegt.add(i); out.push({ id, seat: i }) }
+  return out
 }
 export interface Mates { /** Rückgabe: mein Platz. `me` sieht sich selbst nicht, `skip` = kniet gerade an der Hecktür */ tick: (list: ReadonlyArray<{ id: string; seat: number }>, places: readonly Place[], me: string, steer: number, sec: number, skip?: ReadonlySet<string>) => number; clear: () => void }
 /** Mitfahrer als sitzende Figuren im Innenraum */

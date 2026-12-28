@@ -3,6 +3,22 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 234,
+    title: 'Update 234: Bauen, neue Züge und ein Stadtplan',
+    items: [
+      'Baumodus: Mit E (am iPad Kachel „Bauen“) setzt du Platten, Schrägen und Wände, am Boden, auf Dächern und aneinander. Eine durchsichtige Vorschau zeigt, wohin das Teil kommt. Am PC: Linksklick setzt, Rechtsklick wechselt die Form, R dreht. Alle in der Stadt sehen es, nach dem Neuladen ist es weg.',
+      'So viele Teile dürfen gleichzeitig stehen: 20 normal, 50 mit Plus, 100 mit Pro, 250 als Admin. Danach schießt oder schlägst du alte Teile kaputt. Was keinen Halt mehr hat, fällt mit um.',
+      'Züge: zwei Gleise, mehr Züge, echte Türen und Fenster, Anzeigen am Bahnsteig. Du läufst durch die Wagen und tippst dein Ziel an, dann steigst du dort von selbst aus. Die U-Bahn hat jetzt einen Tunnel mit Haltestellen.',
+      'Züge kann man abschießen: Sie entgleisen und brennen, bei allen Spielern an derselben Stelle. Nach anderthalb Minuten sind die Gleise wieder frei.',
+      'Neue große Karte: ein heller Stadtplan, um den herum du das Spiel weiter siehst. Mit Symbolen, Bahnlinien, fahrenden Zügen, Entfernungen und allen Aufträgen. Tippe einen Auftrag an und starte ihn direkt dort.',
+      'Platz wählen beim Einsteigen: Am PC 2 halten und X für den Beifahrersitz, 3 und X für hinten (auch im SWAT-Wagen). Am iPad gibt es dafür eigene Knöpfe. Ein Freund kann sich dann ans Steuer setzen.',
+      'Auf und im Parkhaus stehen Autos zum Klauen. Manche haben eine Alarmanlage.',
+      'Villa: Der Brunnen steht jetzt im Garten statt auf der Auffahrt. Die Security verteidigt dich auf deinem Grundstück auch gegen die Polizei.',
+      'Sprechen bleibt auf deinem Gerät nach dem Neuladen an. Oben erinnert dich ein kleiner Hinweis daran, mit einem Knopf zum Ausschalten.',
+      'Behoben: Beim Öffnen der Hecktür am SWAT-Wagen konnte das Bild stehen bleiben.',
+    ],
+  },
+  {
     nr: 233,
     title: 'Update 233: Scharfes Bild und nichts fehlt mehr',
     items: [
