@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 232 – Tempo
+- **`gfx/buendel.ts`**: fasst unbewegte Teile je Gruppe und 60-m-Zelle zu einer Form mit Eckenfarben zusammen („Sorte" = gleiche Oberfläche). Originale liegen dann auf Ebene 6 (`userData.gb`) und kommen sofort zurück, wenn sie bewegt, umgefärbt oder versteckt werden. `fernbild` zeigt Fahrzeuge ab 48 m (iPad 26 m) als eine Form.
+- **`gfx/fernbund.ts`**: ferne Viertel (360-m-Zellen, ab 420 m) je Oberfläche als eine Form. Prüft Lage, Form und Material jedes Teils; Verändertes löst den Bund auf. Obergrenze für Ecken in `visible.ts` (iPad kleiner).
+- **Figuren**: `menschRechner.ts` rechnet Kleidung, Haare, Feinheiten und Gesichter ohne three; `menschWorker.ts` führt es im Hintergrund aus, `menschLager.ts` vermittelt (Dringendes zuerst, ohne Worker direkt). Stufe 0 nah, 1 Kleidung als eine Form, 2 alles eine Form (Farbkasten `farbMat`, Attribut `aFach`), 3 fest eingebaut (`festSofort` vor `mergeSame`). Passanten kommen aus 40 festen Aussehen (`LEUTE`), `leuteVorrat` rechnet sie nach dem Start vor.
+- **`halter.ts`**: Ausrüstung hängt an `kopfHalt`/`brustHalt`, nicht am Körper der Figur.
+- **Verkehr**: `garage` in RaceView: gebaute Autos werden wiederverwendet; `garageFuellen` baut höchstens alle 0,7 s eins nach. `vorwaermen` übersetzt Shader für alles, was erst später auftaucht.
+- **Lampen**: Scheinwerfer sind tagsüber unsichtbar (`userData.aus`), jede sichtbare Lampe kostet auf jedem Bildpunkt.
+- **Clips**: `clip.ts` gibt nach dem Zeichnen ein Bild an `clipWorker.ts` (WebCodecs, Ringspeicher 60 s), `clipMp4.ts` schreibt die Datei. Ton über `sfxPort` (AudioWorklet). Ohne WebCodecs läuft der alte `Rekorder`. Knopf: `ClipTaste.tsx`, Platz in `vt-clip-platz`.
+
 ## Update 231 – Lumi, Helm-Anzeige, Anzug „Nordlicht“, Waffenkammer
 - **Lumi** (`race/stimme.ts`): `neues(alt, neu)` vergleicht viermal je Sekunde die Lage und liefert Sprüche mit Vorrang und Pause; gesprochen wird mit `speechSynthesis`, der Text steht immer auch in der Helm-Anzeige. `befehl(satz)` versteht Sprachbefehle: mit „Lumi“ davor immer, ohne Namen nur ein bis zwei Wörter. Zuhören startet nur die Person selbst (`fernEingabe` sperrt den Admin).
 - **Helm-Anzeige** (`HelmHud.tsx`): eine Zeichenfläche, Werte kommen aus `helmRef` in `RaceView`. Kompass: Norden = +z, Osten = −x, deshalb `h: -f.h`.

@@ -21,6 +21,12 @@ function mix(c: AudioContext): DynamicsCompressorNode {
   hall = c.createConvolver(); hall.buffer = b; hall.connect(master); return master
 }
 /** Tonspur der Geräusche für Clips (null, solange noch nichts zu hören war) */
+/** Spielton stückweise an einen Hintergrund-Rechner geben (Clip-Aufnahme): mono, je 2048 Werte */
+export async function sfxPort(): Promise<{ port: MessagePort; rate: number; weg: () => void } | null> {
+  const c = ready(); if (!c || !c.audioWorklet) return null
+  const src = `registerProcessor('clip-ton', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(2048); this.n = 0; this.port.onmessage = (e) => { this.p = e.data } } process(i) { const k = i[0]; for (let j = 0; j < 128; j++) { let v = 0; for (const q of k) v += q[j]; this.b[this.n++] = k.length ? v / k.length : 0 } if (this.n >= 2048) { if (this.p) this.p.postMessage(this.b, [this.b.buffer]); this.b = new Float32Array(2048); this.n = 0 } return true } })`, url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))
+  try { await c.audioWorklet.addModule(url); const n = new AudioWorkletNode(c, 'clip-ton', { numberOfInputs: 1, numberOfOutputs: 1 }), k = new MessageChannel(), still = c.createGain(); still.gain.value = 0; n.port.postMessage(k.port1, [k.port1]); mix(c).connect(n); n.connect(still); still.connect(c.destination); return { port: k.port2, rate: c.sampleRate, weg: () => { try { mix(c).disconnect(n); n.disconnect() } catch { /* egal */ } } } } catch { return null } finally { URL.revokeObjectURL(url) }
+}
 export function sfxSpur(): MediaStreamTrack | null { const c = ready(); if (!c || typeof c.createMediaStreamDestination !== 'function') return null; const d = c.createMediaStreamDestination(); mix(c).connect(d); return d.stream.getAudioTracks()[0] ?? null }
 /** Anteil Nachhall je Geräusch */
 const ECHO: Partial<Record<Snd, number>> = { pistol: 0.35, revolver: 0.5, smg: 0.25, shotgun: 0.55, rifle: 0.4, scout: 0.65, sniper: 0.8, heavy: 0.95, rocket: 0.5, boom: 0.7, bigboom: 0.9, crash: 0.3, glass: 0.15 }

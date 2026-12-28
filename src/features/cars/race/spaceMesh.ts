@@ -154,7 +154,6 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   box(rocket, mat(0x0f172a), 3.2, 0.9, 0.5, 0, CY + 0.2, -1.9)
   box(rocket, new THREE.MeshBasicMaterial({ color: 0x22d3ee }), 2.6, 0.35, 0.05, 0, CY + 0.5, -1.64)
   for (const s of SEATS) { box(rocket, mat(0x2563eb), 0.9, 0.35, 0.9, s.dx, CY + 0.05, s.dz); box(rocket, mat(0x1e40af), 0.9, 0.9, 0.2, s.dx, CY + 0.55, s.dz + (s.dz < 0 ? -0.5 : 0.5)) }
-  const light = new THREE.PointLight(0xdbeafe, 0.9, 9); light.position.set(0, CY + 2, 0); rocket.add(light)
   // Triebwerk + Flamme
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85, depthWrite: false })
   const flame = new THREE.Mesh(new THREE.ConeGeometry(2.1, 14, 14), flameMat); flame.rotation.x = Math.PI; flame.position.y = -6; rocket.add(flame)
@@ -185,7 +184,6 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   const earth = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 32), new THREE.MeshBasicMaterial({ map: earthTex(THREE), fog: false })); earth.visible = false; scene.add(earth)
   const atmoShell = new THREE.Mesh(new THREE.SphereGeometry(3040, 40, 24), new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.22, side: THREE.BackSide, fog: false, depthWrite: false })); atmoShell.visible = false; scene.add(atmoShell)
   const world = new THREE.Group(); scene.add(world)
-  const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(2000, 3000, 1000); world.add(sun)
   for (const p of PLANETS) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 48, 32), new THREE.MeshStandardMaterial({ map: planetTex(THREE, p.id, p.color), roughness: 0.95, fog: false }))
     m.position.set(p.x, p.y, p.z); world.add(m)

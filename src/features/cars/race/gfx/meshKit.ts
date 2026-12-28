@@ -1,6 +1,6 @@
 import type * as T from 'three'
 import { mergeLean, needsUv } from './merge'
-import { backen } from '../menschMesh'
+import { backen, festSofort } from '../menschMesh'
 
 type THREE = typeof T
 
@@ -81,6 +81,7 @@ export function setShadow(o: T.Object3D, cast = true, receive = true): void {
 
 /** Fasst alle Meshes eines unbewegten Teilbaums zusammen, die dasselbe Material-Objekt benutzen (auch mit Textur) */
 export function mergeSame(THREE: THREE, root: T.Object3D): void {
+  { const l: T.Object3D[] = []; root.traverse((o) => { if (o.userData.rig && o.children[0]?.userData === o.userData) l.push(o) }); for (const o of l) festSofort(THREE, o) }
   root.updateMatrixWorld(true)
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map<T.Material, T.BufferGeometry[]>(), gone: T.Object3D[] = [...root.children], extra: T.Object3D[] = []
   root.traverse((o) => {

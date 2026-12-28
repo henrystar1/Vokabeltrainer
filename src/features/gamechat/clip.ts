@@ -12,13 +12,47 @@ const zufall = (n: number): string => Array.from(crypto.getRandomValues(new Uint
 const WAHL = 'vt-clip'
 
 interface Band { r: MediaRecorder; teile: Blob[]; seit: number }
-/** Laufende Aufnahme */
-export class Mitschnitt {
+type Ton = { port: MessagePort; rate: number; weg: () => void }
+/** Was das Spiel von einer Aufnahme braucht */
+export interface Aufnahme { laeuft: boolean; start: () => void; nimm: (c: HTMLCanvasElement, now: number, zeile: () => string) => void; hol: () => Promise<{ blob: Blob; sek: number } | null>; stop: () => void }
+/** Aufnahme im Hintergrund: Das Spiel gibt nur jedes Bild weiter, verkleinert und gepackt wird in einem eigenen Rechner-Faden. Kann der Browser das nicht, übernimmt der einfache Rekorder. */
+export class Mitschnitt implements Aufnahme {
+  laeuft = false; private w: Worker | null = null; private alt: Rekorder | null = null; private draussen = 0; private naechst = 0; private bereit = false; private weg: 0 | 1 = 0; private probe = 0; private zeit: [number, number] = [0, 0]; private takt = 1000 / 30; private wart: ((c: { blob: Blob; sek: number } | null) => void) | null = null; private tonAn: Ton | null = null
+  constructor(private ton: () => Promise<Ton | null>, private spur: () => MediaStreamTrack | null, private sparsam: boolean) {}
+  static geht(): boolean { return Mitschnitt.modern() || Rekorder.geht() }
+  private static modern(): boolean { return typeof VideoFrame !== 'undefined' && typeof VideoEncoder !== 'undefined' && typeof Worker !== 'undefined' }
+  start(): void {
+    if (this.laeuft) return; this.laeuft = true; if (!Mitschnitt.modern()) { this.ersatz(); return }
+    try { this.w = new Worker(new URL('./clipWorker.ts', import.meta.url), { type: 'module' }) } catch { this.ersatz(); return }
+    const w = this.w; w.onerror = () => this.ersatz()
+    w.onmessage = (e: MessageEvent<{ geht?: boolean; frei?: 1; clip?: Uint8Array<ArrayBuffer> | null; sek?: number }>) => {
+      if (this.w !== w) return; const m = e.data; if (m.frei) this.draussen--; else if (m.geht === false) this.ersatz(); else if (m.geht) { this.bereit = true; void this.ton().then((t) => { if (!t) return; if (this.w !== w) { t.weg(); return } this.tonAn = t; w.postMessage({ a: 'ton', port: t.port, rate: t.rate }, [t.port]) }) }
+      else if (m.clip !== undefined) { this.wart?.(m.clip ? { blob: new Blob([m.clip], { type: 'video/mp4' }), sek: Math.round(m.sek ?? 0) } : null); this.wart = null }
+    }
+    w.postMessage(this.sparsam ? { a: 'start', w: 960, h: 540, rate: 2_000_000 } : { a: 'start', w: 1280, h: 720, rate: 3_500_000 })
+  }
+  private ersatz(): void { this.endeW(); if (!this.laeuft || this.alt) return; this.alt = new Rekorder(); this.alt.start(this.spur()) }
+  private endeW(): void { this.w?.terminate(); this.w = null; this.bereit = false; this.draussen = 0; this.tonAn?.weg(); this.tonAn = null; this.wart?.(null); this.wart = null }
+  /** Direkt nach dem Zeichnen aufrufen: 30 Bilder je Sekunde, gleichmäßig verteilt */
+  nimm(c: HTMLCanvasElement, now: number, zeile: () => string): void {
+    if (this.alt) { this.alt.nimm(c, now, zeile); return } if (!this.w || !this.bereit || now < this.naechst - 4 || this.draussen > 2) return
+    this.naechst = now - this.naechst > 100 ? now + this.takt : this.naechst + this.takt; const t = Math.round((performance.timeOrigin + now) * 1000), text = zeile(), w = this.w, a = performance.now(); this.draussen++
+    try {
+      if (this.weg) { const f = new VideoFrame(c, { timestamp: t }); w.postMessage({ a: 'bild', f, t, text }, [f]) } else void createImageBitmap(c).then((f) => { if (this.w === w) w.postMessage({ a: 'bild', f, t, text }, [f]); else f.close() }, () => { if (this.w === w) this.draussen-- })
+    } catch { this.ersatz(); return }
+    // Je nach Grafikkarte ist mal der eine, mal der andere Weg schneller: beide kurz messen, dann beim schnelleren bleiben
+    if (this.probe < 40) { this.zeit[this.weg] += performance.now() - a; if (++this.probe === 20) this.weg = 1; else if (this.probe === 40) { this.weg = this.zeit[1] < this.zeit[0] ? 1 : 0; if (Math.min(...this.zeit) > 80) this.takt = 1000 / 20 } }
+  }
+  hol(): Promise<{ blob: Blob; sek: number } | null> { if (this.alt) return this.alt.hol(); if (!this.w || this.wart) return Promise.resolve(null); return new Promise((ok) => { this.wart = ok; this.w!.postMessage({ a: 'hol' }) }) }
+  stop(): void { this.laeuft = false; this.endeW(); this.alt?.stop(); this.alt = null }
+}
+/** Einfacher Rekorder für ältere Browser */
+class Rekorder {
   private bild = document.createElement('canvas'); private g = this.bild.getContext('2d', { alpha: false })!; private strom: MediaStream | null = null; private baender: Band[] = []; private zuletzt = 0; private uhr = 0; private typ = ''
   laeuft = false
   static geht(): boolean { return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function' && TYPEN.some((t) => MediaRecorder.isTypeSupported(t)) }
   start(ton: MediaStreamTrack | null = null): void {
-    if (this.laeuft || !Mitschnitt.geht()) return; this.typ = TYPEN.find((t) => MediaRecorder.isTypeSupported(t))!; this.bild.width = 960; this.bild.height = 540
+    if (this.laeuft || !Rekorder.geht()) return; this.typ = TYPEN.find((t) => MediaRecorder.isTypeSupported(t))!; this.bild.width = 960; this.bild.height = 540
     this.strom = this.bild.captureStream(20); if (ton) this.strom.addTrack(ton); this.laeuft = true; this.neu()
     // zwei Bänder, um 40 Sekunden versetzt: Eines davon reicht immer 40 bis 80 Sekunden zurück
     this.uhr = window.setInterval(() => { if (document.hidden) return; const t = performance.now(); if (this.baender.length < 2 && t - this.baender[0]?.seit > HALB * 1000) this.neu(); const i = this.baender.findIndex((b) => t - b.seit > HALB * 2000); if (i >= 0) { this.halt(this.baender[i]); this.baender.splice(i, 1); this.neu() } }, 1000)
@@ -50,9 +84,7 @@ export class Clips {
   subscribe = (f: () => void): (() => void) => { this.subs.add(f); return () => { this.subs.delete(f) } }
   snapshot = (): number => this.version
   private bump(): void { this.version++; for (const f of [...this.subs]) f() }
-  /** Tonspur des Spiels (setzt das Spiel) */
-  ton: () => MediaStreamTrack | null = () => null
-  setAn(v: boolean, merken = true): void { this.an = v; if (merken) try { localStorage.setItem(WAHL, v ? '1' : '0') } catch { /* egal */ } if (v) this.mitschnitt?.start(this.ton()); else this.mitschnitt?.stop(); this.bump() }
+  setAn(v: boolean, merken = true): void { this.an = v; if (merken) try { localStorage.setItem(WAHL, v ? '1' : '0') } catch { /* egal */ } if (v) this.mitschnitt?.start(); else this.mitschnitt?.stop(); this.bump() }
   zu(): void { this.lauf++; try { this.holt?.destroy() } catch { /* egal */ } this.holt = null; if (this.offen?.url) URL.revokeObjectURL(this.offen.url); this.offen = null; this.bump() }
   private zeig(o: Partial<Offen> & { titel: string }): void { this.zu(); const url = o.blob ? URL.createObjectURL(o.blob) : ''; this.offen = { blob: null, sek: 0, da: o.blob ? 1 : 0, fehler: '', neu: false, name: 'clip', ...o, url }; this.bump() }
   /** Letzte Minute festhalten und zeigen */

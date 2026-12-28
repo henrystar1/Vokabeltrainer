@@ -15,6 +15,8 @@ export class MenschDaten {
     for (let i = 0; i < n * 3; i++) { const k = i % 3, s = k === 1 ? 1 : -1; pos[i] = s * (m.lo[k] + ((m.hi[k] - m.lo[k]) * q[i]) / 65535); nor[i] = (s * a[i]) / 127 } for (let i = 0; i < n * 2; i++) uv[i] = u[i] / 32767
     return { n, pos, nor, uv, idx: this.u16(m.idx, m.ni), si: m.si !== undefined ? this.u8(m.si, n * 4) : undefined, sw: m.sw !== undefined ? this.u8(m.sw, n * 4) : undefined, col: m.col !== undefined ? this.u8(m.col, n) : undefined }
   }
+  /** Rohdaten für den Hintergrund-Rechner */
+  get roh(): ArrayBuffer { return this.buf }
   teil(name: string, form: number): Form { return this.lies(this.meta.parts[name], form) }
   haar(stil: number, form: number): Form & { dicht: Uint8Array; lang: Uint8Array; kamm: Float32Array; flach: number } { const h = this.meta.hair, s = h.st[stil], n = h.n, c = this.i8(s.comb, n * 3), kamm = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) kamm[i] = ((i % 3 === 1 ? 1 : -1) * c[i]) / 127; return { ...this.lies(h, form), dicht: this.u8(h.dens, n), lang: this.u8(s.len, n), kamm, flach: s.flat } }
   extra(art: 'tail' | 'bob', form: number): Form { return this.lies(this.meta[art], form) }
@@ -24,6 +26,7 @@ export class MenschDaten {
 let daten: MenschDaten | null = null, lauf: Promise<void> | null = null
 /** geladene Modelle (null = noch nicht da: dann gibt es die einfache Figur aus humanMesh.ts) */
 export const menschDaten = (): MenschDaten | null => daten
+export const menschRoh = (): { buf: ArrayBuffer; maske: Uint8ClampedArray } | null => (daten?.maske ? { buf: daten.roh, maske: daten.maske } : null)
 export const setzeMenschDaten = (d: MenschDaten | null): void => { daten = d }
 /** Einmal laden; schlägt das fehl, bleibt es bei der einfachen Figur */
 export function ladeMenschen(): Promise<void> {

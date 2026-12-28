@@ -42,14 +42,12 @@ export class CasinoTable {
   private reelT = -1e9
   private reelTo: number[] | null = null
   private at = [0, 1, 2]
-  private glow: T.PointLight
   private faces = new Map<number, T.Material>()
   private readonly face: T.PlaneGeometry
   private back: T.Material
   constructor(private THREE: typeof T, private scene: T.Scene, readonly seat: Seat, y: number) {
     const g = this.group = new THREE.Group(); g.position.set(seat.x, y, seat.z); if (seat.back) g.rotation.y = Math.PI
     this.face = new THREE.PlaneGeometry(0.17, 0.24); this.back = this.paint(null); this.chips = new THREE.Group(); g.add(this.chips)
-    this.glow = new THREE.PointLight(0xfff0d0, seat.game === 'slots' ? 1.2 : 5, 6); this.glow.position.set(0, 2.5, seat.game === 'slots' ? -1 : -0.2); g.add(this.glow)
     if (seat.game === 'roulette') this.buildWheel(); else if (seat.game === 'slots') this.buildReels()
     scene.add(g)
   }

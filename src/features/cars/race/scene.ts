@@ -455,7 +455,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     const spar = !!cfg.spar, wechsel = spar !== sparOn
     if (wechsel) { sparOn = spar; sparLicht(THREE, spar); envN = -1; if (spar) scene.environment = null; setNight(nightN) }
     // viele kleine Lichter kosten auf jedem Bildpunkt
-    scene.traverse((o) => { const l = o as T.Light; if (l.isLight && ((l as T.SpotLight).isSpotLight || (l as T.PointLight).isPointLight)) l.visible = !spar })
+    scene.traverse((o) => { const l = o as T.Light; if (l.isLight && ((l as T.SpotLight).isSpotLight || (l as T.PointLight).isPointLight)) l.visible = !spar && !l.userData.aus })
     if (shadowOn !== cfg.shadow > 0 || wechsel) scene.traverse((o) => { const m = (o as T.Mesh).material; if (m) for (const q2 of Array.isArray(m) ? m : [m]) q2.needsUpdate = true })
     shadowOn = cfg.shadow > 0
   }

@@ -20,7 +20,7 @@ function weld(p: ArrayLike<number>, n: ArrayLike<number>, uv: ArrayLike<number> 
   return { idx, keep: keep.subarray(0, made) }
 }
 
-export function mergeLean(THREE: THREE, list: ReadonlyArray<T.BufferGeometry>, uv = true): T.BufferGeometry | null {
+export function mergeLean(THREE: THREE, list: ReadonlyArray<T.BufferGeometry>, uv = true, /** Anzahl Ecken je Form im Ergebnis */ teile?: number[]): T.BufferGeometry | null {
   const parts: Array<{ p: ArrayLike<number>; n: ArrayLike<number>; t: ArrayLike<number> | null; idx: ArrayLike<number>; keep: Uint32Array | null; count: number }> = []; let V = 0, I = 0
   for (const g of list) {
     const pa = g.attributes.position as T.BufferAttribute | undefined; if (!pa || !pa.count) continue
@@ -31,6 +31,7 @@ export function mergeLean(THREE: THREE, list: ReadonlyArray<T.BufferGeometry>, u
   if (!V) return null
   const P = new Float32Array(V * 3), N = new Float32Array(V * 3), U = uv ? new Float32Array(V * 2) : null, X = V > 65535 ? new Uint32Array(I) : new Uint16Array(I); let v = 0, i = 0
   for (const { p, n, t, idx, keep, count } of parts) {
+    teile?.push(count)
     if (keep) for (let k = 0; k < count; k++) { const a = keep[k] * 3, b = (v + k) * 3; P[b] = p[a]; P[b + 1] = p[a + 1]; P[b + 2] = p[a + 2]; N[b] = n[a]; N[b + 1] = n[a + 1]; N[b + 2] = n[a + 2]; if (U && t) { U[(v + k) * 2] = t[keep[k] * 2]; U[(v + k) * 2 + 1] = t[keep[k] * 2 + 1] } }
     else { P.set(p, v * 3); N.set(n, v * 3); if (U && t) U.set(t, v * 2) }
     for (let k = 0; k < idx.length; k++) X[i++] = idx[k] + v

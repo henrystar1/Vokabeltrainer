@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 232
+  'Clip der letzten Minute speichern (F9). Ziehen verschiebt den Knopf.': 'Enregistrer le clip de la dernière minute (F9). Glisser pour déplacer le bouton.', 'Clip speichern (F9), ziehen zum Verschieben': 'Enregistrer le clip (F9), glisser pour déplacer',
   // Update 231
   'Alle Waffen nehmen (G)': 'Prendre toutes les armes (G)', 'Scan': 'Scan', 'Befehle': 'Commandes', 'Lumi hört zu': 'Lumi écoute', 'Verfolger scannen': 'Scanner les poursuivants',
   // Update 230

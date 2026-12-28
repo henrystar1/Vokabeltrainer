@@ -1,10 +1,10 @@
 import type * as T from 'three'
-import type { MenschDaten } from './menschDaten'
+import { holeGesicht } from './menschLager'
+import type { Gesicht } from './menschRechner'
 type THREE = typeof T
 /** Oberflächen der Figuren: Haut, Gesicht, Augen, Stoff, Schuhe, Haarsträhnen. Alles gerechnet, geteilt von allen Figuren. */
 const zufall = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647
 const cv = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })!] }
-const rgb = (h: string): [number, number, number] => { const v = parseInt(h.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255] }
 const kl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 /** Bereiche im Kleidungsbild (Vorderseite, Rücken, Ärmel, Hose), 1024 × 1024 */
 const FELD: Record<string, [number, number, number, number]> = { front: [0, 0, 384, 512], back: [384, 0, 384, 512], armL: [768, 0, 256, 256], armR: [768, 256, 256, 256], pantsF: [0, 512, 384, 256], pantsB: [384, 512, 384, 256], legL: [768, 512, 256, 256], legR: [768, 768, 256, 256] }
@@ -53,23 +53,18 @@ export const haarMat = (THREE: THREE, c: string, flach: number, dichte = 4): T.M
   (s) => s.replace('#include <common>', '#include <common>\nuniform sampler2D tStr; uniform float uRep; varying float vSh, vDn; varying vec2 vHu;').replace('#include <color_fragment>', '#include <color_fragment>\nvec4 st = texture2D(tStr, vHu * uRep); vec4 cl = texture2D(tStr, vHu * uRep * 0.31); float hh = (0.45 + 0.55 * st.r) * (0.55 + 0.45 * cl.b) * smoothstep(0.05, 0.95, vDn * 1.25 + (st.g - 0.75) * 0.9); if (vSh > hh) discard; diffuseColor.rgb *= (0.45 + 0.85 * vSh) * (0.5 + 0.95 * st.g) * (0.88 + 0.2 * cl.b);'),
   { uFlat: { value: flach }, tStr: { value: stoffe(THREE).straehnen }, uRep: { value: dichte } })
 
-export interface Gesicht { haut: string; haar: string; /** 0–2 */ braue: number; /** Bartschatten 0–1 */ bart: number; mann: number; /** Haaransatz abgedunkelt (0 = Glatze) */ ansatz: number; n: 512 | 1024 }
-const gesichter = new Map<string, T.CanvasTexture>(), augen = new Map<string, T.CanvasTexture>()
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-export function gesichtTex(THREE: THREE, D: MenschDaten, L: Gesicht): T.CanvasTexture {
-  const key = Object.values(L).join(), da = gesichter.get(key); if (da) return da
-  const M = D.maske!, N = L.n, f = 1024 / N, [c, g] = cv(N, N), id = g.createImageData(N, N), o = id.data, off = 1024 * 1024 * 4, S = rgb(L.haut), H = rgb(L.haar), hell = (S[0] + S[1] + S[2]) / 765, w = 1 - L.mann
-  const lippe = [S[0] * (0.8 + 0.05 * w), S[1] * (0.6 - 0.04 * w), S[2] * 0.6], braue = [0.5, 0.68, 0.85][L.braue] * (1 - 0.2 * w); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, z = new Float32Array(129 * 129).map(() => R() - 0.5)
-  const rausch = (x: number, y: number) => { const a = x | 0, b = y | 0, fx = x - a, fy = y - b, k = b * 129 + a; return lerp(lerp(z[k], z[k + 1], fx), lerp(z[k + 129], z[k + 130], fx), fy) }
-  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) {
-    const X = x * f, Y = y * f, k = (Y * 1024 + X) * 4, n = rausch(X / 8, Y / 8) * 0.05 + rausch(X / 40, Y / 40) * 0.07 + (R() - 0.5) * 0.035, rot = (M[k + 2] / 255) * (0.8 + 0.15 * w), tief = M[off + k + 1] / 255, lp = (M[k] / 255) * 0.85, bw = (M[k + 1] / 255) * braue, be = (M[off + k] / 255) * L.bart, hl = (M[off + k + 2] / 255) * L.ansatz
-    for (let q = 0; q < 3; q++) { let v = S[q] * (1 + n) * (1 - tief * (q ? 0.52 : 0.38)) * (1 - rot * [0.02, 0.17, 0.15][q]); v = lerp(v, lippe[q] * (1 + n), lp); v = lerp(v, H[q] * 0.55 + 10 * hell, be); v = lerp(v, H[q] * 0.75, Math.max(bw, hl)); if (tief > 0.78) v *= 1 - (tief - 0.78) * 3.2; o[i + q] = v } o[i + 3] = 255
-  }
-  g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = N > 512 ? 8 : 2; t.wrapS = THREE.RepeatWrapping; gesichter.set(key, t)
-  // Vorschau im Laden probiert vieles durch: große Bilder nicht unbegrenzt behalten
-  if (N > 512) { const alt = [...gesichter.keys()].filter((q) => q.endsWith(',1024')); if (alt.length > 14) { gesichter.get(alt[0])?.dispose(); gesichter.delete(alt[0]) } }
-  return t
+const gesichter = new Map<string, T.DataTexture>(), augen = new Map<string, T.CanvasTexture>()
+/** Gesichtsbild: gemalt wird im Hintergrund (menschLager.ts), `fertig` kommt sofort, wenn es das Bild schon gibt */
+export function gesichtTex(THREE: THREE, L: Gesicht, fertig: (t: T.Texture) => void): void {
+  const key = Object.values(L).join(), da = gesichter.get(key); if (da) { fertig(da); return }
+  holeGesicht(key, L, (d) => {
+    const alt0 = gesichter.get(key); if (alt0) { fertig(alt0); return } const t = new THREE.DataTexture(new Uint8Array(d.buffer as ArrayBuffer), L.n, L.n); t.flipY = true; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = L.n > 512 ? 8 : 2; t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; gesichter.set(key, t)
+    // Vorschau im Laden probiert vieles durch: große Bilder nicht unbegrenzt behalten
+    if (L.n > 512) { const alt = [...gesichter.keys()].filter((q) => q.endsWith(',1024')); if (alt.length > 14) { gesichter.get(alt[0])?.dispose(); gesichter.delete(alt[0]) } } fertig(t)
+  })
 }
+/** Eine Form, viele Stoffe: Die Farbe kommt je Ecke aus einem kleinen Farbkasten der Figur */
+export const farbMat = (THREE: THREE, farben: T.Color[]): T.MeshStandardMaterial => flicken(new THREE.MeshStandardMaterial({ roughness: 0.78, side: THREE.DoubleSide }), 'm-farben', (s) => s.replace('#include <common>', '#include <common>\nattribute float aFach; uniform vec3 uFarben[11]; varying vec3 vFarbe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFarbe = uFarben[int(aFach + 0.5)];'), (s) => s.replace('#include <common>', '#include <common>\nvarying vec3 vFarbe;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vFarbe;'), { uFarben: { value: farben } })
 export function augenTex(THREE: THREE, col: string): T.CanvasTexture {
   const da = augen.get(col); if (da) return da; const [c, g] = cv(256, 256), C = new THREE.Color(col), r = zufall(3)
   g.fillStyle = '#e9e4dc'; g.fillRect(0, 0, 256, 256); const q = g.createRadialGradient(128, 128, 40, 128, 128, 128); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(190,110,95,.55)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256)

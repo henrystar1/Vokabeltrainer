@@ -15,7 +15,8 @@ import { SNIPE, sniperHit, stepSniper, type Sniper } from './sniperHeli'
 import { HELI_POL, aimShooter } from './policeHeli'
 import { loadFit, packFit, readFit, saveFit, type Fit } from './outfit'
 import { ladeMenschen } from './menschDaten'
-import { tickMenschen } from './menschMesh'
+import { alleStufen, tickMenschen } from './menschMesh'
+import { leuteVorrat, makeHuman } from './humanMesh'
 import { dressFit } from './outfitMesh'
 import { makeCockpit } from './cockpitMesh'
 import { makeMates, seating } from './cabinMates'
@@ -38,6 +39,7 @@ import type { HubApi } from '../../world/HubWindow'
 import Banners from '../../gamechat/Banners'
 import SideChat from '../../gamechat/SideChat'
 import ClipFenster from '../../gamechat/ClipFenster'
+import ClipTaste from '../../gamechat/ClipTaste'
 import HelmHud, { type HelmWerte, type HelmZiel } from './HelmHud'
 import { LAGE0, Lumi, bericht, lumi, type Befehl, type Lage } from './stimme'
 import { Mitschnitt, clips } from '../../gamechat/clip'
@@ -141,7 +143,7 @@ import { treePush } from './forest'
 import { BAD, LOUNGERS, POOLS, badSpot, inBad, inBath, onBoard, slideAt, slideStep, waveAt, type SlideId } from './freibad'
 import { makeSplash } from './splash'
 import { airPose, divePose, netPose, newTrick, readPose, slidePose, swimPose, trickEnd, trickPress, trickStep, type Trick, type TrickKey } from './tricks'
-import { EgoBody } from './egoBody'
+import { EgoBody, nearCopy } from './egoBody'
 import { buildFreibad } from './freibadMesh'
 import GunIcon from './GunIcon'
 import { customKinds } from '../customCar'
@@ -232,7 +234,7 @@ import { makeGunFx } from './gunFx'
 import { hallStep } from './hallNav'
 import { Wanted, searchRadius } from './wanted'
 import { DRILL_S, LOOT_MIN, LOOT_NAME } from './shopPlan'
-import { setSfx, sfx, sfxOn, sfxSpur } from './sfx'
+import { setSfx, sfx, sfxOn, sfxPort, sfxSpur } from './sfx'
 import { HP_MAX, footConfig, pushAt, groundAt, hpCfg, carHit, exitFromCar, nearestCar, newWalker, stepWalker, type Walker } from './foot'
 import { IRON } from './ironman'
 import { buildSpace } from './spaceMesh'
@@ -704,10 +706,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Handy und Tablet haben wenig Speicher: nie mit doppelter Auflösung zeichnen */
       const tablet = window.matchMedia?.('(pointer: coarse)').matches ?? false
       const renderer = new THREE.WebGLRenderer({ antialias: gfxRef.current !== 'fluessig', stencil: true })
-      const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27), dynRes = new DynRes(), dynSpar = new DynRes(1 / 42, 1 / 50, 0.7)
+      const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27), dynRes = new DynRes(), dynSpar = new DynRes(1 / 42, 1 / 50, 0.7), dynFest = new DynRes(1 / 45, 1 / 56, 0.8)
       const speicher = tablet || gfxRef.current === 'fluessig' ? makeSpeicher(scene, renderer) : null; rs.klein = !!speicher; rs.stages.knapp = () => speicher?.notfall(performance.now() / 1000)
       let gfx: Quality = 'hoch', bootFrames = 0, bootWait = 0, bootSlow = 1 / 60
-      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (gfxRef.current === 'auto' ? dynRes.scale : gfxRef.current === 'fluessig' ? dynSpar.scale : 1)
+      const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (gfxRef.current === 'auto' ? dynRes.scale : gfxRef.current === 'fluessig' ? dynSpar.scale : dynFest.scale)
       const applyGfx = (q: Quality) => { gfx = q; renderer.setPixelRatio(pixelRatio()); rs.setQuality(renderer, q); resize() }
       // Start: kleiner Umkreis und grobe Grafik; hoch geht es erst, wenn die Welt steht und es flüssig läuft
       /** Ladebildschirm wegnehmen, erst jetzt geht es los */
@@ -751,12 +753,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       cleanups.push(() => fx.dispose())
       // Explosionen (boom.ts): Feuer, Rauch, Funken, Trümmer, Schallwelle; zwei feste Lichter blitzen dazu auf
       const boom = makeBoom(THREE, rs.scene); cleanups.push(() => boom.dispose())
-      const blLights = [0, 1].map(() => { const l = new THREE.PointLight('#ff7a1a', 0, 110); l.visible = gfxRef.current !== 'fluessig'; rs.scene.add(l); return { l, t: 9, s: 1 } }); let blN = 0
+      const blLights = [0].map(() => { const l = new THREE.PointLight('#ff7a1a', 0, 110); l.visible = gfxRef.current !== 'fluessig'; rs.scene.add(l); return { l, t: 9, s: 1 } })
       cleanups.push(() => { for (const o of blLights) rs.scene.remove(o.l) })
       const blastAt = (x: number, y: number, z: number, color = '#ff7a1a', size = 1) => {
         boom.fire(x, y, z, size, inKeller(x, y) ? KELLER.y : isCity ? Math.max(camGround(x, z), waterLevel(x, z) > -90 && inWater(x, z) ? waterLevel(x, z) : -999) : 0, /^#(a5|c0|e8)/.test(color) ? 0.35 : 1)
         boomAt.x = x; boomAt.z = z; boomAt.t = performance.now()
-        const q = blLights[blN++ % 2]; q.t = 0; q.s = Math.min(3, size); q.l.color.set(color); q.l.position.set(x, y + 1.5, z)
+        const q = blLights[0]; q.t = 0; q.s = Math.min(3, size); q.l.color.set(color); q.l.position.set(x, y + 1.5, z)
         sfx(size >= 1.8 ? 'bigboom' : 'boom', Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z) / Math.max(1, size))
       }
       /** Brennende Wracks bleiben eine Weile liegen */
@@ -1430,23 +1432,39 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         for (const t of [0.25, 0.5, 0.75, 1]) if (!npcRoad(pa.x + (pb.x - pa.x) * t, pa.z + (pb.z - pa.z) * t, a.i === b.i)) return false
         return true
       }
+      /** Garage: fertig gebaute Autos für den Verkehr. Wer außer Sicht ist, kommt hierher zurück, statt dass mitten in der Fahrt neue gebaut werden (das hat jedes Mal geruckelt). */
+      const garage: Array<{ kind: string; color: string; cls: NpcClass; mesh: import('three').Group }> = []; let vorratAt = 0
+      const garageFuellen = () => {
+        const now = performance.now(); if (npcs.length + garage.length >= NPC_MAX + 8 || (!booting && now < vorratAt)) return; vorratAt = now + 700
+        const cls = nextClass([...npcs.map((o) => o.cls), ...garage.map((o) => o.cls)]), C = NPC_CLASS[cls]
+        // selbst gebaute Autos fahren auch mit: je schneller, desto seltener
+        const own = Math.random() < 0.16 ? pickCustom() : null, kind = own ?? C.kinds[Math.floor(Math.random() * C.kinds.length)], color = NPC_COLORS[Math.floor(Math.random() * NPC_COLORS.length)]
+        const mesh = rs.makeCar(kind, color, '', false); garage.push({ kind, color, cls, mesh }); if (!booting) void renderer.compileAsync(mesh, camera, scene).catch(() => undefined)
+      }
+      /** Alles, was später plötzlich auftaucht (Leute in jeder Feinheit, Uniformen, eigener Körper in der Ich-Ansicht), schon jetzt im Hintergrund übersetzen: Sonst hält das Bild beim ersten Mal kurz an. */
+      const vorwaermen = () => {
+        const l = (['zivil', 'soldat', 'polizei', 'swat', 'medic'] as const).map((o, i) => makeHuman(THREE, { shirt: '#64748b', pants: '#334155', outfit: o, seed: i }))
+        void Promise.all(l.map((m) => alleStufen(THREE, m))).then(() => {
+          if (dead) return; const g = new THREE.Group(); g.add(...l); const nah = new THREE.Group(), da = new Set<string>(), dazu = (o: import('three').Object3D) => o.traverse((c) => { const m = c as import('three').Mesh; if (!m.isMesh || Array.isArray(m.material)) return; const k = `${m.material.customProgramCacheKey()}|${m.material.type}|${!!(m.material as import('three').MeshStandardMaterial).map}|${(m as import('three').SkinnedMesh).isSkinnedMesh}|${m.material.side}|${m.material.vertexColors}|${m.material.transparent}`; if (da.has(k)) return; da.add(k); const q = m.clone(false); q.material = nearCopy(m.material); nah.add(q) })
+          for (const m of l) dazu(m); if (footMesh) dazu(footMesh); { const w = new THREE.Group(), B = new THREE.BoxGeometry(); for (const m of [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), new THREE.MeshPhysicalMaterial({ clearcoat: 1 }), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial({ transparent: true })]) w.add(new THREE.Mesh(B, m)); dazu(w); g.add(w) } g.add(nah); void renderer.compileAsync(g, camera, scene).catch(() => undefined)
+        })
+      }
       const spawnNpc = (px: number, pz: number) => {
         const P = CITY.pitch, K = CITY.K - 1
         const n0: TNode = { i: Math.max(-K, Math.min(K, Math.round(px / P) + Math.floor(Math.random() * 5) - 2)), j: Math.max(-K, Math.min(K, Math.round(pz / P) + Math.floor(Math.random() * 5) - 2)) }
         const dir = Math.floor(Math.random() * 4) as TDir
         const n1: TNode = { i: n0.i + [0, 1, 0, -1][dir], j: n0.j + [1, 0, -1, 0][dir] }
         if (!npcOk(n0, n1)) return
-        const cls = nextClass(npcs.map((o) => o.cls)), C = NPC_CLASS[cls]
-        // selbst gebaute Autos fahren auch mit: je schneller, desto seltener
-        const own = Math.random() < 0.16 ? pickCustom() : null, kind = own ?? C.kinds[Math.floor(Math.random() * C.kinds.length)], color = NPC_COLORS[Math.floor(Math.random() * NPC_COLORS.length)]
+        const cls0 = nextClass(npcs.map((o) => o.cls)), wahl = garage.filter((g) => g.cls === cls0), g = wahl.length ? wahl[Math.floor(Math.random() * wahl.length)] : garage[0]; if (!g) return
+        const { cls, kind, color, mesh } = g, C = NPC_CLASS[cls]
         const dm = masse(kind), f = neueFahrt(n0, dir, C.lane, P, dm.len, dm.wid, 6, Math.random() * 50), a = ort(f)
         if (Math.hypot(a.x - px, a.z - pz) < 70 || hind.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 9 + (o.len + dm.len) / 2)) return
-        const mesh = rs.makeCar(kind, color, '', false); scene.add(mesh)
+        garage.splice(garage.indexOf(g), 1); mesh.visible = true; scene.add(mesh)
         npcs.push({ car: { ...startCar(track, 0), ...a, v: 6, y: 0, lvl: 0 }, st: statsFor(kind, 110), mesh, f, vmax: C.v[0] + Math.random() * (C.v[1] - C.v[0]), wait: 0, cls, steer: 0, kind, color, goal: rndGoal() })
       }
       /** Richtung zum nächsten Auto, sonst geradeaus: dort sitzt die Delle */
       const crashDir = (): { x: number; z: number } | null => { let b: { x: number; z: number } | null = null, bd = 6.5; const see = (x: number, z: number) => { const d = Math.hypot(x - car.x, z - car.z); if (d < bd && d > 0.1) { bd = d; b = { x: x - car.x, z: z - car.z } } }; for (const q of npcs) see(q.car.x, q.car.z); for (const q of patrols) if (q.sleep <= 0) see(q.car.x, q.car.z); for (const q of pbots) if (!q.carGone) see(q.car.x, q.car.z); for (const q of remotes.values()) if (!q.wk) see(q.x, q.z); for (const q of parked) see(q.car.x, q.car.z); return b }
-      const removeNpc = (n: Npc) => { verkehr.weg(n.f); scene.remove(n.mesh); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
+      const removeNpc = (n: Npc, heim = false) => { verkehr.weg(n.f); scene.remove(n.mesh); if (heim && !n.stop && !n.hurt && !(n.car.dmg > 0)) garage.push({ kind: n.kind, color: n.color, cls: n.cls, mesh: n.mesh }); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1) }
       const npcV = new THREE.Vector3()
       /** Steht das Auto gerade im Bild und nah genug, dass man es bemerkt? */
       const npcSeen = (n: { car: Car }) => { if (Math.hypot(n.car.x - camera.position.x, n.car.z - camera.position.z) > 160) return false; npcV.set(n.car.x, 1, n.car.z).project(camera); return npcV.z < 1 && Math.abs(npcV.x) < 1.15 && Math.abs(npcV.y) < 1.3 }
@@ -1465,17 +1483,17 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const tickNpcs = (dt: number) => {
         if (!isCity) return
         const me = foot ?? car
-        if (npcs.length < (booting ? 10 : NPC_MAX)) spawnNpc(me.x, me.z)
+        garageFuellen(); if (npcs.length < (booting ? 10 : NPC_MAX)) spawnNpc(me.x, me.z)
         npcCrashes()
         sammleHind(); verkehr.uhr(dt)
         for (const n of [...npcs]) {
-          if (Math.hypot(n.car.x - me.x, n.car.z - me.z) > 250 || inLakeArea(n.car.x, n.car.z, 0)) { removeNpc(n); continue }
+          if (Math.hypot(n.car.x - me.x, n.car.z - me.z) > 250 || inLakeArea(n.car.x, n.car.z, 0)) { removeNpc(n, true); continue }
           if (Math.abs(n.f.node.i - n.goal.i) + Math.abs(n.f.node.j - n.goal.j) < 2) n.goal = rndGoal()
           if (n.hurt) n.hurt = Math.max(0, n.hurt - dt)
           fahre(n, dt, { v0: n.vmax, halt: !!n.stop || !!n.hurt, ziel: n.goal, a: n.cls === 'norm' ? 2.4 : 4 }); n.steer += (n.car.steer - n.steer) * Math.min(1, dt * 8); n.car.hit = Math.max(0, n.car.hit - dt * 2)
           const v = n.car.v
           n.wait = v < 0.3 ? n.wait + dt : 0
-          if (n.wait > 14 && !n.stop && !npcSeen(n)) removeNpc(n) // nie vor den Augen verschwinden lassen
+          if (n.wait > 14 && !n.stop && !npcSeen(n)) removeNpc(n, true) // nie vor den Augen verschwinden lassen
         }
       }
       cleanups.push(() => { for (const n of npcs) scene.remove(n.mesh) })
@@ -4860,16 +4878,19 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
       }
       // Scheinwerfer: nachts leuchten Lichtkegel nach vorn (eigenes Fahrzeug + die drei nächsten fremden)
+      let hlAn: 0 | 1 | 2 = 0
       const tickHeadlights = () => {
         const hl = rs.headlights; if (!hl) return
         const n = dayN < 0 ? 0 : dayN
+        // Abends einschalten: erst im Hintergrund übersetzen lassen, dann erst zeigen – sonst stünde das Spiel kurz still
+        if (n > 0.2 && !hlAn && gfx !== 'fluessig') { hlAn = 1; hl.an(true); if (booting) hlAn = 2; else { const f = renderer.compileAsync(scene, camera); hl.an(false); void f.catch(() => undefined).then(() => { if (!dead && hlAn === 1) { hlAn = 2; hl.an(true) } }) } } else if ((n < 0.15 || gfx === 'fluessig') && hlAn === 2) { hlAn = 0; hl.an(false) }
         if (n <= 0.25) { hl.update(0, []); return }
         const items: Array<{ x: number; y: number; z: number; h: number }> = []
         const motor = (k: string) => !isBicycle(k) && k !== 'ski' && !isBoat(k)
         if (!foot && myMesh.visible && motor(eff.kind)) items.push({ x: myMesh.position.x, y: myMesh.position.y, z: myMesh.position.z, h: myMesh.rotation.y })
         const o = foot ?? car
         const others = [...remotes.values()].filter((r) => r.mesh?.visible && !r.wk && !r.rd && motor(r.kind) && Math.hypot(r.mesh.position.x - o.x, r.mesh.position.z - o.z) < 160)
-          .sort((a, b) => Math.hypot(a.mesh!.position.x - o.x, a.mesh!.position.z - o.z) - Math.hypot(b.mesh!.position.x - o.x, b.mesh!.position.z - o.z)).slice(0, 4 - items.length)
+          .sort((a, b) => Math.hypot(a.mesh!.position.x - o.x, a.mesh!.position.z - o.z) - Math.hypot(b.mesh!.position.x - o.x, b.mesh!.position.z - o.z)).slice(0, 3 - items.length)
         for (const r of others) items.push({ x: r.mesh!.position.x, y: r.mesh!.position.y, z: r.mesh!.position.z, h: r.mesh!.rotation.y })
         hl.update(n, items)
       }
@@ -5300,7 +5321,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
           sound: (k) => sfx(k === 'end' ? 'pick' : k),
         }); cleanups.push(() => gameChat.connect(null))
-        clips.mitschnitt = new Mitschnitt(); clips.ton = sfxSpur; if (clips.an) { const t = window.setTimeout(() => { if (!dead && clips.an) clips.setAn(true, false) }, 9000); cleanups.push(() => window.clearTimeout(t)) } cleanups.push(() => clips.ende())
+        clips.mitschnitt = new Mitschnitt(sfxPort, sfxSpur, tablet); if (clips.an) { const t = window.setTimeout(() => { if (!dead && clips.an) clips.setAn(true, false) }, 9000); cleanups.push(() => window.clearTimeout(t)) } cleanups.push(() => clips.ende())
         zuschauRef.current = (u, name) => void zuschauer.start(u, name, online.userId, (to, p) => (ready && net ? net.sendTo(to, 'gu', p) : false)); gezeigt.onAn = (an, st) => setZugeschaut(an ? (st ? 'steuert' : 'schaut') : false); cleanups.push(() => { gezeigt.stop(); gezeigt.onAn = () => undefined; zuschauer.stop() })
         const wo = (u: string): Remote | null => { const r = remotes.get(u); return r && realPlayer(r) ? (r.rd && remotes.get(r.rd)) || r : null }
         funk.connect({
@@ -6114,7 +6135,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         g.userData.prop = prop
         return g
       }
-      const disposeTree = (o: import('three').Object3D) => o.traverse((c) => { const m = c as import('three').Mesh; if (m.geometry) m.geometry.dispose(); const mt = m.material as import('three').Material | undefined; if (mt && 'dispose' in mt) mt.dispose() })
+      const disposeTree = (o: import('three').Object3D) => o.traverse((c) => { const m = c as import('three').Mesh; if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); const mt = m.material as import('three').Material | undefined; if (mt && 'dispose' in mt && !mt.userData.shared) mt.dispose() })
       cleanups.push(() => { if (planeS) { scene.remove(planeS.mesh); disposeTree(planeS.mesh) } })
       const startPlane = (tx: number, tz: number) => {
         const f = foot as Walker | null
@@ -7998,7 +8019,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             rs.grow(bootFrames++ < 2 ? 0 : covered.current ? 90 : 45)
             if (rs.vis) rs.vis.far = Math.min(9000, rs.vis.far * (1 + Math.min(rawDt, 0.3) * 1.6) + Math.min(rawDt, 0.3) * 220)
             tell('world', worldPart(rs.stages.progress, rs.stages.done, rs.vis?.far ?? 9000))
-            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.6) { booting = false; if (rs.vis) rs.vis.far = 1e9; if (gfxRef.current === 'auto') { const lv: Quality = saver || bootSlow > 1 / 22 ? (tablet ? 'fluessig' : 'niedrig') : bootSlow > 1 / 38 ? (tablet ? 'niedrig' : 'mittel') : beste; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
+            if (rs.stages.done && (rs.vis?.far ?? 9000) >= 1200) { bootSlow += (rawDt - bootSlow) * 0.1; if ((bootWait += dt) > 0.6) { booting = false; if (rs.vis) { rs.vis.far = 1e9; rs.vis.buendeln = true } leuteVorrat(THREE); window.setTimeout(vorwaermen, 1500); if (gfxRef.current === 'auto') { const lv: Quality = saver || bootSlow > 1 / 22 ? (tablet ? 'fluessig' : 'niedrig') : bootSlow > 1 / 38 ? (tablet ? 'niedrig' : 'mittel') : beste; autoQ.level = lv; applyGfx(lv) } else gfxApply.current() } }
           } else if (covered.current) {
             // Welt steht, endgültige Grafikstufe ist gesetzt: alles einmal vorbereiten (Shader, Texturen), dann warten, bis die Bilder gleichmäßig kommen
             if (!warmed) {
@@ -8009,7 +8030,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             tell('settle', settle.tick(rawDt)); if (settle.done) reveal()
           }
           const q = booting || hubOn.current ? null : autoQ.frame(rawDt); if (q && gfxRef.current === 'auto') applyGfx(q)
-          else if (!booting && !hubOn.current && (gfxRef.current === 'auto' ? dynRes : gfxRef.current === 'fluessig' ? dynSpar : null)?.frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
+          else if (!booting && !hubOn.current && (gfxRef.current === 'auto' ? dynRes : gfxRef.current === 'fluessig' ? dynSpar : dynFest).frame(rawDt)) { renderer.setPixelRatio(pixelRatio()); resize() }
         }
         fx.update(dt)
         { const rr = rrRef.current, far = rr ? rr + 60 : spaceVoid ? 200000 : camera.position.y > 300 ? 16000 : isCity ? 6500 : 4000, near = spaceVoid ? 3 : 0.3; if (camera.far !== far || camera.near !== near) { camera.far = far; camera.near = near; camera.updateProjectionMatrix(); const fg = scene.fog as { near: number; far: number } | null; if (fg) { fg.far = rr ? rr : camera.position.y > 300 || spaceVoid ? 1e6 : (isCity ? CITY_FOG : 1100); fg.near = rr ? rr * 0.45 : camera.position.y > 300 || spaceVoid ? 9e5 : isCity ? 500 : 200 } renderer.setPixelRatio(pixelRatio()); resize() } }
@@ -8044,7 +8065,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
         if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
         if (wetRef.current) wetRef.current.style.opacity = wetCam ? '1' : '0'
-        if (!gfxLost && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); clips.mitschnitt?.nimm(renderer.domElement, now, clipZeile); speicher?.tick(now / 1000) }
+        if (!gfxLost && !clips.offen && (!hubOn.current || phoneLive.current)) { renderer.render(scene, camera); clips.mitschnitt?.nimm(renderer.domElement, now, clipZeile); speicher?.tick(now / 1000) }
         memCheck(now)
         if (keep && fog0) { fog0.near = keep.n; fog0.far = keep.f; fog0.color.setHex(keep.c); scene.background = keep.b; rs.sky.visible = keep.s }
         rs.vis?.end()
@@ -8125,7 +8146,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         }
       }
       // Nur in der Entwicklung: Zustand auslesen/setzen (für Browser-Tests); im fertigen Build entfällt der Block
-      if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = {
+      if (import.meta.env.DEV) (window as unknown as { __vtCity?: unknown }).__vtCity = { get sicht() { return rs.vis },
         insel: () => insel, bau: () => bauS, villa: () => villa, kern: () => kern, mine: () => mine, delle: (x: number, z: number, s: number) => delle(x, 0.3, z, s), glas: () => glass, fremd: (l: HouseData[]) => { otherHs = l }, sterne: (n: number) => { startWanted('test', 'Test'); setStars(n); airWave() }, luft: () => airBots, jz: () => (kreuzZ ? { d: kreuzZ.d } : null), rakAll: () => rockets.filter((q) => q.all).length, kommt, geht, admin: (v: boolean) => { Object.defineProperty(adminRef, 'current', { get: () => v, set: () => undefined, configurable: true }) }, speicher, renderer, scene, camera, rs, THREE, entries, lookUp: (v: number) => { lookPitch = v }, water: () => ({ dv: foot?.dv, sw: foot?.sw, y: foot?.y, air: airS, trick, slide, live: wsp.live() }), slideGo: (id: SlideId) => { slide = { id, m: 0.4, v: 1.8 } }, trickGo, hunt: () => ({ on: hunted(), cuff: wanted.cuff, search: wanted.searching, garage: safe.garage, sees: copSees() }), chaseNow: (x: string) => startWanted(x, 'Test'), noStar: (v: boolean) => { noStarRef.current = v; setStars(stars) }, addStar, armyBot: (k: 'tank' | 'heli') => pbots.push(mkArmy(k, 0)),
         star: (n: number) => { setStars(n); armyWave() }, museum, wracks, brand, brennt: () => brennt, knall: autoKnall, oel: oelAn, park: (kind: string, x: number, z: number) => mkParked({ ...startCar(track, 0), x, z, h: 0, v: 0, y: 0 }, kind, '#3366aa', statsFor(kind, 100), 100, undefined, false), parkedN: () => parked.map((q) => [q.car.x, q.car.z, q.car.dmg]), husk: (kind: string, x: number, z: number, h: number) => { const m = rs.makeCar(kind, '#884422', '', false); mkHusk(m, { x, y: 0, z, h }, kind) }, cs: () => ({ cs, csVal, csN, crawl: csCrawl, needle: csNeedle, spot: foot ? csSpot(foot) : null }), csAct: () => foot && csAct(foot), csStart: (p: PlanId) => csStart.current(p), guards: () => guards?.men.map((q) => q && { u: q.u, v: q.v, hot: q.hot }), table: () => table, api: () => gameApi.current, pbots: () => pbots.map((q) => ({ x: q.car.x, z: q.car.z, w: q.w && [q.w.x, q.w.z], n: q.men?.length ?? 0 })), csSet: (q: Partial<CasinoJob>) => { if (cs) cs = { ...cs, ...q } }, hot: (v: boolean) => { hotCar = v }, sellCar, canSell, gold, rig: (m: import('three').Object3D) => openRig(THREE, m), convoy: () => ({ heist, pose: cvRoute ? cvPose(0) : null, live: cvLive(), bag: cvBag, cv, n: cvLoops.length }), cvPut, cvHit, crew: () => crew()?.id ?? null, gunner: () => gunnerIn(), rockets, shots, launch: launchRocket, look: (o: number, p: number) => { vOrbit = o; vPitch = p }, net, remotes, wire: () => ch, joined: () => sb?.state,
         gear: (l: string[]) => { applyGear(gearFromList(l)) }, weapon: (w: string) => weaponPickRef.current(w), footMesh: () => footMesh, bots: () => pbots.map((b) => [Math.round(b.car.x), Math.round(b.car.z), Math.round(b.car.v), b.w ? [b.w.x, b.w.z].map(Math.round) : 0, b.men?.length ?? 0, b.carGone ? 1 : 0]), pois, shops: rs.shops, vis: rs.vis, ground: hillH, lift: cityLift, packs: (n: number) => addPacks(n), hurt: (h: number) => { if (foot) foot = { ...foot, hp: h } }, liftCam: () => liftCamera(THREE, camera),
@@ -8387,7 +8408,6 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {assistOk && <Tile icon="🛣" name="Assistent" label="Fahrassistent (F)" on={assist} onClick={toggleAssist} />}
           {(isAdmin || kskOk) && <Tile icon="🪖" name="KSK" on={!!kskUi} onClick={() => kskRef.current()} />}
           {isAdmin && online && <Tile icon="🤖" name={`Bots ${botUi.n}`} on={botUi.open || botUi.n > 0} onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} />}
-          {chatOk && online && <Tile icon="🎬" name="Clip" label="Clip der letzten Minute speichern" onClick={() => void clips.knipsen()} />}
           {def.mode === 'city' && <Tile icon="🗣️" name="Lumi" label={lumi.an ? 'Ansagen von Lumi ausschalten' : 'Ansagen von Lumi einschalten'} on={lumi.an} onClick={() => lumi.setAn(!lumi.an)} />}
           {def.mode === 'city' && Lumi.hoerbar() && <Tile icon="🎙️" name="Befehle" label="Sprachbefehle an Lumi" on={lumi.hoert} onClick={() => { if (lumi.hoert) lumi.hoer(false); else { lumi.hoer(true); gameChat.banner({ icon: '🎙️', title: 'Lumi hört zu', text: 'Sag „Lumi, Status“ oder „Lumi, Clip senden“. Dein Browser schickt das Gesprochene zur Erkennung an seinen Hersteller.' }) } }} />}
           {isAdmin && online && <Tile icon="👁" name="Zusehen" label="Jemandem zuschauen" on={!!guckListe} onClick={() => setGuckListe((o) => (o ? null : [...remoteListRef.current()]))} />}
@@ -8439,6 +8459,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {spielUi && <EinsatzSpiel art={spielUi.art} ok={spielUi.ok} />}
       {einsatzUi && (dutyUi || einsatzUi.frei) && ready3d && !jailUi && <EinsatzKarte e={einsatzUi} dienst={dutyUi || 'p'} onJa={() => einsatzRef.current.ja()} onNein={() => einsatzRef.current.nein()} onStop={() => einsatzRef.current.stop()} />}
       {chatOk && online && <ClipFenster />}
+      {chatOk && online && ready3d && def.mode === 'city' && !hubUi && <ClipTaste />}
       {chatOk && ready3d && <SideChat open={chatOpen} setOpen={setChatOpen} />}
       {def.mode === 'city' && ready3d && createPortal(<Banners hint={footUi.msg} onOpen={(c) => { if (c && chatOk) hubAsk.current(`/nachrichten/${c}`, true); else chatKey.current() }} />, document.body)}
       {hubUi && <Suspense fallback={null}><HubWindow key={hubUi.n} start={hubUi.path} phone={hubUi.phone} api={{ view: (v) => { phoneLive.current = v === 'handy' }, dist: (id) => hubDist.current(id), go: (id) => { hubClose(); hubGo.current(id) }, close: hubClose, extra: (id) => { hubClose(); setShopUi(id === 'theke' ? 'shop' : 'gym') }, ...(home ? { leave: home.leave } : {}) }} /></Suspense>}

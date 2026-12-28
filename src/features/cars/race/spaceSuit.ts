@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { halter } from './halter'
 import { Batch } from './gfx/meshKit'
 type THREE = typeof T
 
@@ -10,7 +11,7 @@ interface SpaceSuit { t0: number; pieces: Piece[]; visor: T.Group; done: boolean
 /** Raumanzug: Stiefel, Beine, Rumpf, Arme, Lebenserhaltung, Helm – die Teile legen sich der Reihe nach an, zuletzt klappt das goldene Visier zu. Passt auf die menschliche Figur und auf Skin-Figuren. */
 export function addSpaceSuit(THREE: THREE, m: T.Group, instant = false): void {
   if (m.userData.space) return
-  const u = m.userData as Record<string, T.Group>, inner = (m.children[0] as T.Group | undefined) ?? m, human = !!m.userData.human
+  const u = m.userData as Record<string, T.Group>, innen = (m.children[0] as T.Group | undefined) ?? m, inner = halter(m, 'brust', innen), kopfH = halter(m, 'kopf', innen), human = !!m.userData.human
   const white = new THREE.MeshStandardMaterial({ color: 0xdedfdc, roughness: 0.8 }), grey = new THREE.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.6, metalness: 0.3 }), blue = new THREE.MeshStandardMaterial({ color: 0x23508f, roughness: 0.7 }), red = new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.6 })
   const gold = new THREE.MeshPhysicalMaterial({ color: 0xd9a441, roughness: 0.05, metalness: 1, clearcoat: 1 }), glow = new THREE.MeshBasicMaterial({ color: 0x59e0ff })
   const suit: SpaceSuit = { t0: performance.now() - (instant ? 1e6 : 0), pieces: [], visor: new THREE.Group(), done: false }
@@ -38,8 +39,8 @@ export function addSpaceSuit(THREE: THREE, m: T.Group, instant = false): void {
   })
   piece(inner, 0.85, (b) => { const z = -0.27 * w; b.box(white, 0.4, 0.56, 0.2, 0, 1.2, z); b.box(grey, 0.34, 0.1, 0.21, 0, 1.44, z); for (const s of [-1, 1]) { b.cyl(grey, 0.045, 0.045, 0.44, s * 0.13, 1.14, z - 0.11, 12); b.geo(new THREE.TorusGeometry(0.13, 0.014, 6, 14, Math.PI), dark, s * 0.15, 1.33, z / 2 + 0.04, Math.PI / 2, 0.4) } })
   const hy = 1.67 + s0 * 0.4, hr = human ? 0.175 : 0.32
-  piece(inner, 1.4, (b) => { b.geo(new THREE.TorusGeometry(hr * 0.78, 0.024, 8, 26), grey, 0, hy - hr * 0.86, 0, 0, Math.PI / 2); b.geo(new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.12, Math.PI * 1.76), white, 0, hy, -0.008, -Math.PI / 2 + Math.PI * 0.0, 0, 0, [hr, hr * 1.04, hr]); for (const s of [-1, 1]) { b.box(dark, 0.03, 0.05, 0.07, s * hr * 0.96, hy + hr * 0.5, 0.03); b.box(glow, 0.022, 0.03, 0.005, s * hr * 0.96, hy + hr * 0.5, 0.068) } })
-  suit.visor.position.set(0, hy + hr * 0.15, 0); inner.add(suit.visor)
+  piece(kopfH, 1.4, (b) => { b.geo(new THREE.TorusGeometry(hr * 0.78, 0.024, 8, 26), grey, 0, hy - hr * 0.86, 0, 0, Math.PI / 2); b.geo(new THREE.SphereGeometry(1, 28, 18, Math.PI * 0.12, Math.PI * 1.76), white, 0, hy, -0.008, -Math.PI / 2 + Math.PI * 0.0, 0, 0, [hr, hr * 1.04, hr]); for (const s of [-1, 1]) { b.box(dark, 0.03, 0.05, 0.07, s * hr * 0.96, hy + hr * 0.5, 0.03); b.box(glow, 0.022, 0.03, 0.005, s * hr * 0.96, hy + hr * 0.5, 0.068) } })
+  suit.visor.position.set(0, hy + hr * 0.15, 0); kopfH.add(suit.visor)
   const v = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.985, 26, 16, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.26, Math.PI * 0.44), gold); v.position.set(0, -hr * 0.15, 0.008); suit.visor.add(v); suit.visor.visible = false
   m.userData.space = suit; if (instant) tickSpaceSuit(m)
 }

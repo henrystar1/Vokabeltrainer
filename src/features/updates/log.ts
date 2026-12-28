@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 232,
+    title: 'Update 232: Großes Tempo-Update',
+    items: [
+      'Das Spiel muss viel weniger auf einmal zeichnen: In der Villa ist es nur noch etwa ein Drittel der Befehle, in der Stadt deutlich weniger. Es sieht dabei fast genauso aus.',
+      'Weniger Aussetzer: Neue Menschen werden im Hintergrund berechnet, und Autos für den Verkehr stehen fertig in einer Garage bereit, statt mitten in der Fahrt gebaut zu werden.',
+      'Waffen, Uniformen und die Ich-Ansicht werden schon nach dem Start vorbereitet, damit das Bild beim ersten Benutzen nicht stehen bleibt.',
+      'Scheinwerfer kosten nur noch nachts Leistung. Wird es auf „Hoch“ oder „Mittel“ doch einmal eng, senkt das Spiel kurz die Auflösung um höchstens ein Fünftel.',
+      'Mützen, Helme und Schutzwesten sitzen jetzt richtig und bewegen sich beim Laufen mit Kopf und Brust mit.',
+      'Clips laufen flüssig mit 30 Bildern pro Sekunde und in besserer Qualität. Beim Ansehen macht das Spielbild Pause, damit nichts ruckelt.',
+      'Der Clip-Knopf ist jetzt ein eigener Knopf. Tippen speichert die letzte Minute, ziehen verschiebt ihn. Am PC geht auch die Taste F9.',
+    ],
+  },
+  {
     nr: 231,
     title: 'Update 231: Lumi spricht, neuer Anzug und Waffenkammer',
     items: [

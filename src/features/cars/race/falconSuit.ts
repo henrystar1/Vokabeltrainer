@@ -1,4 +1,6 @@
 import type * as T from 'three'
+import { halter } from './halter'
+import { unterAnzug } from './menschMesh'
 import { helmHalter } from './ironSuit'
 type THREE = typeof T
 export const FALCON_BIT = 1048576
@@ -7,10 +9,10 @@ interface Falcon { t0: number; parts: Array<{ g: T.Object3D; at: number }>; wing
 /** Fluganzug „Sturmfalke“ (eigener Entwurf): helle Keramikplatten auf nachtblauem Unteranzug, Helm mit Federkamm und schmalem Sehschlitz, ausklappende Klingenflügel und Wadendüsen. */
 export function addFalconSuit(THREE: THREE, m: T.Group): void {
   if (m.userData.falcon) return
-  const u = m.userData as Record<string, T.Object3D>, inner = (m.children[0] as T.Group | undefined) ?? m, human = !!m.userData.human
+  const u = m.userData as Record<string, T.Object3D>, inner = halter(m, 'brust', (m.children[0] as T.Group | undefined) ?? m), human = !!m.userData.human
   const plate = new THREE.MeshPhysicalMaterial({ color: 0xe9e4d6, roughness: 0.28, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.15 }), navy = new THREE.MeshStandardMaterial({ color: 0x14223d, roughness: 0.55, metalness: 0.35 }), steel = new THREE.MeshStandardMaterial({ color: 0x5b6675, roughness: 0.3, metalness: 0.9 }), teal = new THREE.MeshBasicMaterial({ color: 0x35f0c8 })
   const f: Falcon = { t0: performance.now(), parts: [], wings: [], flames: [], k: 0, last: performance.now(), done: false }
-  ;(m.userData.haarWeg as (() => void) | undefined)?.(); if (human) m.traverse((o) => { const q = o as T.Mesh; if (q.isMesh && !q.userData.kopf) q.material = navy }) // Unteranzug
+  ;(m.userData.haarWeg as (() => void) | undefined)?.(); if (human) unterAnzug(m, navy) // Unteranzug
   const helm = helmHalter(THREE, m, navy)
   const add = (to: T.Object3D, mat: T.Material, geo: T.BufferGeometry, x: number, y: number, z: number, at: number, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; q.scale.setScalar(0.001); to.add(q); f.parts.push({ g: q, at }); return q }
   /** gewölbte Platte: Ausschnitt einer Kugelschale, in Form gezogen */

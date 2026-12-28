@@ -1,4 +1,6 @@
 import type * as T from 'three'
+import { makeBuendler, type Buendler, type Einheit } from './buendel'
+import { makeFernbund, type Fernbund } from './fernbund'
 import { cityLift, liftObject } from './lift'
 
 /** Zeichnet nur, was man sehen kann. Straßennah verdecken Häuser fast die ganze Stadt: für jeden 120-m-Block wird (über mehrere Bilder verteilt) geprüft,
@@ -43,11 +45,11 @@ interface Unit { o: T.Object3D; /** Umkreis; feste Teile mit Mittelpunkt, bewegl
 /** Sichtbarkeit eines Blocks für niedrige, mittlere und hohe Teile */
 interface Cell { i: number; j: number; top: number; low: boolean; mid: boolean; high: boolean; slot: number }
 export interface VisStats { units: number; hidden: number }
-export interface Visibility { /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; /** größer = Kleinteile verschwinden früher */ fein: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
+export interface Visibility { /** fasst Unbewegtes zusammen */ buendler: Buendler; /** ferne Viertel als eine Form */ ferne: Fernbund; /** Bündeln erlaubt? (am Anfang erst, wenn die Welt steht) */ buendeln: boolean; /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; /** größer = Kleinteile verschwinden früher */ fein: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
 
 export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: ReadonlyArray<Occluder>, skip: ReadonlySet<T.Object3D>): Visibility {
   const occ = new Occlusion(occluders), cells = new Map<number, Cell>(), units = new Map<T.Object3D, Unit | null>(), hidden: T.Object3D[] = [], stats: VisStats = { units: 0, hidden: 0 }
-  let list: Unit[] = [], loose: T.Object3D[] = [], known = -1, age = 0, frame = 0, nextSlot = 0
+  let fertig = false, list: Unit[] = [], loose: T.Object3D[] = [], known = -1, age = 0, frame = 0, nextSlot = 0
   const box = new THREE.Box3(), sph = new THREE.Sphere(), v = new THREE.Vector3()
   const atZero = (o: T.Object3D) => o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.w === 1 && o.scale.x === 1
   /** hängt nur an unbewegten Gruppen */
@@ -56,6 +58,8 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
     const m = o as T.InstancedMesh
     if (!o.frustumCulled && m.isMesh) return null
     if ((o as T.Sprite).isSprite) { o.updateWorldMatrix(true, false); v.setFromMatrixPosition(o.matrixWorld); return { o, r: Math.max(o.scale.x, o.scale.y) * 0.7, x: v.x, y: v.y, z: v.z, fixed: !o.parent || o.parent === scene || fest(o), seen: true, slot: 0 } }
+    // Figuren: immer gleich groß, auch wenn ihre Form noch gerechnet wird
+    if (o.userData.neu && o.userData.rig) return { o, r: 2.6, x: 0, y: 0, z: 0, fixed: false, flach: false, seen: true, slot: 0 }
     o.updateWorldMatrix(true, true); box.makeEmpty(); let free = false
     o.traverse((c) => { const q = c as T.InstancedMesh; if (!q.isMesh) return; if (!q.frustumCulled) { free = true; return } if (q.isInstancedMesh) { if (!q.boundingSphere) q.computeBoundingSphere(); sph.copy(q.boundingSphere!) } else { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); sph.copy(q.geometry.boundingSphere!) } if (sph.radius >= 0) { sph.applyMatrix4(q.matrixWorld); box.union(sph.getBoundingBox(new THREE.Box3())) } })
     if (free || box.isEmpty()) return null
@@ -66,15 +70,27 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   }
   /** Fahrzeug: gehört immer als Ganzes zusammen, auch wenn es beim Zählen noch im Ursprung steht */
   const isCar = (o: T.Object3D) => !!o.userData.wheels || !!o.userData.body
+  /** Als Ganzes behandeln: passt in den üblichen Umkreis */
+  const ganz = (o: T.Object3D): boolean => { let u = units.get(o); if (u === undefined) { u = measure(o); units.set(o, u) } return !!u && u.r < 170 }
   const collect = (o: T.Object3D, depth: number) => {
     if (o.userData.fern || o.userData.wenn) ferne.push(o)
+    if (o === fernB.wurzel) return
     if (skip.has(o) || (o as T.Light).isLight || (o as T.Camera).isCamera) { loose.push(o); return }
-    if (!(o as T.Mesh).isMesh && o.children.length && atZero(o) && !isCar(o) && depth < 4) { groups.push(o); for (const c of o.children) collect(c, depth + 1); return }
+    if (!(o as T.Mesh).isMesh && o.children.length && atZero(o) && !isCar(o) && depth < 4 && !(depth > 0 && !eigen(o) && ganz(o))) { groups.push(o); for (const c of o.children) collect(c, depth + 1); return }
     let u = units.get(o); if (u === undefined) { u = measure(o); units.set(o, u) }
     if (u && u.r < (o.userData.lod ? 400 : 170)) list.push(u); else loose.push(o)
   }
+  const buendler = makeBuendler(THREE), ein = new WeakMap<T.Object3D, Einheit>(), sonder = new WeakMap<T.Object3D, boolean>()
+  /** Steckt in der Gruppe etwas, das eigene Sichtregeln hat? Dann muss sie zerlegt bleiben */
+  const eigen = (o: T.Object3D): boolean => { let r = sonder.get(o); if (r === undefined) { r = false; for (const c of o.children) if (c.userData.lod || c.userData.fern || c.userData.wenn || c.userData.kachel || skip.has(c) || (c as T.Light).isLight || (c as T.Mesh & { isInstancedMesh?: boolean }).isInstancedMesh || isCar(c) || c.userData.neu || (!(c as T.Mesh).isMesh && eigen(c))) { r = true; break } sonder.set(o, r) } return r }
+  /** Positionen nachführen; was sich nie bewegt, kostet so fast nichts mehr */
+  const pflege = (o: T.Object3D, nah: boolean) => { let e = ein.get(o); if (!e) ein.set(o, (e = buendler.neu(o))); buendler.pflege(e, frame, nah) }
+  const fernB = makeFernbund(THREE, scene); let fernAt = 0, planAt = 0, planN = 0
   let groups: T.Object3D[] = [], ferne: T.Object3D[] = []
-  const rebuild = () => { list = []; loose = []; groups = []; ferne = []; for (const o of scene.children) collect(o, 0); known = scene.children.length; age = 0; stats.units = list.length }
+  /** kleine Einzelteile direkt in der Szene */
+  let lose: Einheit | null = null; const loseDa = new Set<T.Object3D>()
+  const loseSuchen = () => { const l: T.Object3D[] = []; for (const u of list) { const o = u.o as T.Mesh & { isInstancedMesh?: boolean }; if (u.r < 60 && o.isMesh && !o.isInstancedMesh && o.parent === scene && !o.children.length && !o.userData.buendel && !o.userData.lod && !o.userData.fern && !o.userData.wenn && !o.userData.einzeln && !loseDa.has(o)) { loseDa.add(o); l.push(o) } } if (l.length) { if (lose) buendler.dazu(lose, l); else lose = buendler.neuListe(scene, l) } }
+  const rebuild = () => { list = []; loose = []; groups = []; ferne = []; for (const o of scene.children) collect(o, 0); known = scene.children.length; age = 0; if (fertig) loseSuchen(); stats.units = list.length }
   const cellOf = (x: number, z: number): Cell => {
     const i = Math.floor(x / P), j = Math.floor(z / P), k = Occlusion.key(i, j); let c = cells.get(k)
     if (!c) { c = { i, j, top: LOW, low: true, mid: true, high: true, slot: nextSlot++ % SLOTS }; cells.set(k, c) }
@@ -87,10 +103,12 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   }
   const hide = (o: T.Object3D) => { if (o.visible) { o.visible = false; hidden.push(o) } }
   return {
-    stats, rebuild, far: 1e9, fein: 1,
+    stats, rebuild, far: 1e9, fein: 1, buendler, ferne: fernB, buendeln: false,
     begin(cam) {
       const far = this.far
       frame++; age++
+      if (this.buendeln && !fertig) { fertig = true; loseSuchen() }
+      if (lose) buendler.pflegeListe(lose) // vor dem Ausblenden, da zählt noch die Sicht der Besitzer
       if (age > 90 || Math.abs(scene.children.length - known) > 6) rebuild()
       const x = cam.position.x, z = cam.position.z, y = cam.position.y, street = y - cityLift(x, z) < 45 && Math.abs(x) < 2400 && Math.abs(z) < 2600
       const px = Math.tan((cam.fov * Math.PI) / 360) * 0.0105 * this.fein // Umkreis unter ~5 Pixel
@@ -104,7 +122,7 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
       const spar = this.fein > 2, weit = (y > 45 ? 2.6 : 1) * (spar ? 0.7 : 1), nahK = spar ? 0.42 : 1
       for (const o of ferne) { if (!o.visible) continue; const f = o.userData.fern as [number, number, number] | undefined, w = o.userData.wenn as ((x: number, y: number, z: number) => boolean) | undefined; if ((f && Math.hypot(f[0] - x, f[1] - z) > f[2] * weit) || (w && !w(x, y, z))) hide(o) }
       for (const u of list) {
-        const o = u.o; if (!o.visible || !o.parent) continue
+        const o = u.o; if (!o.visible || !o.parent || o.userData.gb) continue
         const ux = u.fixed ? u.x : o.position.x, uy = u.fixed ? u.y : o.position.y, uz = u.fixed ? u.z : o.position.z, d = Math.hypot(ux - x, uy - y, uz - z)
         if (d - u.r > far) { hide(o); continue }
         if (d - u.r > NEAR) {
@@ -131,13 +149,14 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
         }
         const lod = o.userData.lod as [number, number, number, number] | undefined // [ab, bis, Kachelmitte x, z]
         if (lod) { const e = Math.hypot(lod[2] - x, lod[3] - z, uy - y); if (e < (lod[0] > 200 ? lod[0] * nahK : lod[0]) || e >= (lod[1] > 200 ? lod[1] * nahK : lod[1]) || (spar && e > 900 && y < 45)) { hide(o); continue } }
-        if (!u.fixed && u.r < 13) liftObject(o, !!o.userData.wheels); else o.updateMatrixWorld()
+        if (o.userData.neu) liftObject(o, false); else if (this.buendeln && u.r < 13 && isCar(o) && buendler.fernbild(o, d > (spar ? 26 : 48))) continue; else pflege(o, d - u.r < 30)
       }
-      for (const o of loose) if (o.visible && o.parent) o.updateMatrixWorld()
+      if (fertig) { fernB.zeige(x, z, y, hide); if (frame > fernAt) { fernAt = frame + 6; if (!planAt) planAt = frame + 240; if (!fernB.baue() && frame > planAt) { planAt = frame + (++planN < 3 ? 200 : 1800); fernB.plane(list.filter((u) => u.fixed || !u.o.parent || u.o.parent === scene || fest(u.o)), spar ? 250_000 : 1_700_000) } } }
+      for (const o of loose) if (o.visible && o.parent) { if ((o as T.Light).isLight || (o as T.Camera).isCamera || skip.has(o) || (o as T.Mesh).isMesh || (o as T.Sprite).isSprite) o.updateMatrixWorld(); else pflege(o, true) }
       for (const o of groups) if (o.parent && o.matrixAutoUpdate) { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix) }
       // neue Teile, die noch nicht in der Liste stehen (immer prüfen: wird gleichzeitig eins entfernt, bleibt die Anzahl gleich)
-      for (const o of scene.children) if (!units.has(o) && o.visible) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || (atZero(o) && !isCar(o))) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
-      stats.hidden = hidden.length
+      for (const o of scene.children) if (!units.has(o) && o.visible && o !== fernB.wurzel) { if ((o as T.Mesh).isMesh || (o as T.Light).isLight || (atZero(o) && !isCar(o))) o.updateMatrixWorld(); else liftObject(o, !!o.userData.wheels) }
+      stats.hidden = hidden.length; if (this.buendeln) buendler.arbeite(1.2)
     },
     end() { for (const o of hidden) o.visible = true; hidden.length = 0 },
   }

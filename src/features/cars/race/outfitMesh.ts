@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { Batch } from './gfx/meshKit'
+import { halter } from './halter'
 import { menschDaten } from './menschDaten'
 import { bauMensch } from './menschMesh'
 import { mensch, type Fit } from './outfit'
@@ -47,7 +48,7 @@ function kopfzeug(THREE: THREE, m: T.Group, f: Fit, helm: boolean, b0?: Batch): 
   else if (f.mask === 4) { b.geo(new THREE.SphereGeometry(1, 26, 16, 0, Math.PI), mc, 0, 1.665, 0.012, 0, 0, 0, [0.098, 0.124, 0.108]); b.geo(new THREE.ConeGeometry(0.045, 0.12, 20), mc, 0, 1.635, 0.15, 0, Math.PI / 2); b.geo(ball(12, 8), dark, 0, 1.637, 0.208, 0, 0, 0, [0.015, 0.012, 0.012]); for (const s of [-1, 1]) { b.geo(new THREE.ConeGeometry(0.038, 0.1, 4), mc, s * 0.066, 1.805, 0.035, Math.PI / 4, -0.1, -s * 0.25, [1, 1, 0.45]); b.geo(new THREE.ConeGeometry(0.02, 0.06, 4), dark, s * 0.066, 1.8, 0.049, Math.PI / 4, -0.1, -s * 0.25, [1, 1, 0.3]); b.geo(ball(14, 10), dark, s * 0.038, 1.69, 0.104, 0, 0, s * 0.35, [0.021, 0.011, 0.014]); b.geo(ball(16, 10), white, s * 0.04, 1.612, 0.092, 0, 0, 0, [0.038, 0.032, 0.03]) } }
   else if (f.mask === 5) { const bone = f.maskC === '#16181d' ? S(0xe9e4d6, 0.6) : mc; b.geo(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI), bone, 0, 1.68, 0.012, 0, 0, 0, [0.096, 0.112, 0.108]); b.box(bone, 0.09, 0.07, 0.06, 0, 1.582, 0.075); for (const s of [-1, 1]) b.geo(ball(16, 12), dark, s * 0.036, 1.685, 0.1, 0, 0, s * 0.2, [0.025, 0.027, 0.018]); b.geo(new THREE.ConeGeometry(0.012, 0.03, 3), dark, 0, 1.643, 0.117, 0, 0, 0, [1, 1, 0.6]); for (let i = 0; i < 6; i++) b.box(dark, 0.004, 0.036, 0.006, -0.032 + i * 0.0128, 1.592, 0.106) }
   if (b0) return
-  const u = m.userData, alt = u.kopfzeug as T.Group | undefined; alt?.parent?.remove(alt); const q = new THREE.Group(); q.userData.kopf = true; q.scale.set(1.07, 1.03, 1.08); q.position.set(0, -0.048, 0.01); u.kopfzeug = q; b.build(q); m.children[0].add(q)
+  const u = m.userData, alt = u.kopfzeug as T.Group | undefined; alt?.parent?.remove(alt); const q = new THREE.Group(); q.userData.kopf = true; q.scale.set(1.07, 1.03, 1.08); q.position.set(0, -0.048, 0.01); u.kopfzeug = q; b.build(q); halter(m, 'kopf', m.children[0]).add(q)
 }
 /** Zweite Ärmellage über dem Shirt */
 function sleeve(THREE: THREE, arm: T.Group | undefined, el: T.Group | undefined, m: T.Material, cuff: T.Material): void {

@@ -17,7 +17,7 @@ export function makeFarCull(THREE: typeof T, roots: T.Object3D[]): FarCull {
     tick(x, y, z, fov, fein = 1) {
       const far = (125 / fein) * (66 / Math.max(12, fov)), n = Math.min(list.length, Math.ceil(list.length / 12))
       for (let k = 0; k < n; k++) {
-        const e = list[at]; at = (at + 1) % list.length
+        const e = list[at]; at = (at + 1) % list.length; if (e.m.userData.gb) { e.on = true; continue } // gebündelt
         v.copy(e.c).applyMatrix4(e.m.matrixWorld)
         const on = Math.hypot(v.x - x, v.y - y, v.z - z) < e.r * far + 25
         if (on !== e.on) { e.on = on; e.m.layers.set(on ? 0 : HIDDEN) }

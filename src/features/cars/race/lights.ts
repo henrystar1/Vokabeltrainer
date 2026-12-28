@@ -49,17 +49,18 @@ export function buildStreetLamps(THREE: THREE, scene: T.Scene): (n: number) => v
 }
 
 /** Scheinwerfer: wenige echte Lichtkegel (eigenes Fahrzeug + nächste andere), nachts nach vorn gerichtet, dazu ein dezent sichtbarer Strahl. */
-export interface Headlights { update: (n: number, items: Array<{ x: number; y: number; z: number; h: number }>) => void; dispose: () => void }
-export function buildHeadlights(THREE: THREE, scene: T.Scene, count = 4): Headlights {
+export interface Headlights { /** echte Lichtkegel ein- oder ausschalten: Jede eingeschaltete Lampe kostet auf jedem Bildpunkt, auch wenn sie dunkel ist */ an: (v: boolean) => void; update: (n: number, items: Array<{ x: number; y: number; z: number; h: number }>) => void; dispose: () => void }
+export function buildHeadlights(THREE: THREE, scene: T.Scene, count = 3): Headlights {
   const slots = Array.from({ length: count }, () => {
     const light = new THREE.SpotLight(0xfff1c8, 0, 85, 0.5, 0.65, 1.3)
-    const target = new THREE.Object3D(); light.target = target
+    light.visible = false; light.userData.aus = true; const target = new THREE.Object3D(); light.target = target
     const beam = new THREE.Mesh(new THREE.ConeGeometry(5.5, 28, 14, 1, true).translate(0, -14, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))
     beam.visible = false
     scene.add(light, target, beam)
     return { light, target, beam }
   })
   return {
+    an(v) { for (const s of slots) { s.light.visible = v; s.light.userData.aus = !v } },
     update(n, items) {
       slots.forEach((s, i) => {
         const it = items[i]
