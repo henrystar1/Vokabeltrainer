@@ -12,6 +12,7 @@ import { grubeFrei } from './grube'
 import { lukeFrei } from './keller'
 import { huetteFrei } from './huette'
 import { noise2 } from './terrain'
+import { GR } from './grube'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
 /** Wald an und um die Berge: feste (deterministische) Baumpositionen, abseits der Straßen. */
@@ -30,6 +31,12 @@ function roadIndex(roads: Pt[][]): (x: number, z: number, lim: number) => boolea
   return (x, z, lim) => { const a = Math.floor(x / S), b = Math.floor(z / S), d2 = (lim + 1) ** 2; for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const e = m.get(key(i, j)); if (e) for (let k = 0; k < e.length; k += 2) if ((e[k] - x) ** 2 + (e[k + 1] - z) ** 2 < d2) return true } return false }
 }
 
+/** Am Steilhang über der Erzgrube ragen tiefe Äste in den Berg: Diese Bäume würden unten durch die Decke schauen */
+export const durchDecke = (t: Tree): boolean => {
+  if (t.x < GR.x0 - 4 || t.x > GR.x0 + GR.nx * GR.c + 4 || Math.abs(t.z - GR.z) > (GR.nz * GR.c) / 2 + 4) return false
+  const y = hillH(t.x, t.z) + 0.5 * t.s; for (let a = 0; a < 6.28; a += 0.52) for (const r of [1.8, 3.4]) if (hillH(t.x + Math.sin(a) * r * t.s, t.z + Math.cos(a) * r * t.s) - y > 1) return true
+  return false
+}
 export function trees(): Tree[] {
   if (cache) return cache
   let seed = 90210
@@ -65,7 +72,7 @@ export function trees(): Tree[] {
     if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })
   }
-  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
+  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !durchDecke(t) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
   return cache
 }
 

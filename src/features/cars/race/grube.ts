@@ -41,20 +41,27 @@ export function erzeuge(feld: number): Uint8Array {
   for (let n = 0; n < 7; n++) gang(AIR, 11, 0.4) // Hohlräume
   // die erste Goldader ist leicht zu finden: gleich hinter dem Vorraum
   for (const [i, j, k] of [[6, GR.b0, 11], [7, GR.b0, 12], [7, GR.b0 + 1, 12]] as const) if (frei(i, j, k)) g[zi(i, j, k)] = 14
+  // die oberste Schicht bleibt fest: Darüber gibt es keine Zellen mehr, man sähe sonst nach draußen
+  for (let k = 0; k < GR.nz; k++) for (let i = 0; i < GR.nx; i++) g[zi(i, GR.ny - 1, k)] = FEST
   return g
 }
 /** Zustand des Grubenfelds (für Bild, Bewegung und Ablauf) */
-export const gStand: { feld: number; g: Uint8Array | null; /** herausgebrochene Zellen */ weg: Set<number>; offen: boolean; /** Tempo beim Klettern (Schuhe aus dem Bergladen) */ tempo: number } = { feld: 1, g: null, weg: new Set(), offen: false, tempo: 1 }
-const holen = (): Uint8Array => { if (!gStand.g) { gStand.g = erzeuge(gStand.feld); for (const n of gStand.weg) gStand.g[n] = AIR } return gStand.g }
+export const gStand: { feld: number; g: Uint8Array | null; /** herausgebrochene Zellen */ weg: Set<number>; offen: boolean; bild: Uint8Array | null; /** Tempo beim Klettern (Schuhe aus dem Bergladen) */ tempo: number } = { feld: 1, g: null, weg: new Set(), offen: false, bild: null, tempo: 1 }
+const holen = (): Uint8Array => { if (!gStand.g) { gStand.g = erzeuge(gStand.feld); for (const n of gStand.weg) if (Math.floor(n / GR.nx) % GR.ny < GR.ny - 1) gStand.g[n] = AIR } return gStand.g }
 export const art = (i: number, j: number, k: number): number => (drin(i, j, k) ? holen()[zi(i, j, k)] : i < 0 ? -1 : FEST)
+/** Höhe des Mundlochs */
+export const MUND = 4.8
+/** Zelle im festgehaltenen Zustand, aus dem gerade gezeichnet wird: So passen alle Stücke zusammen, auch wenn nebenbei weitergegraben wird */
+export const artBild = (i: number, j: number, k: number): number => (drin(i, j, k) ? (gStand.bild ?? holen())[zi(i, j, k)] : i < 0 ? -1 : FEST)
+export const halteFest = (): void => { gStand.bild = holen().slice() }
 /** ist der Punkt Fels? Vor dem Mundloch: Boden und Stützmauern des Einschnitts */
 export function fels(x: number, y: number, z: number): boolean {
-  if (x < GR.x0) return y < 0 || Math.abs(z - GR.z) > GR.hw
+  if (x < GR.x0) return y < 0 || Math.abs(z - GR.z) > GR.hw || (x > GR.x0 - 1.2 && y > MUND) // über dem Mundloch ist Mauer
   const [i, j, k] = zelle(x, y, z); return art(i, j, k) !== AIR
 }
 export const imEinschnitt = (x: number, z: number): boolean => x > GR.e0 && x < GR.x0 + 0.5 && Math.abs(z - GR.z) < GR.hw + 0.4
 const RAD = 0.42, HOCH = 1.72
-const passt = (x: number, y: number, z: number): boolean => { for (const dx of [-RAD, RAD]) for (const dz of [-RAD, RAD]) for (const dy of [0.25, 1, HOCH]) if (fels(x + dx, y + dy, z + dz)) return false; return true }
+export const passt = (x: number, y: number, z: number): boolean => { for (const dx of [-RAD, RAD]) for (const dz of [-RAD, RAD]) for (const dy of [0.25, 1, HOCH]) if (fels(x + dx, y + dy, z + dz)) return false; return true }
 /** Schritt von (ax, az) nach (x, z) in Höhe y: an Wänden entlanggleiten. `wand` = angestoßen */
 export function grubeSchritt(ax: number, az: number, x: number, z: number, y: number): { x: number; z: number; raus: boolean; wand: boolean } {
   if (x < GR.e0) return { x, z, raus: true, wand: false }
@@ -79,8 +86,8 @@ export function amFels(x: number, z: number, y: number, h: number): { oben: bool
   return kante && (zu || !wand) ? { oben: true, dx: kante.a, dz: kante.b } : wand ? { oben: false, dx: 0, dz: 0 } : null
 }
 /** Stoßen zwei Hohlräume nur an einer Kante oder Ecke aneinander, bleibt dort ein Pfeiler stehen (sonst könnte man durch die Wand sehen). Abstand dazu in Metern, höchstens 9. */
-export function pfeiler(x: number, y: number, z: number): number {
-  const c = GR.c, X = (x - GR.x0) / c, Y = (y - Y0) / c, Z = (z - Z0) / c, a = Math.round(X), b = Math.round(Y), d = Math.round(Z), L = (i: number, j: number, k: number) => art(i, j, k) === AIR, quer = (p: boolean, q: boolean, r: boolean, s: boolean) => (p && s && !q && !r) || (q && r && !p && !s); let e = 9
+export function pfeiler(x: number, y: number, z: number, wie: (i: number, j: number, k: number) => number = art): number {
+  const c = GR.c, X = (x - GR.x0) / c, Y = (y - Y0) / c, Z = (z - Z0) / c, a = Math.round(X), b = Math.round(Y), d = Math.round(Z), L = (i: number, j: number, k: number) => wie(i, j, k) === AIR, quer = (p: boolean, q: boolean, r: boolean, s: boolean) => (p && s && !q && !r) || (q && r && !p && !s); let e = 9
   const ex = Math.hypot(Y - b, Z - d) * c, ey = Math.hypot(X - a, Z - d) * c, ez = Math.hypot(X - a, Y - b) * c
   if (ex < 2) for (const i of new Set([Math.floor(X - 0.02), Math.floor(X + 0.02)])) if (quer(L(i, b - 1, d - 1), L(i, b, d - 1), L(i, b - 1, d), L(i, b, d))) e = Math.min(e, ex)
   if (ey < 2) for (const j of new Set([Math.floor(Y - 0.02), Math.floor(Y + 0.02)])) if (quer(L(a - 1, j, d - 1), L(a, j, d - 1), L(a - 1, j, d), L(a, j, d))) e = Math.min(e, ey)
@@ -108,6 +115,20 @@ export function naechstes(x: number, y: number, z: number, t: number): { x: numb
 /** Speichern: gegrabene Zellen als kurze Zeichenkette */
 export const packe = (weg: ReadonlySet<number>): string => { const a = new Uint8Array(Math.ceil(N / 8)); for (const n of weg) a[n >> 3] |= 1 << (n & 7); let s = ''; for (const b of a) s += String.fromCharCode(b); return btoa(s) }
 export const entpacke = (t: string): Set<number> => { const o = new Set<number>(); try { const s = atob(t); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); if (b) for (let q = 0; q < 8; q++) if (b & (1 << q) && i * 8 + q < N) o.add(i * 8 + q) } } catch { /* kaputt: neu anfangen */ } return o }
+export interface Flugstand { vx: number; vy: number; vz: number }
+/** Fliegen im Fluganzug zwischen den Felsen: an Wänden entlang, an Decke und Boden Schluss */
+export function grubeFlug(w: { x: number; y: number; z: number; h: number }, v: Flugstand, i: { fwd: number; turn: number; lift: number; fast: boolean; /** Oberkante von Gebautem */ top?: (x: number, z: number, y: number) => number; /** Rückschub an gebauten Wänden */ push?: (x: number, z: number, y: number) => { nx: number; nz: number; depth: number } | null }, dt: number): { p: { x: number; y: number; z: number; h: number }; v: Flugstand; raus: boolean } {
+  const h = w.h + i.turn * 2.1 * dt, sp = i.fwd * (i.fast ? 19 : 9), k = Math.min(1, dt * 4.5); let { x, y, z } = w; let vx = v.vx + (Math.sin(h) * sp - v.vx) * k, vy = v.vy + (i.lift * (i.fast ? 11 : 6.5) - v.vy) * Math.min(1, dt * 6), vz = v.vz + (Math.cos(h) * sp - v.vz) * k
+  const n = Math.max(1, Math.min(24, Math.ceil((Math.hypot(vx, vy, vz) * dt) / 0.2))), t = dt / n
+  for (let s = 0; s < n; s++) {
+    const q = grubeSchritt(x, z, x + vx * t, z + vz * t, y); if (q.wand) { if (Math.abs(q.x - x) < Math.abs(vx * t) * 0.5) vx *= 0.3; if (Math.abs(q.z - z) < Math.abs(vz * t) * 0.5) vz *= 0.3 } const x1 = x, z1 = z; x = q.x; z = q.z; const b = i.push?.(x, z, y); if (b) { const X = x + b.nx * b.depth, Z = z + b.nz * b.depth; if (passt(X, y, Z)) { x = X; z = Z } else { x = x1; z = z1 } }
+    const g = Math.max(grubeBoden(x, z, y), i.top?.(x, z, y) ?? -Infinity), ny = Math.max(g, y + vy * t); if (ny === g) vy = Math.max(0, vy); if (ny <= y || passt(x, ny, z)) y = ny; else vy = Math.min(0, vy)
+    if (x < GR.x0 - 4) return { p: { x, y, z, h }, v: { vx, vy, vz }, raus: true }
+  }
+  return { p: { x, y, z, h }, v: { vx, vy, vz }, raus: false }
+}
+/** Fliegt man gerade durch das Mundloch hinein? */
+export const imMund = (x: number, y: number, z: number): boolean => x > GR.x0 - 3 && x < GR.x0 + 3 && y > -0.5 && y < MUND + 1.2 && Math.abs(z - GR.z) < GR.hw
 /** Autos bleiben draußen, keine Bäume im Einschnitt */
 export const grubeFrei = (x: number, z: number): boolean => x > 228 && x < 272 && Math.abs(z - GR.z) < 11
 export function grubePush(x: number, z: number, y: number, r = 0.35): { nx: number; nz: number; depth: number } | null {

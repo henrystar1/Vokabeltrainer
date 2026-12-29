@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AIR, ERZE, FEST, GR, N, art, dauer, ecke, entpacke, erzeuge, fels, gStand, grabbar, grubeBoden, grubeDecke, grubeSchritt, naechstes, packe, zelle, zi, zielZelle } from './grube'
+import { AIR, ERZE, FEST, GR, N, art, dauer, ecke, entpacke, erzeuge, fels, gStand, grabbar, grubeBoden, grubeDecke, grubeFlug, grubeSchritt, naechstes, packe, passt, zelle, zi, zielZelle } from './grube'
+import { BK, bkDazu, bkLeer, bkPush, bkTop } from './baukasten'
 import { haut } from './grubeFels'
 import { hillH } from './mountains'
 import { groundAt, newWalker, stepWalker, type Walker } from './foot'
 const lauf = (w: Walker, n: number, fwd = true, look = 0) => { for (let i = 0; i < n; i++) w = stepWalker(w, { fwd, back: false, left: false, right: false, look }, 1 / 60); return w }
 const grab = (i: number, j: number, k: number) => { const n = zi(i, j, k); gStand.weg.add(n); if (gStand.g) gStand.g[n] = AIR }
 describe('Erzgrube', () => {
-  beforeEach(() => { gStand.feld = 1; gStand.g = null; gStand.weg = new Set() })
+  beforeEach(() => { gStand.feld = 1; gStand.g = null; gStand.bild = null; gStand.weg = new Set() })
   it('jedes Feld hat Gold, aber der Fels überwiegt; nichts bricht zum Himmel durch', () => {
     for (const f of [1, 2, 3]) { const g = erzeuge(f), z = new Map<number, number>(); for (const t of g) z.set(t, (z.get(t) ?? 0) + 1); expect(z.get(14)!).toBeGreaterThan(60); expect(z.get(14)! / N).toBeLessThan(0.03); for (const e of ERZE) expect(z.get(e.t) ?? 0, e.name).toBeGreaterThan(1)
       for (let n = 0; n < N; n++) if (g[n] !== FEST && g[n] !== AIR) { const i = n % GR.nx, r = Math.floor(n / GR.nx), e = ecke(i, r % GR.ny, Math.floor(r / GR.ny)); expect(hillH(e.x + 1.2, e.z + 1.2)).toBeGreaterThan(e.y + GR.c) } }
@@ -67,5 +68,37 @@ describe('Klettern und Fels', () => {
     for (const [i, j, k] of [[4, GR.b0, 10], [5, GR.b0, 10], [5, GR.b0, 11], [5, GR.b0 - 1, 11], [6, GR.b0 + 1, 10], [6, GR.b0, 10]] as const) grab(i, j, k); let n = 0, t = 0
     for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [1, 2]) { const t0 = performance.now(), q = haut(a, b, c, 6); t = Math.max(t, performance.now() - t0); if (!q) continue; for (let v = 0; v < q.p.length; v += 3) { n++; const [x, y, z] = [q.p[v], q.p[v + 1], q.p[v + 2]], nx = q.n[v], ny = q.n[v + 1], nz = q.n[v + 2]; if (x < GR.x0) continue; expect(art(...zelle(x - nx * 0.4, y - ny * 0.4, z - nz * 0.4)), `${x},${y},${z}`).not.toBe(AIR) } expect(Math.max(...q.ix)).toBeLessThan(q.p.length / 3) }
     expect(n).toBeGreaterThan(800); expect(t).toBeLessThan(400); 
+  })
+  it('die Felshaut ist dicht: außer am Mundloch gibt es nirgends einen offenen Rand, auch nicht vorn und nicht, wenn alles weg ist', () => {
+    let s = 5; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+    const dicht = (A: number, B: number[], C: number) => {
+      const kanten = new Map<string, { n: number; p: number[] }>()
+      for (let a = 0; a < A; a++) for (let b = B[0]; b < B[1]; b++) for (let c = 0; c < C; c++) { const q = haut(a, b, c, 6); if (!q) continue
+        const K = (v: number) => [0, 1, 2].map((u) => Math.round(q.p[v * 3 + u] * 200)).join(), P = (v: number) => [q.p[v * 3], q.p[v * 3 + 1], q.p[v * 3 + 2]]
+        for (let t = 0; t < q.ix.length; t += 3) for (let e = 0; e < 3; e++) { const u = q.ix[t + e], v = q.ix[t + ((e + 1) % 3)], x = K(u), y = K(v); if (x === y) continue; const vor = x < y, k = vor ? `${x}|${y}` : `${y}|${x}`, o = kanten.get(k); if (o) o.n += vor ? 1 : -1; else kanten.set(k, { n: vor ? 1 : -1, p: P(u) }) } }
+      expect(kanten.size).toBeGreaterThan(500); return [...kanten.values()].filter((q) => q.n !== 0).map((q) => q.p)
+    }
+    const amMund = (p: number[]) => p[0] < GR.x0 + 0.7 && p[1] > -1.3 && p[1] < 6.1 && Math.abs(p[2] - GR.z) < 4.9
+    // alles weggesprengt
+    const g = erzeuge(1); for (let n = 0; n < N; n++) if (grabbar(g[n])) g[n] = AIR; gStand.g = g
+    expect(dicht(Math.ceil(GR.nx / 6), [0, Math.ceil(GR.ny / 6)], Math.ceil(GR.nz / 6)).filter((p) => !amMund(p)).slice(0, 5)).toEqual([])
+    // kreuz und quer direkt hinter der vorderen Wand
+    for (let l = 0; l < 3; l++) { gStand.feld = l + 1; gStand.g = null; for (let n = 0; n < 90; n++) { const i = Math.floor(R() * 5), j = 5 + Math.floor(R() * 7), k = 5 + Math.floor(R() * 9); if (grabbar(art(i, j, k))) grab(i, j, k) } ; expect(dicht(2, [0, 3], 4).filter((p) => !amMund(p) && p[0] < GR.x0 + 10 * GR.c && p[1] > -19 && p[1] < 14).slice(0, 5)).toEqual([]) }
+  })
+  it('über dem Mundloch ist Mauer, im Mundloch nicht', () => { expect(fels(GR.x0 - 0.3, 6, GR.z)).toBe(true); expect(fels(GR.x0 - 0.3, 2, GR.z)).toBe(false) })
+  it('Fluganzug: rein durchs Mundloch, steigen bis zur Decke, durch keine Wand und wieder hinaus', () => {
+    const f = (w: { x: number; y: number; z: number; h: number }, i: { fwd: number; turn: number; lift: number }, n: number) => { let v = { vx: 0, vy: 0, vz: 0 }, raus = false; for (let q = 0; q < n && !raus; q++) { const r = grubeFlug(w, v, { ...i, fast: true }, 1 / 60); w = r.p; v = r.v; raus = r.raus; expect(passt(w.x, w.y, w.z) || w.x < GR.x0 + 0.5).toBe(true) } return { w, raus } }
+    let a = f({ x: GR.x0 + 2, y: 1, z: GR.z, h: Math.PI / 2 }, { fwd: 1, turn: 0, lift: 0 }, 120); expect(a.raus).toBe(false); expect(a.w.x).toBeGreaterThan(GR.x0 + 3); a = f(a.w, { fwd: 0, turn: 0, lift: 1 }, 90); expect(a.w.y).toBeGreaterThan(1); expect(a.w.y).toBeLessThan(6)
+    a = f({ ...a.w, y: 1, h: -Math.PI / 2 }, { fwd: 1, turn: 0, lift: 0 }, 200); expect(a.raus).toBe(true)
+    const g = erzeuge(1); for (let n = 0; n < N; n++) if (grabbar(g[n])) g[n] = AIR; gStand.g = g
+    for (const h of [0, 1.1, 2.2, 3.3, 5.5]) { const b = f({ x: GR.x0 + 20, y: 0, z: GR.z, h }, { fwd: 1, turn: 0.1, lift: h > 2 ? -0.4 : 0.3 }, 300); expect(b.raus).toBe(false) }
+  })
+  it('Bauen in der leeren Grube: Schräge hochlaufen, auf der Platte stehen, gegen die Wand laufen und fliegen', () => {
+    const g = erzeuge(1); for (let n = 0; n < N; n++) if (grabbar(g[n])) g[n] = AIR; gStand.g = g; const y = grubeBoden(302.5, 1432.5, 0), t = (id: string, t: 0 | 1 | 2, i: number, Y: number, r: number) => bkDazu({ id, u: 'a', t, i, j: 286, y: Y, r, hp: BK.HP, g: true }); expect(y).toBeLessThan(-14)
+    try {
+      t('t-1', 1, 60, y, 1); t('t-2', 0, 61, y + BK.H, 0); const w = lauf({ ...newWalker(298, 1432.5, Math.PI / 2), y, lvl: -4 }, 110); expect(w.x).toBeGreaterThan(305); expect(w.y).toBeCloseTo(y + BK.H + BK.D, 1)
+      t('t-3', 2, 61, y + BK.H, 1); expect(lauf(w, 200).x).toBeLessThan(310)
+      let f = { x: 306, y: y + BK.H + 0.6, z: 1432.5, h: Math.PI / 2 }, v = { vx: 0, vy: 0, vz: 0 }; for (let q = 0; q < 120; q++) { const r = grubeFlug(f, v, { fwd: 1, turn: 0, lift: -0.2, fast: false, top: bkTop, push: bkPush }, 1 / 60); f = r.p; v = r.v } expect(f.x).toBeLessThan(310); expect(f.y).toBeGreaterThan(y + BK.H)
+    } finally { bkLeer() }
   })
 })

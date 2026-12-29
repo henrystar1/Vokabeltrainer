@@ -293,7 +293,7 @@ import { blauschein } from './blaulicht'
 import { einschuss, kopierLoecher, ohneLoecher } from './einschuss'
 import { makeBaumodus, type BauTeil, type BauUi, type Baumodus } from './baumodus'
 import BauLeiste, { BauBild } from './BauLeiste'
-import { bkAlle, bkHindernis, bkIn, bkMax, bkMitte, bkOhne, bkPfad, bkStrahl, bkUnter, bkVersion, bkZahl } from './baukasten'
+import { bkPush, bkTop, bkAlle, bkHindernis, bkIn, bkMax, bkMitte, bkOhne, bkPfad, bkStrahl, bkUnter, bkVersion, bkZahl } from './baukasten'
 import { PARK_FERN, PARK_LEER, PARK_NAH, parkAutos } from './parkAutos'
 import { HAUS, HELIPAD, V_AUTOS, V_MOEBEL, VILLA, inVilla, villaHoch, villaPush, villaRaum } from './villa'
 import { KRAFT, makeKern } from './kernSys'
@@ -303,7 +303,7 @@ import { makeKrater } from './kraterMesh'
 import { krater } from './krater'
 import { durchLoch, ruinen } from './schaden'
 import { mHoehe, mineClamp } from './mine'
-import { GR, PFEILER, fels, pfeiler } from './grube'
+import { GR, PFEILER, fels, grubeFlug, imMund, pfeiler } from './grube'
 import { makeGrube } from './grubeSys'
 import { makeSpeicher } from './gfx/speicher'
 import { AutoQuality, DynRes, QUALITY, loadQuality, saveQuality, type Quality, type QualityPick } from './gfx/quality'
@@ -3166,7 +3166,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const shed = () => { if (holeOn) toggleHole(); if (ironOn) toggleIron(); if (kskOn) { kskOn = false; setKskUi(false) } if (mount) mountStop(); driveStop(); if (seat) standUp(); if (chute) { chute.parent?.remove(chute); chute = null } }
       /** Schwebeflug (Raumschiff, Anzug): wie stepHover, zusätzlich stößt man von unten an die Landeplatten */
       const hoverStep = (w: Walker, i: HoverIn, dt: number, o: { speed: number; climb: number; ceil: number }): { p: { x: number; y: number; z: number; h: number }; s: Hover; bump: number } => {
-        const r = stepHover(w, hover, i, dt, { ...o, ground: (x, z, y) => groundAt(x, z, y, 0), roof: (x, z) => (ironOn && ruineBei(x, z) ? 0 : roofH(x, z)), bodies: w.y > 1000 ? SPACE_BODIES : [] })
+        const r = stepHover(w, hover, i, dt, { ...o, ground: (x, z, y) => (ironOn && imMund(x, Math.min(y, w.y), z) ? 0 : groundAt(x, z, y, 0)), roof: (x, z) => (ironOn && ruineBei(x, z) ? 0 : roofH(x, z)), bodies: w.y > 1000 ? SPACE_BODIES : [] })
         if (w.y > 1000) for (const t of ALL_TARGETS) if (t.walkR && w.y < t.y - 1.2 && r.p.y > t.y - 9 && r.p.y < t.y + 30 && Math.hypot(r.p.x - t.x, r.p.z - t.z) < t.walkR + 3) { r.p.y = Math.min(w.y, t.y - 9); r.bump = Math.max(r.bump, Math.abs(r.s.vy)); r.s.vy = Math.min(0, r.s.vy) }
         return r
       }
@@ -3905,7 +3905,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const c = Math.cos(footOrbit), s = Math.sin(footOrbit), cp = Math.cos(lookPitch), sp = Math.sin(lookPitch), b = [0, 1, 2].map((i) => (cf[i] * c + cl[i] * s) * cp + cu[i] * sp), y = foot.y + PLANE_LEG[planeKind()!]
         const x = foot.x - b[0] * back + cu[0] * up, z = foot.z - b[2] * back + cu[2] * up; camera.position.set(x, Math.max(y - b[1] * back + cu[1] * up, flugGrund(x, z) + 1.5), z)
       }
-      const hoverOn = () => !!foot && foot.y > groundAt(foot.x, foot.z, foot.y, 0) + 0.3
+      const hoverOn = () => !!foot && foot.y > groundAt(foot.x, foot.z, foot.y, foot.lvl === -4 ? -4 : 0) + 0.3
       /** Fluglage zeigen: Flugzeug nickt und legt sich in die Kurve; im Anzug liegt der Körper bei Tempo waagerecht in der Luft */
       const flyPose = (dt: number, now: number) => {
         if (!foot || !footMesh) return
@@ -4943,10 +4943,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const neuGrube = () => {
         if (grube || !mine) return
         grube = makeGrube({
-          THREE, scene, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : 0, lvl: p.lvl ?? 0, fuss: !!foot && !planeOn, klettert: !!foot && (foot.kl ?? 0) > 0, ok: footKo <= 0 && !rescue && !jail, /* erst bei Bedarf: egoNow fragt nach der Waffe, die Waffe fragt die Grube, und die ruft ich() */ get yaw() { return foot ? foot.h + (egoNow() ? 0 : footOrbit) : p.h }, pitch: lookPitch } }, setFuss: fussSetzen,
-          halten: () => { const a = shootKey.current || (locked && fireHold) || grubePunch; grubePunch = false; return a }, say, ton: (k, dd) => sfx(k === 'bohren' ? 'drill' : k, dd),
+          THREE, scene, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : 0, lvl: p.lvl ?? 0, fuss: !!foot && !planeOn, klettert: !!foot && (foot.kl ?? 0) > 0, anzug: ironOn, baut: bauK.an, ok: footKo <= 0 && !rescue && !jail, /* erst bei Bedarf: egoNow fragt nach der Waffe, die Waffe fragt die Grube, und die ruft ich() */ get yaw() { return foot ? foot.h + (egoNow() ? 0 : footOrbit) : p.h }, pitch: lookPitch } }, setFuss: fussSetzen,
+          halten: () => { if (bauK.an) { grubePunch = false; return false } const a = shootKey.current || (locked && fireHold) || grubePunch; grubePunch = false; return a }, say, ton: (k, dd) => sfx(k === 'bohren' ? 'drill' : k === 'schuss' ? 'rocket' : k === 'wumms' ? 'boom' : k, dd),
+          raeume: () => { const l = [...bkAlle()].filter((p) => { const q = bkMitte(p); return q.x > GR.x0 && q.x < GR.x0 + GR.nx * GR.c && Math.abs(q.z - GR.z) < (GR.nz * GR.c) / 2 && q.y < hillH(q.x, q.z) - 3 }).map((p) => ({ id: p.id, n: 999 })); if (l.length) bauK.schaden(l) },
           staub: (x, y, z, n, gross) => { for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), y + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), z + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), (Math.random() - 0.5) * 1.6, Math.random() * 0.7, (Math.random() - 0.5) * 1.6, gross ? 1.1 : 0.35) }, funken: (x, y, z, n) => boom.sparks(x, y, z, 0, 1.6, 0, n), wackeln: (n) => { camKick = Math.min(1.2, Math.max(camKick, n)) },
-          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, auge: () => camera.position, figur: () => figurN('#7c4a21', '#26303a', 'Berta', 47), pose: pose0, laden: () => { if (document.pointerLockElement) document.exitPointerLock(); bergRef.current = { tausch: () => { const w = grube?.tausche() ?? 0; sfx('open'); return w }, grube: () => grube?.zurueck(), stollen: () => mine?.zurueck(), sag: (n) => { sfx('pick'); say(`Gekauft: ${n}.`) } }; setBergUi({ erz: grube?.erzWert() ?? 0, stollen: !!mine?.gegraben() }) }, frei: () => shed(), blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
+          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, auge: () => camera.position, figur: () => figurN('#7c4a21', '#26303a', 'Berta', 47), pose: pose0, laden: () => { if (document.pointerLockElement) document.exitPointerLock(); bergRef.current = { tausch: () => { const w = grube?.tausche() ?? 0; sfx('open'); return w }, grube: () => grube?.zurueck(), stollen: () => mine?.zurueck(), sag: (n) => { sfx('pick'); say(`Gekauft: ${n}.`) } }; setBergUi({ erz: grube?.erzWert() ?? 0, stollen: !!mine?.gegraben() }) }, frei: () => { const an = ironOn; ironOn = false; shed(); ironOn = an }, blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
         })
       }
       const neuBau = () => {
@@ -5018,9 +5019,9 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       // ── Baumodus: Platten, Schrägen und Wände setzen; alle in der Stadt sehen sie, gespeichert wird nichts ──
       let staubAt = -1e9
       const bauK = makeBaumodus({
-        THREE, scene, mich: online?.userId ?? 'ich', max: () => bkMax({ admin: adminRef.current, ...stufeRef.current }), lift: (x, z, y) => (isCity ? cityLift(x, z, y) : 0), boden: (x, z, y) => groundAt(x, z, y, 0), ui: setBauUi, say,
-        ich: () => { const f = foot; return f ? { x: f.x, y: f.y, z: f.z, h: f.h + footOrbit * (locked ? 0 : 1), hoch: lookPitch, ok: calm(f) && !jail && !jack && !board && !rear && !crawl && !ironOn && !holeOn && !f.sw && (f.lvl ?? 0) === 0 && f.y > -3 && f.y < 380 && !hubOn.current } : { x: 0, y: 0, z: 0, h: 0, hoch: 0, ok: false } },
-        verboten: (x, y, z) => { if (inSchoolArea(x, z, 4)) return 'In der Schule wird nicht gebaut'; const b = buildingAt(x, z); return (b && y < b.h - 0.7 && !(b.lo !== undefined && y < b.lo - 3)) || (inVilla(x, z) && villaRaum(x, y + 1, z)) ? 'Hier ist kein Platz' : '' },
+        THREE, scene, mich: online?.userId ?? 'ich', max: () => bkMax({ admin: adminRef.current, ...stufeRef.current }), lift: (x, z, y) => (isCity ? cityLift(x, z, y) : 0), boden: (x, z, y) => groundAt(x, z, y, foot?.lvl === -4 ? -4 : 0), ui: setBauUi, say,
+        ich: () => { const f = foot; return f ? { x: f.x, y: f.y, z: f.z, h: f.h + footOrbit * (locked ? 0 : 1), hoch: lookPitch, ok: calm(f) && !jail && !jack && !board && !rear && !crawl && !ironOn && !holeOn && !f.sw && (((f.lvl ?? 0) === 0 && f.y > -3) || (f.lvl === -4 && f.x > GR.x0)) && f.y < 380 && !hubOn.current } : { x: 0, y: 0, z: 0, h: 0, hoch: 0, ok: false } },
+        verboten: (x, y, z) => { if (foot?.lvl === -4) return x < GR.x0 + 1 || fels(x, y + 0.4, z) ? 'Hier ist Fels im Weg' : ''; if (inSchoolArea(x, z, 4)) return 'In der Schule wird nicht gebaut'; const b = buildingAt(x, z); return (b && y < b.h - 0.7 && !(b.lo !== undefined && y < b.lo - 3)) || (inVilla(x, z) && villaRaum(x, y + 1, z)) ? 'Hier ist kein Platz' : '' },
         ton: (k, x, z) => { const p = foot ?? car; sfx(k === 'klick' ? 'pick' : k === 'nein' ? 'empty' : k, x || z ? Math.hypot(x - p.x, z - p.z) : 0) }, staub: (x, y, z, n) => { const t = performance.now(), c = camera.position; if (n < 6 && t - staubAt < 110) return; staubAt = t; if (Math.hypot(x - c.x, y - c.y, z - c.z) < 4) n = Math.min(n, 1); for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * 2, y, z + (Math.random() - 0.5) * 2, 0, 0.8, 0, 0.35) },
         senden: (p) => { if (!online || !ready) return false; void ch?.send({ type: 'broadcast', event: 'bk', payload: p }).catch(() => undefined); return true },
       }); bauApi.current = bauK; onBau = (p) => bauK.empfang(p); cleanups.push(() => { bauApi.current = null; bauK.dispose(); setBauUi(null) })
@@ -5536,6 +5537,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         else if (insel?.lenkt() || bauS?.lenkt() || kern?.lenkt() || mine?.lenkt() || silv?.steht()) { punchReq.current = false; w = { ...w, sp: 0, sw: false, dv: false, vx: 0, vy: 0, vz: 0, stun: 0, inv: Math.max(0, w.inv - dt) } }
         else if (meer?.lenkt()) { if (punchReq.current) { punchReq.current = false; meerFeuer = true } w = { ...w, sp: 0, sw: false, dv: false, vx: 0, vy: 0, vz: 0, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) } }
         else if (drv) w = driveStep(w, dt)
+        else if (ironOn && !suitBusy && w.lvl === -4 && (w.y > groundAt(w.x, w.z, w.y, -4) + 0.3 || m.fly || m.jump)) {
+          // Fluganzug in der Erzgrube
+          const r = grubeFlug(w, hover, { fwd: Math.max(-1, Math.min(1, (m.gas ? 1 : 0) - (m.brake ? 1 : 0) + (Math.abs(joyRef.current.y) > 0.2 ? joyRef.current.y : 0))), turn: Math.max(-1, Math.min(1, (m.left ? 1 : 0) - (m.right ? 1 : 0) - joyTurnCurve(joyRef.current.x))), lift: (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0), fast: runRef.current, top: (x, z, y) => (x > GR.x0 ? bkTop(x, z, y) : -Infinity), push: (x, z, y) => (x > GR.x0 ? bkPush(x, z, y) : null) }, dt)
+          hover = { ...hover, ...r.v }; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, kl: 0, lvl: r.raus ? 0 : -4, sp: Math.hypot(r.v.vx, r.v.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
+        }
         else if ((holeOn || ironOn) && (w.lvl ?? 0) === 0 && (adminRef.current || ironGrantRef.current) && (w.y > groundAt(w.x, w.z, w.y, 0) + 0.3 || m.fly || m.jump)) {
           // Fluganzug: schwebt, beschleunigt weich, legt sich in die Kurve; am Boden läuft man ganz normal
           const up = (m.fly || m.jump ? 1 : 0) - (heliDown.current ? 1 : 0), fast = runRef.current, gy = groundAt(w.x, w.z, w.y, 0)
@@ -5544,7 +5550,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (ruinen.size) { const v = Math.hypot(r.s.vx, r.s.vz); if (v > eng) { const k = Math.max(eng / v, 1 - dt * 9); r.p.x = w.x + (r.p.x - w.x) * k; r.p.z = w.z + (r.p.z - w.z) * k; r.s.vx *= k; r.s.vz *= k }
             if (lv && v > 2 && !up) { const e = Math.min(1, dt * 3), q = Math.max(-1, Math.min(1, lv.quer)) * e; r.p.y += Math.max(-1.2, Math.min(1.2, lv.dy)) * e * 1.6; r.p.x += (r.s.vz / v) * q; r.p.z -= (r.s.vx / v) * q } // hilft beim Einfädeln
             const f = hausFlug(w, r.p); if (f.stoss) { const k = Math.max(0, Math.min(1, Math.hypot(f.p.x - w.x, f.p.z - w.z) / Math.max(0.001, v * dt))); r.s.vx *= k; r.s.vz *= k; if (Math.abs(f.p.y - r.p.y) > 0.01) r.s.vy = 0 } r.p = f.p }
-          hover = r.s; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
+          hover = r.s; if (ironOn && imMund(r.p.x, r.p.y, r.p.z) && r.p.x > GR.x0 - 1) { w = { ...w, lvl: -4 }; r.p.y = Math.min(r.p.y, 2.9) } w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
         }
         else if (trick) w = stepWalker(w, { fwd: trick.go, back: false, left: false, right: false }, dt)
         else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); const w8 = w; w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && (!locked || mount?.kind === 'horse'), right: m.right && (!locked || mount?.kind === 'horse'), side: mount?.kind === 'horse' ? 0 : locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2 * (scoped() ? scopeF / 40 : 1), pace: gangS?.traegt() ? 0.62 : silv?.haendeVoll() ? silv.langsam() : scoped() ? 0.4 : w.sw && meer?.tauchzeug() ? 1.9 : 1, run: !scoped() && ((m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85), jump: m.jump, duck: duckt && !mount && w.lvl !== -4, kletter: w.lvl === -4 ? (m.jump ? 1 : kletterAb.current || (finePointer && runRef.current) ? -1 : 0) : 0 }, dt); blockCars(false); w = hausTuer(w8, w)
@@ -5558,7 +5564,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (w.y > SPACE_Y) solid(spaceFx?.rovers[planetId(w)]?.position, 2.3); else { solid(rs.farm?.tractor.position, 1.9); for (const pp of parkedPlanes) if (pp.kind !== SHIP_KIND) solid(pp, pp.kind === PLANE_BIT.airliner ? 3 : 2) }
         }
         if (ironOn) {
-          const gy = groundAt(w.x, w.z, w.y, 0)
+          const gy = groundAt(w.x, w.z, w.y, w.lvl === -4 ? -4 : 0)
           if (!suitBusy && w.y > gy + 0.6) for (let i = 0; i < 2; i++) fx.emit('fire', w.x + (Math.random() - 0.5) * 0.4, w.y + 0.05, w.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 2, -7 - Math.random() * 3, (Math.random() - 0.5) * 2, 0.35)
         }
         const hitBy = (cx: number, cz: number, ch: number, cv: number, len: number, wid: number, cy: number, id = '', name = '') => {
@@ -6017,6 +6023,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Iron Man: Lenkrakete aus der Handfläche, ohne Wartezeit; Q zielt aufs nächste Ziel vor mir, Tippen in die Zielrichtung des Fingers */
       let lastIronRk = 0
       const fireIronRocket = (auto: boolean) => {
+        if (ironOn && foot?.lvl === -4) { const r = locked ? null : aimRay(); grube?.schiess(r ? r.direction : undefined); return }
         if (!foot || !(ironOn || planeOn)) return
         if (inSchoolArea(foot.x, foot.z, 6)) return
         if (jetOn()) { if (!locked || auto) dropMissile(); return }
@@ -6807,7 +6814,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (!list.length) { say('Niemand sonst ist gerade in der Stadt.'); return }
         const r = list[tpIdx++ % list.length]
         const a = Math.random() * Math.PI * 2, ty = Math.max(r.yy ?? 0, roofH(r.x, r.z)) + 2
-        foot = { ...foot, x: r.x + Math.sin(a) * 3, z: r.z + Math.cos(a) * 3, y: ty, vx: 0, vy: 0, vz: 0 }
+        foot = { ...foot, x: r.x + Math.sin(a) * 3, z: r.z + Math.cos(a) * 3, y: ty, vx: 0, vy: 0, vz: 0, lvl: 0 }
         say(`Teleport zu ${r.name}!`)
       }
       const takeGun = (k: 'rifle' | 'sniper') => { if (gunsFull(k)) { say(`Du trägst schon ${gunRoom(carryRef.current)} Waffen. Versteck erst eine unter deinem Bett.`); return } borrowed.add(k); pickWeapon(k) }
@@ -7056,6 +7063,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         const K = gk(), drives = !foot && !ride
         { const pp = foot ?? car; if (pp && inSchoolArea(pp.x, pp.z, 6)) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('In der Schule wird nicht geschossen.') } return } }
         const rng = !!foot && gun === 'pistol' && (foot.lvl ?? 0) === -2 && atRange(foot.x, foot.z) && gunNow() !== 'rocket'
+        if (ironOn && foot?.lvl === -4 && gun === 'pistol') { if (suitReady(footMesh)) fireIronRocket(auto); return }
         if (inBunkerNow() && !rng && !(foot && inKeller(foot.x, foot.y))) { if (!auto && nowMs() - bunkerNoFire > 3000) { bunkerNoFire = nowMs(); say('Im Bunker wird nur am Schießstand geschossen.') } return }
         if (K === 'quad' && drives && loadoutRef.current.weapon === 'rocket') return // Raketen feuert tickQuad
         if (gun === 'swat' && eff.kind === 'firetruck' && drives) { sprayTruck(); return }
@@ -8369,7 +8377,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             camera.position.set(bx, foot.y + 2.2, bz)
           } else if (foot.lvl === -4) {
             // Erzgrube: Kamera nah hinter der Schulter, nie im Fels
-            const lc = Math.cos(lookPitch), dx = -Math.sin(camH) * lc, dy = -Math.sin(lookPitch), dz = -Math.cos(camH) * lc, hy = foot.y + 1.62; let q = 0.2; for (; q < 2.7; q += 0.12) { const x = foot.x + dx * q, y = hy + dy * q + 0.12, z = foot.z + dz * q; if (fels(x, y, z) || (x > GR.x0 && pfeiler(x, y, z) < PFEILER + 0.25) || fels(x + 0.25, y, z) || fels(x - 0.25, y, z) || fels(x, y, z + 0.25) || fels(x, y, z - 0.25) || fels(x, y + 0.22, z) || fels(x, y - 0.22, z)) break }
+            const lc = Math.cos(lookPitch), dx = -Math.sin(camH) * lc, dy = -Math.sin(lookPitch), dz = -Math.cos(camH) * lc, hy = foot.y + 1.62; let q = 0.2; for (; q < 2.7; q += 0.12) { const x = foot.x + dx * q, y = hy + dy * q + 0.12, z = foot.z + dz * q; if (fels(x, y, z) || bkIn(x, y, z) || (x > GR.x0 && pfeiler(x, y, z) < PFEILER + 0.25) || fels(x + 0.25, y, z) || fels(x - 0.25, y, z) || fels(x, y, z + 0.25) || fels(x, y, z - 0.25) || fels(x, y + 0.22, z) || fels(x, y - 0.22, z)) break }
             q = Math.max(0.05, q - 0.16); camera.position.set(foot.x + dx * q, hy + dy * q + 0.12, foot.z + dz * q); if (footMesh && q < 0.75) footMesh.visible = false
           } else if ((foot.lvl ?? 0) === -3) {
             // Unter der Erde (Villa-Bunker, Mine): die Kamera bleibt zwischen Wänden und unter der Decke
@@ -8424,7 +8432,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             if ((jack || rear) && footMesh) { const hd = footMesh.children[0], sit = jack ? (jack.n.calm ? enterAt : jackAt)(jack.t).enter : 0, dip = Math.sin(Math.min(1, sit) * Math.PI), sd = jack?.n.side ?? 1; footMesh.updateWorldMatrix(true, true); hd.localToWorld(camera.position.set(0, 1.6 - dip * 0.22, 0.12)); camera.rotateZ(-sd * dip * 0.3); camera.rotateX(-dip * 0.22); camera.updateMatrixWorld() }
             // Salto und Rutsche: Der Kopf sitzt an der Figur, beim Salto dreht sich die Welt
             if ((trick || slide) && footMesh) { const hd = footMesh.children[0]; footMesh.updateWorldMatrix(true, true); hd.localToWorld(camera.position.set(0, 1.63, slide ? 0.1 : 0.07)); if (slide) camera.position.y += 0.16; if (trick) { camera.rotateY(trick.w); camera.rotateX(-trick.f) } camera.updateMatrixWorld() }
-          } else if (ironOn && footMesh && !suitReady(footMesh) && !inB) {
+          } else if (ironOn && footMesh && !suitReady(footMesh) && !inB && foot.lvl !== -4) {
             // Anzug-Animation: Kamera VOR der Figur, langsam seitlich schwenkend – man sieht alle Teile
             const t = performance.now() / 1000, ang = foot.h + Math.sin(t * 0.9) * 0.55
             camera.position.set(foot.x + Math.sin(ang) * 3.6, foot.y + 1.5, foot.z + Math.cos(ang) * 3.6)

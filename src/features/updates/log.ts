@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 247,
+    title: 'Update 247: Mit dem Fluganzug in die Erzgrube',
+    items: [
+      'Die Wände der Erzgrube sind jetzt wirklich zu. Neben und über dem Eingang fehlte die vordere Felswand, sobald man dort gegraben hat, und ganz oben fehlte die Decke. Auch Äste vom Hang darüber schauen nicht mehr herein.',
+      'Beim Weitergraben blitzen keine Lücken mehr zwischen zwei Felsstücken auf.',
+      'Den Fluganzug kannst du in der Erzgrube tragen: hineinfliegen, überall hinfliegen und wieder hinaus.',
+      'Mit dem Anzug sprengst du den Fels weg. Jeder Schuss reißt ein großes Loch, das Erz landet im Rucksack. Ist er voll, gibt Berta dir Marken dafür.',
+      'In der Erzgrube kannst du bauen, mit E oder dem Bauen-Knopf. Beim Zurücksetzen der Grube verschwindet auch das Gebaute.',
+      'Je mehr du aushöhlst, desto heller wird es dort unten.',
+    ],
+  },
+  {
     nr: 246,
     title: 'Update 246: Klettern am Fels und stärkere Bohrer',
     items: [

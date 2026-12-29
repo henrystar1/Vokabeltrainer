@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 247 – Dichte Erzgrube, Fluganzug und Bauen darin
+- `grubeFels.ts`: Vor `x0` ist das Feld Fels bis auf das Mundloch, `haut` zeichnet diese Seite mit. Die oberste Zellenschicht ist immer `FEST`. Der Test „die Felshaut ist dicht“ sucht offene Ränder im Netz, auch bei ganz leerer Grube.
+- `halteFest`/`halteKerben`: Alle Stücke eines Schwungs werden aus demselben festgehaltenen Stand gerechnet, neue Änderungen warten in `naechste`.
+- Fluganzug: `grubeFlug` (Bewegung auf Ebene −4), `imMund` (Übergang beim Hineinfliegen), `schiess`/`sprenge` in `grubeSys.ts`.
+- Bauen: `bkTop`/`bkPush` gelten auch auf Ebene −4, `raeume` entfernt Gebautes beim Zurücksetzen. `uH` ist das Hallenlicht.
+
 ## Update 246 – Klettern, stärkere Bohrer
 - **Dichte Wände:** `pfeiler` in `grube.ts` lässt an Kanten und Ecken, an denen sich zwei Hohlräume nur berühren, Fels stehen. Neue Stücke werden erst getauscht, wenn alle fertig sind (`bereit` in `grubeMesh.ts`). Der Test in `grube.test.ts` schießt Blickstrahlen durch die Wände.
 - **Klettern:** `amFels` und `kletter` in `WalkInput` (1 hoch, −1 runter). Leitern gibt es nicht mehr.

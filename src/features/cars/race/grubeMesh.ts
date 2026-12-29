@@ -1,6 +1,6 @@
 import type * as T from 'three'
-import { AIR, FEST, GR, GRANIT, LEHM, art, ecke, erzVon, imVorraum, rausch } from './grube'
-import { aufFels, gesteinAn, haut, kerben } from './grubeFels'
+import { AIR, FEST, GR, GRANIT, LEHM, art, ecke, erzVon, gStand, halteFest, imVorraum, rausch } from './grube'
+import { aufFels, gesteinAn, halteKerben, haut, kerben } from './grubeFels'
 import { hillH } from './mountains'
 import { Batch, setShadow } from './gfx/meshKit'
 import { withSurface } from './gfx/surfaces'
@@ -13,7 +13,7 @@ export interface GrubeBau { root: G; /** Zellen geändert: betroffene Stücke ne
 export function baueGrube(THREE: THREE, scene: T.Scene): GrubeBau {
   const cw = GR.hw + 0.35; stanze(THREE, scene, { x0: GR.e0, x1: GR.x0, z0: GR.z - cw, z1: GR.z + cw }, -1, 30)
   const root = new THREE.Group(), innen = new THREE.Group(); root.name = 'Erzgrube'; root.userData.fern = [GR.x0, GR.z, 700]; innen.userData.neu = true; root.add(innen); scene.add(root)
-  const uni = { uP: { value: new THREE.Vector3() }, uD: { value: new THREE.Vector3(1, 0, 0) }, uA: { value: 1 }, uT: { value: 0 }, uZ: { value: new THREE.Vector4(0, -999, 0, 0) }, uZc: { value: new THREE.Color(1, 0.8, 0.3) } }
+  const uni = { uP: { value: new THREE.Vector3() }, uD: { value: new THREE.Vector3(1, 0, 0) }, uA: { value: 1 }, uT: { value: 0 }, /** Hallenlicht: je mehr ausgehöhlt ist, desto heller */ uH: { value: 0 }, uZ: { value: new THREE.Vector4(0, -999, 0, 0) }, uZc: { value: new THREE.Color(1, 0.8, 0.3) } }
   const mat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, fog: false,
     vertexShader: `attribute vec3 farbe; attribute float hell; attribute float glanz; varying vec3 vF; varying vec3 vW; varying vec3 vN; varying float vH; varying float vG;
 #include <common>
@@ -21,7 +21,7 @@ export function baueGrube(THREE: THREE, scene: T.Scene): GrubeBau {
 void main(){ vF = farbe; vH = hell; vG = glanz; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
 #include <logdepthbuf_vertex>
 }`,
-    fragmentShader: `uniform vec3 uP; uniform vec3 uD; uniform float uA; uniform float uT; uniform vec4 uZ; uniform vec3 uZc; varying vec3 vF; varying vec3 vW; varying vec3 vN; varying float vH; varying float vG;
+    fragmentShader: `uniform float uH; uniform vec3 uP; uniform vec3 uD; uniform float uA; uniform float uT; uniform vec4 uZ; uniform vec3 uZc; varying vec3 vF; varying vec3 vW; varying vec3 vN; varying float vH; varying float vG;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 float h3(vec3 p){ p = fract(p * vec3(.1031, .11369, .13787)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
@@ -38,14 +38,15 @@ void main(){
   vec3 wp = vW * vec3(1., 1.35, 1.) + (vec3(a, b, n3(vW * 2.1 + 40.)) - .5) * .5; vec2 s1 = stein(wp * .95), s2 = stein(wp * 2.7 + 7.); float riss = smoothstep(.0, .07, s1.x) * (.55 + .45 * smoothstep(.0, .1, s2.x)); korn *= mix(1., (.72 + .28 * riss) * (.78 + .32 * s1.y + .18 * s2.y), 1. - vG); n = normalize(n + (h33(vec3(s1.y, s2.y, .5) * 91.) - .5) * .42 * (1. - vG));
   n = normalize(n + (vec3(b, n3(vW * 7.3 + 31.), c) - .5) * .55 * (1. - vG * .5));
   vec3 L = uP - vW; float l = length(L); L /= l; float kegel = smoothstep(.62, .93, dot(-L, uD)), dif = max(dot(n, L), 0.) * .85 + .15;
-  float li = .035 + vH + uA * dif * (.3 + 1.5 * kegel) / (1. + l * l * .022);
+  float li = .035 + vH + uH * (.72 + .4 * n.y + .22 * n.x) + uA * dif * (.3 + 1.5 * kegel) / (1. + l * l * .022);
   float sp = pow(max(dot(n, normalize(L + normalize(v))), 0.), 18.) * vG * (uA * (.35 + kegel) + vH) * 1.6, fun = vG * step(.965, h3(floor(vW * 55.) + floor(uT * 3. + h3(floor(vW * 55.)) * 7.))) * (li + .1) * 2.2;
   vec3 zd = abs(vW - uZ.xyz); float zm = uZ.w * (1. - smoothstep(.75, 1.75, length(zd))) * (.55 + .45 * sin(uT * 5.)) * (1. - .75 * riss + .25);
   gl_FragColor = vec4(uZc * zm * .5 + vF * mix(korn, 1., vG * .7) * li * vec3(1.06, 1., .9) + vF * sp + (vF * .5 + .5) * fun, 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })
-  const offen = new Set<string>(), bereit = new Map<string, T.BufferGeometry | null>(), stueck = new Map<string, T.Mesh>(), col = new THREE.Color(), farb = (c: number): [number, number, number] => { col.setHex(c); return [col.r, col.g, col.b] }
+  /** was als Nächstes drankommt, während ein Schwung in Arbeit ist */ let naechste = new Set<string>()
+  let offen = new Set<string>(); const bereit = new Map<string, T.BufferGeometry | null>(), stueck = new Map<string, T.Mesh>(), col = new THREE.Color(), farb = (c: number): [number, number, number] => { col.setHex(c); return [col.r, col.g, col.b] }
   const F: Record<number, [number, number, number]> = { [LEHM]: farb(0x84644a), 2: farb(0x6e7078), [GRANIT]: farb(0x8a6f6c), [FEST]: farb(0x3c3a3e) }
   /** Laternen: in jeder dritten freien Zelle mit Wand; ihr Schein steckt in den Ecken */
   const laternen: Array<{ x: number; y: number; z: number; nx: number; nz: number }> = []
@@ -78,7 +79,7 @@ void main(){
   const lampen = vorlage((b) => { b.box(eisen, 0.05, 0.05, 0.3, 0, 0.32, -0.1).cyl(eisen, 0.09, 0.11, 0.05, 0, 0.18, 0.02, 10).cyl(eisen, 0.1, 0.1, 0.04, 0, -0.13, 0.02, 10).geo(new THREE.SphereGeometry(0.085, 12, 9).scale(1, 1.3, 1), glut, 0, 0.02, 0.02); for (let i = 0; i < 4; i++) b.cyl(eisen, 0.008, 0.008, 0.3, Math.sin(i * 1.571 + 0.78) * 0.095, 0.02, 0.02 + Math.cos(i * 1.571 + 0.78) * 0.095, 5) })
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), hoch = new THREE.Vector3(0, 1, 0), eins = new THREE.Vector3(1, 1, 1), setz = (l: T.InstancedMesh[], n: number, x: number, y: number, z: number, h: number) => { if (n >= 500) return; m4.compose(new THREE.Vector3(x, y, z), q4.setFromAxisAngle(hoch, h), eins); for (const m of l) m.setMatrixAt(n, m4) }
   const einbauten = () => {
-    laternen.length = 0; let na = 0
+    { const q = Math.max(0, Math.min(1, (gStand.weg.size - 500) / 4500)); uni.uH.value = 1.6 * q * (2 - q) } laternen.length = 0; let na = 0
     for (let k = 0; k < GR.nz; k++) for (let j = 0; j < GR.ny; j++) for (let i = 0; i < GR.nx; i++) {
       if (art(i, j, k) !== AIR) continue; const e = ecke(i, j, k), x = e.x + C / 2, z = e.z + C / 2, l = lat(i, j, k); if (l) laternen.push(l); if (imVorraum(i, j, k)) continue
       // Holzausbau quer zum Gang
@@ -87,15 +88,15 @@ void main(){
     laternen.forEach((l, n) => setz(lampen, n, l.x, l.y, l.z, Math.atan2(l.nx, l.nz)))
     for (const [l, n] of [[ausbau, na], [lampen, laternen.length]] as const) for (const m of l) { m.count = Math.min(500, n); m.instanceMatrix.needsUpdate = true }
   }
-  const alles = () => { einbauten(); for (let c = 0; c * CH < GR.nz; c++) for (let b = 0; b * CH < GR.ny; b++) for (let a = 0; a * CH < GR.nx; a++) tausche(`${a},${b},${c}`, rechne(a, b, c)); offen.clear(); for (const g of bereit.values()) g?.dispose(); bereit.clear() }
+  const alles = () => { einbauten(); halteFest(); halteKerben(); naechste.clear(); for (let c = 0; c * CH < GR.nz; c++) for (let b = 0; b * CH < GR.ny; b++) for (let a = 0; a * CH < GR.nx; a++) tausche(`${a},${b},${c}`, rechne(a, b, c)); offen.clear(); for (const g of bereit.values()) g?.dispose(); bereit.clear() }
   /** Neu zu bauende Stücke, auf mehrere Bilder verteilt. Getauscht wird erst, wenn alle fertig sind: So entsteht zwischendurch nie ein Loch in der Wand. */
-  const merk = (i: number, j: number, k: number, r: number) => { for (const a of [-r, 0, r]) for (const b of [-r, 0, r]) for (const c of [-r, 0, r]) { const x = Math.floor((i + a) / CH), y = Math.floor((j + b) / CH), z = Math.floor((k + c) / CH); if (x >= 0 && y >= 0 && z >= 0 && x * CH < GR.nx && y * CH < GR.ny && z * CH < GR.nz) offen.add(`${x},${y},${z}`) } }
+  const merk = (i: number, j: number, k: number, r: number) => { for (const a of [-r, 0, r]) for (const b of [-r, 0, r]) for (const c of [-r, 0, r]) { const x = Math.floor((i + a) / CH), y = Math.floor((j + b) / CH), z = Math.floor((k + c) / CH); if (x >= 0 && y >= 0 && z >= 0 && x * CH < GR.nx && y * CH < GR.ny && z * CH < GR.nz) naechste.add(`${x},${y},${z}`) } }
   const neu = (l: ReadonlyArray<{ i: number; j: number; k: number }>) => { const vor = laternen.length; einbauten(); const r = laternen.length !== vor ? 3 : 1; for (const q of l) merk(q.i, q.j, q.k, r) }
   const rund = (x: number, y: number, z: number, r: number) => { for (const a of [-r, r]) for (const b of [-r, r]) for (const c of [-r, r]) merk(Math.floor((x + a - GR.x0) / C), Math.floor((y + b) / C) + GR.b0, Math.floor((z + c - GR.z) / C + GR.nz / 2), 0) }
   // Brocken, die aus der Wand brechen
   const NB = 40, brM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0x15130f }), NB), br: Array<{ x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; t: number; b: number; w: number } | null> = Array.from({ length: NB }, () => null), bE = new THREE.Euler(), bQ = new THREE.Quaternion(), bV = new THREE.Vector3(), bS = new THREE.Vector3(); let brN = 0; brM.frustumCulled = false; brM.userData.neu = true; brM.visible = false; for (let i = 0; i < NB; i++) { brM.setMatrixAt(i, m4.makeScale(0, 0, 0)); brM.setColorAt(i, col.setHex(0x6e7078)) } innen.add(brM)
   const brocken = (x: number, y: number, z: number, n: number, b: number, farbe = 0x7a746c) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.8; br[brN] = { x: x + (Math.random() - 0.5) * 0.9, y: y + (Math.random() - 0.5) * 0.9, z: z + (Math.random() - 0.5) * 0.9, vx: Math.cos(a) * v, vy: Math.random() * 2, vz: Math.sin(a) * v, s: (n < 4 ? 0.15 : 0.35) + Math.random() * (n < 4 ? 0.3 : 0.75), t: 0, b, w: Math.random() * 9 }; brM.setColorAt(brN, col.setHex(farbe).multiplyScalar(0.8 + Math.random() * 0.4)); brN = (brN + 1) % NB } if (brM.instanceColor) brM.instanceColor.needsUpdate = true; brM.visible = true }
-  const tick = (dt: number) => { const t0 = performance.now(); while (offen.size) { const t = offen.values().next().value!; offen.delete(t); const [x, y, z] = t.split(',').map(Number); bereit.get(t)?.dispose(); bereit.set(t, rechne(x, y, z)); if (performance.now() - t0 > 7) break } if (!offen.size && bereit.size) { for (const [k, g] of bereit) tausche(k, g); bereit.clear() } if (!brM.visible) return; let da = false; for (let i = 0; i < NB; i++) { const q = br[i]; if (!q) continue; da = true; q.t += dt; q.vy -= 11 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (q.y < q.b + 0.07 * q.s) { q.y = q.b + 0.07 * q.s; q.vy = q.vy < -1.5 ? -q.vy * 0.25 : 0; q.vx *= 0.6; q.vz *= 0.6 } const k = q.s * Math.min(1, Math.max(0, 4.5 - q.t)); brM.setMatrixAt(i, m4.compose(bV.set(q.x, q.y, q.z), bQ.setFromEuler(bE.set(q.w + q.x * 3, q.w * 2 + q.z * 3, 0)), bS.setScalar(k))); if (q.t > 4.5) br[i] = null } brM.instanceMatrix.needsUpdate = true; if (!da) brM.visible = false }
+  const tick = (dt: number) => { if (!offen.size && naechste.size) { offen = naechste; naechste = new Set(); halteFest(); halteKerben() } const t0 = performance.now(); while (offen.size) { const t = offen.values().next().value!; offen.delete(t); const [x, y, z] = t.split(',').map(Number); bereit.get(t)?.dispose(); bereit.set(t, rechne(x, y, z)); if (performance.now() - t0 > 7) break } if (!offen.size && bereit.size) { for (const [k, g] of bereit) tausche(k, g); bereit.clear() } if (!brM.visible) return; let da = false; for (let i = 0; i < NB; i++) { const q = br[i]; if (!q) continue; da = true; q.t += dt; q.vy -= 11 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (q.y < q.b + 0.07 * q.s) { q.y = q.b + 0.07 * q.s; q.vy = q.vy < -1.5 ? -q.vy * 0.25 : 0; q.vx *= 0.6; q.vz *= 0.6 } const k = q.s * Math.min(1, Math.max(0, 4.5 - q.t)); brM.setMatrixAt(i, m4.compose(bV.set(q.x, q.y, q.z), bQ.setFromEuler(bE.set(q.w + q.x * 3, q.w * 2 + q.z * 3, 0)), bS.setScalar(k))); if (q.t > 4.5) br[i] = null } brM.instanceMatrix.needsUpdate = true; if (!da) brM.visible = false }
   // ── Vorraum: Gleis, Lore mit Erz, Waage und Kasse ──
   const waage = { x: GR.x0 + 5.4, z: GR.z - 2.4 }
   { const b = new Batch(THREE), rot = S(0xb3261e, 0.55), dunkel = S(0x1f2328, 0.7, 0.3), gelb = S(0xf2b10c, 0.5), stahl = S(0x9aa3ab, 0.35, 0.8); const lx = GR.x0 + 7.4, lz = GR.z + 2.2

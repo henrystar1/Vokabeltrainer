@@ -4,6 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 247
+  'Glück auf! Mit dem Fluganzug fliegst du auch hier. Schießen sprengt den Fels weg.': 'Bonne chance ! Avec la combinaison volante, tu voles aussi ici. Tirer fait sauter la roche.',
+  'Fels wegsprengen (G)': 'Faire sauter la roche (G)',
+  'Hier ist Fels im Weg': 'La roche bloque le passage',
   // Update 246
   'Zwillingsbohrer': 'Perforateur double', 'Plasmabohrer': 'Foreuse plasma', 'Zwei Meißel nebeneinander: baut zwei Stücke auf einmal ab.': 'Deux burins côte à côte : casse deux blocs à la fois.', 'Geht tief hinein und baut drei Stücke auf einmal ab.': 'Creuse profond et casse trois blocs à la fois.', 'Das Beste, was es gibt: drei mal drei Stücke, sofort.': 'Le meilleur : trois blocs sur trois, tout de suite.', 'Kletterschuhe': 'Chaussons d’escalade',
   // Update 245
@@ -536,6 +540,7 @@ export const FR: Record<string, string> = {
 /** Sätze mit eingebauten Zahlen/Namen. */
 export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^Alles bereit: (\d+) Teile an einer Zündschnur\. Zünde sie vorn an \(G\)\.$/, (_, n) => `Tout est prêt : ${n} pièces sur une mèche. Allume-la devant (G).`],
+  [/^(\d+)× Erz herausgesprengt\. Im Rucksack: (\d+) von (\d+)\.$/, (_, a, b, c) => `${a}× minerai dégagé. Dans le sac : ${b} sur ${c}.`], [/^Rucksack voll: Berta sammelt (\d+)× Erz für dich ein, \+(\d+) Marken\.$/, (_, a, b) => `Sac plein : Berta ramasse ${a}× minerai pour toi, +${b} jetons.`],
   [/^(.+) in den Wagen legen \(G\)$/, (_, n) => `Mettre ${n} dans le chariot (G)`], [/^Erz eintauschen: (\d+) Marken$/, (_, n) => `Échanger le minerai : ${n} jetons`], [/^(\d+) Marken$/, (_, n) => `${n} jetons`], [/^Gekauft: (.+)\.$/, (_, n) => `Acheté : ${n}.`], [/^(.+) abbauen \(G\)$/, (_, n) => `Extraire : ${n} (G)`], [/^Erz verkaufen: (\d+) Coins \(G\)$/, (_, n) => `Vendre le minerai : ${n} Coins (G)`], [/^Es fehlen noch (\d+) Vokabeln$/, (_, n) => `Il manque encore ${n} mots`], [/^(\d+) Vokabeln bezahlen$/, (_, n) => `Payer ${n} mots`], [/^Tür aufspreizen (\d)\/3 \(G\)$/, (_, n) => `Écarter la porte ${n}/3 (G)`],
   [/^Welle (\d+) starten: (\d+) Gegner \(G\)$/, (_, n, g) => `Lancer la vague ${n} : ${g} ennemis (G)`], [/^(.+) hochheben \(G\)$/, (_, n) => `Porter ${n} (G)`], [/^Versorg (.+) in der Hütte$/, (_, n) => `Soigne ${n} dans la cabane`], [/^Gegner (\d+) · Hütte (\d+) %$/, (_, n, h) => `Ennemis ${n} · Cabane ${h} %`],
   [/^Alle (\d+) Teile gelöscht\.$/, (_, n) => `Les ${n} pièces sont supprimées.`], [/^Live: (.+)$/, (_, n) => `En direct : ${n}`], [/^(.+) ist nicht mehr auf der Karte\.$/, (_, n) => `${n} n’est plus sur la carte.`],
