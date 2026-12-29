@@ -26,10 +26,10 @@ export function gang(m: T.Group, ph: number, sp0: number, ruhe: number): void {
   let dy = m.rotation.y - g.yaw; g.yaw = m.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (dt > 0) g.kurve += (kl((dy / dt) * sp * 0.012, -0.24, 0.24) - g.kurve) * Math.min(1, dt * 7)
   const { l1, l2 } = u.masse, L = l1 + l2, a = g.z * Math.PI * 2, t = now + g.aus, atem = Math.sin(t * 1.55), wieg = Math.sin(t * 0.55), still = 1 - w, duty = mix(mix(0.62, 0.42, glatt(sp / 2.6)), 0.3, run), half = Math.min(L * 0.6, (0.5 * sp * duty) / Math.max(0.3, takt(sp)))
   // Becken: auf und ab, zum Standbein geneigt, mit dem Schwungbein gedreht
-  const senk = w * mix(0.02, 0.055, run) + still * 0.006, wipp = w * mix(0.018, 0.036, run) * -Math.cos(a * 2 + mix(0.2, 0.9, run)), hoch = wipp - senk, seit = still * wieg * 0.014 + w * (1 - run) * Math.cos(a) * -0.014, dreh = -w * Math.sin(a) * mix(0.09, 0.14, run), kipp = w * Math.cos(a) * 0.045, vor = w * mix(0.035, 0.17, run)
-  rumpf(m, vor * 0.55, dreh, kipp - g.kurve * 0.5 + still * wieg * 0.012, vor + still * atem * 0.008, -dreh * 1.25, -kipp * 0.7 - g.kurve - still * wieg * 0.012, seit, hoch)
+  const senk = w * mix(0.02, 0.055, run) + still * 0.006, wipp = w * mix(0.018, 0.036, run) * -Math.cos(a * 2 + mix(0.2, 0.9, run)), duckH = kl((u.duckK as number | undefined) ?? 0, 0, 1) * L * 0.43, hoch = wipp - senk - duckH, seit = still * wieg * 0.014 + w * (1 - run) * Math.cos(a) * -0.014, dreh = -w * Math.sin(a) * mix(0.09, 0.14, run), kipp = w * Math.cos(a) * 0.045, vor = w * mix(0.035, 0.17, run)
+  const dk = duckH / (L * 0.43); rumpf(m, vor * 0.55 + dk * 0.35, dreh, kipp - g.kurve * 0.5 + still * wieg * 0.012, vor + still * atem * 0.008 + dk * 0.3, -dreh * 1.25, -kipp * 0.7 - g.kurve - still * wieg * 0.012, seit, hoch)
   for (const [s, o, sd] of [['L', 0, 1], ['R', 0.5, -1]] as const) {
-    const f = fuss((g.z + o) % 1, sp, half), leg = u[`leg${s}`], knee = u[`knee${s}`], fu = u[`fuss${s}`], stand = L - 0.004 + hoch, b = bein(w * f.s + still * (sd * 0.012), stand - w * f.h, l1, l2)
+    const f = fuss((g.z + o) % 1, sp, half), leg = u[`leg${s}`], knee = u[`knee${s}`], fu = u[`fuss${s}`], stand = L - 0.004 + hoch, b = bein(w * f.s + still * (sd * 0.012) + dk * still * sd * 0.2, stand - w * f.h, l1, l2)
     leg.rotation.set(-b.hue, sd * mix(0.13, 0.04, w), sd * (still * 0.035 - w * run * 0.03) - seit * 0.9); knee.rotation.x = b.knie; fu.rotation.x = b.hue - b.knie - w * f.neig; fu.rotation.z = -leg.rotation.z; u[`zeh${s}`].rotation.x = -w * f.zeh
     // Arme gegengleich, beim Laufen angewinkelt und dicht am Körper
     const sw = Math.sin(a + o * Math.PI * 2 + Math.PI + 0.25 + Math.PI / 2) * w, arm = u[`arm${s}`], el = u[`elbow${s}`]

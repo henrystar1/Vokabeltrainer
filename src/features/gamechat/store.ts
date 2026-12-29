@@ -1,3 +1,4 @@
+import { FOTO_ABSTAND, liesFoto } from './foto'
 import type { Voice } from './voice'
 
 /** Nachrichten und Anrufe zwischen Leuten, die gerade in der Stadt sind. Alles geht über dieselbe Leitung wie das Spiel (direkt von Gerät zu Gerät, sonst als Rundruf).
@@ -6,7 +7,7 @@ export const TEXT_MAX = 300, KEEP = 200, RING_MS = 30000, BANNER_MS = 5200
 export const ALL = ''
 /** Verweis auf einen Clip: Kennung und Losung des Geräts, das ihn bereithält */
 export interface ClipInfo { id: string; los: string; n: number; s: number; t: 'video/mp4' | 'video/webm' }
-export interface Line { clip?: ClipInfo; id: number; /** Gespräch: '' = alle, sonst Kennung des anderen */ chat: string; u: string; name: string; text: string; at: number; me: boolean }
+export interface Line { clip?: ClipInfo; /** kleines JPEG */ foto?: string; id: number; /** Gespräch: '' = alle, sonst Kennung des anderen */ chat: string; u: string; name: string; text: string; at: number; me: boolean }
 export interface Person { id: string; name: string }
 export interface Banner { id: number; icon: string; title: string; text: string; /** Gespräch, das ein Tippen öffnet */ chat?: string; until: number }
 export interface Call { u: string; name: string; phase: 'ruft' | 'klingelt' | 'verbindet' | 'laeuft'; /** Hört man mich? */ mic: boolean; /** Will der andere sprechen? */ voice: boolean; at: number; peer?: string }
@@ -82,7 +83,14 @@ export class GameChat {
     if (!this.net) return false; const text = `🎬 Clip (${clip.s} s)`; const p = { u: this.net.me, to: chat, m: text, c: clip }; if (!(chat ? this.an(chat, 'tx', p) : this.net.send(chat, 'tx', p))) return false
     this.push({ chat, u: this.net.me, name: this.name, text, me: true, clip }); this.bump(); return true
   }
-  private push(l: Omit<Line, 'id' | 'at'>): void { this.lines.push({ ...l, id: ++this.n, at: this.now() }); if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP) }
+  private fotoAt = -1e9
+  /** Foto aus der Handykamera: Das kleine Bild geht direkt mit der Nachricht */
+  sayFoto(chat: string, foto: string): 'ok' | 'warte' | 'fehler' {
+    if (!this.net || !liesFoto(foto)) return 'fehler'; if (this.now() - this.fotoAt < FOTO_ABSTAND) return 'warte'
+    const text = '📷 Foto', p = { u: this.net.me, to: chat, m: text, f: foto }; if (!this.net.send(chat, 'tx', p)) return 'fehler'
+    this.fotoAt = this.now(); this.push({ chat, u: this.net.me, name: this.name, text, me: true, foto }); this.bump(); return 'ok'
+  }
+  private push(l: Omit<Line, 'id' | 'at'>): void { this.lines.push({ ...l, id: ++this.n, at: this.now() }); if (l.foto) { const m = this.lines.filter((x) => x.foto); if (m.length > 20) m[0].foto = undefined } if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP) }
   /** Höchstens 8 Nachrichten in 10 Sekunden je Absender */
   private flood(u: string): boolean { const t = this.now(), l = (this.rate.get(u) ?? []).filter((x) => t - x < 10000); this.rate.set(u, l); if (l.length >= 8) return true; l.push(t); return false }
   receive(event: string, p: Msg): void {
@@ -91,7 +99,7 @@ export class GameChat {
     if (event === 'ca') { this.onCall(u, p); return }
     const text = clean(p.m); if (!text || this.flood(u)) return
     const name = this.nameOf(u), chat = to ? u : ALL
-    const clip = liesClip(p.c); this.push({ chat, u, name, text, me: false, ...(clip ? { clip } : {}) })
+    const clip = liesClip(p.c), foto = liesFoto(p.f); this.push({ chat, u, name, text, me: false, ...(clip ? { clip } : {}), ...(foto ? { foto } : {}) })
     if (this.open !== chat) { this.unread.set(chat, (this.unread.get(chat) ?? 0) + 1); this.banner({ icon: chat ? '💬' : '📢', title: chat ? name : `${name} an alle`, text, chat }) }
     n.sound?.('msg'); this.bump()
   }

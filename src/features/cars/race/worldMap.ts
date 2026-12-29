@@ -1,3 +1,4 @@
+import { HUETTEN } from './huette'
 /** Gelände-Zeichnung für Minimap und große Karte: Stadt, See- und Küstenform, Bahnlinien, Berge, Schule, Flughafen, Hof, Startrampe. */
 import { AIRPORT } from './airport'
 import { BAD, POOLS } from './freibad'
@@ -67,6 +68,8 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: 'Mine Maulwurf', x: 235, z: 1400 },
   { name: 'Palmeninsel', x: 2050, z: -330 },
   { name: 'Stadthafen', x: 662, z: 540 },
+  { name: 'Frachthafen', x: 800, z: 30 },
+  ...HUETTEN.map((h) => ({ name: h.name, x: h.x, z: h.z })),
   { name: 'Flugzeugträger', x: 1640, z: 780 },
   { name: 'Hehler', x: HEHLER.cx, z: HEHLER.cz + 30 },
   { name: 'Freibad', x: BAD.cx, z: BAD.cz },

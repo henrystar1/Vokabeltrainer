@@ -8,6 +8,8 @@ import { LAKE, isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
 import { buildPort } from './portMesh'
 import { buildSnow, type Snow } from './snowMesh'
+import { buildWetter, type WetterFx } from './wetterMesh'
+import { nassAmount, nassHimmel } from './gfx/surfaces'
 import { buildHeadlights, buildStreetLamps, type Headlights } from './lights'
 import { buildHouseDecor } from './houseDecor'
 import { buildShops, type ShopFx } from './shopMesh'
@@ -175,6 +177,8 @@ export interface RaceScene {
   showInterior: (b: { x: number; z: number; w: number; d: number; h: number; c: number } | null) => void
   /** Tag/Nacht stufenlos (0 = Tag, 1 = Nacht), nur Stadt */
   setNight: (n: number) => void
+  /** Regen, Blitze */ wetterFx?: WetterFx
+  /** Licht, Himmel, Nebel und nasse Straßen nach dem Wetter; blitz = Helligkeit 0–1 */ setWetter: (w: { grau: number; nebel: number; nass: number; regen: number }, blitz: number) => void
   /** Scheinwerfer-Lichtkegel (nur Stadt) */
   headlights?: Headlights
   /** Schnee (nur Stadt): Decke 0–1, Schneefall 0–1, Flocken zeigen */
@@ -431,12 +435,21 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   let nightN = 0, envN = -1, cloud = 0.45, sparOn = false
   let env: T.WebGLRenderTarget | null = null, pm: T.PMREMGenerator | null = null
   const cDay = new THREE.Color(th.ground), cNight = new THREE.Color(THEMES.nacht.ground)
+  let wGrau = 0, wNebel = 0, hemiBasis = 1; const nah0 = (scene.fog as T.Fog).near, fern0 = (scene.fog as T.Fog).far
+  const setWetter: RaceScene['setWetter'] = (w, blitz) => {
+    nassAmount.value = w.nass; sky.wetter(w.grau, w.nebel, blitz); cloud = 0.45 + 0.4 * w.grau
+    // Nebel: Sicht rund 150 m, Regen nimmt nur die Ferne
+    const f = scene.fog as T.Fog, k = w.nebel; f.near = Math.exp(Math.log(nah0) + (Math.log(6) - Math.log(nah0)) * k) * (1 - 0.7 * w.regen); f.far = Math.exp(Math.log(fern0) + (Math.log(170) - Math.log(fern0)) * k) * (1 - 0.62 * w.regen)
+    if (Math.abs(w.grau - wGrau) > 0.04 || Math.abs(w.nebel - wNebel) > 0.04 || (w.grau === 0 && wGrau)) { wGrau = w.grau; wNebel = w.nebel; setNight(nightN) }
+    hemi.intensity = hemiBasis + blitz * 2.2
+  }
   const setNight = (n: number) => {
     nightN = Math.max(0, Math.min(1, n))
     sky.update(nightN, 0, cloud)
     ;(scene.background as T.Color).copy(sky.horizon); (scene.fog as T.Fog).color.copy(sky.horizon)
     hemi.intensity = (sparOn ? 1.35 - 0.6 * nightN : 0.3) + 0.5 * nightN; hemi.color.set(0xcfe0f2).lerp(new THREE.Color(0x5a6fae), nightN)
-    sun.color.set(0xfff0d8).lerp(new THREE.Color(0x93a9e8), nightN); sun.intensity = 3.1 - 2.2 * nightN
+    sun.color.set(0xfff0d8).lerp(new THREE.Color(0x93a9e8), nightN); sun.intensity = (3.1 - 2.2 * nightN) * (1 - 0.72 * Math.max(wGrau, wNebel)); hemi.intensity *= 1 + 0.5 * wGrau * (1 - nightN)
+    hemiBasis = hemi.intensity; if (nassHimmel.value) nassHimmel.value.copy(sky.horizon)
     if (!isCity) (ground.material as T.MeshStandardMaterial).color.copy(cDay).lerp(cNight, nightN)
     cityNight(nightN)
   }
@@ -472,7 +485,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       const s2 = sky.envScene(), rt = pm.fromScene(s2, 0.01); env?.dispose(); env = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.62
     }
   }
-  const extra: Pick<RaceScene, 'headlights' | 'snow' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow) } : {}
+  const extra: Pick<RaceScene, 'headlights' | 'snow' | 'wetterFx' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow), wetterFx: buildWetter(THREE, scene) } : {}
   if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) }, () => { out.mine = baueMine(THREE, scene) })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
@@ -515,7 +528,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       img.src = skin
     }
     return g
-  }, showInterior, setVault, shops, smashGlass, setNight, refreshInterior, tickLake, decorHide, hideBuilding, haus }
+  }, showInterior, setVault, shops, smashGlass, setNight, setWetter, refreshInterior, tickLake, decorHide, hideBuilding, haus }
   return out
 }
 

@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 239
+  'Deine Gang': 'Ton gang', 'Gang gründen': 'Créer le gang', 'Gang verlassen': 'Quitter le gang', 'Wirklich verlassen?': 'Vraiment quitter ?', 'Weg zur Hütte zeigen': 'Montrer le chemin de la cabane', 'Einladen': 'Inviter', 'Gefragt': 'Demandé', 'Ablehnen': 'Refuser', 'verletzt': 'blessé', 'Chef': 'Chef', 'Gründe eine Gang, lade Freunde ein und verteidigt zusammen eure Holzhütte vor der Stadt gegen Angriffe.': 'Crée un gang, invite des amis et défendez ensemble votre cabane en bois près de la ville.', 'Gangs gehen nur, wenn du online bist.': 'Les gangs ne marchent qu’en ligne.', 'Auf die Liege legen und versorgen (G)': 'Poser sur le lit et soigner (G)', 'Absetzen (G)': 'Poser (G)', 'Verbinden (G)': 'Se soigner (G)', 'Waffen und Munition nehmen (G)': 'Prendre armes et munitions (G)', 'Versorgen': 'Soigner', 'Verletzt': 'Blessé', 'Bleib an der Liege.': 'Reste près du lit.', 'Warte auf Hilfe aus deiner Gang.': 'Attends l’aide de ton gang.', 'Du wirst getragen …': 'On te porte …', 'Du bist verletzt! Jemand aus deiner Gang muss dich in die Hütte tragen und versorgen.': 'Tu es blessé ! Quelqu’un de ton gang doit te porter à la cabane et te soigner.', 'DUCKEN': 'BAISSER', 'Ducken (Strg)': 'Se baisser (Ctrl)', 'Nach vorn': 'Vers l’avant', 'Dein Selfie': 'Ton selfie', 'Wem willst du es schicken?': 'À qui veux-tu l’envoyer ?', 'Frachter klauen (G)': 'Voler le cargo (G)', 'Schiff den Schmugglern übergeben (G)': 'Donner le navire aux contrebandiers (G)', 'Frachthafen': 'Port de fret',
   // Update 236
   'Das geht nur, wenn du online bist.': 'Possible seulement si tu es en ligne.', 'Gerade ist niemand sonst da.': 'Personne d’autre n’est là pour l’instant.', 'Alle auf der Website anrufen': 'Appeler tous ceux qui sont sur le site',
   // Update 235
@@ -515,6 +517,7 @@ export const FR: Record<string, string> = {
 
 /** Sätze mit eingebauten Zahlen/Namen. */
 export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
+  [/^Welle (\d+) starten: (\d+) Gegner \(G\)$/, (_, n, g) => `Lancer la vague ${n} : ${g} ennemis (G)`], [/^(.+) hochheben \(G\)$/, (_, n) => `Porter ${n} (G)`], [/^Versorg (.+) in der Hütte$/, (_, n) => `Soigne ${n} dans la cabane`], [/^Gegner (\d+) · Hütte (\d+) %$/, (_, n, h) => `Ennemis ${n} · Cabane ${h} %`],
   [/^Alle (\d+) Teile gelöscht\.$/, (_, n) => `Les ${n} pièces sont supprimées.`], [/^Live: (.+)$/, (_, n) => `En direct : ${n}`], [/^(.+) ist nicht mehr auf der Karte\.$/, (_, n) => `${n} n’est plus sur la carte.`],
   [/^nach (.+)$/, (_, n) => `vers ${n}`], [/^(\d+) Aufträge(.*)$/, (_, n, r) => `${n} missions${r}`], [/^Nächster Halt: (.+)\.$/, (_, n) => `Prochain arrêt : ${n}.`], [/^Ausgestiegen: (.+)\.$/, (_, n) => `Descendu : ${n}.`],
   [/^(Eisenbahn|Straßenbahn|U-Bahn) nach (.+): einsteigen \(G\)$/, (_, l, n) => `${l === 'Eisenbahn' ? 'Train' : l === 'U-Bahn' ? 'Métro' : 'Tram'} vers ${n} : monter (G)`],

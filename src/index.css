@@ -715,6 +715,15 @@ body {
 .clip-feld { position: absolute; inset: 8px; z-index: 25; pointer-events: none; }
 .clip-taste { position: absolute; width: 56px; height: 56px; display: grid; place-items: center; align-content: center; gap: 1px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .22); background: rgb(10 16 26 / .72); color: #fff; font-size: .68rem; font-weight: 700; line-height: 1; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .clip-taste .clip-bild-zeichen { font-size: 1.35rem; } .clip-taste.zieht { cursor: grabbing; outline: 2px solid #38bdf8; } .clip-taste > i { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+.foto-fenster .clip-bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.foto-fenster footer button { min-height: 48px; padding: 0 1.1rem; border-radius: 12px; background: #0e7490; color: #fff; font-weight: 700; } .foto-fenster footer button:disabled { background: #14532d; }
+.foto-leute { max-height: 7.5rem; overflow-y: auto; }
+.foto-blase { display: block; margin: .3rem 0; pointer-events: auto; } .foto-blase img { display: block; width: 100%; max-width: 15rem; border-radius: 10px; }
+.vt-foto-ui { position: absolute; inset: 0; z-index: 60; pointer-events: none; color: #fff; } .vt-foto-ui button { pointer-events: auto; }
+.foto-rahmen { position: absolute; inset: 3.2% 3.2% 17%; border: 2px solid rgb(255 255 255 / .55); border-radius: 18px; box-shadow: 0 0 0 200vmax rgb(4 7 12 / .42); }
+.foto-rahmen::before, .foto-rahmen::after { content: ''; position: absolute; background: rgb(255 255 255 / .16); } .foto-rahmen::before { left: 33.3%; right: 33.3%; top: 0; bottom: 0; background: linear-gradient(90deg, rgb(255 255 255 / .22) 1px, transparent 1px calc(100% - 1px), rgb(255 255 255 / .22) 0); } .foto-rahmen::after { top: 33.3%; bottom: 33.3%; left: 0; right: 0; background: linear-gradient(rgb(255 255 255 / .22) 1px, transparent 1px calc(100% - 1px), rgb(255 255 255 / .22) 0); }
+.foto-leiste { position: absolute; left: 0; right: 0; bottom: max(.8rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 1.4rem; } .foto-leiste button { min-width: 64px; min-height: 56px; padding: 0 .8rem; border-radius: 99px; background: rgb(10 16 26 / .75); border: 1px solid rgb(255 255 255 / .25); font-weight: 700; font-size: .85rem; } .foto-leiste .ausloeser { width: 76px; height: 76px; min-width: 76px; padding: 0; background: #fff; border: 5px solid rgb(255 255 255 / .45); background-clip: padding-box; } .foto-leiste .ausloeser:active { transform: scale(.92); }
+.foto-blitz { position: absolute; inset: 0; background: #fff; opacity: 0; animation: foto-blitz .35s ease-out; } @keyframes foto-blitz { from { opacity: .9; } to { opacity: 0; } }
 .clip-knopf { display: inline-block; min-height: 40px; margin: .2rem 0; padding: 0 .9rem; border-radius: 99px; background: #0e7490; color: #fff; font-weight: 700; pointer-events: auto; }
 /* Große Karte: ausgebreiteter Stadtplan, am Rand bleibt das Spiel zu sehen */
 .plan-grund { position: fixed; inset: 0; z-index: 95; padding: clamp(1.1rem, 6vh, 4rem) clamp(1rem, 6vw, 6.5rem); background: rgb(6 10 18 / .22); animation: plan-blende .16s ease-out; }
@@ -796,7 +805,7 @@ body {
 .arena-count { animation: arena-count .9s ease-out both; } @keyframes arena-count { from { opacity: 0; transform: scale(1.7); } 35% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .arena-hurt, .arena-hit, .arena-count { animation-duration: .01s; } }
 /* Wiederholung nach der Festnahme: nur Bild und Balken */
-.vt-replay > *:not(:first-child):not(.vt-replay-ui) { visibility: hidden !important; }
+.vt-replay > *:not(:first-child):not(.vt-replay-ui), .vt-foto > *:not(:first-child):not(.vt-foto-ui) { visibility: hidden !important; }
 .vt-stamp { transform: translate(-50%, 0) rotate(-8deg); animation: vt-stamp .35s cubic-bezier(.2,1.6,.4,1) both; } @keyframes vt-stamp { from { opacity: 0; transform: translate(-50%, 0) rotate(-8deg) scale(2.4); } }
 
 /* Einsätze: Karte und kleine Spiele */

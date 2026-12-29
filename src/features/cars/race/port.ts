@@ -18,6 +18,16 @@ export const SHIPS: ReadonlyArray<Ship> = [
 ]
 /** Mittelachse der Schiffe (x): Küste + Abstand + halbe Breite */
 export const SHIP_X = SEA.x0 + SHIP.gap + SHIP.wid / 2
+/** Wo die vier Frachter gerade sind (frachter.ts bewegt sie nach Fahrplan, ein Spieler am Ruder überschreibt das). `fest` = vertäut, Gangway liegt an; `da` = überhaupt in der Gegend */
+export type FrachterId = Ship['id'] | 'fern'
+export interface FLage { id: FrachterId; name: string; x: number; z: number; h: number; v: number; da: boolean; fest: boolean }
+export const FRACHTER: FLage[] = [...SHIPS.map((s) => ({ id: s.id as FrachterId, name: s.name, x: SHIP_X, z: s.z, h: 0, v: 0, da: true, fest: true })), { id: 'fern', name: 'MS Fernweh', x: 2600, z: 220, h: 0, v: 0, da: false, fest: false }]
+export const lageVon = (id: FrachterId): FLage => FRACHTER.find((f) => f.id === id)!
+const anBordVon = (q: FLage, x: number, z: number): { lx: number; lz: number } => { const dx = x - q.x, dz = z - q.z; if (!q.h) return { lx: dx, lz: dz }; const s = Math.sin(q.h), c = Math.cos(q.h); return { lx: dx * c - dz * s, lz: dx * s + dz * c } }
+const nachWelt = (q: FLage, p: Push): Push => (q.h ? { nx: p.nx * Math.cos(q.h) + p.nz * Math.sin(q.h), nz: -p.nx * Math.sin(q.h) + p.nz * Math.cos(q.h), depth: p.depth } : p)
+/** Container, die der Hafenkran am Liegeplatz 2 oder 4 abgestellt hat (frachter.ts) */
+let kaiStapel: () => ReadonlyArray<{ x: number; z: number; h: number }> = () => []
+export const setKaiStapel = (f: typeof kaiStapel): void => { kaiStapel = f }
 
 export const codeOf = (row: number, col: number): string => `${ROWS[row]}${COLS[col]}`
 export const ALL_CODES: ReadonlyArray<string> = ROWS.flatMap((_, r) => COLS.map((_c, c) => codeOf(r, c)))
@@ -114,7 +124,7 @@ export const RESTOCK_MS = 4 * 60 * 1000
 const taken = new Map<string, number>()
 let version = 0
 export const portVersion = (): number => version
-export const isTaken = (ship: Ship['id'], code: string, now = Date.now()): boolean => {
+export const isTaken = (ship: FrachterId, code: string, now = Date.now()): boolean => {
   const t = taken.get(`${ship}:${code}`)
   return t !== undefined && now - t < RESTOCK_MS
 }
@@ -200,12 +210,13 @@ export const setCraneMoving = (f: (ship: Ship['id']) => boolean): void => { cran
 
 /** Oberkante des Schiffs-Decks bzw. der Gangway, auf der man steht (Füße höchstens ~1,2 m darunter); sonst −Infinity. */
 export function portTop(x: number, z: number, y: number): number {
-  if (x < GANGWAY.x0 - 1 || x > SHIP_X + DECK.hx + 1) return -Infinity
-  for (const s of SHIPS) {
-    const lx = x - SHIP_X, lz = z - s.z
+  if (x < GANGWAY.x0 - 1) return -Infinity
+  for (const s of FRACHTER) {
+    if (!s.da || Math.abs(x - s.x) > 100 || Math.abs(z - s.z) > 100) continue
+    const { lx, lz } = anBordVon(s, x, z)
     if (Math.abs(lz) > SHIP.len / 2) continue
     if (Math.abs(lx) <= DECK.hx && lz >= DECK.z0 && lz <= DECK.z1 && y >= DECK.top - 1.2) return DECK.top
-    if (x >= GANGWAY.x0 && x <= GANGWAY.x1 + 0.5 && Math.abs(lz - GANGWAY.lz) <= GANGWAY.hw) { const h = gangwayY(x); if (y >= h - 1.2) return h }
+    if (s.fest && x >= GANGWAY.x0 && x <= GANGWAY.x1 + 0.5 && Math.abs(lz - GANGWAY.lz) <= GANGWAY.hw) { const h = gangwayY(x); if (y >= h - 1.2) return h }
   }
   return -Infinity
 }
@@ -219,12 +230,12 @@ function boxPush(x: number, z: number, x0: number, x1: number, z0: number, z1: n
 }
 /** Boote auf dem Meer: der Schiffsrumpf ist fest */
 export function hullPush(x: number, z: number, r = 2.4): Push | null {
-  for (const s of SHIPS) { const p = boxPush(x - SHIP_X, z - s.z, -SHIP.wid / 2, SHIP.wid / 2, -SHIP.len / 2 - 4, SHIP.len / 2, r); if (p) return p }
+  for (const s of FRACHTER) { if (!s.da || Math.abs(x - s.x) > 110 || Math.abs(z - s.z) > 110) continue; const { lx, lz } = anBordVon(s, x, z), p = boxPush(lx, lz, -SHIP.wid / 2, SHIP.wid / 2, -SHIP.len / 2 - 4, SHIP.len / 2, r); if (p) return nachWelt(s, p) }
   return null
 }
 /** Container, die der Spieler gerade nicht sieht (vom Kran gehalten), sind nicht fest – Funktion wird von crane.ts gesetzt. */
-let hiddenCt: (ship: Ship['id'], code: string) => boolean = () => false
-export const setHiddenContainers = (f: (ship: Ship['id'], code: string) => boolean): void => { hiddenCt = f }
+let hiddenCt: (ship: FrachterId, code: string) => boolean = () => false
+export const setHiddenContainers = (f: (ship: FrachterId, code: string) => boolean): void => { hiddenCt = f }
 
 /** Rückschub: Schiffsrumpf (von unten/aus dem Wasser), Reling, Brücke, Container, Lagerhallen. y ≤ −90: Auto (nur die Lagerhalle). */
 export function portPush(x: number, z: number, y: number, r = 0.6): Push | null {
@@ -238,20 +249,22 @@ export function portPush(x: number, z: number, y: number, r = 0.6): Push | null 
     if (x < q.x0 - 3 || x > q.x1 + 3 || z < q.z0 - 3 || z > q.z1 + 3 || (!car && y > q.h - 0.4) || (q.crane && craneMoving(q.crane))) continue
     const p = boxPush(x, z, q.x0, q.x1, q.z0, q.z1, Math.min(r, 0.3)); if (p) return p
   }
-  if (car || x < SHIP_X - 25 || x > SHIP_X + 25) return null
-  for (const s of SHIPS) {
-    const lx = x - SHIP_X, lz = z - s.z
+  if (x > PORT.x1 - 14 && x < PORT.x1 + 1) for (const q of kaiStapel()) if (car || y < q.h - 0.4) { const p = boxPush(x, z, q.x - CT.wid / 2, q.x + CT.wid / 2, q.z - CT.len / 2, q.z + CT.len / 2, Math.min(r, 0.3)); if (p) return p }
+  if (car || x < SHIP_X - 25) return null
+  for (const s of FRACHTER) {
+    if (!s.da || Math.abs(x - s.x) > 110 || Math.abs(z - s.z) > 110) continue
+    const { lx, lz } = anBordVon(s, x, z)
     if (Math.abs(lz) > SHIP.len / 2 + 8) continue
     if (y < SHIP.hull - 1.2) {
       // Rumpf: von außen nicht hindurchschwimmen
       const p = boxPush(lx, lz, -SHIP.wid / 2, SHIP.wid / 2, -SHIP.len / 2, SHIP.len / 2, r)
-      if (p) return p
+      if (p) return nachWelt(s, p)
       continue
     }
     if (y > SHIP.hull + 8) continue
     // Brücke
     const b = boxPush(lx, lz, -BRIDGE.hx, BRIDGE.hx, BRIDGE.z0, BRIDGE.z1, r)
-    if (b) return b
+    if (b) return nachWelt(s, b)
     // Container (nur die noch vorhandenen)
     const pL = CT.len + CT.gapL, pW = CT.wid + CT.gapW
     if (y < SHIP.hull + CT.hei - 0.4) {
@@ -262,15 +275,15 @@ export function portPush(x: number, z: number, y: number, r = 0.6): Push | null 
         if (isTaken(s.id, code) || hiddenCt(s.id, code)) continue
         const cx = (cc - (COLS.length - 1) / 2) * pW, cz = (rr - (ROWS.length - 1) / 2) * pL
         const p = boxPush(lx, lz, cx - CT.wid / 2, cx + CT.wid / 2, cz - CT.len / 2, cz + CT.len / 2, r)
-        if (p) return p
+        if (p) return nachWelt(s, p)
       }
     }
     // Reling: nicht vom Deck fallen (an der Gangway offen)
-    const inLane = Math.abs(lz - GANGWAY.lz) < GANGWAY.hw + 0.6
+    const inLane = s.fest && Math.abs(lz - GANGWAY.lz) < GANGWAY.hw + 0.6
     if (Math.abs(lz) <= SHIP.len / 2 && Math.abs(lx) < SHIP.wid / 2 + 3) {
       const cx = Math.max(-DECK.hx + 0.2, Math.min(DECK.hx - 0.2, lx)), cz = Math.max(DECK.z0 + 0.2, Math.min(DECK.z1 - 0.2, lz))
       const dx = cx - lx, dz = cz - lz, d = Math.hypot(dx, dz)
-      if (d > 0.0001 && !(inLane && lx < 0 && dz === 0)) return { nx: dx / d, nz: dz / d, depth: d + 0.2 }
+      if (d > 0.0001 && !(inLane && lx < 0 && dz === 0)) return nachWelt(s, { nx: dx / d, nz: dz / d, depth: d + 0.2 })
     }
   }
   return null

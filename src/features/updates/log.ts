@@ -3,6 +3,23 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 239,
+    title: 'Update 239: Frachthafen, Gangs, Wetter und Handykamera',
+    items: [
+      'Frachthafen: Die Schiffe legen jetzt ab, fahren hinaus aufs Meer, und neue kommen herein. Kräne laden sie aus.',
+      'Neue Quest bei Hafenmeisterin Petersen: Übernimm draußen einen Frachter, steuere ihn an den freien Liegeplatz und lass ihn entladen.',
+      'Frachter klauen: Geh auf die Brücke eines Schiffs und drück G. Du bekommst drei Sterne und kannst das Schiff bei den Schmugglern auf dem Meer verkaufen.',
+      'Gangs: Gründe im Handy unter „Gang“ eine Gang, lade Freunde ein und bekommt eine eigene Holzhütte vor der Stadt.',
+      'Am Tisch in der Hütte startet ihr Angriffswellen. Je mehr aus eurer Gang online sind, desto mehr Gegner kommen.',
+      'Wer in einer Welle umfällt, muss in die Hütte getragen und auf der Liege versorgt werden. Bist du allein und fällst um, ist die Welle verloren.',
+      'Wetter: Regen mit Pfützen, Gewitter mit Blitzen, Nebel und Schnee. Alle sehen dasselbe Wetter, und nasse Straßen sind rutschiger.',
+      'Handykamera: Fotos und Selfies machen (F = Foto, C = Selfie, Z = Zoom), in den Chat schicken oder herunterladen.',
+      'Fallschaden: Tiefe Stürze tun jetzt weh. Aus drei Metern passiert nichts, aus 30 Metern überlebst du es nicht.',
+      'Ducken mit Strg oder dem Knopf „Ducken“: Du bist kleiner und kannst dich hinter niedrigen Mauern und Sandsäcken verstecken.',
+      'Mitspieler, die am Boden liegen, sieht man jetzt auch wirklich liegen. Vorher standen sie.',
+    ],
+  },
+  {
     nr: 238,
     title: 'Update 238: Einfrieren beim Bauen behoben, freie Sicht',
     items: [

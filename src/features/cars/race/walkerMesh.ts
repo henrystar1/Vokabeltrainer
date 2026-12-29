@@ -24,6 +24,7 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   tickSuit(m); tickSpaceSuit(m); tickFalcon(m)
   const u = m.userData as Record<string, T.Group>
   const amp = Math.min(1, sp / 3.5), run = Math.max(0, Math.min(1, (sp - 4.6) / 3)), s0 = Math.sin(ph), sw = s0 * amp * 0.9
+  { const k = (m.userData.duckK as number | undefined) ?? 0, z = m.userData.duck ? 1 : 0; m.userData.duckK = Math.abs(z - k) < 0.01 ? z : k + (z - k) * 0.24 }
   const neu = !!m.userData.neu; if (neu) gang(m, ph, sp, stun > 0 || air ? 1 : 0)
   else if (u.kneeL) {
     // Gehen/Rennen mit Gelenken: das Schwungbein beugt sich, die Arme pendeln angewinkelt gegen
@@ -40,6 +41,7 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   inner.rotation.x = thrown ? -0.9 : -lie * 1.45 + (u.kneeL && !neu ? run * 0.13 : 0) + jk * 0.1
   inner.position.y = lie * 0.18 + (u.kneeL && !neu && lie === 0 ? Math.abs(Math.cos(ph)) * amp * 0.035 : 0)
   inner.rotation.y = 0
+  if (!neu && (m.userData.duckK as number) > 0) { const k = m.userData.duckK as number; inner.position.y -= 0.34 * k; inner.rotation.x += 0.22 * k; u.legL.rotation.x -= 1.15 * k; u.legR.rotation.x -= 0.75 * k; if (u.kneeL) { u.kneeL.rotation.x += 1.75 * k; u.kneeR.rotation.x += 1.55 * k } }
   if (punch > 0 && punch < 1) strike(m, punch, (m.userData.punchKind as number | undefined) ?? 1); else { strikeEnd(m); if (!neu) u.armR.rotation.z = u.kneeL ? -0.07 : 0 }
   if (jk > 0.01 && lie === 0) {
     const mix = (o: T.Object3D, v: number) => { o.rotation.x += (v - o.rotation.x) * jk }

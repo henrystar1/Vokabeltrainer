@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 239 – Frachthafen, Gangs, Wetter, Kamera, Ducken
+- **Frachter:** `race/frachter.ts` ist ein reiner Fahrplan nach Uhrzeit (Takt 900 s), dadurch sehen alle dasselbe ohne Netzverkehr. `port.ts` `FRACHTER[]` hält die aktuellen Lagen (Boden, Wände, Gangway lesen dort). Übernommene Schiffe (Quest, geklaut) laufen über `uebernimm/gibFrei` und das Ereignis `sf`. Spielablauf: `frachtSys.ts`, eingehängt in `meerSys.ts` (Modus `frachter`).
+- **Gangs:** `gang.ts` (Regeln, `localStorage` `vt-gang`), `huette.ts` (vier Hütten, Wände, Einschüsse), `gangSys.ts`, `GangPanel.tsx`. Es gibt keinen Server: Wer die Welle startet, rechnet die Gegner und schickt sie fünfmal pro Sekunde (Ereignis `ga`, Nachricht `gs`); geht er, endet die Welle. Die Hütte ergibt sich aus der Gang-Id, zwei Gangs können dieselbe bekommen.
+- **Verletzte:** `gangS.faellt()` kommt vor `hospitalRespawn`. Solange jemand `patient` ist, zählt er nicht für Rettungsdienst und Wiederbeleben. Getragen wird mit `aufArmen` (Lage) und `tragArme` (Haltung, `gunMesh.ts`). Mitspieler mit `dn` liegen am Boden.
+- **Wetter:** `weather.ts` rechnet aus der Uhrzeit (`lageIn`, `blitzAt`, `haftung`), `wetterMesh.ts` zeichnet Regen und Blitz, Nässe über `nassAmount` in `gfx/surfaces.ts`.
+- **Kamera:** `gamechat/foto.ts` verkleinert das Bild für den Chat, `FotoFenster.tsx` zeigt es.
+- **Ducken und Fallschaden:** `foot.ts` (`Walker.du`, `fallSchaden`), Netz `tk: [3, 0]`. Strg+W wird vom Browser nicht abgefangen, deshalb fragt die Seite beim Schließen nach.
+
 ## Update 238 – Einfrieren, Dauerlähmung, Düsenstrahl zu Fuß
 - **Einfrieren:** `bkPush` las unter Schrägen `raus(…)!.depth`; genau auf der Zellkante liefert `raus` aber `null` (Ausnahme in jedem Bild). `panne()` versetzt jetzt alle 15 Fehlerbilder die Figuren leicht und schreibt den Text selbst in die Seite (die normale Meldung wird in `bild` erst nach der Fehlerstelle gezeichnet).
 - **Stocken bei Treffern:** `stun` durch Schüsse und Schläge nur noch über `ruck(alt, s)` in `RaceView.tsx` (höchstens alle 1,6 s). Nie direkt `Math.max(foot.stun, …)` je Treffer: Viele Schützen lähmen sonst dauerhaft.

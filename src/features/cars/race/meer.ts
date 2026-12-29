@@ -77,7 +77,8 @@ export const BASIS: { waende: ReadonlyArray<Wand>; raeume: ReadonlyArray<Raum> }
   raeume: [{ x0: 742.3, x1: 763.7, z0: -595.7, z1: -580.3, y0: 0, y1: 4 }, { x0: 740.4, x1: 775.6, z0: -639.6, z1: -612.4, y0: 0, y1: 8.6 }, { x0: 740.3, x1: 771.7, z0: -667.7, z1: -656.3, y0: 0, y1: 3.4 }],
 }
 /** Containerschiffe im Handelshafen (Mitte): nur die Brücke gehört hierher, Deck und Gangway regelt port.ts */
-export const CONTAINER: ReadonlyArray<{ x: number; z: number }> = [{ x: 854, z: 440 }, { x: 854, z: 0 }, { x: 854, z: -440 }]
+export const CONTAINER: Array<{ x: number; z: number; h: number; da: boolean }> = [{ x: 854, z: 440, h: 0, da: true }, { x: 854, z: 0, h: 0, da: true }, { x: 854, z: -440, h: 0, da: true }, { x: 2600, z: 220, h: 0, da: false }]
+const cNah = (c: { x: number; z: number; h: number; da: boolean }, x: number, z: number): { s: number; f: number } | null => (c.da && Math.abs(x - c.x) < 100 && Math.abs(z - c.z) < 100 ? insSchiff({ ...c, art: 'frachter', v: 0 }, x, z) : null)
 const cWaende = zimmer(CB.x, CB.z0, CB.z1, CB.y, CB.y + CB.h, 0).concat([{ x0: -14, x1: 14, z0: CB.z1 - 1.7, z1: CB.z1 - 0.3, y0: CB.y, y1: CB.y + 1.1 }])
 export const amLiegeplatz = (k: keyof typeof SCHIFFE): boolean => Math.hypot(SCHIFFE[k].x - LIEGE[k].x, SCHIFFE[k].z - LIEGE[k].z) < 1
 /** Welt → Schiff (s = links, f = vorn) und zurück */
@@ -106,7 +107,7 @@ export function deckTop(x: number, z: number, y: number): number {
     for (const q of p.flaechen ?? []) if (in4(q, u, f)) nimm(q.y1 === undefined ? q.y : q.y + ((f - q.z0) / (q.z1 - q.z0)) * (q.y1 - q.y))
     if (k === 'traeger' && in4(LIFT, u, f)) nimm(LIFT.y)
   }
-  if (y > 20 && x > 834 && x < 874) for (const c of CONTAINER) if (Math.abs(x - c.x) < CB.x && z - c.z > CB.z0 && z - c.z < CB.z1) nimm(CB.y)
+  if (y > 20) for (const c of CONTAINER) { const l = cNah(c, x, z); if (l && Math.abs(l.s) < CB.x && l.f > CB.z0 && l.f < CB.z1) nimm(CB.y) }
   return t
 }
 /** höchstes Flug- oder Hubschrauberdeck an dieser Stelle, egal wie hoch man ist (0 = keins): Hubschrauber, Jets, Kamera */
@@ -123,7 +124,7 @@ export function raumVon(x: number, y: number, z: number): { r: Raum; q: Lage } |
   if (x < 700) return null
   if (x < KAI) { for (const r of BASIS.raeume) if (in4(r, x, z) && y < r.y1 - 1) return { r, q: LAND }; return null }
   for (const k of BEGEHBAR) { const q = SCHIFFE[k]; if (Math.hypot(x - q.x, z - q.z) > 160) continue; const { s, f } = insSchiff(q, x, z); for (const r of PLAN[k].raeume ?? []) if (in4(r, s, f) && y > r.y0 - 0.6 && y < r.y1 - 0.6) return { r, q } }
-  if (y > 20) for (const c of CONTAINER) { const r = { x0: -CB.x + 0.3, x1: CB.x - 0.3, z0: CB.z0 + 0.3, z1: CB.z1 - 0.3, y0: CB.y, y1: CB.y + CB.h }; if (in4(r, x - c.x, z - c.z)) return { r, q: { ...LAND, x: c.x, z: c.z } } }
+  if (y > 20) for (const c of CONTAINER) { const r = { x0: -CB.x + 0.3, x1: CB.x - 0.3, z0: CB.z0 + 0.3, z1: CB.z1 - 0.3, y0: CB.y, y1: CB.y + CB.h }; const l = cNah(c, x, z); if (l && in4(r, l.s, l.f)) return { r, q: { ...LAND, x: c.x, z: c.z, h: c.h } } }
   return null
 }
 export type Stoss = { nx: number; nz: number; depth: number }
@@ -156,7 +157,7 @@ export function deckPush(x: number, z: number, y: number, r = 0.35): Stoss | nul
     if (Math.abs(f) < p.L / 2 && Math.abs(s) > hb && Math.abs(s) < hb + 0.7) { const v = s > 0 ? -1 : 1; return { nx: v * ch, nz: -v * sh, depth: Math.abs(s) - hb } }
     if (f < p.gehen.z0 && f > p.gehen.z0 - 1.5) return { nx: sh, nz: ch, depth: p.gehen.z0 - f }; if (f > p.gehen.z1 && f < p.gehen.z1 + 1.5) return { nx: -sh, nz: -ch, depth: f - p.gehen.z1 }
   }
-  if (y > 20 && x > 830 && x < 880) for (const c of CONTAINER) for (const w of cWaende) if (y < w.y1 - 0.4) { const d = kasten(x - c.x, z - c.z, w, r); if (d) return d }
+  if (y > 20 && x > 830) for (const c of CONTAINER) { const l = cNah(c, x, z); if (l) for (const w of cWaende) if (y < w.y1 - 0.4) { const d = kasten(l.s, l.f, w, r); if (d) return dreh(d, c.h) } }
   return null
 }
 /** Boote stoßen an Piers und Schiffe */

@@ -18,7 +18,7 @@ export interface HubApi {
   /** Weg zum Ort anzeigen und Fenster schließen */ go: (id: PlaceId) => void
   close: () => void
   /** Handy am Rand? Dann läuft die Stadt sichtbar weiter, außer ein Spiel auf dem Handy braucht die Leistung. */ view?: (v: 'fenster' | 'handy' | 'handy-pause') => void
-  /** Extras, die es nur im Spiel gibt (Theke mit Power-ups, Training) */ extra: (id: 'theke' | 'training') => void
+  /** Extras, die es nur im Spiel gibt (Theke mit Power-ups, Training) */ extra: (id: 'theke' | 'training' | 'kamera' | 'gang') => void
   /** Spielmodus: zurück zur normalen Website */ leave?: () => void
 }
 

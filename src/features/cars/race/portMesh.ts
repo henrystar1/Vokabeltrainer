@@ -6,6 +6,8 @@ import { Batch, bakeStatic } from './gfx/meshKit'
 import { CB } from './meer'
 import { reling, rumpfTeile, schiffBau } from './schiffe'
 import { PORT, ROWS, COLS, CT, SHIP, SHIPS, SHIP_X, GANGWAY, SLOT_CODES, codeOf, containerPos, deskOf, forkliftHome, gangwayY, isSlotBusy, isTaken, padOf, padQueue, portVersion, slotPos, warehouseOf, yardStacks, type Ship } from './port'
+import { lageVon, type FrachterId } from './port'
+import { KRAN_X, LADUNG, L_CODES, haken, hubAn, kaiPlatz, vonBord, type Hub } from './frachter'
 import { CRANE, activeCrane, craneTick, truckOf } from './crane'
 import { activeForklift } from './forklift'
 import { TRUCKS, cranePose, forkPose, pickOf, setBotsOff, truckPose } from './portBots'
@@ -101,7 +103,8 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     return [side, sideR, roof, floor, door, door]
   })
   const deckM = new THREE.MeshStandardMaterial({ color: 0x6d3b30, roughness: 0.95, side: THREE.DoubleSide }), whiteM = mat(0xf1f5f9, 0.7)
-  const tracked: Array<{ ship: Ship; mesh: { visible: boolean; material: T.Material | T.Material[] }; code: string }> = []
+  const FLOTTE: Array<Omit<Ship, 'id'> & { id: FrachterId }> = [...SHIPS, { id: 'fern', name: 'MS Fernweh', z: 220, color: 0x0f766e }], fahrend: Array<{ id: FrachterId; o: T.Object3D[]; steg: T.Object3D; x: number; z: number; h: number }> = []
+  const tracked: Array<{ ship: { id: FrachterId }; mesh: { visible: boolean; material: T.Material | T.Material[] }; code: string }> = []
   interface Rig { ship: Ship; cr: T.Group; trolley: T.Group; rope: T.Mesh; spreader: T.Mesh; carried: T.Mesh; truck: T.Group; truckLoad: T.Mesh; slotCt: Array<{ code: string; mesh: T.Mesh }>; padCt: T.Mesh }
   const rigs: Rig[] = []
   const ctColor = (code: string): T.Material[] => ctMats[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length]
@@ -126,8 +129,8 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
   }
   const padMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55 })
   const padCtOf = new Map<Ship['id'], T.Mesh>()
-  for (const s of SHIPS) {
-    const sg = new THREE.Group(); sg.position.set(SHIP_X, 0, s.z); g.add(sg) // lokal: +z = Bug
+  for (const s of FLOTTE) {
+    const nrS = FLOTTE.indexOf(s), sg = new THREE.Group(); sg.position.set(SHIP_X, 0, s.z); g.add(sg) // lokal: +z = Bug
     { const b = new Batch(THREE), D = SHIP.hull, bord = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide }), L = SHIP.len + 6, hb = (z: number) => { const t = Math.max(0, Math.min(1, z / L + 0.5)); return halfW * (t < 0.1 ? 0.9 + t : t < 0.78 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.78) / 0.22) ** 2.5))) }, w = whiteM, X = 0, Z = -halfL + 14, dn = mat(0x20262c, 0.5), gl = new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.08, metalness: 0.5 })
       const hg = new THREE.Group(); hg.position.z = 3; sg.add(hg); rumpfTeile(THREE, { L, W: SHIP.wid, tief: 8.5, deck: (t) => D + 0.05 + Math.max(0, (t - 0.86) / 0.14) ** 1.4 * 3.2, bugAb: 0.66, steven: 7, hb, wulst: 6 }, { bord, unten: rotM, pass: passM, deck: deckM }, b); reling(b, w, hb, (z) => D + 0.05 + Math.max(0, (z / L + 0.5 - 0.86) / 0.14) ** 1.4 * 3.2, -L / 2 + 1, L / 2 - 6, 5, 1.05, [-45.5, -40.5, -1]); for (const o of b.build(hg)) o.castShadow = o.receiveShadow = true
       // Aufbau: sechs Decks mit Fenstern, Brücke über die ganze Breite, Schornstein, Mast, Rettungsboote
@@ -144,23 +147,32 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     // je Farbe ein Instanz-Mesh mit drei Materialien (Seiten, Dach, Türen) statt 99 einzelner Container mit je sechs
     const farb: Array<Array<{ x: number; y: number; z: number; code: string }>> = PALETTE.map(() => [])
     ROWS.forEach((_, r) => COLS.forEach((_c, c) => {
-      const p = containerPos(s, r, c)
-      farb[(r * 3 + c * 5 + SHIPS.indexOf(s)) % PALETTE.length].push({ x: p.x - SHIP_X, y: p.y + CT.hei / 2 + 0.1, z: p.z - s.z, code: codeOf(r, c) })
+      const p = containerPos(s as Ship, r, c)
+      farb[(r * 3 + c * 5 + nrS) % PALETTE.length].push({ x: p.x - SHIP_X, y: p.y + CT.hei / 2 + 0.1, z: p.z - s.z, code: codeOf(r, c) })
     }))
     // von weitem: ein einziger Aufruf für alle Container des Schiffs
     const fernM = new THREE.InstancedMesh(ctG, new THREE.MeshStandardMaterial({ roughness: 0.75 }), ROWS.length * COLS.length); fernM.position.set(SHIP_X, 0, s.z); fernM.userData.lod = [420, 1e9, SHIP_X, s.z]; fernM.userData.noTile = true; let nr = 0; const fc = new THREE.Color()
+    const teile: T.Object3D[] = [sg, fernM]
     farb.forEach((l, fi) => {
       if (!l.length) return
       const nr0 = nr; nr += l.length; l.forEach((q, i) => { fernM.setMatrixAt(nr0 + i, new THREE.Matrix4().makeTranslation(q.x, q.y, q.z)); fernM.setColorAt(nr0 + i, fc.set(PALETTE[fi]).multiplyScalar(0.85)) })
-      const im = new THREE.InstancedMesh(ctI, [ctMats[fi][0], ctMats[fi][2], ctMats[fi][4]], l.length), m4 = new THREE.Matrix4(); l.forEach((q, i) => im.setMatrixAt(i, m4.makeTranslation(q.x, q.y, q.z))); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.userData.noTile = true; im.position.set(SHIP_X, 0, s.z); im.userData.lod = [0, 420, SHIP_X, s.z]; scene.add(im)
+      const im = new THREE.InstancedMesh(ctI, [ctMats[fi][0], ctMats[fi][2], ctMats[fi][4]], l.length), m4 = new THREE.Matrix4(); l.forEach((q, i) => im.setMatrixAt(i, m4.makeTranslation(q.x, q.y, q.z))); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.userData.noTile = true; im.position.set(SHIP_X, 0, s.z); im.userData.lod = [0, 420, SHIP_X, s.z]; scene.add(im); teile.push(im)
       l.forEach((q, i) => { let an = true; tracked.push({ ship: s, code: q.code, mesh: { material: ctMats[fi], get visible() { return an }, set visible(v: boolean) { if (v === an) return; an = v; const w = v ? m4.makeTranslation(q.x, q.y, q.z) : m4.makeScale(0, 0, 0); im.setMatrixAt(i, w); im.instanceMatrix.needsUpdate = true; fernM.setMatrixAt(nr0 + i, w); fernM.instanceMatrix.needsUpdate = true } } }) })
     })
     fernM.computeBoundingSphere(); scene.add(fernM)
     const lab = new THREE.Group(); lab.position.set(SHIP_X, 0, s.z); lab.userData.fern = [SHIP_X, s.z, 260]; scene.add(lab)
     // Beschriftung: Buchstaben längs (Kaiseite), Zahlen am Bug
-    ROWS.forEach((l, r) => { const p = containerPos(s, r, 0); const sp = label(l, '#0f172a', 4, 2); sp.position.set(-halfW + 0.5, SHIP.hull + CT.hei + 2.2, p.z - s.z); lab.add(sp) })
-    numGeo.forEach((n, c) => { const p = containerPos(s, 0, c); const sp = label(n, '#0f172a', 4, 2); sp.position.set(p.x - SHIP_X, SHIP.hull + CT.hei + 2.2, 72); lab.add(sp) })
+    ROWS.forEach((l, r) => { const p = containerPos(s as Ship, r, 0); const sp = label(l, '#0f172a', 4, 2); sp.position.set(-halfW + 0.5, SHIP.hull + CT.hei + 2.2, p.z - s.z); lab.add(sp) })
+    numGeo.forEach((n, c) => { const p = containerPos(s as Ship, 0, c); const sp = label(n, '#0f172a', 4, 2); sp.position.set(p.x - SHIP_X, SHIP.hull + CT.hei + 2.2, 72); lab.add(sp) })
 
+    // Gangway: liegt nur an, solange das Schiff vertäut ist
+    {
+      const gx0 = GANGWAY.x0, gx1 = GANGWAY.x1 + 0.5, y0 = gangwayY(gx0), y1 = gangwayY(gx1), len = Math.hypot(gx1 - gx0, y1 - y0), b = new Batch(THREE), gw = new THREE.Group(), gelb = mat(0xfacc15), tritt = mat(0x4b5563)
+      gw.position.set((gx0 + gx1) / 2, (y0 + y1) / 2, s.z + GANGWAY.lz); gw.rotation.z = Math.atan2(y1 - y0, gx1 - gx0); g.add(gw); b.box(mat(0x9ca3af, 0.6), len, 0.3, GANGWAY.hw * 2, 0, -0.15, 0)
+      for (let k = 1; k < len / 1.2; k++) b.box(tritt, 0.12, 0.04, GANGWAY.hw * 2 - 0.2, -len / 2 + k * 1.2, 0.02, 0); for (const sz of [-1, 1]) for (const y of [1, 0.5]) b.box(gelb, len, 0.08, 0.08, 0, y, sz * (GANGWAY.hw - 0.05)); for (const o of b.build(gw)) o.castShadow = o.receiveShadow = true
+      fahrend.push({ id: s.id, o: [...teile, lab], steg: gw, x: SHIP_X, z: s.z, h: 0 })
+    }
+    if (s.id === 'fern') continue
     // Portalkran auf dem Kai über dem Schiff: Beine, Ausleger, Laufkatze mit Spreader
     const cr = new THREE.Group(); cr.position.set(0, 0, s.z); g.add(cr)
     const steel = mat(0xea580c, 0.6), dark = mat(0x374151)
@@ -174,17 +186,8 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     const spreader = box(trolley, CT.wid + 0.6, 0.6, CT.len + 0.6, mat(0xfacc15), 0, -20, 0)
     const carried = new THREE.Mesh(ctG, ctMats[0]); carried.position.set(0, -0.3 - CT.hei / 2, 0); carried.visible = false; spreader.add(carried)
 
-    // Gangway: Rampe vom Kai aufs Deck
-    {
-      const gx0 = GANGWAY.x0, gx1 = GANGWAY.x1 + 0.5, y0 = gangwayY(gx0), y1 = gangwayY(gx1)
-      const len = Math.hypot(gx1 - gx0, y1 - y0), ang = Math.atan2(y1 - y0, gx1 - gx0)
-      const gw = new THREE.Group(); staticParts.push(gw); gw.position.set((gx0 + gx1) / 2, (y0 + y1) / 2, s.z + GANGWAY.lz); gw.rotation.z = ang; g.add(gw)
-      box(gw, len, 0.3, GANGWAY.hw * 2, mat(0x9ca3af, 0.6), 0, -0.15, 0)
-      for (let k = 1; k < len / 1.2; k++) box(gw, 0.12, 0.04, GANGWAY.hw * 2 - 0.2, mat(0x4b5563), -len / 2 + k * 1.2, 0.02, 0)
-      for (const sz of [-1, 1]) { box(gw, len, 0.08, 0.08, mat(0xfacc15), 0, 1.0, sz * (GANGWAY.hw - 0.05)); box(gw, len, 0.08, 0.08, mat(0xfacc15), 0, 0.5, sz * (GANGWAY.hw - 0.05)) }
-    }
     // Lagerhalle mit Aufschrift; davor die schon gelieferten Container
-    const wh = warehouseOf(s), slotCt: Array<{ code: string; mesh: T.Mesh }> = []
+    const wh = warehouseOf(s as Ship), slotCt: Array<{ code: string; mesh: T.Mesh }> = []
     {
       const ww = wh.x1 - wh.x0, wd = wh.z1 - wh.z0
       box(g, ww, 9, wd, mat(0x94a3b8, 0.8), (wh.x0 + wh.x1) / 2, 4.5, (wh.z0 + wh.z1) / 2)
@@ -193,15 +196,15 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
       const ls = label('LAGER', '#334155', 12, 6, 256); ls.position.set(wh.x1 + 0.5, 11.5, (wh.z0 + wh.z1) / 2); g.add(ls)
       // Hof mit Codierung: Stellplätze H-A1 … H-C4 (Code am Boden), belegte Plätze zeigen einen Container
       SLOT_CODES.forEach((code, i) => {
-        const p = slotPos(s, code)!
+        const p = slotPos(s as Ship, code)!
         const mark = new THREE.Mesh(new THREE.PlaneGeometry(CT.wid + 0.6, CT.len + 0.6), slotMat(code)); mark.rotation.x = -Math.PI / 2; mark.position.set(p.x, 0.09, p.z); g.add(mark)
-        const m = new THREE.Mesh(ctG, ctMats[(i * 3 + SHIPS.indexOf(s)) % PALETTE.length]); m.position.set(p.x, 0.05 + CT.hei / 2, p.z); m.visible = false; g.add(m); slotCt.push({ code, mesh: m })
+        const m = new THREE.Mesh(ctG, ctMats[(i * 3 + nrS) % PALETTE.length]); m.position.set(p.x, 0.05 + CT.hei / 2, p.z); m.visible = false; g.add(m); slotCt.push({ code, mesh: m })
       })
       // Übergabeplatz (gelb) am Kai: hier legt der Transporter ab, der Gabelstapler holt
-      const pp = padOf(s)
+      const pp = padOf(s as Ship)
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(CT.wid + 1, CT.len + 1), padMat); pad.rotation.x = -Math.PI / 2; pad.position.set(pp.x, 0.09, pp.z); g.add(pad)
       const padCt = new THREE.Mesh(ctG, ctMats[0]); padCt.position.set(pp.x, 0.05 + CT.hei / 2, pp.z); padCt.visible = false; g.add(padCt)
-      padCtOf.set(s.id, padCt)
+      padCtOf.set(s.id as Ship['id'], padCt)
     }
     // Transporter (Lkw) am Kai
     const truck = new THREE.Group(); truck.position.set(CRANE.truckX, 0, s.z); g.add(truck)
@@ -209,10 +212,10 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     box(truck, 2.5, 1.6, 2.4, mat(0xf59e0b), 0, 1.0, 5.4); box(truck, 2.3, 0.7, 0.1, mat(0x7dd3fc, 0.2), 0, 1.6, 6.6)
     for (const wz of [-4, -2.6, 4.8]) for (const wx of [-1.2, 1.2]) { const wh2 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12), mat(0x0f172a)); wh2.rotation.z = Math.PI / 2; wh2.position.set(wx, 0.55, wz); truck.add(wh2) }
     const truckLoad = new THREE.Mesh(ctG, ctMats[0]); truckLoad.position.set(0, CRANE.bed + CT.hei / 2 + 0.05, -0.5); truckLoad.visible = false; truck.add(truckLoad)
-    rigs.push({ ship: s, cr, trolley, rope, spreader, carried, truck, truckLoad, slotCt, padCt: padCtOf.get(s.id)! })
+    rigs.push({ ship: s as Ship, cr, trolley, rope, spreader, carried, truck, truckLoad, slotCt, padCt: padCtOf.get(s.id as Ship['id'])! })
 
     // Kranpult auf dem Kai
-    const d = deskOf(s), dk = new THREE.Group(); staticParts.push(dk); dk.position.set(d.x, 0, d.z); g.add(dk)
+    const d = deskOf(s as Ship), dk = new THREE.Group(); staticParts.push(dk); dk.position.set(d.x, 0, d.z); g.add(dk)
     box(dk, 4.2, 1.1, 1.8, mat(0x1e293b), 0, 0.6, 0); box(dk, 3.6, 0.9, 0.12, mat(0x0f172a), 0, 1.55, 0.2).rotation.x = -0.4
     box(dk, 3.2, 0.7, 0.05, new THREE.MeshBasicMaterial({ color: 0x22d3ee }), 0, 1.56, 0.27).rotation.x = -0.4
     box(dk, 4.8, 0.2, 2.6, mat(0xf59e0b), 0, 3.4, 0); for (const sx of [-2.2, 2.2]) box(dk, 0.2, 3.4, 0.2, dark, sx, 1.7, -1)
@@ -263,33 +266,60 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     return { s, f, load }
   })
 
+  // Fahrbare Hafenkräne an Platz 2 und 4 mit dem Containerstapel, den sie gerade auf- oder abbauen
+  const mobil = [220, -220].map((z0, n) => {
+    const fuss = new THREE.Group(), ober = new THREE.Group(), arm = new THREE.Group(), b = new Batch(THREE), blau = mat(0x1d4ed8, 0.5), dn = mat(0x20262c, 0.6), stahl = mat(0xf59e0b, 0.5), hell = mat(0xe5e7eb, 0.6); fuss.position.set(KRAN_X, 0, z0); ober.position.y = 3.2; g.add(fuss); fuss.add(ober); ober.add(arm)
+    b.box(blau, 5, 1.3, 11, 0, 1.75, 0); for (const z of [-4.2, -2, 0, 2, 4.2]) for (const x of [-2.3, 2.3]) b.cyl(dn, 0.8, 0.8, 0.7, x, 0.8, z, 18, 0, Math.PI / 2); for (const z of [-6, 6]) { b.box(stahl, 8, 0.5, 0.8, 0, 1.5, z); for (const x of [-3.8, 3.8]) { b.box(dn, 0.4, 1.4, 0.4, x, 0.8, z); b.box(dn, 1.2, 0.12, 1.2, x, 0.12, z) } } b.cyl(dn, 1.7, 1.7, 0.7, 0, 2.75, 0, 24); for (const o of b.build(fuss)) o.castShadow = o.receiveShadow = true
+    // oben: +z zeigt zum Haken
+    const o1 = new Batch(THREE); o1.box(blau, 4.2, 3, 7, 0, 1.6, -2.2); o1.box(dn, 4.4, 1.6, 2, 0, 1.2, -5.6); o1.box(stahl, 2.2, 16, 2.2, 0, 11, 0); o1.box(hell, 1.9, 2, 2, 2.1, 12.5, 1.2); o1.box(new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.1, metalness: 0.5 }), 1.7, 1.2, 0.1, 2.1, 12.7, 2.25); for (const o of o1.build(ober)) o.castShadow = o.receiveShadow = true
+    // Gittermast der Länge 1, wird auf die Ausladung gestreckt
+    const a1 = new Batch(THREE); for (const x of [-0.8, 0.8]) for (const y of [-0.7, 0.7]) a1.box(stahl, 0.22, 0.22, 1, x, y, 0.5); for (let i = 0; i < 9; i++) { a1.box(stahl, 1.7, 0.14, 0.008, 0, i % 2 ? 0.7 : -0.7, (i + 0.5) / 9); for (const x of [-0.8, 0.8]) a1.box(stahl, 0.12, 1.5, 0.008, x, 0, (i + 0.5) / 9) } for (const o of a1.build(arm)) o.castShadow = true; arm.position.y = 13
+    const seil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), dn), sp = new THREE.Group(); { const c = new Batch(THREE); c.box(stahl, CT.wid, 0.4, CT.len * 0.9, 0, 0.25, 0); c.box(dn, 1.2, 0.8, 1.6, 0, 0.8, 0); c.build(sp) } const last = new THREE.Mesh(ctG, ctMats[0]); last.position.y = -CT.hei / 2; last.castShadow = true; sp.add(last); g.add(seil, sp)
+    const stapel = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.2, map: ribMap }), LADUNG), nf = (i: number) => (i * 5 + 2) % PALETTE.length; for (let i = 0; i < LADUNG; i++) { const p = kaiPlatz(i, z0); dummy.position.set(p.x, p.y, p.z); dummy.scale.set(CT.wid, CT.hei, CT.len); dummy.updateMatrix(); stapel.setMatrixAt(i, dummy.matrix); stapel.setColorAt(i, col.setHex(PALETTE[nf(i)])) } stapel.computeBoundingSphere(); stapel.count = 0; stapel.userData.noTile = true; stapel.castShadow = stapel.receiveShadow = true; g.add(stapel)
+    const ruhe: Hub = { n: 0, u: 0, rueck: false, aktiv: false }, A = new THREE.Vector3(), B = new THREE.Vector3(); void n
+    return () => {
+      const h = hubAn(z0) ?? ruhe, k = haken(h, z0), dx = k.x - KRAN_X, dz = k.z - z0, w = Math.atan2(dx, dz), aus = Math.max(6, Math.hypot(dx, dz)), hoch = 14; ober.rotation.y = w; arm.scale.z = Math.hypot(aus, hoch); arm.rotation.x = -Math.atan2(hoch, aus)
+      A.set(KRAN_X + Math.sin(w) * aus, 3.2 + 13 + hoch, z0 + Math.cos(w) * aus); B.set(k.x, k.y + CT.hei / 2 + 1.1, k.z); seil.position.copy(A).add(B).multiplyScalar(0.5); seil.scale.y = A.distanceTo(B); seil.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.sub(B).normalize())
+      sp.position.set(k.x, k.y + CT.hei / 2, k.z); last.visible = k.last; if (k.last) last.material = ctMats[nf(k.i)]; stapel.count = h.rueck ? h.n + (h.aktiv && !k.last && h.u < 0.3 ? 1 : 0) : h.n + (h.aktiv && !k.last && h.u > 0.7 ? 1 : 0); stapel.visible = stapel.count > 0
+    }
+  })
+  let bordAlt = ''
+  const tickFlotte = () => {
+    for (const q of fahrend) {
+      const f = lageVon(q.id); if (q.steg.visible !== f.fest) q.steg.visible = f.fest; if (f.fest && q.steg.position.z !== f.z + GANGWAY.lz) q.steg.position.z = f.z + GANGWAY.lz; for (const o of q.o) if (o.visible !== f.da) o.visible = f.da
+      if (q.x === f.x && q.z === f.z && q.h === f.h) continue; q.x = f.x; q.z = f.z; q.h = f.h; for (const o of q.o) { o.position.x = f.x; o.position.z = f.z; o.rotation.y = f.h; const l = (o.userData.lod ?? o.userData.fern) as number[] | undefined; if (l) { const e = o.userData.lod ? 2 : 0; l[e] = f.x; l[e + 1] = f.z } }
+    }
+    const b = L_CODES.filter(vonBord).join(); if (b !== bordAlt) { bordAlt = b; lastCheck = 0 }
+    for (const m of mobil) m()
+  }
+
   let lastV = -1, lastCheck = 0, lastRev = -1, lastMs = -1
   const refresh = (now: number) => {
-    const a = activeCrane(); for (const t of tracked) if (t.code) t.mesh.visible = !isTaken(t.ship.id, t.code, now) && !(a && a.ship === t.ship.id && a.carry === t.code)
+    const a = activeCrane(); for (const t of tracked) if (t.code) t.mesh.visible = !isTaken(t.ship.id, t.code, now) && !(t.ship.id === 'fern' && vonBord(t.code)) && !(a && a.ship === t.ship.id && a.carry === t.code)
     for (const r of rigs) for (const sc of r.slotCt) sc.mesh.visible = isSlotBusy(r.ship.id, sc.code, now)
   }
   refresh(Date.now())
   const tick = (ms: number) => {
     wat.tick(ms / 1000)
     craneTick(lastMs < 0 ? 0 : (ms - lastMs) / 1000)
-    lastMs = ms
+    lastMs = ms; tickFlotte()
     const v = portVersion(), now = Date.now(), a = activeCrane(), rev = a ? a.rev : -2
     if (v !== lastV || rev !== lastRev || now - lastCheck > 2000) { lastV = v; lastRev = rev; lastCheck = now; refresh(now) }
     const sec = now / 1000
     for (const c of crew) {
       const busy = (!!a && a.ship === c.s.id) || truckOf(c.s.id).state !== 'wait' || !!truckOf(c.s.id).load // Spieler am Kran: der Betrieb macht Pause
-      const n = Math.floor(sec / 40)
+      const n = Math.floor(sec / 40), q0 = lageVon(c.s.id), leer = !q0.fest || q0.z !== c.s.z // kein Schiff am Platz: die Lkw fahren leer weiter
       c.trucks.forEach((t, i) => {
         t.cab.visible = t.trailer.visible = !busy; if (busy) return
-        const p = truckPose(c.s, i, sec), sx = Math.sin(p.h), cz = Math.cos(p.h)
+        const p = truckPose(c.s, i, sec); if (leer) p.loaded = false; const sx = Math.sin(p.h), cz = Math.cos(p.h)
         t.cab.position.set(p.x + sx * 2.5, 0.05, p.z + cz * 2.5); t.cab.rotation.y = p.h; t.trailer.position.set(p.tx, 0.05, p.tz); t.trailer.rotation.y = p.th
         if (p.loaded && !t.load.visible) t.load.material = ctMats[(n * 3 + i) % PALETTE.length]
         t.load.visible = p.loaded; for (const w of t.wh) w.rotation.x = (p.d / (w.userData.r as number)) % (Math.PI * 2)
       })
-      const f = forkPose(c.s, sec); c.fork.visible = !busy && !f.hidden
+      const f = forkPose(c.s, sec); c.fork.visible = !busy && !leer && !f.hidden
       if (c.fork.visible) { const z0 = c.fork.position.z; c.fork.position.set(f.x, 0.05, f.z); c.fork.rotation.y = f.h; (c.fork.userData.mast as T.Group).position.y = f.lift; if (f.carry && !c.load.visible) { const from = c.trucks.reduce((m, t) => (Math.hypot(t.trailer.position.x - f.x, t.trailer.position.z - f.z) < Math.hypot(m.trailer.position.x - f.x, m.trailer.position.z - f.z) ? t : m)); c.load.material = from.load.material as T.Material[] } c.load.visible = f.carry; for (const w of c.fork.userData.wh as T.Group[]) w.rotation.x += ((f.z - z0) * Math.cos(f.h)) / (w.userData.r as number) }
       // Container auf dem Schiff verschwindet, solange der Kran ihn trägt
-      const code = !busy && cranePose(c.s, sec).carry ? pickOf(c.s, sec).code : ''
+      const code = !busy && !leer && cranePose(c.s, sec).carry ? pickOf(c.s, sec).code : ''
       if (code !== c.hide) { for (const t of tracked) if (t.ship.id === c.s.id && (t.code === code || t.code === c.hide)) t.mesh.visible = t.code !== code && !isTaken(t.ship.id, t.code, now); c.hide = code }
     }
     {
@@ -303,7 +333,7 @@ export function buildPort(THREE: THREE, scene: T.Scene, night: boolean): { tick:
     }
     for (const r of rigs) {
       const mine = a && a.ship === r.ship.id ? a : null
-      const tk = truckOf(r.ship.id), idle = !mine && tk.state === 'wait' && !tk.load, cp = idle ? cranePose(r.ship, sec) : null
+      const tk = truckOf(r.ship.id), idle = !mine && tk.state === 'wait' && !tk.load, q0 = lageVon(r.ship.id), cp = idle && q0.fest && q0.z === r.ship.z ? cranePose(r.ship, sec) : null
       const sy = mine ? mine.sy : cp ? cp.sy : CRANE.top, len = 36 - (sy + 0.3)
       if (mine) { r.cr.position.z = mine.z; r.trolley.position.x = mine.x }
       else { r.cr.position.z = r.ship.z; r.trolley.position.x = cp ? cp.x : SHIP_X - 8 }

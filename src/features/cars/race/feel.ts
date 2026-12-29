@@ -16,7 +16,9 @@ export const hasFeel = (kind: string): boolean => !isBike(kind) && kind !== 'tan
 /** Wie schnell das Lenken ankommt (1/s): ein Rennwagen sofort, ein Feuerwehrauto träge */
 export const steerRate = (f: Feel): number => Math.max(2.4, Math.min(9.5, 8 / f.mass ** 0.5 * f.grip ** 0.5))
 /** Rutschen in schnellen Kurven: `lat` = Querbeschleunigung (m/s²) */
-export const slideOf = (f: Feel, lat: number, gas: boolean): number => { const over = Math.abs(lat) - 17 * f.grip; return over <= 0 ? 0 : Math.min(0.26, over / 75) * (0.35 + f.tail * (gas ? 0.9 : 0.5)) }
+/** Haftung der Straße (1 = trocken); das Wetter setzt sie */
+export const strasse = { haftung: 1 }
+export const slideOf = (f: Feel, lat: number, gas: boolean): number => { const over = Math.abs(lat) - 17 * f.grip * strasse.haftung; return over <= 0 ? 0 : Math.min(0.26, over / 75) * (0.35 + f.tail * (gas ? 0.9 : 0.5)) }
 /** Fehlende Räder: Anteil des Tempos, Zug zur Seite (+ = links), Rest der Lenkung */
 export function wheelsGone(wl: number): { top: number; pull: number; steer: number } {
   const n = (wl & 1) + ((wl >> 1) & 1) + ((wl >> 2) & 1) + ((wl >> 3) & 1), l = (wl & 1) * 1 + ((wl >> 2) & 1) * 0.6, r = ((wl >> 1) & 1) * 1 + ((wl >> 3) & 1) * 0.6, front = (wl & 1) + ((wl >> 1) & 1)

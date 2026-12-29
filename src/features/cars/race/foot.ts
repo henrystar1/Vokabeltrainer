@@ -14,6 +14,7 @@ import { inSchnitt, mineClamp, minePush } from './mine'
 import { KELLER, kellerClamp } from './keller'
 import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
+import { huettePush, huetteTop } from './huette'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
 import { buildingAt, interiorPush, interiorSurfaces } from './interior'
@@ -45,8 +46,12 @@ export interface Walker {
   sw?: boolean
   /** getaucht: Kopf unter Wasser */
   dv?: boolean
+  /** geduckt */
+  du?: boolean
+  /** Aufprall in diesem Schritt (m/s), 0 = keiner */
+  auf?: number
 }
-export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number; /** im Wasser: −1 abtauchen, +1 auftauchen */ dive?: number; /** Blick hoch/runter (rad): unter Wasser schwimmt man dorthin, wohin man schaut */ look?: number }
+export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** ducken */ duck?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number; /** im Wasser: −1 abtauchen, +1 auftauchen */ dive?: number; /** Blick hoch/runter (rad): unter Wasser schwimmt man dorthin, wohin man schaut */ look?: number }
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
@@ -73,7 +78,7 @@ export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   if (lvl === -3) return x < -900 ? KELLER.y : 0 // Bunker der Villa bzw. Stollen der Mine
   if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
   const g0 = lvl === 0 && inBad(x, z) ? -badDepth(x, z) : groundAt0(x, z, y, lvl)
-  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), spaceTop(x, z, y), carTop(x, z, y), bkTop(x, z, y)) : g0
+  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), z > 880 ? huetteTop(x, z, y) : -Infinity, spaceTop(x, z, y), carTop(x, z, y), bkTop(x, z, y)) : g0
 }
 function groundAt0(x: number, z: number, y: number, lvl: number): number {
   if (lvl === -2) return BUNKER.y
@@ -109,15 +114,16 @@ export function pushAt(x: number, z: number, px: number, pz: number, y: number, 
   if (bi && y > 3 && outside && !durchLoch(bi, x, y, z)) { const c = cityPush(x, z); if (c) return c }
   if (bi) return interiorPush(bi, x, z, y) ?? carPush(x, z, y)
   const c = cityPush(x, z)
-  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y) ?? bkPush(x, z, y)
+  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (z > 880 ? huettePush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y) ?? bkPush(x, z, y)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */
 export function stepWalker(w: Walker, inp: WalkInput, dt: number): Walker {
   const fast = Math.hypot(w.vx, w.vz) + (inp.fwd ? footConfig.run * 1.3 : 0) + 8
   const n = Math.max(1, Math.min(40, Math.ceil((fast * dt) / 0.2)))
-  let cur = w
-  for (let i = 0; i < n; i++) cur = stepOnce(cur, i === 0 ? inp : { ...inp, jump: false }, dt / n)
+  let cur = w, auf = 0
+  for (let i = 0; i < n; i++) { cur = stepOnce(cur, i === 0 ? inp : { ...inp, jump: false }, dt / n); auf = Math.max(auf, cur.auf ?? 0) }
+  if (auf !== cur.auf) cur.auf = auf
   return cur
 }
 
@@ -131,7 +137,8 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   const grounded = w.y <= g0 + 0.05 && w.vy <= 0
   const swim = lvl0 === 0 && w.y < 0.7 && inWater(w.x, w.z)
   const air = !grounded && !swim
-  const base = swim ? footConfig.walk * 1.0 : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * footConfig.kraft * (inp.pace ?? 1) * (air ? 1.3 : 1)
+  const du = !!inp.duck && !swim && !stunned && !inp.jump
+  const base = swim ? footConfig.walk * 1.0 : du && !air ? footConfig.walk * 0.5 * (inp.pace ?? 1) : (inp.run ? footConfig.run : footConfig.walk) * footConfig.speed * footConfig.kraft * (inp.pace ?? 1) * (air ? 1.3 : 1)
   const sp = stunned ? 0 : (inp.fwd ? 1 : 0) * base - (inp.back ? 1 : 0) * footConfig.walk * 0.55
   // Eis: Schlittschuhlaufen – Eingabe beschleunigt nur, Schwung bleibt lange erhalten
   const ice = grounded && lvl0 === 0 && onIce(w.x, w.z)
@@ -179,7 +186,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   if (lvl === 0 && w.sw && w.y < waterLevel(w.x, w.z) - 0.55 && !inWater(x, z)) { if (inWater(x, w.z)) z = w.z; else if (inWater(w.x, z)) x = w.x; else { x = w.x; z = w.z } vx = 0; vz = 0 }
   const swimNow = lvl === 0 && inWater(x, z) && w.y < (w.sw || !inBad(x, z) ? 0.7 : Math.min(0.7, waterLevel(x, z) + 0.05 + Math.max(0, -w.vy * dt)))
   const g = swimNow ? waterLevel(x, z) - 0.12 : groundAt(x, z, w.y, lvl)
-  let y = w.y, vy = w.vy
+  let y = w.y, vy = w.vy, auf = 0
   let dv = false
   if (swimNow) {
     // Eintauchen: Wasser bremst den Fall, danach treibt man auf. Abtauchen und Schwimmen in Blickrichtung drücken nach unten.
@@ -190,10 +197,13 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     dv = y < g - 0.45
   }
   else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
-  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; vy = 0 } } else { y = g; vy = 0 }
+  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; auf = Math.max(0, -vy); vy = 0 } } else { y = g; vy = 0 }
   const speed = Math.hypot(Math.sin(h) * sp - Math.cos(h) * sd + vx, Math.cos(h) * sp + Math.sin(h) * sd + vz)
-  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow, dv }
+  return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow, dv, du: du && !swimNow, auf }
 }
+/** Schaden beim Aufprall nach einem Sturz: bis gut 4 m nichts, 10 m sehr schmerzhaft, ab rund 20 m tödlich */
+export const FALL_FREI = 14.2
+export const fallSchaden = (v: number): number => (v <= FALL_FREI ? 0 : Math.round((v - FALL_FREI) * 6))
 
 /** Auto-Daten für die Treffer-Prüfung (Hitbox: Länge/Breite, Tempo in m/s). */
 export interface HitCar { x: number; z: number; h: number; v: number; len: number; wid: number; y?: number; fly?: number }

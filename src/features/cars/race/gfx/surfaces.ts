@@ -78,6 +78,8 @@ export function surfaceTex(THREE: THREE, kind: Surface): T.CanvasTexture {
 
 /** Gemeinsame Schnee-Stärke (0–1) aller Gelände- und Baumflächen */
 export const snowAmount = { value: 0 }
+/** Nässe (0–1) auf Straßen und offenem Boden, Farbe des Himmels, die sich darin spiegelt */
+export const nassAmount = { value: 0 }, nassHimmel: { value: T.Color | null } = { value: null }
 
 export interface SurfaceOpts { /** drittes Muster nur zart (Schnee) */ soft?: boolean; /** zweites/drittes Muster, Auswahl je Ecke über das Attribut `kind` (0, 1, 2) */ more?: [Surface, Surface]; /** Stärke der Helligkeit (0–1) */ tint?: number; /** Reliefhöhe */ bump?: number; /** Schnee bleibt auf flachen Stellen liegen */ snow?: boolean; /** großflächige Farbschwankung */ macro?: number; scale?: number; /** matt: Spiegelung der Umgebung aus dem schon berechneten weichen Licht (wird selbst gesetzt) */ rau?: boolean }
 /** Legt ein Oberflächenmuster in Weltkoordinaten (von der jeweils passenden Seite) auf ein Standardmaterial. */
@@ -85,11 +87,13 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
   const o: SurfaceOpts = mat.roughness >= 0.85 && mat.metalness < 0.1 ? { ...o0, rau: true } : o0
   const tex = surfaceTex(THREE, kind), t1 = o.more ? surfaceTex(THREE, o.more[0]) : null, t2 = o.more ? surfaceTex(THREE, o.more[1]) : null
   mat.userData.shared = true
+  // nur draußen: Asphalt und alles, worauf auch Schnee liegen bleibt
+  const nass = kind === 'asphalt' || !!o.snow
   const prev = mat.onBeforeCompile
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r)
     sh.uniforms.sfA = { value: tex }; if (t1) { sh.uniforms.sfB = { value: t1 }; sh.uniforms.sfC = { value: t2 } }
-    sh.uniforms.sfSnow = snowAmount
+    sh.uniforms.sfSnow = snowAmount; if (nass) { nassHimmel.value ??= new THREE.Color(0.6, 0.7, 0.8); sh.uniforms.sfNass = nassAmount; sh.uniforms.sfHim = nassHimmel }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSfP; varying vec3 vSfN;${o.more ? '\nattribute float kind; varying float vSfK;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 sfw = vec4(transformed, 1.0); vec3 sfn = normal;
@@ -99,13 +103,14 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
         vSfP = (modelMatrix * sfw).xyz; vSfN = mat3(modelMatrix) * sfn;${o.more ? ' vSfK = kind;' : ''}`)
     const s = (o.scale ?? SCALE[kind]).toFixed(2), sB = o.more ? SCALE[o.more[0]].toFixed(2) : '1.0', sC = o.more ? SCALE[o.more[1]].toFixed(2) : '1.0'
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vSfP; varying vec3 vSfN; uniform sampler2D sfA; uniform float sfSnow;${o.more ? ' uniform sampler2D sfB; uniform sampler2D sfC; varying float vSfK;' : ''}
+      varying vec3 vSfP; varying vec3 vSfN; uniform sampler2D sfA; uniform float sfSnow;${nass ? ' uniform float sfNass; uniform vec3 sfHim; float sfPf;' : ''}${o.more ? ' uniform sampler2D sfB; uniform sampler2D sfC; varying float vSfK;' : ''}
       vec2 sfUv(){ vec3 a = abs(normalize(vSfN)); return a.y > 0.6 ? vSfP.xz : (a.x > a.z ? vSfP.zy : vSfP.xy); }
       float sfH(vec2 p){ ${o.more ? `if (vSfK > 1.5) return ${o.soft ? `mix(0.55, texture2D(sfC, p / ${sC}).r, 0.22)` : `texture2D(sfC, p / ${sC}).r`}; if (vSfK > 0.5) return texture2D(sfB, p / ${sB}).r;` : ''} return texture2D(sfA, p / ${s}).r; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 sfp = sfUv(); float sfh = sfH(sfp); float sfd = clamp(1.0 - length(vViewPosition) / 260.0, 0.0, 1.0);
         float sfm = sfH(sfp * 0.137 + 3.1) ;
         diffuseColor.rgb *= mix(1.0, 0.35 + 1.3 * sfh, ${(o.tint ?? 0.55).toFixed(2)} * (0.35 + 0.65 * sfd)) * mix(1.0, 0.5 + sfm, ${(o.macro ?? 0.35).toFixed(2)});
+        ${nass ? 'float sfNo = smoothstep(0.75, 0.95, normalize(vSfN).y); vec2 sfq = vSfP.xz; float sfw = sin(sfq.x * 0.71 + 2.3 * sin(sfq.y * 0.37 + 0.6)) * sin(sfq.y * 0.53 + 2.6 * sin(sfq.x * 0.29)) + 0.45 * sin(sfq.x * 1.9 + sfq.y * 1.1) * sin(sfq.y * 1.63 - sfq.x * 0.7); sfPf = sfNass * sfNo * smoothstep(0.7, 0.86, sfw + (sfm - 0.5) * 0.25); diffuseColor.rgb *= 1.0 - sfNass * (0.14 + 0.3 * sfNo + 0.2 * sfPf);' : ''}
         ${o.snow ? 'float sfs = sfSnow * smoothstep(0.55, 0.85, normalize(vSfN).y + (sfm - 0.5) * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), sfs);' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         #ifndef VT_SPAR
@@ -115,6 +120,8 @@ export function withSurface<M extends T.MeshStandardMaterial>(THREE: THREE, mat:
           vec3 gr = sign(dt) * (hx * r1 + hy * r2) * ${(o.bump ?? 0.03).toFixed(3)} * sfd;
           if (abs(dt) > 1e-9) normal = normalize(abs(dt) * normal - gr); }
         #endif`)
+    // Pfützen spiegeln den Himmel, flach gesehen am stärksten
+    if (nass) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float sfr = pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 3.0); outgoingLight = mix(outgoingLight, sfHim * 0.8, clamp(sfNass * 0.12 * sfr * sfr + sfPf * (0.08 + 0.5 * sfr), 0.0, 0.6)); }\n#include <opaque_fragment>`)
     if (o.rau) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += iblIrradiance * RECIPROCAL_PI;'))
   }
   mat.customProgramCacheKey = () => `sf|${kind}|${JSON.stringify(o)}`

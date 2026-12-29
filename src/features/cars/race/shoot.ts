@@ -8,6 +8,7 @@ import { inKeller, kellerSchuss } from './keller'
 import { hillH } from './mountains'
 import { inParkXZ, parkSurfaces } from './parkhaus'
 import { portTop } from './port'
+import { huetteStrahl } from './huette'
 import { stationTop } from './skiarea'
 import { WIN, windowSlots, windowsWanted, type WinSlot } from './windows'
 
@@ -62,6 +63,7 @@ export function shotHit(ax: number, ay: number, az: number, bx: number, by: numb
     if (b.kind === 'casino') { const cu = ax - b.x, cv = az - b.z; if (Math.abs(cu) < b.w / 2 && Math.abs(cv) < b.d / 2 && Math.abs(bx - b.x) < b.w / 2 && Math.abs(bz - b.z) < b.d / 2 && innerWall(cu, cv, bx - b.x, bz - b.z)) { let t = 1; for (let i = 1; i <= 40; i++) if (innerWall(cu, cv, cu + (dx * i) / 40, cv + (dz * i) / 40)) { t = i / 40; break } hit(Math.min(0.999, t), -Math.sign(dx), 0, 0) } }
   }
   { const q = bkStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, ...q.n) }
+  { const q = huetteStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, ...q.n) }
   // Gelände und Decken, die keine Häuser sind. Wer unter der Erde kämpft (Tunnel, Bunker, Tiefgarage), hat keinen Boden über sich.
   if (ay > -0.4) {
     const N = Math.max(2, Math.ceil((L * k) / (L > 150 ? 2 : 1))), top = k; let py = ay, pt = 0

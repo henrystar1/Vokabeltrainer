@@ -181,9 +181,17 @@ export function reach(arm: T.Object3D, elbow: T.Object3D | undefined, t: T.Vecto
   k.m2.makeBasis(dir, w2, k.d.crossVectors(dir, w2)); k.m2.multiply(k.m1.transpose()); arm.quaternion.setFromRotationMatrix(k.m2)
 }
 
+/** Jemanden auf den Armen tragen: beide Unterarme waagerecht nach vorn, die Waffe ist so lange weg */
+export function tragArme(m: T.Group): void {
+  const u = m.userData as Record<string, unknown>, armR = u.armR as T.Group | undefined, armL = u.armL as T.Group | undefined; if (!armR || !armL) return
+  const e = tools(armR).e, gun = u.gunMesh as T.Group | undefined; if (gun) gun.visible = false
+  reach(armR, u.elbowR as T.Group | undefined, e.set(-0.24, 1.02, 0.44).clone(), -1); reach(armL, u.elbowL as T.Group | undefined, e.set(0.24, 1.02, 0.44).clone(), 1); u.ik = true; u.trag = true
+}
+
 /** Waffe anlegen: nach `poseWalker` aufrufen. `userData.aim` (0 = locker gesenkt, 1 = im Anschlag, ohne Angabe 1), `userData.aimP` = Neigung nach oben, `userData.load` = Nachladen 0–1. */
 export function armUp(m: T.Group): void {
   const u = m.userData as Record<string, unknown>, armR = u.armR as T.Group | undefined, armL = u.armL as T.Group | undefined
+  if (u.trag) { u.trag = false; if (u.gunMesh) (u.gunMesh as T.Group).visible = true }
   if (!u.gunned || !u.gunMesh || !armR || !armL) {
     if (u.ik) { u.ik = false; armR?.rotation.set(armR.rotation.x, 0, -0.07); armL?.rotation.set(armL.rotation.x, 0, 0.07) }
     return

@@ -1,5 +1,5 @@
 /** Geräusche ohne Tondateien: kurz gerechnete Klänge (Schuss, Schlag, Bohrer, Glas, Alarm). Der Schalter liegt im Spielmenü. */
-type Snd = 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
+type Snd = 'schiffshorn' | 'donner' | 'foto' | 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, on = (() => { try { return localStorage.getItem('vt-race-sfx') !== '0' } catch { return true } })()
 export const sfxOn = (): boolean => on
 export function setSfx(v: boolean): void { on = v; try { localStorage.setItem('vt-race-sfx', v ? '1' : '0') } catch { /* egal */ } }
@@ -62,6 +62,9 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'shell') { burst(c, v * 0.3, 0.035, 2100, 1400, 'bandpass'); burst(c, v * 0.2, 0.04, 1300, 800, 'bandpass', 0.05) }
   else if (k === 'twirl') { for (let i = 0; i < 3; i++) burst(c, v * 0.1, 0.09, 700, 1900, 'bandpass', i * 0.09) }
   else if (k === 'splash') { burst(c, v * 0.9, 0.55, 2600, 320); burst(c, v * 0.35, 0.8, 5200, 1400, 'bandpass', 0.06); tone(c, v * 0.35, 0.2, 130, 50) }
+  else if (k === 'schiffshorn') { for (const [f, g] of [[88, 1], [110, 0.7], [176, 0.35], [264, 0.16]] as const) tone(c, v * 1.1 * g, 2.6, f, f * 0.985, 'sawtooth'); burst(c, v * 0.15, 2.4, 500, 220) }
+  else if (k === 'donner') { burst(c, v * 1.1, 0.16, 5200, 600); burst(c, v * 1.7, 3.4, 420, 34, 'lowpass', 0.05); burst(c, v * 0.9, 2.2, 240, 40, 'lowpass', 0.9); tone(c, v * 0.8, 2.6, 52, 26, 'sine', 0.1) }
+  else if (k === 'foto') { burst(c, v * 0.5, 0.02, 7000, 2500, 'bandpass'); burst(c, v * 0.45, 0.05, 3200, 900, 'bandpass', 0.07) }
   else if (k === 'boom') { burst(c, v * 1.5, 0.12, 7000, 900); burst(c, v * 1.6, 1.1, 1500, 60); tone(c, v * 1.6, 0.6, 92, 24); burst(c, v * 0.5, 1.8, 500, 90, 'lowpass', 0.18); burst(c, v * 0.18, 0.5, 3600, 1600, 'bandpass', 0.35) }
   else if (k === 'bigboom') { burst(c, v * 1.8, 0.16, 8000, 700); burst(c, v * 1.9, 2.2, 1200, 38); tone(c, v * 1.9, 1.1, 74, 18); burst(c, v * 0.9, 3.2, 360, 50, 'lowpass', 0.25); tone(c, v * 0.9, 1.4, 46, 22, 'sine', 0.35) }
   else if (k === 'feuer') { burst(c, v * 0.22, 0.55, 620, 260); for (let i = 0; i < 4; i++) burst(c, v * (0.1 + Math.random() * 0.14), 0.02, 5200, 2400, 'highpass', Math.random() * 0.4) }

@@ -42,8 +42,8 @@ describe('Tauchfahrt', () => {
   it('der Tauchroboter erreicht alle Proben', () => { for (const p of PROBEN) { let q: Tauch = { x: p.x, y: -3, z: p.z, h: 0, p: 0, r: 0, v: 0, vy: 0, w: 0 }; for (let t = 0; t < 20; t += 1 / 60) q = tauchSchritt(q, { gas: 0, dreh: 0, tief: -1 }, ROV_SPEC, 1 / 60, welt).q; expect(q.y - (SEA_Y + waterBed(p.x, p.z))).toBeLessThan(3) } })
 })
 it('Aufträge auf See führen zum Militärhafen und enden mit dem Erfolg', () => {
-  const l = QUESTS.filter((q) => q.steps.some((s) => s.t === 'meer')); expect(l.length).toBe(10)
-  for (const q of l) { const r = { ...startQuest(q.id), i: 1 }, s = q.steps[1]; expect(targetOf(s)).toEqual({ place: ['insel', 'schatz', 'floss'].includes(q.id) ? 'stadthafen' : 'marine' }); const c = { x: 0, z: 0, place: () => ({ x: 0, z: 0 }), hot: false, robbed: new Set<never>(), loot: { bank: 0, jewel: 0 }, need: { bank: 1, jewel: 1 }, hunted: false, stars: 0, busted: false, ko: false, ski: null }; expect(tickQuest(r, c, 0.1).ev).toBeNull(); expect(tickQuest(r, { ...c, meer: new Set([s.t === 'meer' ? s.on : '']) }, 0.1).ev?.ev).toBe('done') }
+  const l = QUESTS.filter((q) => q.steps.some((s) => s.t === 'meer')); expect(l.length).toBe(12)
+  for (const q of l) { const r = { ...startQuest(q.id), i: 1 }, s = q.steps[1]; expect(targetOf(s)).toEqual({ place: ['insel', 'schatz', 'floss'].includes(q.id) ? 'stadthafen' : ['lotse', 'schmuggel'].includes(q.id) ? 'frachthafen' : 'marine' }); const c = { x: 0, z: 0, place: () => ({ x: 0, z: 0 }), hot: false, robbed: new Set<never>(), loot: { bank: 0, jewel: 0 }, need: { bank: 1, jewel: 1 }, hunted: false, stars: 0, busted: false, ko: false, ski: null }; expect(tickQuest(r, c, 0.1).ev).toBeNull(); expect(tickQuest(r, { ...c, meer: new Set([s.t === 'meer' ? s.on : '']) }, 0.1).ev?.ev).toBe('done') }
 })
 describe('Update 222', () => {
   it('alles Gold liegt im Meer und ist tief genug', () => { for (const p of GOLD) { expect(inSea(p.x, p.z, 5)).toBe(true); expect(-waterBed(p.x, p.z)).toBeGreaterThan(3) } })

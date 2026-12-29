@@ -2,7 +2,7 @@ import type { PlaceKey, Quest } from './quests'
 import type { PoiKind } from './poi'
 /** Wo beginnt welcher Auftrag? Aufträge am selben Ort teilen sich eine Markierung auf der großen Karte. */
 export interface QuestOrt { x: number; z: number; name: string; ids: string[] }
-const FEST: Partial<Record<PlaceKey, string>> = { marine: 'Militärhafen', stadthafen: 'Käpt\'n Piet', hehler: 'Rudi, der Hehler' }
+const FEST: Partial<Record<PlaceKey, string>> = { marine: 'Militärhafen', frachthafen: 'Hafenmeisterin Petersen', stadthafen: 'Käpt\'n Piet', hehler: 'Rudi, der Hehler' }
 export function questOrte(l: readonly Quest[], o: { place: (k: PlaceKey) => { x: number; z: number }; poi: (k: PoiKind) => { x: number; z: number; name: string } | null; ski: { x: number; z: number } }): QuestOrt[] {
   const out = new Map<string, QuestOrt>(), dazu = (key: string, name: string, p: { x: number; z: number }, id: string) => { const q = out.get(key); if (q) q.ids.push(id); else out.set(key, { x: p.x, z: p.z, name, ids: [id] }) }
   for (const q of l) {
