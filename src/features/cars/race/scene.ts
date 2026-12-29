@@ -70,7 +70,7 @@ import { buildFarm, type FarmView } from './farmMesh'
 import { baueMarine, type MarineFx } from './marineMesh'
 import { schiffBau } from './schiffe'
 import { buildAirport } from './airportMesh'
-import { makeSkinWalker, makeWalkerModel, skinCanvas } from './walkerMesh'
+import { makeSkinWalker, makeWalkerModel, skinCanvas, skinTausch } from './walkerMesh'
 import type { Outfit } from './humanMesh'
 import { makeInteriorViewer } from './interiorMesh'
 import { layoutOf } from './interior'
@@ -522,10 +522,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       // Skin kommt asynchron: das Körpermodell (Kind 0) wird dann ausgetauscht, Haltungs-Daten (Beine/Arme) übernommen
       img.onload = () => {
         const c = skinCanvas(img, img.naturalWidth, img.naturalHeight); if (!c) return
-        const sg = makeSkinWalker(THREE, c), si = sg.children[0]
-        sg.remove(si); g.remove(g.children[0]); g.add(si); g.children.splice(g.children.indexOf(si), 1); g.children.unshift(si)
-        for (const k of ['human', 'kneeL', 'kneeR', 'elbowL', 'elbowR', 'space']) g.userData[k] = undefined
-        Object.assign(g.userData, sg.userData); setShadow(g)
+        skinTausch(g, makeSkinWalker(THREE, c)); setShadow(g)
         // Der Körper wurde ausgetauscht: Anzug, Weste, Helm, Stock und Waffe hingen am alten Körper und werden neu angelegt
         g.userData.suit = undefined; g.userData.gr = 0; g.userData.bt = undefined; g.userData.gunBit = 0; g.userData.gunMesh = undefined; g.userData.skinned = true
       }

@@ -153,7 +153,7 @@ export function haltungNeu(m: T.Group): void { rumpf(m, 0, 0, 0, 0, 0, 0); for (
 /** Feinheit nach Entfernung: nahe Figuren voll, ferne stark vereinfacht. Ein paar Mal je Sekunde aufrufen. */
 export function tickMenschen(THREE: THREE, cam: T.Vector3, sparsam: boolean, /** Zielfernrohr: so viel näher wirkt alles (1 = normal) */ nah0 = 1): void {
   const v = new THREE.Vector3(), nah: Array<[number, T.Group]> = []
-  for (const w of alle) { const m = w.deref(); if (!m) { alle.delete(w); continue } let o: T.Object3D = m, sicht = true; while (o.parent) { if (!o.visible) sicht = false; o = o.parent } if (!sicht || !(o as T.Scene).isScene) continue; m.getWorldPosition(v); nah.push([v.distanceTo(cam) * nah0, m]) }
+  for (const w of alle) { const m = w.deref(); if (!m?.userData.rig) { alle.delete(w); continue } let o: T.Object3D = m, sicht = true; while (o.parent) { if (!o.visible) sicht = false; o = o.parent } if (!sicht || !(o as T.Scene).isScene) continue; m.getWorldPosition(v); nah.push([v.distanceTo(cam) * nah0, m]) }
   nah.sort((a, b) => a[0] - b[0]); const [d0, d1, n0, n1] = sparsam ? [7, 26, 2, 11] : [13, 50, 6, 28]
   nah.forEach(([d, m], i) => { const r = m.userData.rig as Rig, s: Stufe = d < d0 && i < n0 ? 0 : d < d1 && i < n1 ? 1 : 2; if (s !== r.stufe && r.stufe !== 3) zeige(THREE, m, s) })
 }

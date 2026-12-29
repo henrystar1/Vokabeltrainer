@@ -1267,6 +1267,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 242 – Fehler mit Minecraft-Skin
+- `skinTausch` in `walkerMesh.ts` tauscht den Körper gegen den Skin und löscht alle Daten des Gelenkmodells (`neu`, `rig`, `masse`, Knie, Füße, Finger …). Neue Felder in `bauMensch` müssen dort in die Liste. Vorher blieb `neu` stehen, und `gang` griff auf fehlende Knie zu. `tickMenschen` vergisst Figuren ohne `rig`.
+
 ## Update 241 – Hafen, Meer, Erzgrube
 - **Hafen:** `race/hafen.ts` (Daten ohne Importe: Zonen, feste Teile `HAFEN_FEST`, Mole, Stege, Jetskis), `hafenMesh.ts` (Bild). `port.ts` baut die Containerblöcke `BLOECKE` und sortiert alle festen Teile in 24-m-Streifen. Boote stoßen über `hafenStoss` in `meer.ts`.
 - **Flugzeugträger:** `traegerLage(sek)` in `meer.ts` hängt nur von der Uhrzeit ab (für alle gleich). `tickTraeger` in `RaceView.tsx` nimmt alles mit, was an Deck steht. Feste Orte auf dem Träger immer über `vomSchiff(SCHIFFE.traeger, …)` rechnen.

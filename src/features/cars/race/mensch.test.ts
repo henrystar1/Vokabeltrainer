@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { MenschDaten, setzeMenschDaten } from './menschDaten'
 import { Bau, frisur, grob, kleidung, HOEHE_AUGE } from './menschForm'
 import { bein, fuss, takt } from './menschGang'
+import { makeSkinWalker, makeWalkerModel, poseWalker, skinTausch } from './walkerMesh'
 import { CUTS, HAARE, HOSEN, SCHUHE, START_FIT, mensch, packFit, readFit } from './outfit'
 
 let D: MenschDaten
@@ -17,6 +18,12 @@ describe('Figuren mit Skelett', () => {
   it('Gang: der Fuß steht in der Standphase still, das Bein reicht bis zum Boden', () => {
     for (const sp of [1.2, 3, 7]) { const half = 0.4, a = fuss(0.05, sp, half), b = fuss(0.1, sp, half), c = fuss(0.15, sp, half); expect(a.s - b.s).toBeCloseTo(b.s - c.s, 5); expect(fuss(0.2, sp, half).h).toBeLessThan(0.01) } expect(takt(1.4)).toBeGreaterThan(0.7)
     const { hue, knie } = bein(0.2, 0.8, 0.44, 0.45); expect(Math.sin(hue) * 0.44 + Math.sin(hue - knie) * 0.45).toBeCloseTo(0.2, 4); expect(Math.cos(hue) * 0.44 + Math.cos(hue - knie) * 0.45).toBeCloseTo(0.8, 4)
+  })
+  it('Minecraft-Skin kommt nachträglich: die Figur läuft, liegt, duckt und schlägt ohne Fehler', () => {
+    const m = makeWalkerModel(THREE, '#ff0000'); Object.assign(m.userData, { neu: true, rig: {}, masse: { l1: 0.44, l2: 0.45 }, gang: {}, fussL: new THREE.Group(), fussR: new THREE.Group() })
+    skinTausch(m, makeSkinWalker(THREE, {} as HTMLCanvasElement)); expect(m.userData.neu).toBeUndefined(); expect(m.userData.kneeL).toBeUndefined()
+    const vorher = (m.userData.legL as THREE.Group).rotation.x; poseWalker(m, 1, 3, 0, false); expect((m.userData.legL as THREE.Group).rotation.x).not.toBe(vorher)
+    m.userData.duck = true; for (const [stun, air, punch] of [[0, false, 0], [1, false, 0], [0, true, 0], [0, false, 0.4]] as const) for (const k of [0, 1, 2, 3]) { m.userData.punchKind = k; expect(() => poseWalker(m, 2, 5, stun, air, punch)).not.toThrow() }
   })
   it('Aussehen packen und lesen, alte Kleidung ohne Körper bleibt gültig', () => { for (let i = 0; i < 60; i++) { const f = { ...START_FIT, cut: i % 10, hose: i % 5, schuh: i % 3, k: mensch(i) }; expect(readFit(packFit(f))).toEqual(f) } expect(readFit('2350b82b3442eef1f4-1-016181d-016181d')?.k).toBeUndefined(); void THREE })
 })

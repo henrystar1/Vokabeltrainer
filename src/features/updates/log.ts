@@ -3,6 +3,13 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 242,
+    title: 'Update 242: Spielfehler mit Minecraft-Skin behoben',
+    items: [
+      'Mit einem eigenen Minecraft-Skin blieb das Spiel beim Laden mit „Spielfehler“ hängen. Das ist behoben – auch bei allen, die jemanden mit so einem Skin gesehen haben.',
+    ],
+  },
+  {
     nr: 241,
     title: 'Update 241: Hafen, Meer und Erzgrube',
     items: [

@@ -25,7 +25,7 @@ export function poseWalker(m: T.Group, ph: number, sp: number, stun: number, air
   const u = m.userData as Record<string, T.Group>
   const amp = Math.min(1, sp / 3.5), run = Math.max(0, Math.min(1, (sp - 4.6) / 3)), s0 = Math.sin(ph), sw = s0 * amp * 0.9
   { const k = (m.userData.duckK as number | undefined) ?? 0, z = m.userData.duck ? 1 : 0; m.userData.duckK = Math.abs(z - k) < 0.01 ? z : k + (z - k) * 0.24 }
-  const neu = !!m.userData.neu; if (neu) gang(m, ph, sp, stun > 0 || air ? 1 : 0)
+  const neu = !!m.userData.neu && !!u.kneeL && !!u.fussL; if (neu) gang(m, ph, sp, stun > 0 || air ? 1 : 0)
   else if (u.kneeL) {
     // Gehen/Rennen mit Gelenken: das Schwungbein beugt sich, die Arme pendeln angewinkelt gegen
     const k = (p: number) => Math.max(0, Math.cos(p)) * amp
@@ -79,6 +79,13 @@ export function skinCanvas(img: CanvasImageSource, w: number, h: number): HTMLCa
   return c
 }
 
+/** Körper gegen einen Minecraft-Skin tauschen. Alles, was zum Gelenkmodell gehört, muss dabei weg: Ein Minecraft-Skin hat weder Knie noch Finger. Bleibt `neu` stehen, bewegt der Gang Gelenke, die es nicht mehr gibt, und das Spiel hängt. */
+export function skinTausch(g: T.Group, sg: T.Group): void {
+  const si = sg.children[0], u = g.userData; sg.remove(si); g.remove(g.children[0]); g.add(si); g.children.splice(g.children.indexOf(si), 1); g.children.unshift(si)
+  for (const k of ['human', 'neu', 'space', 'rig', 'masse', 'finger', 'mats', 'aussehen', 'haarWeg', 'kopfWeg', 'unter', 'kopf', 'kopfHalt', 'brustHalt', 'gang']) delete u[k]
+  for (const s of ['L', 'R']) for (const k of ['leg', 'knee', 'fuss', 'zeh', 'arm', 'elbow', 'hand']) delete u[k + s]
+  Object.assign(u, sg.userData)
+}
 /** Spielfigur mit Minecraft-Skin (Körperteile als Quader mit den Skin-Flächen) – gleiche Haltung/Animation wie makeWalkerModel */
 export function makeSkinWalker(THREE: THREE, canvas: HTMLCanvasElement): T.Group {
   const tex = new THREE.CanvasTexture(canvas)
