@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 246,
+    title: 'Update 246: Klettern am Fels und stärkere Bohrer',
+    items: [
+      'In der Erzgrube kann man nicht mehr durch Wände schauen. Wo sich zwei Gänge nur an einer Kante berührt haben, war eine Lücke im Fels.',
+      'Die Leitern sind weg. Halte die Leertaste, um am Fels hochzuklettern, und Umschalt, um runterzuklettern. Loslassen heißt festhalten, an der Kante ziehst du dich hoch. Am Tablet gibt es dafür zwei Knöpfe: HOCH und RUNTER.',
+      'Neue Bohrer im Bergladen: Der Zwillingsbohrer baut zwei Stücke auf einmal ab, der Diamantbohrer drei. Der Plasmabohrer nimmt drei mal drei Stücke sofort weg.',
+      'Das Spürgerät zeigt mit einem Pfeil zum Erz. In der besten Stufe gibt es drei Pfeile: für Gold, Smaragd und Diamant.',
+      'Dazu gibt es Kletterschuhe und einen Rucksack für 150 Stück. Ist der Rucksack voll, bleibt das Erz jetzt in der Wand und geht nicht verloren.',
+    ],
+  },
+  {
     nr: 245,
     title: 'Update 245: Echter Fels, Bergladen und Absturzbericht',
     items: [

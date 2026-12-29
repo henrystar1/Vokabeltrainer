@@ -1,4 +1,4 @@
-import { AIR, FEST, GR, art, rausch } from './grube'
+import { AIR, FEST, GR, PFEILER, art, pfeiler, rausch } from './grube'
 /** Aus den gegrabenen Zellen wird runder, rauer Fels: Die Oberfläche liegt immer etwas im Gestein (nie im begehbaren Raum), mal tief ausgebrochen, mal knapp. Der Boden bleibt flach. Reine Rechnung (Surface Nets). */
 export const S = 4, H = GR.c / S, X0 = GR.x0, Y0 = -GR.b0 * GR.c, Z0 = GR.z - (GR.nz * GR.c) / 2, C = GR.c
 const NX = GR.nx * S + 1, NY = GR.ny * S + 1, NZ = GR.nz * S + 1
@@ -13,8 +13,9 @@ export function feld(i: number, j: number, k: number): number {
   i = Math.max(0, Math.min(NX - 1, i)); if (j < 0 || k < 0 || j >= NY || k >= NZ) return 1
   const x = i * H, y = j * H, z = k * H, R = 1.05, a0 = Math.max(0, Math.floor((x - R) / C)), a1 = Math.floor((x + R) / C), b0 = Math.floor((y - R) / C), b1 = Math.floor((y + R) / C), c0 = Math.floor((z - R) / C), c1 = Math.floor((z + R) / C); let best = 1e9, vy = 0
   for (let c = c0; c <= c1; c++) for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { if (art(a, b, c) !== AIR) continue; const dx = Math.max(a * C - x, 0, x - (a + 1) * C), dy = Math.max(b * C - y, 0, y - (b + 1) * C), dz = Math.max(c * C - z, 0, z - (c + 1) * C), d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; vy = y < b * C ? dy : 0 } }
-  let f = 1; if (best < 4) { const d = Math.sqrt(best), n = tiefe(i, j, k), u = d > 0 ? vy / d : y / C === Math.round(y / C) && boden(x, y, z) ? 1 : 0; f = d - (cache[n] * (1 - u) + cache[n + 1] * u) }
+  const pf = best < 4 ? pfeiler(X0 + x, Y0 + y, Z0 + z) : 9; let f = 1; if (best < 4) { const d = Math.sqrt(best), n = tiefe(i, j, k), u = d > 0 ? vy / d : y / C === Math.round(y / C) && boden(x, y, z) ? 1 : 0; f = d - (cache[n] * (1 - u) + cache[n + 1] * u) * Math.min(1, Math.max(0.03, (pf - 0.6) / 1.4)) }
   for (const q of kerben.values()) { const e = Math.hypot(q.x - X0 - x, q.y - Y0 - y, q.z - Z0 - z) - q.r; if (e < f) f = e }
+  if (pf < PFEILER) f = Math.max(f, PFEILER - pf)
   return f
 }
 /** Punkt genau auf einer Bodenkante: darunter Fels, darüber Luft */

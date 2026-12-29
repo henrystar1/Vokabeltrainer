@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { AIR, FEST, GR, GRANIT, LEHM, art, ecke, erzVon, imVorraum, leiterAn, rausch } from './grube'
+import { AIR, FEST, GR, GRANIT, LEHM, art, ecke, erzVon, imVorraum, rausch } from './grube'
 import { aufFels, gesteinAn, haut, kerben } from './grubeFels'
 import { hillH } from './mountains'
 import { Batch, setShadow } from './gfx/meshKit'
@@ -8,8 +8,8 @@ import { stanze } from './marineMesh'
 type THREE = typeof T
 type G = T.Group
 const CH = 6, C = GR.c
-export interface GrubeBau { root: G; /** Zelle geändert: betroffene Stücke neu bauen */ neu: (i: number, j: number, k: number) => void; alles: () => void; lampe: (x: number, y: number, z: number, dx: number, dy: number, dz: number, an: number) => void; /** angepeilte Stelle leuchtet auf (null = keine) */ ziel: (c: { x: number; y: number; z: number } | null, farbe: number, staerke: number) => void; /** Stücke rund um einen Punkt neu, verteilt auf mehrere Bilder */ rund: (x: number, y: number, z: number, r: number) => void; /** Brocken fallen aus der Wand */ brocken: (x: number, y: number, z: number, n: number, boden: number, farbe?: number) => void; tick: (dt: number) => void; waage: { x: number; z: number }; zeige: (innen: boolean) => void; dispose: () => void }
-/** Fels der Erzgrube: nur die Flächen, die man sieht, mit rauer Oberfläche, Erzklumpen, Leitern, Holzausbau und Laternen. Das Licht kommt aus Stirnlampe und Laternen und steckt im Shader (keine echten Lichter). */
+export interface GrubeBau { root: G; /** Zellen geändert: betroffene Stücke neu bauen */ neu: (l: ReadonlyArray<{ i: number; j: number; k: number }>) => void; alles: () => void; lampe: (x: number, y: number, z: number, dx: number, dy: number, dz: number, an: number) => void; /** angepeilte Stelle leuchtet auf (null = keine) */ ziel: (c: { x: number; y: number; z: number } | null, farbe: number, staerke: number) => void; /** Stücke rund um einen Punkt neu, verteilt auf mehrere Bilder */ rund: (x: number, y: number, z: number, r: number) => void; /** Brocken fallen aus der Wand */ brocken: (x: number, y: number, z: number, n: number, boden: number, farbe?: number) => void; tick: (dt: number) => void; waage: { x: number; z: number }; zeige: (innen: boolean) => void; dispose: () => void }
+/** Fels der Erzgrube: nur die Flächen, die man sieht, mit rauer Oberfläche, Erzklumpen, Holzausbau und Laternen. Das Licht kommt aus Stirnlampe und Laternen und steckt im Shader (keine echten Lichter). */
 export function baueGrube(THREE: THREE, scene: T.Scene): GrubeBau {
   const cw = GR.hw + 0.35; stanze(THREE, scene, { x0: GR.e0, x1: GR.x0, z0: GR.z - cw, z1: GR.z + cw }, -1, 30)
   const root = new THREE.Group(), innen = new THREE.Group(); root.name = 'Erzgrube'; root.userData.fern = [GR.x0, GR.z, 700]; innen.userData.neu = true; root.add(innen); scene.add(root)
@@ -35,7 +35,7 @@ void main(){
   float a = n3(vW * 2.1), b = n3(vW * 7.3 + 9.), c = n3(vW * 23.); float korn = .62 + .42 * a + .3 * (b - .5) + .22 * (c - .5);
   // Schichten, Risse und Bruchkanten
   float sch = vW.y * 2.6 + a * 2.4 + n3(vW * .6) * 3., band = abs(fract(sch) - .5) * 2.; korn *= .86 + .2 * smoothstep(.1, .5, band);
-  vec3 wp = vW * vec3(1., 1.35, 1.) + (vec3(a, b, n3(vW * 2.1 + 40.)) - .5) * .5; vec2 s1 = stein(wp * .95), s2 = stein(wp * 2.7 + 7.); float riss = smoothstep(.0, .07, s1.x) * (.55 + .45 * smoothstep(.0, .1, s2.x)); korn *= mix(1., (.55 + .45 * riss) * (.8 + .28 * s1.y + .16 * s2.y), 1. - vG); n = normalize(n + (h33(vec3(s1.y, s2.y, .5) * 91.) - .5) * .42 * (1. - vG));
+  vec3 wp = vW * vec3(1., 1.35, 1.) + (vec3(a, b, n3(vW * 2.1 + 40.)) - .5) * .5; vec2 s1 = stein(wp * .95), s2 = stein(wp * 2.7 + 7.); float riss = smoothstep(.0, .07, s1.x) * (.55 + .45 * smoothstep(.0, .1, s2.x)); korn *= mix(1., (.72 + .28 * riss) * (.78 + .32 * s1.y + .18 * s2.y), 1. - vG); n = normalize(n + (h33(vec3(s1.y, s2.y, .5) * 91.) - .5) * .42 * (1. - vG));
   n = normalize(n + (vec3(b, n3(vW * 7.3 + 31.), c) - .5) * .55 * (1. - vG * .5));
   vec3 L = uP - vW; float l = length(L); L /= l; float kegel = smoothstep(.62, .93, dot(-L, uD)), dif = max(dot(n, L), 0.) * .85 + .15;
   float li = .035 + vH + uA * dif * (.3 + 1.5 * kegel) / (1. + l * l * .022);
@@ -45,14 +45,14 @@ void main(){
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })
-  const stueck = new Map<string, T.Mesh>(), col = new THREE.Color(), farb = (c: number): [number, number, number] => { col.setHex(c); return [col.r, col.g, col.b] }
+  const offen = new Set<string>(), bereit = new Map<string, T.BufferGeometry | null>(), stueck = new Map<string, T.Mesh>(), col = new THREE.Color(), farb = (c: number): [number, number, number] => { col.setHex(c); return [col.r, col.g, col.b] }
   const F: Record<number, [number, number, number]> = { [LEHM]: farb(0x84644a), 2: farb(0x6e7078), [GRANIT]: farb(0x8a6f6c), [FEST]: farb(0x3c3a3e) }
   /** Laternen: in jeder dritten freien Zelle mit Wand; ihr Schein steckt in den Ecken */
   const laternen: Array<{ x: number; y: number; z: number; nx: number; nz: number }> = []
   const lat = (i: number, j: number, k: number): { x: number; y: number; z: number; nx: number; nz: number } | null => { if (art(i, j, k) !== AIR || i < 0) return null; const v = imVorraum(i, j, k); if (v ? j !== GR.b0 + 1 || i % 2 || k === (GR.nz - 1) / 2 : (i * 2 + k * 3 + j * 5) % 7) return null; for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { const t = art(i + a, j, k + b); if (t !== AIR && t !== -1) { const e = ecke(i, j, k); return { ...((y: number) => { const q = aufFels(e.x + C / 2 + (a * C) / 2, y, e.z + C / 2 + (b * C) / 2, a, 0, b); return { x: q[0] - a * 0.24, y, z: q[2] - b * 0.24 } })(e.y + (v ? 0.9 : 1.75)), nx: -a, nz: -b } } } return null }
-  const baueStueck = (a: number, b: number, c: number) => {
-    const key = `${a},${b},${c}`, alt = stueck.get(key); if (alt) { innen.remove(alt); alt.geometry.dispose(); stueck.delete(key) }
-    const q = haut(a, b, c, CH); if (!q) return; const nV = q.p.length / 3, p = q.p, no = q.n, f: number[] = [], h: number[] = [], g: number[] = new Array<number>(nV).fill(0), ix = q.ix
+  const tausche = (key: string, geo: T.BufferGeometry | null) => { const alt = stueck.get(key); if (alt) { innen.remove(alt); alt.geometry.dispose(); stueck.delete(key) } if (!geo) return; const m = new THREE.Mesh(geo, mat); m.userData.neu = m.userData.noCast = true; m.frustumCulled = false; innen.add(m); stueck.set(key, m) }
+  const rechne = (a: number, b: number, c: number): T.BufferGeometry | null => {
+    const q = haut(a, b, c, CH); if (!q) return null; const nV = q.p.length / 3, p = q.p, no = q.n, f: number[] = [], h: number[] = [], g: number[] = new Array<number>(nV).fill(0), ix = q.ix
     const nahL = laternen.filter((l) => l.x > GR.x0 + a * CH * C - 7 && l.x < GR.x0 + (a + 1) * CH * C + 7 && Math.abs(l.z - (GR.z - (GR.nz * C) / 2 + (c + 0.5) * CH * C)) < CH * C * 0.5 + 7)
     const schein = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => { let s = Math.max(0, 1 - (x - GR.x0) / 9) * 0.45; for (const l of nahL) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, w = dx * dx + dy * dy + dz * dz; if (w < 45) s += (0.75 / (1 + w * 0.5)) * (0.35 + 0.65 * Math.max(0, (dx * nx + dy * ny + dz * nz) / Math.sqrt(w + 0.01))) } return s }
     for (let v = 0; v < nV; v++) { const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2], nx = no[v * 3], ny = no[v * 3 + 1], nz = no[v * 3 + 2], t = gesteinAn(x, y, z, nx, ny, nz), erz = erzVon(t), F0 = erz ? F[2] : F[t] ?? F[2], m = erz ? 0.12 + 0.5 * Math.max(0, rausch(x * 1.7, y * 1.7, z * 1.7) - 0.35) : 0, fe = erz ? farb(erz.farbe) : F0; f.push(F0[0] + (fe[0] - F0[0]) * m, F0[1] + (fe[1] - F0[1]) * m, F0[2] + (fe[2] - F0[2]) * m); h.push(schein(x, y, z, nx, ny, nz)) }
@@ -69,35 +69,33 @@ void main(){
         }
       }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(no, 3)); geo.setAttribute('farbe', new THREE.Float32BufferAttribute(f, 3)); geo.setAttribute('hell', new THREE.Float32BufferAttribute(h, 1)); geo.setAttribute('glanz', new THREE.Float32BufferAttribute(g, 1)); geo.setIndex(ix); const m = new THREE.Mesh(geo, mat); m.userData.neu = m.userData.noCast = true; innen.add(m); stueck.set(key, m)
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(no, 3)); geo.setAttribute('farbe', new THREE.Float32BufferAttribute(f, 3)); geo.setAttribute('hell', new THREE.Float32BufferAttribute(h, 1)); geo.setAttribute('glanz', new THREE.Float32BufferAttribute(g, 1)); geo.setIndex(ix); return geo
   }
-  // ── Leitern, Holzausbau, Laternen: Instanzen, bei jeder Änderung neu gezählt ──
+  // ── Holzausbau, Laternen: Instanzen, bei jeder Änderung neu gezählt ──
   const S = (c: number, r = 0.7, m = 0, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e }), holzI = S(0x7a5636, 0.9, 0, 0x120c06), eisen = S(0x8d949b, 0.4, 0.7, 0x0c0d0e), glut = new THREE.MeshBasicMaterial({ color: 0xffc56a, toneMapped: false })
   const vorlage = (bau: (b: Batch) => void): T.InstancedMesh[] => { const g = new THREE.Group(), b = new Batch(THREE); bau(b); return b.build(g).map((o) => { const m = new THREE.InstancedMesh(o.geometry, o.material, 500); m.count = 0; m.frustumCulled = false; m.userData.neu = true; innen.add(m); return m }) }
-  const leiter = vorlage((b) => { for (const s of [-1, 1]) b.box(holzI, 0.07, C, 0.07, s * 0.26, C / 2, 0); for (let i = 0; i < 7; i++) b.box(holzI, 0.52, 0.05, 0.05, 0, 0.2 + i * 0.34, 0) })
   const ausbau = vorlage((b) => { for (const s of [-1, 1]) b.box(holzI, 0.2, C - 0.1, 0.2, s * 0.98, C / 2, 0); b.box(holzI, 2.3, 0.22, 0.24, 0, C - 0.16, 0); for (const s of [-1, 1]) b.box(holzI, 0.12, 0.5, 0.12, s * 0.8, C - 0.42, 0, 0, 0, s * 0.8) })
   const lampen = vorlage((b) => { b.box(eisen, 0.05, 0.05, 0.3, 0, 0.32, -0.1).cyl(eisen, 0.09, 0.11, 0.05, 0, 0.18, 0.02, 10).cyl(eisen, 0.1, 0.1, 0.04, 0, -0.13, 0.02, 10).geo(new THREE.SphereGeometry(0.085, 12, 9).scale(1, 1.3, 1), glut, 0, 0.02, 0.02); for (let i = 0; i < 4; i++) b.cyl(eisen, 0.008, 0.008, 0.3, Math.sin(i * 1.571 + 0.78) * 0.095, 0.02, 0.02 + Math.cos(i * 1.571 + 0.78) * 0.095, 5) })
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), hoch = new THREE.Vector3(0, 1, 0), eins = new THREE.Vector3(1, 1, 1), setz = (l: T.InstancedMesh[], n: number, x: number, y: number, z: number, h: number) => { if (n >= 500) return; m4.compose(new THREE.Vector3(x, y, z), q4.setFromAxisAngle(hoch, h), eins); for (const m of l) m.setMatrixAt(n, m4) }
   const einbauten = () => {
-    laternen.length = 0; let nl = 0, na = 0
+    laternen.length = 0; let na = 0
     for (let k = 0; k < GR.nz; k++) for (let j = 0; j < GR.ny; j++) for (let i = 0; i < GR.nx; i++) {
-      if (art(i, j, k) !== AIR) continue; const e = ecke(i, j, k), x = e.x + C / 2, z = e.z + C / 2, l = lat(i, j, k); if (l) laternen.push(l); const lt = leiterAn(i, j, k); if (lt) setz(leiter, nl++, x + lt[0] * (C / 2 - 0.12), e.y, z + lt[1] * (C / 2 - 0.12), lt[0] ? Math.PI / 2 : 0); if (imVorraum(i, j, k)) continue
+      if (art(i, j, k) !== AIR) continue; const e = ecke(i, j, k), x = e.x + C / 2, z = e.z + C / 2, l = lat(i, j, k); if (l) laternen.push(l); if (imVorraum(i, j, k)) continue
       // Holzausbau quer zum Gang
       if ((i + j + k) % 2 === 0 && art(i, j - 1, k) > 0 && art(i, j + 1, k) > 0) { if (art(i, j, k - 1) > 0 && art(i, j, k + 1) > 0) setz(ausbau, na++, x, e.y, z, Math.PI / 2); else if (art(i - 1, j, k) > 0 && art(i + 1, j, k) > 0) setz(ausbau, na++, x, e.y, z, 0) }
     }
     laternen.forEach((l, n) => setz(lampen, n, l.x, l.y, l.z, Math.atan2(l.nx, l.nz)))
-    for (const [l, n] of [[leiter, nl], [ausbau, na], [lampen, laternen.length]] as const) for (const m of l) { m.count = Math.min(500, n); m.instanceMatrix.needsUpdate = true }
+    for (const [l, n] of [[ausbau, na], [lampen, laternen.length]] as const) for (const m of l) { m.count = Math.min(500, n); m.instanceMatrix.needsUpdate = true }
   }
-  const alles = () => { einbauten(); for (let c = 0; c * CH < GR.nz; c++) for (let b = 0; b * CH < GR.ny; b++) for (let a = 0; a * CH < GR.nx; a++) baueStueck(a, b, c) }
-  /** Neu zu bauende Stücke: höchstens eins je Bild, damit nichts ruckelt */
-  const offen = new Set<string>(), jetzt = (t: string) => { const [x, y, z] = t.split(',').map(Number); baueStueck(x, y, z) }
+  const alles = () => { einbauten(); for (let c = 0; c * CH < GR.nz; c++) for (let b = 0; b * CH < GR.ny; b++) for (let a = 0; a * CH < GR.nx; a++) tausche(`${a},${b},${c}`, rechne(a, b, c)); offen.clear(); for (const g of bereit.values()) g?.dispose(); bereit.clear() }
+  /** Neu zu bauende Stücke, auf mehrere Bilder verteilt. Getauscht wird erst, wenn alle fertig sind: So entsteht zwischendurch nie ein Loch in der Wand. */
   const merk = (i: number, j: number, k: number, r: number) => { for (const a of [-r, 0, r]) for (const b of [-r, 0, r]) for (const c of [-r, 0, r]) { const x = Math.floor((i + a) / CH), y = Math.floor((j + b) / CH), z = Math.floor((k + c) / CH); if (x >= 0 && y >= 0 && z >= 0 && x * CH < GR.nx && y * CH < GR.ny && z * CH < GR.nz) offen.add(`${x},${y},${z}`) } }
-  const neu = (i: number, j: number, k: number) => { const vor = laternen.length; einbauten(); jetzt(`${Math.floor(i / CH)},${Math.floor(j / CH)},${Math.floor(k / CH)}`); merk(i, j, k, laternen.length !== vor ? 3 : 1); offen.delete(`${Math.floor(i / CH)},${Math.floor(j / CH)},${Math.floor(k / CH)}`) }
+  const neu = (l: ReadonlyArray<{ i: number; j: number; k: number }>) => { const vor = laternen.length; einbauten(); const r = laternen.length !== vor ? 3 : 1; for (const q of l) merk(q.i, q.j, q.k, r) }
   const rund = (x: number, y: number, z: number, r: number) => { for (const a of [-r, r]) for (const b of [-r, r]) for (const c of [-r, r]) merk(Math.floor((x + a - GR.x0) / C), Math.floor((y + b) / C) + GR.b0, Math.floor((z + c - GR.z) / C + GR.nz / 2), 0) }
   // Brocken, die aus der Wand brechen
   const NB = 40, brM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0x15130f }), NB), br: Array<{ x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; t: number; b: number; w: number } | null> = Array.from({ length: NB }, () => null), bE = new THREE.Euler(), bQ = new THREE.Quaternion(), bV = new THREE.Vector3(), bS = new THREE.Vector3(); let brN = 0; brM.frustumCulled = false; brM.userData.neu = true; brM.visible = false; for (let i = 0; i < NB; i++) { brM.setMatrixAt(i, m4.makeScale(0, 0, 0)); brM.setColorAt(i, col.setHex(0x6e7078)) } innen.add(brM)
   const brocken = (x: number, y: number, z: number, n: number, b: number, farbe = 0x7a746c) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.8; br[brN] = { x: x + (Math.random() - 0.5) * 0.9, y: y + (Math.random() - 0.5) * 0.9, z: z + (Math.random() - 0.5) * 0.9, vx: Math.cos(a) * v, vy: Math.random() * 2, vz: Math.sin(a) * v, s: (n < 4 ? 0.15 : 0.35) + Math.random() * (n < 4 ? 0.3 : 0.75), t: 0, b, w: Math.random() * 9 }; brM.setColorAt(brN, col.setHex(farbe).multiplyScalar(0.8 + Math.random() * 0.4)); brN = (brN + 1) % NB } if (brM.instanceColor) brM.instanceColor.needsUpdate = true; brM.visible = true }
-  const tick = (dt: number) => { const t = offen.values().next(); if (!t.done) { offen.delete(t.value); jetzt(t.value) } if (!brM.visible) return; let da = false; for (let i = 0; i < NB; i++) { const q = br[i]; if (!q) continue; da = true; q.t += dt; q.vy -= 11 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (q.y < q.b + 0.07 * q.s) { q.y = q.b + 0.07 * q.s; q.vy = q.vy < -1.5 ? -q.vy * 0.25 : 0; q.vx *= 0.6; q.vz *= 0.6 } const k = q.s * Math.min(1, Math.max(0, 4.5 - q.t)); brM.setMatrixAt(i, m4.compose(bV.set(q.x, q.y, q.z), bQ.setFromEuler(bE.set(q.w + q.x * 3, q.w * 2 + q.z * 3, 0)), bS.setScalar(k))); if (q.t > 4.5) br[i] = null } brM.instanceMatrix.needsUpdate = true; if (!da) brM.visible = false }
+  const tick = (dt: number) => { const t0 = performance.now(); while (offen.size) { const t = offen.values().next().value!; offen.delete(t); const [x, y, z] = t.split(',').map(Number); bereit.get(t)?.dispose(); bereit.set(t, rechne(x, y, z)); if (performance.now() - t0 > 7) break } if (!offen.size && bereit.size) { for (const [k, g] of bereit) tausche(k, g); bereit.clear() } if (!brM.visible) return; let da = false; for (let i = 0; i < NB; i++) { const q = br[i]; if (!q) continue; da = true; q.t += dt; q.vy -= 11 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (q.y < q.b + 0.07 * q.s) { q.y = q.b + 0.07 * q.s; q.vy = q.vy < -1.5 ? -q.vy * 0.25 : 0; q.vx *= 0.6; q.vz *= 0.6 } const k = q.s * Math.min(1, Math.max(0, 4.5 - q.t)); brM.setMatrixAt(i, m4.compose(bV.set(q.x, q.y, q.z), bQ.setFromEuler(bE.set(q.w + q.x * 3, q.w * 2 + q.z * 3, 0)), bS.setScalar(k))); if (q.t > 4.5) br[i] = null } brM.instanceMatrix.needsUpdate = true; if (!da) brM.visible = false }
   // ── Vorraum: Gleis, Lore mit Erz, Waage und Kasse ──
   const waage = { x: GR.x0 + 5.4, z: GR.z - 2.4 }
   { const b = new Batch(THREE), rot = S(0xb3261e, 0.55), dunkel = S(0x1f2328, 0.7, 0.3), gelb = S(0xf2b10c, 0.5), stahl = S(0x9aa3ab, 0.35, 0.8); const lx = GR.x0 + 7.4, lz = GR.z + 2.2

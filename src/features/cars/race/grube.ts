@@ -44,7 +44,7 @@ export function erzeuge(feld: number): Uint8Array {
   return g
 }
 /** Zustand des Grubenfelds (für Bild, Bewegung und Ablauf) */
-export const gStand: { feld: number; g: Uint8Array | null; /** herausgebrochene Zellen */ weg: Set<number>; offen: boolean } = { feld: 1, g: null, weg: new Set(), offen: false }
+export const gStand: { feld: number; g: Uint8Array | null; /** herausgebrochene Zellen */ weg: Set<number>; offen: boolean; /** Tempo beim Klettern (Schuhe aus dem Bergladen) */ tempo: number } = { feld: 1, g: null, weg: new Set(), offen: false, tempo: 1 }
 const holen = (): Uint8Array => { if (!gStand.g) { gStand.g = erzeuge(gStand.feld); for (const n of gStand.weg) gStand.g[n] = AIR } return gStand.g }
 export const art = (i: number, j: number, k: number): number => (drin(i, j, k) ? holen()[zi(i, j, k)] : i < 0 ? -1 : FEST)
 /** ist der Punkt Fels? Vor dem Mundloch: Boden und Stützmauern des Einschnitts */
@@ -55,26 +55,40 @@ export function fels(x: number, y: number, z: number): boolean {
 export const imEinschnitt = (x: number, z: number): boolean => x > GR.e0 && x < GR.x0 + 0.5 && Math.abs(z - GR.z) < GR.hw + 0.4
 const RAD = 0.42, HOCH = 1.72
 const passt = (x: number, y: number, z: number): boolean => { for (const dx of [-RAD, RAD]) for (const dz of [-RAD, RAD]) for (const dy of [0.25, 1, HOCH]) if (fels(x + dx, y + dy, z + dz)) return false; return true }
-/** Schritt von (ax, az) nach (x, z) in Höhe y: an Wänden entlanggleiten. `wand` = angestoßen, `hoch` = darüber ist Platz zum Klettern */
-export function grubeSchritt(ax: number, az: number, x: number, z: number, y: number): { x: number; z: number; raus: boolean; wand: boolean; hoch: boolean } {
-  if (x < GR.e0) return { x, z, raus: true, wand: false, hoch: false }
-  const sx = x, sz = z; let wand = false; if (!passt(ax, y, az)) { // steckt fest (z. B. nach dem Laden): zur Zellmitte schieben
-    const c = GR.c, mx = ax >= GR.x0 ? GR.x0 + (Math.floor((ax - GR.x0) / c) + 0.5) * c : ax, mz = ax >= GR.x0 ? Z0 + (Math.floor((az - Z0) / c) + 0.5) * c : Math.max(GR.z - GR.hw + 0.6, Math.min(GR.z + GR.hw - 0.6, az)); return { x: ax + Math.max(-0.12, Math.min(0.12, mx - ax)), z: az + Math.max(-0.12, Math.min(0.12, mz - az)), raus: false, wand: false, hoch: false } }
+/** Schritt von (ax, az) nach (x, z) in Höhe y: an Wänden entlanggleiten. `wand` = angestoßen */
+export function grubeSchritt(ax: number, az: number, x: number, z: number, y: number): { x: number; z: number; raus: boolean; wand: boolean } {
+  if (x < GR.e0) return { x, z, raus: true, wand: false }
+  let wand = false; if (!passt(ax, y, az)) { // steckt fest (z. B. nach dem Laden): zur Zellmitte schieben
+    const c = GR.c, mx = ax >= GR.x0 ? GR.x0 + (Math.floor((ax - GR.x0) / c) + 0.5) * c : ax, mz = ax >= GR.x0 ? Z0 + (Math.floor((az - Z0) / c) + 0.5) * c : Math.max(GR.z - GR.hw + 0.6, Math.min(GR.z + GR.hw - 0.6, az)); return { x: ax + Math.max(-0.12, Math.min(0.12, mx - ax)), z: az + Math.max(-0.12, Math.min(0.12, mz - az)), raus: false, wand: false } }
   if (!passt(x, y, az)) { x = ax; wand = true } if (!passt(x, y, z)) { z = az; wand = true }
-  // Klettern nur, wenn vor einem weiter oben eine Öffnung liegt
-  let hoch = false; if (wand && !fels(ax, y + HOCH + 0.35, az)) { const l = Math.hypot(sx - ax, sz - az) || 1, d = Math.min(y + 12, grubeDecke(ax, az, y)) /* draußen gibt es keine Decke: Ohne Grenze lief diese Schleife milliardenfach, und das Spiel fror ein */, vx = ax + ((sx - ax) / l) * 1.1, vz = az + ((sz - az) / l) * 1.1; for (let h = y + 0.4; h < d - 0.3; h += 0.4) if (!fels(vx, h, vz) && fels(vx, y + 0.24, vz)) hoch = true }
-  return { x, z, raus: false, wand, hoch }
+  return { x, z, raus: false, wand }
 }
 /** Boden unter der Figur (höchstens 0,6 m über den Füßen) */
 export function grubeBoden(x: number, z: number, y: number): number {
   if (x < GR.x0 - RAD) return 0; let b = -1e9
   for (const dx of [-RAD * 0.8, RAD * 0.8]) for (const dz of [-RAD * 0.8, RAD * 0.8]) { if (x + dx < GR.x0) { b = Math.max(b, 0); continue } let j = Math.floor((y + 0.6 - Y0) / GR.c); const [i, , k] = zelle(x + dx, y, z + dz); while (j >= 0 && art(i, j, k) === AIR) j--; b = Math.max(b, Y0 + (j + 1) * GR.c) }
-  return b
+  // Steckt man im Fels, ist dessen Oberkante kein Boden: sonst schießt man nach oben aus dem Berg
+  return b > y + 0.62 ? y : b
 }
 /** Unterkante der Decke über dem Kopf */
 export function grubeDecke(x: number, z: number, y: number): number { if (x < GR.x0) return 1e9; const [i, j0, k] = zelle(x, y + 1, z); let j = j0; while (j < GR.ny && art(i, j, k) === AIR) j++; return Y0 + j * GR.c }
-/** Steht man an einer Leiter? Auch noch, wenn die Füße knapp über ihrem oberen Ende sind. */
-export function anLeiter(x: number, z: number, y: number): 'leiter' | 'oben' | null { if (x < GR.x0) return null; const [i, j, k] = zelle(x, y + 0.05, z); return leiterAn(i, j, k) ? 'leiter' : leiterAn(i, j - 1, k) && y - (Y0 + j * GR.c) < 0.45 ? 'oben' : null }
+/** Klettern: Ist Fels in Griffweite? `oben` = die Kante ist erreicht, [dx, dz] zeigt darauf. `h` = Blickrichtung (die Kante davor zählt zuerst). */
+export function amFels(x: number, z: number, y: number, h: number): { oben: boolean; dx: number; dz: number } | null {
+  if (x < GR.x0) return null; const W = 1.25, R = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([a, b]) => ({ a, b, v: a * Math.sin(h) + b * Math.cos(h) })).sort((p, q) => q.v - p.v), zu = grubeDecke(x, z, y) - y < 1.95; let wand = false, kante: { a: number; b: number } | null = null
+  for (const q of R) { const X = x + q.a * W, Z = z + q.b * W; if (fels(X, y + 0.3, Z) || fels(X, y + 1, Z)) wand = true; else if (!kante && !fels(X, y + 1.75, Z) && (fels(X, y - 0.3, Z) || fels(X, y - 0.8, Z))) kante = q }
+  return kante && (zu || !wand) ? { oben: true, dx: kante.a, dz: kante.b } : wand ? { oben: false, dx: 0, dz: 0 } : null
+}
+/** Stoßen zwei Hohlräume nur an einer Kante oder Ecke aneinander, bleibt dort ein Pfeiler stehen (sonst könnte man durch die Wand sehen). Abstand dazu in Metern, höchstens 9. */
+export function pfeiler(x: number, y: number, z: number): number {
+  const c = GR.c, X = (x - GR.x0) / c, Y = (y - Y0) / c, Z = (z - Z0) / c, a = Math.round(X), b = Math.round(Y), d = Math.round(Z), L = (i: number, j: number, k: number) => art(i, j, k) === AIR, quer = (p: boolean, q: boolean, r: boolean, s: boolean) => (p && s && !q && !r) || (q && r && !p && !s); let e = 9
+  const ex = Math.hypot(Y - b, Z - d) * c, ey = Math.hypot(X - a, Z - d) * c, ez = Math.hypot(X - a, Y - b) * c
+  if (ex < 2) for (const i of new Set([Math.floor(X - 0.02), Math.floor(X + 0.02)])) if (quer(L(i, b - 1, d - 1), L(i, b, d - 1), L(i, b - 1, d), L(i, b, d))) e = Math.min(e, ex)
+  if (ey < 2) for (const j of new Set([Math.floor(Y - 0.02), Math.floor(Y + 0.02)])) if (quer(L(a - 1, j, d - 1), L(a, j, d - 1), L(a - 1, j, d), L(a, j, d))) e = Math.min(e, ey)
+  if (ez < 2) for (const k of new Set([Math.floor(Z - 0.02), Math.floor(Z + 0.02)])) if (quer(L(a - 1, b - 1, k), L(a, b - 1, k), L(a - 1, b, k), L(a, b, k))) e = Math.min(e, ez)
+  const er = Math.hypot(X - a, Y - b, Z - d) * c; if (er < e && er < 2) { let m = 0; for (let q = 0; q < 8; q++) if (L(a - 1 + (q & 1), b - 1 + ((q >> 1) & 1), d - 1 + (q >> 2))) m |= 1 << q; if (m) { let t = m & -m, v = 0; while (t !== v) { v = t; for (let q = 0; q < 8; q++) if (t & (1 << q)) for (const w of [1, 2, 4]) if (m & (1 << (q ^ w))) t |= 1 << (q ^ w) } if (t !== m) e = er } }
+  return e
+}
+export const PFEILER = 0.7
 /** Steht man in einem engen Schacht (drei Wände, mindestens drei Zellen hoch)? Dort klettert man mit Springen und rutscht sonst langsam ab */
 export function imSchacht(x: number, z: number, y: number): boolean { if (x < GR.x0) return false; const [i, j, k] = zelle(x, y + 1, z); let n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (art(i + a, j, k + b) !== AIR) n++; return n >= 3 && grubeDecke(x, z, y) - grubeBoden(x, z, y) > 2.6 * GR.c }
 /** Erste Felszelle in Blickrichtung */
@@ -101,9 +115,4 @@ export function grubePush(x: number, z: number, y: number, r = 0.35): { nx: numb
   if (y > -90) return null
   const q = { x0: GR.e0 + 0.5, x1: GR.x0 + 1, z0: GR.z - GR.hw - 0.5, z1: GR.z + GR.hw + 0.5 }, a = x - q.x0 + r, b = q.x1 + r - x, c = z - q.z0 + r, d = q.z1 + r - z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) return null
   const m = Math.min(a, b, c, d); return m === a ? { nx: -1, nz: 0, depth: a } : m === b ? { nx: 1, nz: 0, depth: b } : m === c ? { nx: 0, nz: -1, depth: c } : { nx: 0, nz: 1, depth: d }
-}
-/** Leiter in jeder Zelle, über der es weiter nach oben geht: [a, b] = Wand, an der sie steht */
-export function leiterAn(i: number, j: number, k: number): [number, number] | null {
-  if (i < 0 || art(i, j, k) !== AIR || art(i, j + 1, k) !== AIR) return null; if (imVorraum(i, j, k) && art(i, GR.b0 + 2, k) !== AIR) return null
-  for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) if (i + a >= 0 && art(i + a, j, k + b) > 0) return [a, b]; return [0, -1]
 }

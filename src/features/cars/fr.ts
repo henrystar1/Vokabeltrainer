@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 246
+  'Zwillingsbohrer': 'Perforateur double', 'Plasmabohrer': 'Foreuse plasma', 'Zwei Meißel nebeneinander: baut zwei Stücke auf einmal ab.': 'Deux burins côte à côte : casse deux blocs à la fois.', 'Geht tief hinein und baut drei Stücke auf einmal ab.': 'Creuse profond et casse trois blocs à la fois.', 'Das Beste, was es gibt: drei mal drei Stücke, sofort.': 'Le meilleur : trois blocs sur trois, tout de suite.', 'Kletterschuhe': 'Chaussons d’escalade',
   // Update 245
   'Bergladen': 'Boutique de la mine', 'Grubenmarken': 'jetons de mine', 'Berta tauscht dein Erz gegen Grubenmarken. Eine Marke ist so viel wert wie ein Coin.': 'Berta échange ton minerai contre des jetons. Un jeton vaut un Coin.', 'Kein Erz im Rucksack': 'Pas de minerai dans le sac', 'Werkzeug': 'Outils', 'Ausrüstung': 'Équipement', 'In der Hand': 'En main',
   'Hammer und Meißel': 'Marteau et burin', 'Spitzhacke': 'Pioche', 'Schlagbohrer': 'Perforateur', 'Presslufthammer': 'Marteau-piqueur', 'Diamantbohrer': 'Foreuse à diamant', 'Rucksack': 'Sac à dos', 'Stirnlampe': 'Lampe frontale', 'Spürgerät': 'Détecteur',

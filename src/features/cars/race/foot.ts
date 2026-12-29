@@ -11,7 +11,7 @@ import { kanalPush } from './fluss'
 import { inselPush } from './insel'
 import { villaPush, villaTop } from './villa'
 import { inSchnitt, mineClamp, minePush } from './mine'
-import { anLeiter, grubeBoden, grubeDecke, grubeSchritt, imEinschnitt, imSchacht } from './grube'
+import { amFels, gStand, grubeBoden, grubeDecke, grubeSchritt, imEinschnitt, imSchacht } from './grube'
 import { KELLER, kellerClamp } from './keller'
 import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
@@ -51,10 +51,11 @@ export interface Walker {
   du?: boolean
   /** Aufprall in diesem Schritt (m/s), 0 = keiner */
   auf?: number
-  /** in der Erzgrube: gerade auf einer Leiter (Sekunden Nachlauf) */
+  /** in der Erzgrube: hält sich am Fels fest (Sekunden Nachlauf) */
   kl?: number
 }
-export interface WalkInput { fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** ducken */ duck?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number; /** im Wasser: −1 abtauchen, +1 auftauchen */ dive?: number; /** Blick hoch/runter (rad): unter Wasser schwimmt man dorthin, wohin man schaut */ look?: number }
+export interface WalkInput {
+  /** Klettern in der Erzgrube: 1 hoch, −1 runter */ kletter?: number; fwd: boolean; back: boolean; left: boolean; right: boolean; run?: boolean; jump?: boolean; /** ducken */ duck?: boolean; /** Tempo-Faktor (Polizisten laufen langsamer) */ pace?: number; turn?: number; /** Seitschritt: +1 rechts, −1 links (Maussteuerung am PC) */ side?: number; /** im Wasser: −1 abtauchen, +1 auftauchen */ dive?: number; /** Blick hoch/runter (rad): unter Wasser schwimmt man dorthin, wohin man schaut */ look?: number }
 export const WALK = 4.4
 export const RUN = 7.6
 /** Lauf- und Sprinttempo (vom Admin im Showroom einstellbar) */
@@ -171,10 +172,9 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     else if (onDeck(x, z) && bridgeH(x, z) > 0.05 && w.y >= bridgeH(x, z) - 0.6 && w.y <= bridgeH(x, z) + 1) lvl = 1
     else if (x > 230 && x < 710 && w.y < 1.2 && inSchnitt(x, z)) lvl = -3
     else if (x > 240 && x < 268 && w.y < 1.2 && imEinschnitt(x, z)) lvl = -4
-  } else if (lvl === -4) { const c = grubeSchritt(w.x, w.z, x, z, w.y); x = c.x; z = c.z; if (c.raus) lvl = 0; schacht = imSchacht(x, z, w.y); const l = c.raus || stunned ? null : anLeiter(x, z, w.y)
-    // Leiter: gegen die Wand laufen oder Springen halten = hoch, zurück = runter, loslassen = festhalten. Oben bleibt man kurz oben, damit man zur Seite aussteigen kann.
-    if (l === 'leiter' && ((c.wand && !!inp.fwd && (grounded || kl > 0)) || (!!inp.jump && !grounded) || (!!inp.fwd && (inp.look ?? 0) > 0.6))) { klettert = 1; kl = 0.7 } else if (l && kl > 0 && !grounded) { klettert = inp.back ? -1 : 0; steigt = true; kl = l === 'oben' && !inp.fwd && !inp.side && !inp.jump ? kl : 0.7 }
-    if (klettert > 0 || (c.hoch && !!inp.fwd && !stunned)) { steigt = true; klettert = 1 }
+  } else if (lvl === -4) { const c = grubeSchritt(w.x, w.z, x, z, w.y); x = c.x; z = c.z; if (c.raus) lvl = 0; schacht = imSchacht(x, z, w.y); const a = c.raus || stunned || grounded ? null : amFels(x, z, w.y, h), will = inp.kletter ?? 0
+    // Am Fels klettern: Springen halten = hoch, runter = Umschalt, loslassen = festhalten. An der Kante zieht man sich von selbst hinauf. Ein kurzer Sprung bleibt ein Sprung.
+    if (a && (kl > 0 || will < 0 || (will > 0 && w.vy < 2.5))) { steigt = true; kl = 1; klettert = will > 0 ? (a.oben ? 0 : 1) : will; if (will > 0 && a.oben) { const q = grubeSchritt(x, z, x + a.dx * 2 * dt, z + a.dz * 2 * dt, w.y); x = q.x; z = q.z } } else if (!a) kl = 0
   } else if (lvl === -3) { const c = x < -900 ? kellerClamp(x, z) : mineClamp(x, z); x = c.x; z = c.z; if (c.raus) lvl = 0
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
@@ -207,7 +207,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     dv = y < g - 0.45
   }
   else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
-  if (steigt) { vy = 0; y = Math.max(g, w.y + 2.9 * klettert * dt) } // Leiter in der Erzgrube
+  if (steigt) { vy = 0; y = Math.max(g, w.y + 2.6 * gStand.tempo * klettert * dt) } // Klettern in der Erzgrube
   else if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; auf = Math.max(0, -vy); vy = 0 } } else { y = g; vy = 0 }
   if (schacht && vy < -1.6) { vy = -1.6; y = Math.max(g, w.y - 1.6 * dt) }
   if (lvl === -4) { const d = grubeDecke(x, z, w.y) - 1.78; if (y > d) { y = Math.max(g, d); vy = Math.min(0, vy) } }

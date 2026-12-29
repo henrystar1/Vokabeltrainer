@@ -303,7 +303,7 @@ import { makeKrater } from './kraterMesh'
 import { krater } from './krater'
 import { durchLoch, ruinen } from './schaden'
 import { mHoehe, mineClamp } from './mine'
-import { fels } from './grube'
+import { GR, PFEILER, fels, pfeiler } from './grube'
 import { makeGrube } from './grubeSys'
 import { makeSpeicher } from './gfx/speicher'
 import { AutoQuality, DynRes, QUALITY, loadQuality, saveQuality, type Quality, type QualityPick } from './gfx/quality'
@@ -604,6 +604,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [korbUi, setKorbUi] = useState<KaufItem[]>([]), einkaufRef = useRef<ReturnType<typeof makeEinkauf> | null>(null)
   useEffect(() => { einkaufRef.current?.kasse(shopUi === 'shop') }, [shopUi])
   const [silvUi, setSilvUi] = useState<SilvUi | null>(null), [silvKarte, setSilvKarte] = useState(false), silvRef = useRef<ReturnType<typeof makeSilvester> | null>(null), silvKnopf = useRef(false)
+  const kletterAb = useRef(false), [bergAn, setBergAn] = useState(false), bergAnRef = useRef(false)
   const [absturzB, setBericht] = useState<Bericht | null>(null), freiRef = useRef<() => void>(() => undefined), schreiberRef = useRef<Fahrtenschreiber | null>(null), [bergUi, setBergUi] = useState<{ erz: number; stollen: boolean } | null>(null), bergRef = useRef({ tausch: (): number => 0, grube: () => undefined as void, stollen: () => undefined as void, sag: (_: string) => undefined as void })
   const [bauUi, setBauUi] = useState<BauUi | null>(null), bauApi = useRef<Baumodus | null>(null)
   const [zugUi, setZugUi] = useState<ZugUi | null>(null), zugZiel = useRef<(i: number | null) => void>(() => undefined)
@@ -4942,10 +4943,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const neuGrube = () => {
         if (grube || !mine) return
         grube = makeGrube({
-          THREE, scene, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : 0, lvl: p.lvl ?? 0, fuss: !!foot && !planeOn, ok: footKo <= 0 && !rescue && !jail, /* erst bei Bedarf: egoNow fragt nach der Waffe, die Waffe fragt die Grube, und die ruft ich() */ get yaw() { return foot ? foot.h + (egoNow() ? 0 : footOrbit) : p.h }, pitch: lookPitch } }, setFuss: fussSetzen,
+          THREE, scene, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : 0, lvl: p.lvl ?? 0, fuss: !!foot && !planeOn, klettert: !!foot && (foot.kl ?? 0) > 0, ok: footKo <= 0 && !rescue && !jail, /* erst bei Bedarf: egoNow fragt nach der Waffe, die Waffe fragt die Grube, und die ruft ich() */ get yaw() { return foot ? foot.h + (egoNow() ? 0 : footOrbit) : p.h }, pitch: lookPitch } }, setFuss: fussSetzen,
           halten: () => { const a = shootKey.current || (locked && fireHold) || grubePunch; grubePunch = false; return a }, say, ton: (k, dd) => sfx(k === 'bohren' ? 'drill' : k, dd),
           staub: (x, y, z, n, gross) => { for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), y + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), z + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), (Math.random() - 0.5) * 1.6, Math.random() * 0.7, (Math.random() - 0.5) * 1.6, gross ? 1.1 : 0.35) }, funken: (x, y, z, n) => boom.sparks(x, y, z, 0, 1.6, 0, n), wackeln: (n) => { camKick = Math.min(1.2, Math.max(camKick, n)) },
-          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, figur: () => figurN('#7c4a21', '#26303a', 'Berta', 47), pose: pose0, laden: () => { if (document.pointerLockElement) document.exitPointerLock(); bergRef.current = { tausch: () => { const w = grube?.tausche() ?? 0; sfx('open'); return w }, grube: () => grube?.zurueck(), stollen: () => mine?.zurueck(), sag: (n) => { sfx('pick'); say(`Gekauft: ${n}.`) } }; setBergUi({ erz: grube?.erzWert() ?? 0, stollen: !!mine?.gegraben() }) }, frei: () => shed(), blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
+          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, auge: () => camera.position, figur: () => figurN('#7c4a21', '#26303a', 'Berta', 47), pose: pose0, laden: () => { if (document.pointerLockElement) document.exitPointerLock(); bergRef.current = { tausch: () => { const w = grube?.tausche() ?? 0; sfx('open'); return w }, grube: () => grube?.zurueck(), stollen: () => mine?.zurueck(), sag: (n) => { sfx('pick'); say(`Gekauft: ${n}.`) } }; setBergUi({ erz: grube?.erzWert() ?? 0, stollen: !!mine?.gegraben() }) }, frei: () => shed(), blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
         })
       }
       const neuBau = () => {
@@ -5546,7 +5547,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           hover = r.s; w = { ...w, ...r.p, vx: 0, vy: 0, vz: 0, sp: Math.hypot(hover.vx, hover.vz), stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt) }
         }
         else if (trick) w = stepWalker(w, { fwd: trick.go, back: false, left: false, right: false }, dt)
-        else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); const w8 = w; w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && (!locked || mount?.kind === 'horse'), right: m.right && (!locked || mount?.kind === 'horse'), side: mount?.kind === 'horse' ? 0 : locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2 * (scoped() ? scopeF / 40 : 1), pace: gangS?.traegt() ? 0.62 : silv?.haendeVoll() ? silv.langsam() : scoped() ? 0.4 : w.sw && meer?.tauchzeug() ? 1.9 : 1, run: !scoped() && ((m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85), jump: m.jump, duck: duckt && !mount }, dt); blockCars(false); w = hausTuer(w8, w)
+        else { if (w.sw && punchReq.current) { punchReq.current = false; diveT = 0.9; riseOn = false } solidNow(w); const w8 = w; w = stepWalker(w, { dive: w.sw ? (m.jump || riseOn ? 1 : diveKey || diveT > 0 ? -1 : 0) : undefined, look: w.sw ? lookPitch : undefined, fwd: m.gas || joyRef.current.y > 0.3, back: (m.brake && !m.jump) || joyRef.current.y < -0.3, left: m.left && (!locked || mount?.kind === 'horse'), right: m.right && (!locked || mount?.kind === 'horse'), side: mount?.kind === 'horse' ? 0 : locked ? (m.right ? 1 : 0) - (m.left ? 1 : 0) : swipeRef.current && Math.abs(joyRef.current.x) > 0.2 ? joyRef.current.x : 0, turn: swipeRef.current ? 0 : joyTurnCurve(joyRef.current.x) * joyTurnRef.current * 2 * (scoped() ? scopeF / 40 : 1), pace: gangS?.traegt() ? 0.62 : silv?.haendeVoll() ? silv.langsam() : scoped() ? 0.4 : w.sw && meer?.tauchzeug() ? 1.9 : 1, run: !scoped() && ((m.fly && !ironOn && !holeOn) || runRef.current || joyRef.current.y > 0.85), jump: m.jump, duck: duckt && !mount && w.lvl !== -4, kletter: w.lvl === -4 ? (m.jump ? 1 : kletterAb.current || (finePointer && runRef.current) ? -1 : 0) : 0 }, dt); blockCars(false); w = hausTuer(w8, w)
           if (duckt && (m.jump || (runRef.current && joyRef.current.y > 0.85) || w.sw || mount)) setzDuck(false) // springen und schwimmen: aufstehen
           // Sturz aus großer Höhe
           const sturz = !mount && !w.sw && (w.lvl ?? 0) === 0 && w.y < SPACE_Y - 100 ? Math.round(fallSchaden(w.auf ?? 0) * (kern?.aktiv() ? KRAFT.schaden : 1)) : 0
@@ -8368,7 +8369,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
             camera.position.set(bx, foot.y + 2.2, bz)
           } else if (foot.lvl === -4) {
             // Erzgrube: Kamera nah hinter der Schulter, nie im Fels
-            const lc = Math.cos(lookPitch), dx = -Math.sin(camH) * lc, dy = -Math.sin(lookPitch), dz = -Math.cos(camH) * lc, hy = foot.y + 1.62; let q = 0.2; for (; q < 2.7; q += 0.12) { const x = foot.x + dx * q, y = hy + dy * q + 0.12, z = foot.z + dz * q; if (fels(x, y, z) || fels(x + 0.25, y, z) || fels(x - 0.25, y, z) || fels(x, y, z + 0.25) || fels(x, y, z - 0.25) || fels(x, y + 0.22, z) || fels(x, y - 0.22, z)) break }
+            const lc = Math.cos(lookPitch), dx = -Math.sin(camH) * lc, dy = -Math.sin(lookPitch), dz = -Math.cos(camH) * lc, hy = foot.y + 1.62; let q = 0.2; for (; q < 2.7; q += 0.12) { const x = foot.x + dx * q, y = hy + dy * q + 0.12, z = foot.z + dz * q; if (fels(x, y, z) || (x > GR.x0 && pfeiler(x, y, z) < PFEILER + 0.25) || fels(x + 0.25, y, z) || fels(x - 0.25, y, z) || fels(x, y, z + 0.25) || fels(x, y, z - 0.25) || fels(x, y + 0.22, z) || fels(x, y - 0.22, z)) break }
             q = Math.max(0.05, q - 0.16); camera.position.set(foot.x + dx * q, hy + dy * q + 0.12, foot.z + dz * q); if (footMesh && q < 0.75) footMesh.visible = false
           } else if ((foot.lvl ?? 0) === -3) {
             // Unter der Erde (Villa-Bunker, Mine): die Kamera bleibt zwischen Wänden und unter der Decke
@@ -8615,6 +8616,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
               return o && (Object.keys(n) as (keyof AirUi)[]).every((q) => o[q] === n[q]) ? o : n
             })
             setDriveUi((o) => { const kmh = drv ? Math.round(Math.abs(drv.c.v) * 3.6) : -1; return kmh < 0 ? (o ? null : o) : o?.kmh === kmh ? o : { kmh } })
+            { const b = foot?.lvl === -4; if (b !== bergAnRef.current) { bergAnRef.current = b; setBergAn(b) } }
             setFootUi((o) => (o.on === !!f && o.hp === hp && o.near === near && o.leave === leave && o.ko === footKo > 0 && o.n === parked.length && o.msg === msg && o.seat === seat && o.ride === (!!ride || nurSitz()) && o.pl === pl && o.nur === nurSitz() ? o : { on: !!f, hp, near, leave, ko: footKo > 0, n: parked.length, msg, seat, ride: !!ride || nurSitz(), pl, nur: nurSitz() }))
           }
           drawMini()
@@ -9150,8 +9152,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
               <button type="button" aria-label="Rennen" {...press(() => { runRef.current = true }, () => { runRef.current = false })} className={`${btn} h-20 w-20 text-sm !bg-cyan-600/60`}>RENNEN</button>
               <button type="button" aria-label="Schlagen (Q)" {...press(() => { punchReq.current = true })} className={`${btn} h-20 w-20 text-xs !bg-amber-600/70`}><span className="block text-2xl leading-none" aria-hidden>👊</span>SCHLAGEN</button>
               {wheelUi && wheelUi.ammo >= 0 && <button type="button" aria-label="Schießen (F)" {...press(() => { shootKey.current = true }, () => { shootKey.current = false })} className={`${btn} h-20 w-20 text-xs !bg-rose-600/75`}><GunIcon id={wheelUi.cur} alt="🎯" className="mx-auto h-8 w-16" />SCHIESSEN</button>}
-              <button type="button" aria-label="Ducken (Strg)" aria-pressed={duckUi} onClick={() => duckRef.current()} className={`${btn} h-20 w-20 text-sm ${duckUi ? '!bg-sky-500/85' : '!bg-slate-700/70'}`}>{duckUi ? 'HOCH' : 'DUCKEN'}</button>
-              <button type="button" aria-label="Springen" {...hold('jump')} className={`${btn} h-28 w-28 text-lg !bg-emerald-600/65`}>SPRINGEN</button>
+              {bergAn ? <button type="button" aria-label="Runterklettern (Umschalt)" {...press(() => { kletterAb.current = true }, () => { kletterAb.current = false })} className={`${btn} h-24 w-24 text-sm !bg-sky-700/75`}><span className="block text-2xl leading-none" aria-hidden>▼</span>RUNTER</button> : <button type="button" aria-label="Ducken (Strg)" aria-pressed={duckUi} onClick={() => duckRef.current()} className={`${btn} h-20 w-20 text-sm ${duckUi ? '!bg-sky-500/85' : '!bg-slate-700/70'}`}>{duckUi ? 'HOCH' : 'DUCKEN'}</button>}
+              <button type="button" aria-label={bergAn ? 'Hochklettern oder springen (Leertaste)' : 'Springen'} {...hold('jump')} className={`${btn} h-28 w-28 text-lg !bg-emerald-600/65`}>{bergAn ? <><span className="block text-3xl leading-none" aria-hidden>▲</span>HOCH</> : 'SPRINGEN'}</button>
             </>
           )
         ) : (
