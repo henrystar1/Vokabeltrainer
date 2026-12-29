@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 240 – Silvester
+- **Regeln:** `race/silvester.ts` (rein, getestet): Waren, Uhrzeit in MEZ, `schuesse(sekunde)` für die Stadt-Show. Alle Schüsse folgen aus der Uhrzeit, deshalb sehen alle dasselbe ohne Netzverkehr. `silvesterNacht` erzwingt Nacht und trockenes Wetter vom 31.12. 18 Uhr bis 7 Uhr.
+- **Funken:** `feuerwerk.ts` schreibt jeden Funken einmal in einen Ringpuffer (Ort, Tempo, Startzeit, Farbe); die Bahn rechnet der Shader. Lichtschein über `rs.schein`, Schall kommt mit 340 m/s verzögert an.
+- **Spiel:** `silvesterSys.ts` (Wagen, Kiste, Kofferraum, Anzünden, Werfen, Raketenglas, Mitspieler über Ereignis `sv`, Leute in den Parks), Modelle in `silvesterMesh.ts`, Oberfläche in `SilvesterLeiste.tsx`. Vorrat in `localStorage` `vt-silvester`.
+- **Hände:** Ich-Ansicht über `viewGun` mit `hands: 'frei'` und Zielen in Kamera-Koordinaten. Was die Hand hält, braucht `nearCopy`-Materialien, sonst verdeckt die Hand es. Außen `reach` plus `faustHoch`.
+- **Höhe:** Gehwege und Wiesen werden 26 cm höher gezeichnet als gerechnet. Was am Boden steht, muss durch `feetY`.
+- **Neue Teile einzeln an die Szene hängen**, nicht in eine Gruppe im Ursprung: Die Sichtprüfung bemerkt neue Kinder dort erst nach etwa 90 Bildern.
+- **Probe:** Admins starten in der Feuerwerk-Leiste mit „Probe“ für alle eine Generalprobe von zweieinhalb Minuten.
+
 ## Update 239 – Frachthafen, Gangs, Wetter, Kamera, Ducken
 - **Frachter:** `race/frachter.ts` ist ein reiner Fahrplan nach Uhrzeit (Takt 900 s), dadurch sehen alle dasselbe ohne Netzverkehr. `port.ts` `FRACHTER[]` hält die aktuellen Lagen (Boden, Wände, Gangway lesen dort). Übernommene Schiffe (Quest, geklaut) laufen über `uebernimm/gibFrei` und das Ereignis `sf`. Spielablauf: `frachtSys.ts`, eingehängt in `meerSys.ts` (Modus `frachter`).
 - **Gangs:** `gang.ts` (Regeln, `localStorage` `vt-gang`), `huette.ts` (vier Hütten, Wände, Einschüsse), `gangSys.ts`, `GangPanel.tsx`. Es gibt keinen Server: Wer die Welle startet, rechnet die Gegner und schickt sie fünfmal pro Sekunde (Ereignis `ga`, Nachricht `gs`); geht er, endet die Welle. Die Hütte ergibt sich aus der Gang-Id, zwei Gangs können dieselbe bekommen.

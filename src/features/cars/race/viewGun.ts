@@ -7,9 +7,9 @@ import { EgoArme } from './egoArme'
 
 type THREE = typeof T
 /** Leere Hände: Fäuste, Schlagstock, Kraulen, Tauchen */
-export type HandMode = 'fist' | 'baton' | 'swim' | 'dive'
+export type HandMode = 'fist' | 'baton' | 'swim' | 'dive' | 'frei'
 /** Ich-Ansicht: Waffe mit Händen vor der Kamera */
-export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; /** über das Visier zielen */ ads?: boolean; speed: number; sleeve: string; /** ohne Waffe: was die Hände tun; Schlag 0–1 und Art (0 links, 1 rechts, 2 Haken, 3 Tritt, 4 Schlagstock), Bewegungsphase, Hautfarbe */ hands?: HandMode | null; strike?: number; blow?: number; ph?: number; skin?: string; /** eigene Figur: ihre Arme werden gezeigt */ figur?: T.Group | null }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
+export interface ViewGun { /** Haltung vor dem Bild; `load` = Nachladen 0–1 */ tick: (k: GunKind | null, o: { now: number; dt: number; kickAt: number; load: number | null; /** über das Visier zielen */ ads?: boolean; speed: number; sleeve: string; /** ohne Waffe: was die Hände tun; Schlag 0–1 und Art (0 links, 1 rechts, 2 Haken, 3 Tritt, 4 Schlagstock), Bewegungsphase, Hautfarbe */ hands?: HandMode | null; strike?: number; blow?: number; ph?: number; skin?: string; /** „frei“: wo die linke und rechte Hand sein sollen (Kamera: x links, y oben, z vorn) */ frei?: { l: [number, number, number] | null; r: [number, number, number] | null } | null; /** eigene Figur: ihre Arme werden gezeigt */ figur?: T.Group | null }) => void; /** direkt vor dem Zeichnen an die fertige Kamera heften */ place: (cam: T.PerspectiveCamera) => void; muzzle: (o: T.Vector3) => T.Vector3 | null; dispose: () => void }
 /** Höhe der Visierlinie über dem Griff und Abstand der Waffe vom Auge beim Zielen */
 const SIGHT: Record<GunKind, [number, number]> = { pistol: [0.1075, 0.4], revolver: [0.118, 0.4], smg: [0.128, 0.2], shotgun: [0.112, 0.24], rifle: [0.146, 0.17], scout: [0.124, 0.2], sniper: [0.143, 0.2], heavy: [0.16, 0.2], rocket: [0.2, 0.3] }
 const LIFTED = 1 + 2 ** -20
@@ -39,6 +39,7 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
     const w = Math.min(1, o.speed / 5), p = o.strike ?? 9, on = p > 0 && p < 1, k = o.blow ?? 1, ez = (a: number, b: number) => { const q = Math.max(0, Math.min(1, (p - a) / (b - a))); return q * q * (3 - 2 * q) }, fade = on ? ez(0, 0.12) * (1 - ez(0.8, 1)) : 0, wind = on ? ez(0, 0.18) * (1 - ez(0.18, 0.34)) : 0, hit = on ? ez(0.18, 0.36) * (1 - ez(0.5, 0.95)) : 0
     arms.forEach((a, i) => {
       const s = a.s, wet = m === 'swim' || m === 'dive'; a.h.geometry = wet ? palm : fist; e.set(0, 0, 0)
+      if (m === 'frei') { const q = s > 0 ? o.frei?.l : o.frei?.r; if (q) at.set(q[0], q[1], q[2]); else at.set(s * 0.26, -0.55, 0.36); el.set(s * 0.29, -0.44, 0.1) } else
       if (m === 'swim') {
         // Kraulen: Hand greift vorn ins Wasser, zieht unter dem Körper durch und schwingt über Wasser zurück; im Stand paddeln
         const g = Math.min(1, o.speed / 1.2), q = (o.ph ?? 0) * 1.5 + (s > 0 ? 0 : Math.PI), c = Math.cos(q), sn = Math.sin(q)
@@ -54,10 +55,10 @@ export function makeViewGun(THREE: THREE, scene: T.Scene): ViewGun {
         if (m === 'baton' && s < 0) { e.z = -0.15; e.x = 0.25 - 0.55 * wind + 1.25 * hit }
         el.set(s * 0.29, -0.44, 0.1)
       }
-      const r = rest[i]; r.lerp(at, Math.min(1, o.dt * (wet ? 22 : 30))); a.h.position.copy(r); a.h.quaternion.setFromEuler(e); if (s < 0 && wet) a.h.scale.set(-1, 1, 1); else a.h.scale.set(1, 1, 1); fore0(a, el)
+      const r = rest[i]; r.lerp(at, m === 'frei' ? 1 : Math.min(1, o.dt * (wet ? 22 : 30))); a.h.position.copy(r); a.h.quaternion.setFromEuler(e); if (s < 0 && wet) a.h.scale.set(-1, 1, 1); else a.h.scale.set(1, 1, 1); fore0(a, el)
       if (m === 'baton' && s < 0) { stick.position.copy(a.h.position); stick.quaternion.copy(a.h.quaternion); stick.rotateX(0.35) }
     })
-    arme(o, m === 'swim' || m === 'dive' ? 'flach' : 'faust', 0, m === 'baton' ? 1.1 : 0.5 + 0.85 * fade)
+    arme(o, m === 'swim' || m === 'dive' ? 'flach' : 'faust', 0, m === 'baton' ? 1.1 : m === 'frei' ? 0.9 : 0.5 + 0.85 * fade)
   }
   // Echte Arme der eigenen Figur; bis sie geladen sind (oder bei Würfelfiguren) bleiben die einfachen
   const echt = new EgoArme(THREE); all.add(echt.root); const gd = new THREE.Vector3(), gn = new THREE.Vector3(), gp = new THREE.Vector3(), qz = new THREE.Quaternion()

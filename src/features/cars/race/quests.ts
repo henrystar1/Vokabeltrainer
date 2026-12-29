@@ -11,11 +11,13 @@ export type Step =
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
   | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen' | 'insel' | 'schatz' | 'floss' | 'lotse' | 'schmuggel'; text: string }
+  | { t: 'silvester'; on: 'laden' | 'raus' | 'rakete' | 'feuer' | 'boeller'; text: string }
   | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
 export interface Quest { id: string; icon: string; title: string; text: string; steps: Step[]; /** Zeitlimit in Sekunden für den ganzen Auftrag */ secs?: number; level: 1 | 2 | 3; online?: boolean; /** K. o. oder Festnahme: von vorn statt gescheitert */ soft?: boolean }
 
 export const QUESTS: readonly Quest[] = [
+  { id: 'silvester', icon: '🎆', level: 1, soft: true, title: 'Silvester in der Stadt', text: 'Hol dir im Supermarkt Feuerwerk (umsonst), such dir einen Platz und lass es krachen.', steps: [{ t: 'silvester', on: 'laden', text: 'Nimm im Supermarkt einen Wagen und pack fünf Packungen Feuerwerk ein' }, { t: 'silvester', on: 'raus', text: 'Bring alles zu deinem Platz: Wagen schieben oder ins Auto laden, dann ausladen' }, { t: 'silvester', on: 'rakete', text: 'Stell das Raketenglas auf und lass eine Rakete steigen' }, { t: 'silvester', on: 'feuer', text: 'Zünde eine Batterie, einen Vulkan oder einen Kreisel' }, { t: 'silvester', on: 'boeller', text: 'Zünde drei Böller oder Knallketten' }] },
   { id: 'casino', icon: '🎰', level: 3, online: true, soft: true, title: 'Der Casino-Raub', text: 'Triff Rudi, plane den Raub und räum den Tresor im Casino aus. Bis zu 3000 Coins.', steps: [{ t: 'go', at: 'hehler', text: 'Fahr zu Rudi, dem Hehler' }, { t: 'heist', on: 'plan', text: 'Plane den Raub an Rudis Tisch (aussteigen, G)' }, { t: 'heist', on: 'karte', text: 'Hol dir im Casino die Schlüsselkarte vom Sicherheitschef' }, { t: 'heist', on: 'beute', text: 'Knack den Tresor und pack die Beute ein' }, { t: 'heist', on: 'fertig', text: 'Flieg mit der Beute zu Rudi' }] },
   { id: 'kurier', icon: '📦', level: 1, secs: 210, title: 'Eilige Pakete', text: 'Bring drei Pakete pünktlich zu ihren Adressen.', steps: [{ t: 'go', at: 'a', text: 'Bring das erste Paket zum Ziel' }, { t: 'go', at: 'b', text: 'Bring das zweite Paket zum Ziel' }, { t: 'go', at: 'c', text: 'Bring das letzte Paket zum Ziel' }] },
   { id: 'auto', icon: '🚗', level: 1, title: 'Heiße Ware', text: 'Klau ein fahrendes Auto und bring es in Tonis Werkstatt.', steps: [{ t: 'jack', text: 'Klau ein fahrendes Auto (X neben dem Auto)' }, { t: 'escape', text: 'Häng die Polizei ab' }, { t: 'go', at: 'garage', car: true, text: 'Fahr das geklaute Auto zur Werkstatt' }] },
@@ -48,6 +50,7 @@ export interface QuestCtx {
   /** gerade beendeter Skilauf: verpasste Tore */ ski: number | null
   /** Stand des Casino-Raubs */ heist?: { on: boolean; card: boolean; loot: number; done: boolean }
   /** seit Beginn des Auftrags auf See erledigt */ meer?: ReadonlySet<string>
+  /** Silvester: erledigte Schritte */ silvester?: ReadonlySet<string>
   /** Stand des Museumsraubs */ museum?: { auf: boolean; loot: number; fertig: boolean }
 }
 export type QuestEvent = { ev: 'step' | 'done' | 'fail'; why?: string } | null
@@ -75,6 +78,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   else if (s.t === 'stars') ok = c.stars >= s.n
   else if (s.t === 'heist') { const h = c.heist; ok = !!h && (s.on === 'plan' ? h.on : s.on === 'karte' ? h.card : s.on === 'beute' ? h.loot > 0 : h.done) }
   else if (s.t === 'museum') { const m = c.museum; ok = !!m && (s.on === 'auf' ? m.auf || m.loot > 1 : s.on === 'beute' ? m.loot > 1 : m.fertig) }
+  else if (s.t === 'silvester') ok = !!c.silvester?.has(s.on)
   else if (s.t === 'meer') ok = !!c.meer?.has(s.on)
   else if (s.t === 'ski') ok = c.ski !== null && c.ski <= s.miss
   else { calm = c.hunted || c.stars > 0 ? 0 : calm + dt; ok = calm > 1 }
@@ -83,7 +87,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'meer' ? { place: s.on === 'lotse' || s.on === 'schmuggel' ? 'frachthafen' : INSEL_Q.has(s.on) ? 'stadthafen' : 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'silvester' ? (s.on === 'laden' ? { poi: 'shop' } : null) : s.t === 'meer' ? { place: s.on === 'lotse' || s.on === 'schmuggel' ? 'frachthafen' : INSEL_Q.has(s.on) ? 'stadthafen' : 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

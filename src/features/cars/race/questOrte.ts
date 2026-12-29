@@ -6,7 +6,7 @@ const FEST: Partial<Record<PlaceKey, string>> = { marine: 'Militärhafen', frach
 export function questOrte(l: readonly Quest[], o: { place: (k: PlaceKey) => { x: number; z: number }; poi: (k: PoiKind) => { x: number; z: number; name: string } | null; ski: { x: number; z: number } }): QuestOrt[] {
   const out = new Map<string, QuestOrt>(), dazu = (key: string, name: string, p: { x: number; z: number }, id: string) => { const q = out.get(key); if (q) q.ids.push(id); else out.set(key, { x: p.x, z: p.z, name, ids: [id] }) }
   for (const q of l) {
-    const s = q.steps[0], k: PoiKind | null = s.t === 'rob' ? s.poi : s.t === 'loot' ? s.shop : s.t === 'museum' ? 'museum' : null, p = k ? o.poi(k) : null
+    const s = q.steps[0], k: PoiKind | null = s.t === 'rob' ? s.poi : s.t === 'loot' ? s.shop : s.t === 'museum' ? 'museum' : s.t === 'silvester' ? 'shop' : null, p = k ? o.poi(k) : null
     if (p) dazu(`p${k}`, p.name, p, q.id)
     else if (s.t === 'go' && FEST[s.at]) dazu(s.at, FEST[s.at]!, o.place(s.at), q.id)
     else if (s.t === 'ski') dazu('ski', 'Skigebiet', o.ski, q.id)

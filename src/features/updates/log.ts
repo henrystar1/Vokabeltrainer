@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 240,
+    title: 'Update 240: Silvester in der Stadt',
+    items: [
+      'Im Supermarkt stehen jetzt Regale voller Feuerwerk: Böller, Knallketten, Knallerbsen, Wunderkerzen, Bodenkreisel, Vulkane, Batterien und drei Sorten Raketen. Alles ist umsonst.',
+      'Nimm dir einen Einkaufswagen, leg die Sachen hinein und schieb ihn, wohin du willst. Du kannst auch alles in den Kofferraum laden und mit dem Auto fahren.',
+      'Anzünden mit dem Feuerzeug: Taste halten macht die Flamme an, dann führst du sie zur Lunte. Das geht in der Ich-Ansicht und von außen.',
+      'Raketen: Glas aufstellen, orange Abdeckung abziehen, ins Glas stellen, anzünden, zurückgehen. Wer das Glas umrennt, schickt die Rakete quer über die Wiese.',
+      'Werfen: Kurz drücken wirft nah, lange halten wirft weit. Wer zu hastig ist, wirft aus Versehen das Feuerzeug weg und muss es suchen.',
+      'Um 0 Uhr gibt es einen Countdown und drei Stunden lang Feuerwerk rund um die Stadt. In sechs Parks feiern Leute an der Feuerschale und zünden selbst.',
+      'In der Silvesternacht bleibt es in der Stadt durchgehend dunkel und trocken.',
+      'Böllern ist am 31. Dezember und 1. Januar erlaubt. Davor und danach bekommst du einen Stern, aber nur wenn eine Streife in der Nähe ist.',
+      'Neuer großer Auftrag „Silvester in der Stadt“ mit fünf Schritten.',
+    ],
+  },
+  {
     nr: 239,
     title: 'Update 239: Frachthafen, Gangs, Wetter und Handykamera',
     items: [

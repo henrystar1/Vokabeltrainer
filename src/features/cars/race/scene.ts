@@ -40,6 +40,7 @@ import { HELI_POL, makePoliceHeli } from './policeHeli'
 import { POLICE_FIX } from './policePlan'
 import { BRIDGES, CITY, type Bld, BANK, FIRE, GARAGES, HOSPITAL, POLICE, TUNNELS, bridgeH, city, tunnelD } from './city'
 import { PARK } from './parkhaus'
+import { FESTE } from './silvester'
 import { buildParkhaus } from './parkhausMesh'
 import { buildSchool } from './schoolMesh'
 import { outlandJobs } from './outlandMesh'
@@ -178,7 +179,7 @@ export interface RaceScene {
   /** Tag/Nacht stufenlos (0 = Tag, 1 = Nacht), nur Stadt */
   setNight: (n: number) => void
   /** Regen, Blitze */ wetterFx?: WetterFx
-  /** Licht, Himmel, Nebel und nasse Straßen nach dem Wetter; blitz = Helligkeit 0–1 */ setWetter: (w: { grau: number; nebel: number; nass: number; regen: number }, blitz: number) => void
+  /** Licht, Himmel, Nebel und nasse Straßen nach dem Wetter; blitz = Helligkeit 0–1 */ /** farbiger Lichtschein vom Feuerwerk, k = Stärke */ schein: (r: number, g: number, b: number, k: number) => void; setWetter: (w: { grau: number; nebel: number; nass: number; regen: number }, blitz: number) => void
   /** Scheinwerfer-Lichtkegel (nur Stadt) */
   headlights?: Headlights
   /** Schnee (nur Stadt): Decke 0–1, Schneefall 0–1, Flocken zeigen */
@@ -443,13 +444,14 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     if (Math.abs(w.grau - wGrau) > 0.04 || Math.abs(w.nebel - wNebel) > 0.04 || (w.grau === 0 && wGrau)) { wGrau = w.grau; wNebel = w.nebel; setNight(nightN) }
     hemi.intensity = hemiBasis + blitz * 2.2
   }
+  const hemiC = new THREE.Color(), schein: RaceScene['schein'] = (r, g, b, k) => { if (k <= 0) { hemi.intensity = hemiBasis; hemi.color.copy(hemiC); return } hemi.intensity = hemiBasis + k * 0.9; hemi.color.copy(hemiC).lerp(scheinF.setRGB(r, g, b), Math.min(0.85, k * 1.5)) }, scheinF = new THREE.Color()
   const setNight = (n: number) => {
     nightN = Math.max(0, Math.min(1, n))
     sky.update(nightN, 0, cloud)
     ;(scene.background as T.Color).copy(sky.horizon); (scene.fog as T.Fog).color.copy(sky.horizon)
     hemi.intensity = (sparOn ? 1.35 - 0.6 * nightN : 0.3) + 0.5 * nightN; hemi.color.set(0xcfe0f2).lerp(new THREE.Color(0x5a6fae), nightN)
     sun.color.set(0xfff0d8).lerp(new THREE.Color(0x93a9e8), nightN); sun.intensity = (3.1 - 2.2 * nightN) * (1 - 0.72 * Math.max(wGrau, wNebel)); hemi.intensity *= 1 + 0.5 * wGrau * (1 - nightN)
-    hemiBasis = hemi.intensity; if (nassHimmel.value) nassHimmel.value.copy(sky.horizon)
+    hemiBasis = hemi.intensity; hemiC.copy(hemi.color); if (nassHimmel.value) nassHimmel.value.copy(sky.horizon)
     if (!isCity) (ground.material as T.MeshStandardMaterial).color.copy(cDay).lerp(cNight, nightN)
     cityNight(nightN)
   }
@@ -528,7 +530,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
       img.src = skin
     }
     return g
-  }, showInterior, setVault, shops, smashGlass, setNight, setWetter, refreshInterior, tickLake, decorHide, hideBuilding, haus }
+  }, showInterior, setVault, shops, smashGlass, setNight, setWetter, schein, refreshInterior, tickLake, decorHide, hideBuilding, haus }
   return out
 }
 
@@ -1238,16 +1240,20 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   const leafCol = new THREE.Color()
   let tn = 0, bn = 0
   const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
+  /** Lichtung in der Parkmitte für die Festplätze */
+  const lichtung = (x: number, z: number, r: number): boolean => FESTE.some((f) => Math.hypot(f.x - x, f.z - z) < r)
   parks.forEach((p, pi) => {
     for (let i = 0; i < NT; i++) {
       if (imKanal(p.x + (hash(pi, i * 2) - 0.5) * (p.size - 10), p.z + (hash(pi, i * 2 + 1) - 0.5) * (p.size - 10), -4)) continue
       const x = p.x + (hash(pi, i * 2) - 0.5) * (p.size - 10), z = p.z + (hash(pi, i * 2 + 1) - 0.5) * (p.size - 10), sc = 0.8 + hash(i, pi) * 0.9
+      if (lichtung(x, z, 16)) continue
       m4.compose(new THREE.Vector3(x, 1.9 * sc, z), q.identity(), new THREE.Vector3(sc, 1.6 * sc, sc)); trunks.setMatrixAt(tn, m4)
       m4.compose(new THREE.Vector3(x, 5.2 * sc, z), qy.setFromAxisAngle(UP, i), new THREE.Vector3(3.2 * sc, 3.1 * sc, 3.2 * sc)); crowns.setMatrixAt(tn, m4); crowns.setColorAt(tn++, leafCol.setRGB(0.15 + hash(i, 3) * 0.14, 0.26 + hash(i, 4) * 0.1, 0.07))
     }
     for (let i = 0; i < NB; i++) {
       if (imKanal(p.x + (hash(pi + 7, i * 3) - 0.5) * (p.size - 8), p.z + (hash(pi + 7, i * 3 + 1) - 0.5) * (p.size - 8), -3)) continue
       const x = p.x + (hash(pi + 7, i * 3) - 0.5) * (p.size - 8), z = p.z + (hash(pi + 7, i * 3 + 1) - 0.5) * (p.size - 8), sc = 0.7 + hash(pi, i + 40) * 0.9
+      if (lichtung(x, z, 10)) continue
       m4.compose(new THREE.Vector3(x, 0.9 * sc, z), q.identity(), new THREE.Vector3(sc * 1.5, sc * 1.1, sc * 1.5)); bushes.setMatrixAt(bn, m4); bushes.setColorAt(bn++, leafCol.setRGB(0.14 + hash(i, 8) * 0.08, 0.24, 0.07))
     }
   })

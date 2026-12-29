@@ -75,7 +75,7 @@ describe('Jubiläums-Auto', () => {
 describe('Auftrag Casino-Raub', () => {
   const c = (o: Partial<QuestCtx>): QuestCtx => ({ x: 0, z: 0, place: () => ({ x: 500, z: 0 }), hot: false, robbed: new Set(), loot: { bank: 0, jewel: 0 }, need: { bank: 1, jewel: 1 }, hunted: false, stars: 0, busted: false, ko: false, ski: null, heist: { on: false, card: false, loot: 0, done: false }, ...o })
   it('läuft Schritt für Schritt und fängt nach einem Fehlschlag am Plantisch an', () => {
-    expect(QUESTS[0].id).toBe('casino'); let r: QuestRun = startQuest('casino'); const go = (o: Partial<QuestCtx>) => { const q = tickQuest(r, c(o), 0.1); r = q.r; return q.ev?.ev }
+    expect(QUESTS[1].id).toBe('casino'); let r: QuestRun = startQuest('casino'); const go = (o: Partial<QuestCtx>) => { const q = tickQuest(r, c(o), 0.1); r = q.r; return q.ev?.ev }
     expect(go({ ko: true })).toBeUndefined(); expect(go({ x: 500 })).toBe('step'); expect(go({ heist: { on: true, card: false, loot: 0, done: false } })).toBe('step'); expect(go({ heist: { on: true, card: true, loot: 0, done: false } })).toBe('step'); expect(r.i).toBe(3)
     expect(go({})).toBe('step'); expect(stepOf(r)).toMatchObject({ t: 'heist', on: 'plan' }); for (const h of [{ on: true, card: true, loot: 0, done: false }, { on: true, card: true, loot: 0, done: false }, { on: true, card: true, loot: 3, done: false }]) go({ heist: h }); expect(r.i).toBe(4)
     expect(go({ heist: { on: false, card: false, loot: 0, done: true } })).toBe('done'); r = { ...startQuest('casino'), i: 3 }; expect(go({ busted: true })).toBe('step'); expect(r.i).toBe(0)

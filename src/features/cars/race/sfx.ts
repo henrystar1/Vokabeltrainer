@@ -1,5 +1,5 @@
 /** Geräusche ohne Tondateien: kurz gerechnete Klänge (Schuss, Schlag, Bohrer, Glas, Alarm). Der Schalter liegt im Spielmenü. */
-type Snd = 'schiffshorn' | 'donner' | 'foto' | 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
+type Snd = 'boeller' | 'bumm' | 'knister' | 'pfeif' | 'zisch' | 'erbse' | 'schuss' | 'feuerzeug' | 'lunte' | 'glocke' | 'jubel' | 'schiffshorn' | 'donner' | 'foto' | 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, on = (() => { try { return localStorage.getItem('vt-race-sfx') !== '0' } catch { return true } })()
 export const sfxOn = (): boolean => on
 export function setSfx(v: boolean): void { on = v; try { localStorage.setItem('vt-race-sfx', v ? '1' : '0') } catch { /* egal */ } }
@@ -29,7 +29,7 @@ export async function sfxPort(): Promise<{ port: MessagePort; rate: number; weg:
 }
 export function sfxSpur(): MediaStreamTrack | null { const c = ready(); if (!c || typeof c.createMediaStreamDestination !== 'function') return null; const d = c.createMediaStreamDestination(); mix(c).connect(d); return d.stream.getAudioTracks()[0] ?? null }
 /** Anteil Nachhall je Geräusch */
-const ECHO: Partial<Record<Snd, number>> = { pistol: 0.35, revolver: 0.5, smg: 0.25, shotgun: 0.55, rifle: 0.4, scout: 0.65, sniper: 0.8, heavy: 0.95, rocket: 0.5, boom: 0.7, bigboom: 0.9, crash: 0.3, glass: 0.15 }
+const ECHO: Partial<Record<Snd, number>> = { boeller: 0.75, bumm: 0.95, knister: 0.4, schuss: 0.4, glocke: 0.6, jubel: 0.5, pistol: 0.35, revolver: 0.5, smg: 0.25, shotgun: 0.55, rifle: 0.4, scout: 0.65, sniper: 0.8, heavy: 0.95, rocket: 0.5, boom: 0.7, bigboom: 0.9, crash: 0.3, glass: 0.15 }
 /** Rauschstoß durch einen Filter */
 function burst(c: AudioContext, vol: number, len: number, f0: number, f1: number, type: BiquadFilterType = 'lowpass', at = 0): void {
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at
@@ -45,7 +45,18 @@ export function sfx(k: Snd, dist = 0): void {
   const c = ready(); if (!c) return
   const v = Math.min(1, 14 / (14 + dist)) * 0.5; if (v < 0.03) return
   { const m = mix(c), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, 19000 / (1 + dist / 22)); f.connect(m); const e = ECHO[k]; if (e && hall) { const g = c.createGain(); g.gain.value = e * Math.min(1.6, 0.7 + dist / 60); f.connect(g).connect(hall); setTimeout(() => { f.disconnect(); g.disconnect() }, 4500) } else setTimeout(() => f.disconnect(), 3500); bus = f }
-  if (k === 'pistol') { burst(c, v * 0.9, 0.018, 12000, 5000, 'highpass'); burst(c, v * 0.75, 0.11, 6400, 420); tone(c, v * 0.6, 0.09, 210, 58); burst(c, v * 0.12, 0.03, 3200, 2100, 'bandpass', 0.06) }
+  if (k === 'boeller') { burst(c, v * 1.2, 0.016, 12000, 5000, 'highpass'); burst(c, v * 1.2, 0.26, 5200, 150); tone(c, v * 1.1, 0.2, 150, 34); burst(c, v * 0.25, 0.5, 1200, 240, 'bandpass', 0.07) }
+  else if (k === 'bumm') { tone(c, v * 1.25, 0.5, 84, 26); burst(c, v * 1.1, 0.75, 1500, 60); burst(c, v * 0.3, 0.05, 6000, 2500, 'highpass') }
+  else if (k === 'knister') for (let i = 0; i < 34; i++) burst(c, v * (0.15 + Math.random() * 0.35), 0.014, 9500, 4500, 'highpass', Math.random() * 1.15)
+  else if (k === 'pfeif') { tone(c, v * 0.22, 1.15, 1500, 3900, 'sine'); tone(c, v * 0.1, 1.15, 3020, 7700, 'triangle'); burst(c, v * 0.55, 1.2, 2600, 5200, 'bandpass'); burst(c, v * 0.4, 0.22, 900, 300) }
+  else if (k === 'zisch') { burst(c, v * 0.3, 0.7, 5200, 7000, 'bandpass'); burst(c, v * 0.12, 0.6, 8500, 6000, 'highpass') }
+  else if (k === 'erbse') { burst(c, v * 0.95, 0.011, 12000, 7000, 'highpass'); burst(c, v * 0.45, 0.05, 5200, 900) }
+  else if (k === 'schuss') { tone(c, v * 0.9, 0.12, 190, 60); burst(c, v * 0.6, 0.16, 2200, 260); burst(c, v * 0.2, 0.4, 3800, 5600, 'bandpass', 0.05) }
+  else if (k === 'feuerzeug') { for (const t of [0, 0.02, 0.041, 0.06]) burst(c, v * 0.32, 0.013, 7000, 3500, 'bandpass', t); tone(c, v * 0.16, 0.03, 2300, 1300, 'square', 0.075); burst(c, v * 0.14, 0.3, 1100, 500, 'bandpass', 0.09) }
+  else if (k === 'lunte') { burst(c, v * 0.2, 0.46, 7000, 6000, 'bandpass'); for (let i = 0; i < 7; i++) burst(c, v * 0.13, 0.01, 9000, 5000, 'highpass', Math.random() * 0.4) }
+  else if (k === 'glocke') for (const [f, a, l] of [[146, 0.5, 3.4], [293, 0.42, 2.8], [349, 0.3, 2.2], [440, 0.26, 1.9], [587, 0.22, 1.4], [881, 0.12, 0.9]] as const) tone(c, v * a, l, f, f * 0.998)
+  else if (k === 'jubel') for (let i = 0; i < 9; i++) { const f = 380 + Math.random() * 520, t = Math.random() * 0.5; tone(c, v * 0.07, 0.9 + Math.random() * 0.7, f, f * (1.15 + Math.random() * 0.4), 'sawtooth', t); burst(c, v * 0.16, 1.3, 900 + i * 130, 1500 + i * 60, 'bandpass', t) }
+  else if (k === 'pistol') { burst(c, v * 0.9, 0.018, 12000, 5000, 'highpass'); burst(c, v * 0.75, 0.11, 6400, 420); tone(c, v * 0.6, 0.09, 210, 58); burst(c, v * 0.12, 0.03, 3200, 2100, 'bandpass', 0.06) }
   else if (k === 'revolver') { burst(c, v * 1.1, 0.022, 11000, 4200, 'highpass'); burst(c, v, 0.24, 5200, 220); tone(c, v * 0.95, 0.17, 160, 40) }
   else if (k === 'smg') { burst(c, v * 0.5, 0.012, 11000, 6000, 'highpass'); burst(c, v * 0.48, 0.07, 6800, 700); tone(c, v * 0.36, 0.055, 240, 80); burst(c, v * 0.1, 0.02, 2700, 2000, 'bandpass', 0.035) }
   else if (k === 'shotgun') { burst(c, v, 0.02, 9000, 3000, 'highpass'); burst(c, v * 1.2, 0.36, 3400, 120); tone(c, v, 0.22, 110, 32); burst(c, v * 0.25, 0.06, 2600, 1500, 'bandpass', 0.42); burst(c, v * 0.25, 0.06, 1900, 1100, 'bandpass', 0.54) }
