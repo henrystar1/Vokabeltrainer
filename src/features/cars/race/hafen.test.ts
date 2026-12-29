@@ -19,9 +19,11 @@ describe('Hafen', () => {
     for (const j of JETSKIS) { expect(inSea(j.x, j.z, 2)).toBe(true); expect(hafenStoss(j.x, j.z, 1.2)).toBeNull() } expect(TURM.x).toBe(1000); expect(FISCH.stege.length).toBe(2)
   })
   it('der Träger fährt weich im Kreis und kommt niemandem in den Weg', () => {
-    let a = traegerLage(0)
+    // Abstände sammeln und einmal prüfen: Hunderttausende einzelne expect-Aufrufe dauern auf dem Bau-Rechner zu lange
+    let a = traegerLage(0), mine = 1e9, weg = 1e9; const rinnen = PLAETZE.flatMap((p) => rinne(p.z).p)
     for (let t = 1; t < 460; t++) { const b = traegerLage(t); expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(7); expect(Math.abs(Math.atan2(Math.sin(b.h - a.h), Math.cos(b.h - a.h)))).toBeLessThan(0.03); const k = Math.atan2(b.x - a.x, b.z - a.z); expect(Math.cos(k - b.h)).toBeGreaterThan(0.99); a = b
-      for (const s of [-33, 33]) for (const f of [-150, 0, 150]) { const w = vomSchiff(b, s, f); expect(inSea(w.x, w.z, 30)).toBe(true); expect(Math.hypot(w.x - INSEL.x, w.z - INSEL.z)).toBeGreaterThan(300); for (const m of [...MINEN, ...PATROUILLE]) expect(Math.hypot(w.x - m.x, w.z - m.z)).toBeGreaterThan(200); for (const p of PLAETZE) for (const [x, z] of rinne(p.z).p) expect(Math.hypot(w.x - x, w.z - z)).toBeGreaterThan(120) } }
+      for (const s of [-33, 33]) for (const f of [-150, 0, 150]) { const w = vomSchiff(b, s, f); expect(inSea(w.x, w.z, 30)).toBe(true); expect(Math.hypot(w.x - INSEL.x, w.z - INSEL.z)).toBeGreaterThan(300); for (const m of [...MINEN, ...PATROUILLE]) mine = Math.min(mine, Math.hypot(w.x - m.x, w.z - m.z)); for (const [x, z] of rinnen) weg = Math.min(weg, Math.hypot(w.x - x, w.z - z)) } }
+    expect(mine).toBeGreaterThan(200); expect(weg).toBeGreaterThan(120)
     const r = insSchiff(a, ...(Object.values(vomSchiff(a, 5, 60)) as [number, number])); expect(r.s).toBeCloseTo(5); expect(r.f).toBeCloseTo(60); expect(PLAN[SCHIFFE.traeger.art].L).toBe(300)
   })
 })
