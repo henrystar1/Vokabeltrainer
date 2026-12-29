@@ -1,5 +1,5 @@
 /** Geräusche ohne Tondateien: kurz gerechnete Klänge (Schuss, Schlag, Bohrer, Glas, Alarm). Der Schalter liegt im Spielmenü. */
-type Snd = 'boeller' | 'bumm' | 'knister' | 'pfeif' | 'zisch' | 'erbse' | 'schuss' | 'feuerzeug' | 'lunte' | 'glocke' | 'jubel' | 'schiffshorn' | 'donner' | 'foto' | 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
+type Snd = 'meissel' | 'boeller' | 'bumm' | 'knister' | 'pfeif' | 'zisch' | 'erbse' | 'schuss' | 'feuerzeug' | 'lunte' | 'glocke' | 'jubel' | 'schiffshorn' | 'donner' | 'foto' | 'bau' | 'bruch' | 'boom' | 'feuer' | 'bigboom' | 'crash' | 'msg' | 'ring' | 'pistol' | 'revolver' | 'smg' | 'shotgun' | 'rifle' | 'scout' | 'sniper' | 'heavy' | 'rocket' | 'empty' | 'reload' | 'magout' | 'magin' | 'rack' | 'shell' | 'twirl' | 'splash' | 'punch' | 'swing' | 'glass' | 'pick' | 'drill' | 'jam' | 'open' | 'alarm' | 'siren'
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, on = (() => { try { return localStorage.getItem('vt-race-sfx') !== '0' } catch { return true } })()
 export const sfxOn = (): boolean => on
 export function setSfx(v: boolean): void { on = v; try { localStorage.setItem('vt-race-sfx', v ? '1' : '0') } catch { /* egal */ } }
@@ -87,6 +87,7 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'swing') { burst(c, v * 0.2, 0.09, 500, 1900, 'bandpass'); burst(c, v * 0.16, 0.11, 1900, 600, 'bandpass', 0.08) }
   else if (k === 'punch') { burst(c, v * 0.35, 0.02, 3800, 1200); burst(c, v * 0.55, 0.09, 1000, 150); tone(c, v * 0.85, 0.11, 125, 44) }
   else if (k === 'glass') { burst(c, v * 0.5, 0.03, 9000, 4000, 'highpass'); for (let i = 0; i < 7; i++) tone(c, v * 0.06, 0.12, 3800 + Math.random() * 3600, 3200, 'sine', 0.25 + Math.random() * 0.45); burst(c, v * 0.6, 0.35, 5000, 7800, 'highpass'); for (let i = 0; i < 6; i++) tone(c, v * 0.14, 0.2, 2200 + Math.random() * 3600, 1800, 'triangle', Math.random() * 0.2) }
+  else if (k === 'meissel') { tone(c, v * 0.3, 0.05, 2600 + Math.random() * 500, 2100, 'triangle'); burst(c, v * 0.4, 0.03, 5200, 2200, 'bandpass'); burst(c, v * 0.2, 0.09, 900, 300, 'bandpass', 0.02) }
   else if (k === 'pick') { tone(c, v * 0.25, 0.09, 900, 1300, 'triangle'); tone(c, v * 0.25, 0.14, 1350, 1800, 'triangle', 0.07) }
   else if (k === 'drill') { tone(c, v * 0.16, 0.26, 165 + Math.random() * 20, 150, 'sawtooth'); burst(c, v * 0.18, 0.26, 2600, 2100, 'bandpass') }
   else if (k === 'jam') { tone(c, v * 0.3, 0.3, 160, 45, 'square'); burst(c, v * 0.3, 0.12, 1500, 300) }

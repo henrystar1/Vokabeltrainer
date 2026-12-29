@@ -133,6 +133,9 @@ import { aufArmen, makeGang } from './gangSys'
 import { splitter } from './raketenBahn'
 import { makeSilvester, type SilvUi } from './silvesterSys'
 import { saison, silvesterNacht, neuesJahr, type Art as SilvArt } from './silvester'
+import AbsturzKarte from './AbsturzKarte'
+import Bergladen from './Bergladen'
+import { Fahrtenschreiber, type Bericht } from './absturz'
 import SilvesterLeiste, { SilvBild, SilvesterKarte, SilvesterZahl, SilvesterZuenden } from './SilvesterLeiste'
 import { huetteIn, huetteStrahl } from './huette'
 import { FORK, activeForklift } from './forklift'
@@ -601,6 +604,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   const [korbUi, setKorbUi] = useState<KaufItem[]>([]), einkaufRef = useRef<ReturnType<typeof makeEinkauf> | null>(null)
   useEffect(() => { einkaufRef.current?.kasse(shopUi === 'shop') }, [shopUi])
   const [silvUi, setSilvUi] = useState<SilvUi | null>(null), [silvKarte, setSilvKarte] = useState(false), silvRef = useRef<ReturnType<typeof makeSilvester> | null>(null), silvKnopf = useRef(false)
+  const [absturzB, setBericht] = useState<Bericht | null>(null), freiRef = useRef<() => void>(() => undefined), schreiberRef = useRef<Fahrtenschreiber | null>(null), [bergUi, setBergUi] = useState<{ erz: number; stollen: boolean } | null>(null), bergRef = useRef({ tausch: (): number => 0, grube: () => undefined as void, stollen: () => undefined as void, sag: (_: string) => undefined as void })
   const [bauUi, setBauUi] = useState<BauUi | null>(null), bauApi = useRef<Baumodus | null>(null)
   const [zugUi, setZugUi] = useState<ZugUi | null>(null), zugZiel = useRef<(i: number | null) => void>(() => undefined)
   const skinAllowed = pro || isAdmin
@@ -701,7 +705,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   // Admin-Supercar fliegt in der Stadt nicht (in der Jagd fährt es als Roadster)
   const flyer = canFly(chaseKind ?? me.kind) && !(def.mode === 'city' && !chaseKind && me.kind === 'supercar' && !supFly)
   /** Offene Fenster brauchen den Mauszeiger: gefangene Maus loslassen */
-  const mouseBusy = !!(silvKarte || schrankUi || stashUi || spielUi || kernUi || guckListe || chatOpen || netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
+  const mouseBusy = !!(silvKarte || absturzB || bergUi || schrankUi || stashUi || spielUi || kernUi || guckListe || chatOpen || netView || csOpen || gameUi || tunerUi || questOpen || fabOpen || bigMap || mapPanel || shopUi || spaceUi || resTask || hubUi || bunkerUi || furnUi || garageUi || pianoUi || craneUi || forkUi || hudEdit || reviveUi.mine || footUi.ko || swimUi.drown || pick || panel || toolsOpen || holePick.open || botUi.open || autoUi.menu || chaseUi.incoming || camUi)
   useEffect(() => { if (mouseBusy && document.pointerLockElement) document.exitPointerLock() }, [mouseBusy])
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [ready3d, setReady3d] = useState(false), [gfxLostUi, setGfxLost] = useState(false)
@@ -3936,7 +3940,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let prevV = 0, prevDmg = 0, burnT = 0, wreck = 0, swatHurt = 0
       let footMsg = '', footMsgT = 0
       let lastRegenHit = 0, lastPark = 0, lastMen = 0
-      const say = (m: string) => { footMsg = m; footMsgT = performance.now() + 3500 }
+      const say = (m: string) => { schreiberRef.current?.merke(`„${m}“`); footMsg = m; footMsgT = performance.now() + 3500 }
       const explode = (why: string) => {
         wreck = 3.6; myHp = 0; car = { ...car, v: 0 }
         const y0 = (car.y ?? 0) + 0.8
@@ -4941,7 +4945,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           THREE, scene, ich: () => { const p = foot ?? car; return { x: p.x, y: p.y ?? 0, z: p.z, h: p.h, sp: foot ? foot.sp : 0, lvl: p.lvl ?? 0, fuss: !!foot && !planeOn, ok: footKo <= 0 && !rescue && !jail, /* erst bei Bedarf: egoNow fragt nach der Waffe, die Waffe fragt die Grube, und die ruft ich() */ get yaw() { return foot ? foot.h + (egoNow() ? 0 : footOrbit) : p.h }, pitch: lookPitch } }, setFuss: fussSetzen,
           halten: () => { const a = shootKey.current || (locked && fireHold) || grubePunch; grubePunch = false; return a }, say, ton: (k, dd) => sfx(k === 'bohren' ? 'drill' : k, dd),
           staub: (x, y, z, n, gross) => { for (let i = 0; i < n; i++) fx.emit('smoke', x + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), y + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), z + (Math.random() - 0.5) * (gross ? 1.6 : 0.4), (Math.random() - 0.5) * 1.6, Math.random() * 0.7, (Math.random() - 0.5) * 1.6, gross ? 1.1 : 0.35) }, funken: (x, y, z, n) => boom.sparks(x, y, z, 0, 1.6, 0, n), wackeln: (n) => { camKick = Math.min(1.2, Math.max(camKick, n)) },
-          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, frei: () => shed(), blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
+          zahle: (w) => lootPay('hehler', w, 'Erz verkauft'), fertig: () => { meerFertig.add('erz') }, figur: () => figurN('#7c4a21', '#26303a', 'Berta', 47), pose: pose0, laden: () => { if (document.pointerLockElement) document.exitPointerLock(); bergRef.current = { tausch: () => { const w = grube?.tausche() ?? 0; sfx('open'); return w }, grube: () => grube?.zurueck(), stollen: () => mine?.zurueck(), sag: (n) => { sfx('pick'); say(`Gekauft: ${n}.`) } }; setBergUi({ erz: grube?.erzWert() ?? 0, stollen: !!mine?.gegraben() }) }, frei: () => shed(), blende: () => { const b = blendeRef.current; if (!b) return; b.style.transition = 'none'; b.style.opacity = '1'; window.setTimeout(() => { b.style.transition = 'opacity .8s'; b.style.opacity = '0' }, 300) },
         })
       }
       const neuBau = () => {
@@ -6337,7 +6341,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const computeActs0 = (): Array<{ k: string; label: string }> => {
         if (!isCity || rescue || footKo > 0 || inGarage || planeS || camS || ride) return []
         const f = foot as Walker | null
-        if (f && (f.lvl ?? 0) !== 0) return []
+        // Unter der Erde gibt es keine Türen und Läden, aber die Arbeit dort (Waage, Leiter, Bohren) braucht am Tablet ihren Knopf
+        if (f && (f.lvl ?? 0) !== 0) { const h = f.lvl === -4 ? grube?.hinweis() : f.lvl === -3 ? (kern?.hinweis() ?? mine?.hinweis() ?? villa?.hinweis()) : null; return h ? [{ k: 'einsatz', label: h }] : [] }
         const px = f ? f.x : car.x, pz = f ? f.z : car.z
         for (const h of houses) { const b = houseById(h.bld); if (b) { const g = garageDoor(b); houseWorld.setDoor(h.bld, Math.hypot(px - g.x, pz - g.z) < 11) } }
         const out: Array<{ k: string; label: string }> = []; { const h = sonder?.hinweis() ?? retter?.hinweis() ?? einsatz?.hinweis() ?? hof?.hinweis() ?? meer?.hinweis() ?? insel?.hinweis() ?? bauS?.hinweis() ?? kern?.hinweis() ?? mine?.hinweis() ?? grube?.hinweis() ?? gangS?.hinweis() ?? einkaufRef.current?.hinweis() ?? silv?.hinweis() ?? villa?.hinweis() ?? fenster()?.t; if (h) out.push({ k: 'einsatz', label: h }) }
@@ -7772,27 +7777,35 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       }
 
       const hitAt = new WeakMap<object, number>()
-      let fpsN = 0, fpsT0 = performance.now()
+      let fpsN = 0, fpsT0 = performance.now(), fpsNow = 0
       // Ein Fehler in einem Bild darf das Spiel nicht einfrieren: weitermachen und notfalls die Mitspieler kurz ausblenden, bei denen es hakt
+      let schreiber: Fahrtenschreiber | null = null, letzterB: Bericht | null = null
+      if (isCity) {
+        schreiber = schreiberRef.current = new Fahrtenschreiber(APP_UPDATE, `${navigator.userAgent.replace(/Mozilla\/5.0 |\(KHTML, like Gecko\) /g, '').slice(0, 110)} · ${window.innerWidth}×${window.innerHeight} · ${gfxRef.current}`, () => { const q = foot ?? car, r1 = (v: number) => Math.round(v * 100) / 100; return { x: r1(q.x), y: r1(q.y ?? 0), z: r1(q.z), h: r1(q.h), lvl: q.lvl ?? 0, wie: foot ? `${planeOn ? 'fliegt' : foot.sw ? 'schwimmt' : 'Fuß'} ${gunNow() ?? ''} hp${Math.round(foot.hp)} v${r1(foot.sp)}` : `${eff.kind} v${r1(car.v)}`, fps: Math.round(fpsNow), msg: '' } }, (b) => setBericht(b))
+        if (schreiber.vorher) setBericht(schreiber.vorher); cleanups.push(() => { schreiber?.ende(); schreiberRef.current = null })
+        // Festgesteckt: heraus aus Grube, Stollen und Wänden auf die nächste Straße
+        freiRef.current = () => { if (!foot) { say('Steig erst aus.'); return } if (jail || wanted.cuff) { say('Du bist gerade festgenommen.'); return } const f = foot, stadt = Math.abs(f.x) < 700 && Math.abs(f.z) < 700; let x = f.lvl === -4 || f.lvl === -3 ? (f.x < -900 ? f.x : 226) : stadt ? Math.round(f.x / CITY.pitch) * CITY.pitch : f.x, z = f.lvl === -4 || f.lvl === -3 ? (f.x < -900 ? f.z : 1416) : f.z; if (!stadt && (f.lvl ?? 0) === 0) for (let a = 0; a < 24; a++) { const e = 2 + a * 0.6, X = f.x + Math.sin(a * 2.4) * e, Z = f.z + Math.cos(a * 2.4) * e; if (!buildingAt(X, Z) && !inWater(X, Z)) { x = X; z = Z; break } } foot = { ...newWalker(x, z, f.h, f.x < -900 && f.lvl === -3 ? f.y : hillH(x, z) + 0.3), hp: f.hp, lvl: f.x < -900 ? f.lvl : 0 }; pannen = 0; say('Du bist wieder frei.') }
+      }
       let pannen = 0, panneEl: HTMLElement | null = null; cleanups.push(() => panneEl?.remove()); const panneText = new Set<string>()
       const panne = (e: unknown) => {
         const t = String((e as Error)?.message ?? e).slice(0, 160); if (!panneText.has(t) && panneText.size < 20) { panneText.add(t); console.error('Spielfehler', e) }
-        if (++pannen === 8) { for (const r of remotes.values()) { if (r.mesh) scene.remove(r.mesh); r.mesh = undefined; remoteZu.set(r.id, performance.now() + 20000) } remotes.clear(); say(`Spielfehler: ${t}. Mitspieler sind für 20 Sekunden ausgeblendet. Schick diesen Text bitte weiter.`) }
+        const neuB = schreiber?.fehler(e); if (neuB) letzterB = neuB
+        if (++pannen === 8) { for (const r of remotes.values()) { if (r.mesh) scene.remove(r.mesh); r.mesh = undefined; remoteZu.set(r.id, performance.now() + 20000) } remotes.clear(); say(`Spielfehler: ${t}. Mitspieler sind für 20 Sekunden ausgeblendet.`) }
         // Hängt es weiter, stehen Figuren vielleicht genau an einer Stelle, die eine Rechnung nicht verträgt: alle ein Stück versetzen, danach die Polizei nach Hause schicken
         if (pannen % 15 === 0 && pannen <= 90) { const r = () => (Math.random() - 0.5) * 0.5; if (foot) foot = { ...foot, x: foot.x + r(), z: foot.z + r() }; for (const pb of pbots) { if (pb.w) pb.w = { ...pb.w, x: pb.w.x + r(), z: pb.w.z + r() }; for (const mn of pb.men ?? []) mn.w = { ...mn.w, x: mn.w.x + r(), z: mn.w.z + r() } } }
         // Die normale Anzeige kommt im Bild erst nach der Fehlerstelle dran, deshalb steht der Text hier direkt in der Seite
-        if (pannen === 8 && !panneEl) { panneEl = document.createElement('div'); panneEl.setAttribute('role', 'status'); panneEl.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:60;max-width:80%;padding:8px 14px;border-radius:12px;background:rgba(127,29,29,.92);color:#fff;font:600 13px system-ui;text-align:center'; panneEl.textContent = `Spielfehler: ${t}. Das Spiel versucht, sich zu befreien. Schick diesen Text bitte weiter.`; renderer.domElement.parentElement?.appendChild(panneEl); window.setTimeout(() => { panneEl?.remove(); panneEl = null }, 12000) }
+        if (pannen === 8 && letzterB) setBericht(letzterB); else if (pannen === 8 && !panneEl) { panneEl = document.createElement('div'); panneEl.setAttribute('role', 'status'); panneEl.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:60;max-width:80%;padding:8px 14px;border-radius:12px;background:rgba(127,29,29,.92);color:#fff;font:600 13px system-ui;text-align:center'; panneEl.textContent = `Spielfehler: ${t}. Das Spiel versucht, sich zu befreien. `; renderer.domElement.parentElement?.appendChild(panneEl); window.setTimeout(() => { panneEl?.remove(); panneEl = null }, 12000) }
         if (!covered.current) try { renderer.render(scene, camera) } catch { /* dann eben kein Bild */ }
       }
       const loop = () => { raf = requestAnimationFrame(loop); try { bild(); pannen = 0 } catch (e) { panne(e) } }
       const bild = () => {
-        const now = performance.now()
+        const now = performance.now(); schreiber?.bild(now)
         levelAir = isCity // ein Rennen in einem Fenster der Stadt stellt diese Weiche um
         // Fenster offen: Die Stadt läuft sparsam weiter (Verbindung, Mitspieler), gezeichnet wird nichts. Neben dem Handy sieht man sie mit etwa 30 Bildern je Sekunde.
         if (hubOn.current && now - prev < (phoneLive.current ? 30 : 110)) return
         const now0 = performance.now(), rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt)
         prev = now
-        fpsN++; if (now - fpsT0 >= 500) { if (fpsOnRef.current) setFpsVal(Math.round((fpsN * 1000) / (now - fpsT0))); fpsN = 0; fpsT0 = now }
+        fpsN++; if (now - fpsT0 >= 500) { fpsNow = (fpsN * 1000) / (now - fpsT0); if (fpsOnRef.current) setFpsVal(Math.round((fpsN * 1000) / (now - fpsT0))); fpsN = 0; fpsT0 = now }
         const go = now >= startAt
         const raceMs = Math.max(0, now - startAt)
         tickTraeger(); tickBlasts(dt)
@@ -8888,6 +8901,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           {assistOk && <Tile icon="🛣" name="Assistent" label="Fahrassistent (F)" on={assist} onClick={toggleAssist} />}
           {(isAdmin || kskOk) && <Tile icon="🪖" name="KSK" on={!!kskUi} onClick={() => kskRef.current()} />}
           {isAdmin && online && <Tile icon="🤖" name={`Bots ${botUi.n}`} on={botUi.open || botUi.n > 0} onClick={() => setBotUi((o) => ({ ...o, open: !o.open }))} />}
+          {def.mode === 'city' && <Tile icon="🛟" name="Hilfe" label="Festgesteckt oder Fehler: Bericht erstellen" onClick={() => { const b = schreiberRef.current?.selbst(); if (b) setBericht(b) }} />}
           {def.mode === 'city' && <Tile icon="🗣️" name="Lumi" label={lumi.an ? 'Ansagen von Lumi ausschalten' : 'Ansagen von Lumi einschalten'} on={lumi.an} onClick={() => lumi.setAn(!lumi.an)} />}
           {def.mode === 'city' && Lumi.hoerbar() && <Tile icon="🎙️" name="Befehle" label="Sprachbefehle an Lumi" on={lumi.hoert} onClick={() => { if (lumi.hoert) lumi.hoer(false); else { lumi.hoer(true); gameChat.banner({ icon: '🎙️', title: 'Lumi hört zu', text: 'Sag „Lumi, Status“ oder „Lumi, Clip senden“. Dein Browser schickt das Gesprochene zur Erkennung an seinen Hersteller.' }) } }} />}
           {isAdmin && online && <Tile icon="👁" name="Zusehen" label="Jemandem zuschauen" on={!!guckListe} onClick={() => setGuckListe((o) => (o ? null : [...remoteListRef.current()]))} />}
@@ -8952,6 +8966,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       <div ref={warnEl} role="status" className="pointer-events-none absolute left-1/2 top-[30%] z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center opacity-0"><span aria-hidden className="grid h-14 w-14 place-items-start justify-center text-4xl leading-none text-rose-500 [text-shadow:0_0_4px_#000]">▲</span><span className="rounded-lg bg-rose-700/90 px-3 py-1 text-sm font-black text-white">Granate – weich aus!</span><span className="rounded-lg bg-black/70 px-3 py-1 text-sm font-bold text-rose-300">Schüsse von dort</span></div>
       <div ref={hitEl} aria-hidden className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 text-2xl font-black text-rose-500 opacity-0 [text-shadow:0_0_3px_#000]">✕</div>
       {silvUi && <SilvesterZahl u={silvUi} />}
+      {absturzB && <AbsturzKarte b={absturzB} onFrei={() => { freiRef.current(); setBericht(null) }} onZu={() => setBericht(null)} />}
+      {bergUi && <Bergladen erz={bergUi.erz} stollen={bergUi.stollen} onTausch={() => bergRef.current.tausch()} onGrube={() => bergRef.current.grube()} onStollen={() => { bergRef.current.stollen(); setBergUi((o) => o && { ...o, stollen: false }) }} onKauf={(n) => bergRef.current.sag(n)} onZu={() => setBergUi(null)} />}
       {silvKarte && <SilvesterKarte jahr={neuesJahr(Date.now())} onLos={() => { setSilvKarte(false); questRef.current('silvester') }} onSpaeter={() => setSilvKarte(false)} />}
       {silvUi?.zuend && <SilvesterZuenden u={silvUi} touch={!finePointer} onSchieb={(x, y) => silvRef.current?.schieb(x, y)} onFlamme={(an) => { silvKnopf.current = an }} onAus={() => { silvKnopf.current = false; silvRef.current?.leg() }} />}
       {silvUi?.an && !silvUi.zuend && footUi.on && !bauUi && <Movable id="weapons" label="Feuerwerk" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 max-[1180px]:bottom-[190px] max-[1180px]:left-[42%] [@media(max-height:480px)]:!bottom-2"><div className="pointer-events-auto"><SilvesterLeiste u={silvUi} maus={finePointer} onWahl={(a: SilvArt) => silvRef.current?.waehl(a)} onProbe={() => silvRef.current?.probe()} onBereit={() => silvRef.current?.bereit()} onKiste={() => silvRef.current?.kisteZuenden()} onWurf={() => silvRef.current?.wirfInsZiel()} /></div></Movable>}

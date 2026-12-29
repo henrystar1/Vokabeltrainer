@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 245 – Fels, Bergladen, Absturzbericht
+- **Fels:** Gerechnet wird weiter mit Zellen (`grube.ts`). `grubeFels.ts` macht daraus per Surface Nets die Oberfläche; sie liegt immer im Gestein, nie im begehbaren Raum. `kerben` = angefangene Löcher. `grubeMesh.ts` baut höchstens ein Stück je Bild (`tick`).
+- **Leitern:** `leiterAn`/`anLeiter` gelten für Bild und Bewegung; `kl` am Walker = Nachlauf auf der Leiter.
+- **Werkzeug:** `werkzeug.ts` (Preise, Stand in `vt-bergzeug`), `werkzeugMesh.ts` (Hände und Laden), `Bergladen.tsx`. Bezahlt wird mit Erz, weil es dafür keine Datenbank-Funktion gibt.
+- **Stollen:** `wand` in `mineMesh.ts` ist eine geschlossene Fläche. Zurücksetzen nach zehn Minuten oder am nächsten Tag (`vt-mine-tag`).
+- **Absturzbericht:** `absturz.ts` schreibt jede Sekunde nach `vt-lauf`; bleibt der Eintrag stehen, war das Ende nicht normal. Verschickt wird über `submit_feedback` (Verwaltung → Feedback, höchstens 2000 Zeichen).
+
 ## Update 244 – Sniper-Fehler
 - `egoNow` → `gunNow` → `inHand` → `grube.traegt` → `ich()`: In `ich()` von Systemen, die `inHand` abfragt, darf `egoNow()` nur als Getter stehen, sonst endlose Schleife. `feetY` in `gfx/lift.ts` hebt jetzt auch auf den Asphalt vor der Stadt (13 cm).
 

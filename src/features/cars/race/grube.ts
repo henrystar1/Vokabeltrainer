@@ -62,7 +62,7 @@ export function grubeSchritt(ax: number, az: number, x: number, z: number, y: nu
     const c = GR.c, mx = ax >= GR.x0 ? GR.x0 + (Math.floor((ax - GR.x0) / c) + 0.5) * c : ax, mz = ax >= GR.x0 ? Z0 + (Math.floor((az - Z0) / c) + 0.5) * c : Math.max(GR.z - GR.hw + 0.6, Math.min(GR.z + GR.hw - 0.6, az)); return { x: ax + Math.max(-0.12, Math.min(0.12, mx - ax)), z: az + Math.max(-0.12, Math.min(0.12, mz - az)), raus: false, wand: false, hoch: false } }
   if (!passt(x, y, az)) { x = ax; wand = true } if (!passt(x, y, z)) { z = az; wand = true }
   // Klettern nur, wenn vor einem weiter oben eine Öffnung liegt
-  let hoch = false; if (wand && !fels(ax, y + HOCH + 0.35, az)) { const l = Math.hypot(sx - ax, sz - az) || 1, d = grubeDecke(ax, az, y), vx = ax + ((sx - ax) / l) * 1.1, vz = az + ((sz - az) / l) * 1.1; for (let h = y + 0.4; h < d - 0.3; h += 0.4) if (!fels(vx, h, vz) && fels(vx, y + 0.24, vz)) hoch = true }
+  let hoch = false; if (wand && !fels(ax, y + HOCH + 0.35, az)) { const l = Math.hypot(sx - ax, sz - az) || 1, d = Math.min(y + 12, grubeDecke(ax, az, y)) /* draußen gibt es keine Decke: Ohne Grenze lief diese Schleife milliardenfach, und das Spiel fror ein */, vx = ax + ((sx - ax) / l) * 1.1, vz = az + ((sz - az) / l) * 1.1; for (let h = y + 0.4; h < d - 0.3; h += 0.4) if (!fels(vx, h, vz) && fels(vx, y + 0.24, vz)) hoch = true }
   return { x, z, raus: false, wand, hoch }
 }
 /** Boden unter der Figur (höchstens 0,6 m über den Füßen) */
@@ -73,6 +73,8 @@ export function grubeBoden(x: number, z: number, y: number): number {
 }
 /** Unterkante der Decke über dem Kopf */
 export function grubeDecke(x: number, z: number, y: number): number { if (x < GR.x0) return 1e9; const [i, j0, k] = zelle(x, y + 1, z); let j = j0; while (j < GR.ny && art(i, j, k) === AIR) j++; return Y0 + j * GR.c }
+/** Steht man an einer Leiter? Auch noch, wenn die Füße knapp über ihrem oberen Ende sind. */
+export function anLeiter(x: number, z: number, y: number): 'leiter' | 'oben' | null { if (x < GR.x0) return null; const [i, j, k] = zelle(x, y + 0.05, z); return leiterAn(i, j, k) ? 'leiter' : leiterAn(i, j - 1, k) && y - (Y0 + j * GR.c) < 0.45 ? 'oben' : null }
 /** Steht man in einem engen Schacht (drei Wände, mindestens drei Zellen hoch)? Dort klettert man mit Springen und rutscht sonst langsam ab */
 export function imSchacht(x: number, z: number, y: number): boolean { if (x < GR.x0) return false; const [i, j, k] = zelle(x, y + 1, z); let n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (art(i + a, j, k + b) !== AIR) n++; return n >= 3 && grubeDecke(x, z, y) - grubeBoden(x, z, y) > 2.6 * GR.c }
 /** Erste Felszelle in Blickrichtung */
@@ -99,4 +101,9 @@ export function grubePush(x: number, z: number, y: number, r = 0.35): { nx: numb
   if (y > -90) return null
   const q = { x0: GR.e0 + 0.5, x1: GR.x0 + 1, z0: GR.z - GR.hw - 0.5, z1: GR.z + GR.hw + 0.5 }, a = x - q.x0 + r, b = q.x1 + r - x, c = z - q.z0 + r, d = q.z1 + r - z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) return null
   const m = Math.min(a, b, c, d); return m === a ? { nx: -1, nz: 0, depth: a } : m === b ? { nx: 1, nz: 0, depth: b } : m === c ? { nx: 0, nz: -1, depth: c } : { nx: 0, nz: 1, depth: d }
+}
+/** Leiter in jeder Zelle, über der es weiter nach oben geht: [a, b] = Wand, an der sie steht */
+export function leiterAn(i: number, j: number, k: number): [number, number] | null {
+  if (i < 0 || art(i, j, k) !== AIR || art(i, j + 1, k) !== AIR) return null; if (imVorraum(i, j, k) && art(i, GR.b0 + 2, k) !== AIR) return null
+  for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) if (i + a >= 0 && art(i + a, j, k + b) > 0) return [a, b]; return [0, -1]
 }

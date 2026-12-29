@@ -27,18 +27,18 @@ export function mineClamp(x: number, z: number): { x: number; z: number; raus: b
   dz = Math.max(-w, Math.min(w, dz)); return { x, z: MINE.z + dz, raus: false }
 }
 /** Autos dürfen nicht in den Einschnitt; Hütte, Regal und Geländer sind fest */
-const FEST = [{ x0: 218, x1: 225, z0: 1386, z1: 1390.4 }, { x0: 230.6, x1: 233.6, z0: 1407.2, z1: 1408.2 }, { x0: 712, x1: 727, z0: 1379.5, z1: 1386.5 }]
+const FEST = [{ x0: 218, x1: 225, z0: 1386, z1: 1390.4 }, { x0: 230.6, x1: 233.6, z0: 1407.2, z1: 1408.2 }, { x0: 712, x1: 727, z0: 1379.5, z1: 1386.5 }, { x0: 229.4, x1: 234.4, z0: 1414.3, z1: 1419.7 }]
 export function minePush(x: number, z: number, y: number, r = 0.35): { nx: number; nz: number; depth: number } | null {
-  if (x < 215 || x > 730 || z < 1376 || z > 1412) return null
+  if (x < 215 || x > 730 || z < 1376 || z > 1421) return null
   for (const [i, q] of [...FEST, ...(y <= -90 ? [{ x0: MINE.e0 + 1, x1: MINE.xs + 1, z0: MINE.z - MINE.cut, z1: MINE.z + MINE.cut }, { x0: MINE.xe - 1, x1: MINE.e1 - 1, z0: MINE.z - MINE.cut, z1: MINE.z + MINE.cut }] : [])].entries()) {
-    if ((i === 2 && !mStand.fertig) || (i < 3 && y > 3)) continue
+    if ((i === 2 && !mStand.fertig) || (i < 4 && y > 3)) continue
     const a = x - q.x0 + r, b = q.x1 + r - x, c = z - q.z0 + r, d = q.z1 + r - z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) continue
     const m = Math.min(a, b, c, d); return m === a ? { nx: -1, nz: 0, depth: a } : m === b ? { nx: 1, nz: 0, depth: b } : m === c ? { nx: 0, nz: -1, depth: c } : { nx: 0, nz: 1, depth: d }
   }
   return null
 }
 /** Hier stehen keine Bäume */
-export const mineFrei = (x: number, z: number): boolean => (x > 205 && x < 264 && Math.abs(z - MINE.z) < 19) || (x > 668 && x < 742 && Math.abs(z - MINE.z) < 26)
+export const mineFrei = (x: number, z: number): boolean => (x > 205 && x < 264 && z > 1381 && z < 1422) || (x > 668 && x < 742 && Math.abs(z - MINE.z) < 26)
 /** Härte des Gesteins: Lehm 0,6 · Schiefer 1 · Granit 1,7 */
 export const gestein = (d: number): { name: string; hart: number } => { const x = MINE.xs + d; if (inH(x)) return { name: 'Hohlraum', hart: 0.45 }; const k = Math.floor(d / 38) % 4; return k === 1 ? { name: 'Granit', hart: 1.7 } : k === 2 ? { name: 'Lehm', hart: 0.65 } : { name: 'Schiefer', hart: 1 } }
 /** Kristalle in der Höhle */

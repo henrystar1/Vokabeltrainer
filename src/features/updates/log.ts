@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 245,
+    title: 'Update 245: Echter Fels, Bergladen und Absturzbericht',
+    items: [
+      'Der Absturz an der Erzgrube ist behoben: Wer im Eingang gegen die Mauer gehüpft ist, bei dem ist das Spiel eingefroren.',
+      'Die Erzgrube sieht aus wie richtiges Gestein. Der Fels bricht beim Graben Stück für Stück aus, und Brocken fallen heraus.',
+      'Jede Leiter funktioniert: gegen die Wand laufen oder Springen halten geht hoch, zurück geht runter, loslassen hält dich fest. Oben kommst du zu jeder Seite hinaus.',
+      'Alle fangen mit Hammer und Meißel an. Im neuen Bergladen zwischen Mine und Erzgrube tauschst du Erz gegen Grubenmarken und kaufst Spitzhacke, drei Bohrer, Rucksack, Stirnlampe und Spürgerät.',
+      'Erzgrube und Stollen kannst du im Bergladen zurücksetzen, die Grube auch an der Tafel am Eingang. Dein Werkzeug behältst du. Ein fertiger Stollen rutscht nach zehn Minuten von selbst wieder zu, wenn du draußen bist.',
+      'Der Stollen ist am Anfang ganz zu, man kann nicht mehr in den Berg hineinschauen.',
+      'Am Tablet gibt es unter der Erde jetzt den gelben Knopf, zum Beispiel zum Verkaufen an der Waage.',
+      'Bei einem Fehler oder Absturz bekommst du einen Bericht, den du mit einem Tippen abschickst. Unter „Mehr“ gibt es dazu „Hilfe“, auch falls du feststeckst.',
+    ],
+  },
+  {
     nr: 244,
     title: 'Update 244: Sniper-Fehler behoben',
     items: [
