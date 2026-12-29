@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { ARTEN, BILDER, FESTE, WARE, ZUENDZEIT, dazu, erlaubt, feierPhase, feiert, flammeSchritt, istRakete, liesVorrat, mitKappe, neuesJahr, saison, schuesse, seitNull, zahl, type Art, type Bild, type Vorrat } from './silvester'
+import { ARTEN, BILDER, FESTE, WARE, ZUENDZEIT, dazu, erlaubt, feierPhase, feiert, flammeSchritt, istRakete, liesVorrat, mitKappe, neuesJahr, saison, schuesse, seitNull, zahl, zielWurf, type Art, type Bild, type Vorrat } from './silvester'
 import { PACKUNG, makeSilv } from './silvesterMesh'
 import { FARBEN, Feuerwerk, type Ton } from './feuerwerk'
 import { nearCopy } from './egoBody'
@@ -8,6 +8,9 @@ import { reach } from './gunMesh'
 import { newWalker, stepWalker } from './foot'
 import { pois, type Poi } from './poi'
 import { finger } from './menschMesh'
+import { bkStrahl } from './baukasten'
+import { SCHRITT, flugbahn, ort as bahnOrt, platzUm, splitter, type Bahn, type P3, type Prall } from './raketenBahn'
+import { makeAufbau, type Aufbau } from './silvesterAufbau'
 type THREE = typeof T
 type G = T.Group
 type V = T.Vector3
@@ -20,16 +23,16 @@ export interface SilvDeps {
   boden: (x: number, z: number, y: number) => number; frei: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => boolean; nass: (x: number, z: number) => boolean
   /** Auto in der Nähe (Heck zum Beladen) */ auto: (x: number, z: number) => { x: number; y: number; z: number; h: number } | null
   /** sieht gerade eine Streife her? */ streife: (x: number, z: number) => boolean; stern: () => void
-  treffer: (n: number, umwerfen: boolean) => void; say: (s: string) => void; ton: (k: Klang, dist: number) => void; schein: (r: number, g: number, b: number, k: number) => void
+  treffer: (n: number, umwerfen: boolean) => void; /** eigene Explosion: verletzt auch Passanten, Polizei und Gangs */ sprengung: (x: number, y: number, z: number, r: number, n: number) => void; say: (s: string) => void; ton: (k: Klang, dist: number) => void; schein: (r: number, g: number, b: number, k: number) => void
   senden: (p: Record<string, unknown>) => void; fertig: (k: string) => void; aendert: () => void
   figur: (hemd: string, hose: string, n: number) => G; pose: (m: G, ph: number, sp: number) => void; hoehe: () => number
 }
-export interface SilvUi { an: boolean; hand: Art | null; brennt: number | null; kappe: boolean; zuend: boolean; nah: number; kraft: number; feuer: boolean; schiebt: boolean; schleppt: boolean; liste: Array<{ a: Art; n: number }>; kiste: boolean; admin: boolean; cd: number | null; jahr: number; rest: number | null }
-interface Ding { id: string; art: Art; x: number; y: number; z: number; h: number; m: G; k: G | null; kappe: boolean; mein: boolean; an: number | null; los: boolean; ende: number; seed: number; glas: string; n: number; kipp: number }
+export interface SilvUi { an: boolean; hand: Art | null; brennt: number | null; kappe: boolean; zuend: boolean; nah: number; kraft: number; feuer: boolean; schiebt: boolean; schleppt: boolean; liste: Array<{ a: Art; n: number }>; kiste: boolean; admin: boolean; cd: number | null; jahr: number; rest: number | null; /** Alles aufstellen: möglich, steht schon (einpacken) oder nichts da */ bereit: 'auf' | 'ein' | null; /** Kiste oder Wagen steht nah genug zum Anzünden */ kisteNah: boolean; /** etwas da, in das man das Feuerzeug werfen kann */ zielNah: boolean }
+interface Ding { id: string; art: Art; x: number; y: number; z: number; h: number; m: G; k: G | null; kappe: boolean; mein: boolean; an: number | null; los: boolean; ende: number; seed: number; glas: string; n: number; kipp: number; /** statt eines Feuerwerkskörpers wird etwas anderes angezündet (Schnur, Kiste) */ start?: () => void; /** eigene Flugbahn: seitlich x, hoch, seitlich z, Dauer */ wurf?: [number, number, number, number]; /** Batterie schießt schräg */ schief?: [number, number] }
 interface Wurf { art: Art; x: number; y: number; z: number; vx: number; vy: number; vz: number; rest: number; m: G; mein: boolean; n: number; liegt: boolean; dreh: number }
 interface Glas { id: string; x: number; y: number; z: number; m: G; mein: boolean; kipp: number }
-interface Flug { m: T.Object3D; a: V; b: () => V; t: number; d: number; bogen: number; dann: () => void }
-interface Fremd { art: Art | ''; b: number; m: G | null; f: G | null; fl: G | null; am: number; wagen: G | null; wx: number; wz: number; wh: number; wAm: number }
+interface Flug { m: T.Object3D; a: V; b: () => V; t: number; d: number; bogen: number; dann: () => void; bahn?: Bahn }
+interface Fremd { art: Art | ''; b: number; m: G | null; f: G | null; fl: G | null; am: number; wagen: G | null; wx: number; wz: number; wh: number; wAm: number; /** seine Feuerwerkskiste */ ki: G | null; kist: G | null; kv: string; kAm: number }
 const KEY = 'vt-silvester', kl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), glatt = (v: number) => { v = kl(v); return v * v * (3 - 2 * v) }
 /** Wo man das Teil anfasst (Höhe im Modell) */
 const GRIFF: Record<Art, number> = { erbse: 0.015, kerze: 0.05, boeller: 0.045, kette: 0.05, kreisel: 0.01, vulkan: 0.07, bat16: 0.02, bat49: 0.02, rgold: 0.4, rbunt: 0.4, rblink: 0.4 }
@@ -37,22 +40,25 @@ const REGAL: ReadonlyArray<readonly Art[]> = [['erbse', 'kerze', 'boeller', 'ket
 const FL = 0.27
 
 export function makeSilvester(d: SilvDeps) {
-  const { THREE, scene } = d, silv = makeSilv(THREE), alle = new Set<T.Object3D>()
+  const { THREE, scene } = d, silv = makeSilv(THREE), proben = new Map<Art, G>(), stk = (a: Art): G => { let g = proben.get(a); if (!g) proben.set(a, (g = silv.stueck(a))); return g.clone() }, alle = new Set<T.Object3D>()
   /** Alles hängt einzeln an der Szene: So meldet sich Neues noch im selben Bild bei der Sichtprüfung (gfx/visible.ts) an */
   const root = { add: (...l: T.Object3D[]) => { for (const o of l) { alle.add(o); scene.add(o) } }, remove: (...l: T.Object3D[]) => { for (const o of l) { alle.delete(o); scene.remove(o) } } }
   const fw = new Feuerwerk({ THREE, scene, sparsam: d.sparsam, ton: (k, e) => d.ton(k, e), schein: d.schein }), v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
   let tasche: Vorrat = {}, vorrat: Vorrat = {}, ort: '' | 'wagen' | 'auto' | 'trag' | 'kiste' = '', kx = 0, ky = 0, kz = 0
   try { const q = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>; tasche = liesVorrat(q.t); vorrat = liesVorrat(q.v); if (zahl(vorrat)) { ort = q.o === 'auto' ? 'auto' : 'kiste'; kx = Number(q.x) || 0; ky = Number(q.y) || 0; kz = Number(q.z) || 0; if (ort === 'kiste' && !kx && !kz) ort = 'auto' } } catch { /* neu */ }
-  const merk = () => { try { localStorage.setItem(KEY, JSON.stringify({ t: tasche, v: vorrat, o: ort, x: Math.round(kx * 10) / 10, y: Math.round(ky * 10) / 10, z: Math.round(kz * 10) / 10 })) } catch { /* egal */ } }
+  /** Was aufgebaut, aber noch nicht angezündet ist, geht beim Neuladen nicht verloren */
+  const lager = () => { const A = aufb.mein(), v = A ? dazuAlles(vorrat, A.v) : vorrat, o = ort || (A ? 'kiste' : ''), q = !ort && A ? A : { x: kx, y: ky, z: kz }; return { v, o, x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10, z: Math.round(q.z * 10) / 10 } }
+  const dazuAlles = (a: Vorrat, b: Vorrat): Vorrat => ARTEN.reduce((v, k) => (b[k] ? dazu(v, k, b[k]!) : v), a)
+  const merk = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...lager(), t: tasche })) } catch { /* egal */ } }
 
   /* ---- Zustand ---- */
   let an = false, hand: { a: Art; kappe: boolean; an: boolean; rest: number; m: G; e: G; k: G | null; ke: G | null } | null = null
   let zuend: { ding: Ding | null; ox: number; oy: number; nah: number; ang: number; knopf: number } | null = null, abzug: { ding: Ding | null; t: number } | null = null
-  let feuer = true, feuerBoden: { m: G; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number } | null = null, steck = 0, kraft = -1, wurfT = -1, gedr = false, gedrueckt = false, flammeAn = false, blickX = 0, blickY = 0, bk = 0, kreisT = 0, lunteT = 0, erbseT = 0
+  let feuer = true, feuerBoden: { m: G; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; an?: boolean } | null = null, ersatz = 0, upsAt = -1e9, steck = 0, kraft = -1, wurfT = -1, gedr = false, gedrueckt = false, flammeAn = false, blickX = 0, blickY = 0, bk = 0, kreisT = 0, lunteT = 0, erbseT = 0
   let boellerN = 0, sterneAt = -1e9, nr = 1, uiT = 0, hT = 0, hK = '', wT = 0, dT = 0, probe = 0, letzteS = -1e9, glockT = 0, jubelT = 0, cd: number | null = null, sek = 0
   const dinge: Ding[] = [], wuerfe: Wurf[] = [], glaeser: Glas[] = [], fluege: Flug[] = [], fremde = new Map<string, Fremd>(), faellt: Array<{ m: T.Object3D; vx: number; vy: number; vz: number; t: number; boden: number }> = []
   const wagen = { da: false, schieb: false, x: 0, y: 0, z: 0, h: 0, m: silv.wagen(), stapel: null as G | null, n: -1, /** rollt nach dem Ausladen zur Seite */ zx: 0, zz: 0, zt: 0 }; wagen.m.visible = false; root.add(wagen.m)
-  const kiste = { m: silv.kiste(), stapel: null as G | null, n: -1 }; kiste.m.visible = false; root.add(kiste.m)
+  const kiste = { m: silv.kiste(), stapel: null as G | null, n: -1 }; kiste.m.visible = false; kiste.m.position.y = wagen.m.position.y = -60; root.add(kiste.m) // nie genau im Ursprung: sonst hält die Sichtprüfung sie erst einmal für einen festen Teil der Welt
   // Feuerzeuge: außen und vor der Kamera
   const nah = new THREE.Group(); nah.name = 'Silvester-Hand'; nah.matrixAutoUpdate = false; nah.userData.amAuge = nah.userData.noCast = nah.userData.neu = true; nah.visible = false; scene.add(nah)
   const naheM = new Map<T.Material, T.Material>(), nahe = (g: G): G => { g.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; const q = m.material as T.Material; let k = naheM.get(q); if (!k) naheM.set(q, (k = nearCopy(q))); m.material = k; m.frustumCulled = false; m.castShadow = false }); nah.add(g); g.visible = false; return g }
@@ -116,7 +122,7 @@ export function makeSilvester(d: SilvDeps) {
   const waehl = (a: Art) => {
     if (hand?.an) { d.say('Erst werfen!'); return } const war = hand?.a; leg(); if (war === a) { d.aendert(); return }
     if (wagen.schieb) lasWagen(); if (!nimm(a)) return; an = true
-    const m = silv.stueck(a), e = nahe(silv.stueck(a)), kp = mitKappe(a); root.add(m); hand = { a, kappe: kp, an: false, rest: 0, m, e, k: null, ke: null }; if (kp) { hand.k = silv.kappe(); root.add(hand.k); hand.ke = nahe(silv.kappe()) } d.ton('pick', 0)
+    const m = stk(a), e = nahe(stk(a)), kp = mitKappe(a); root.add(m); hand = { a, kappe: kp, an: false, rest: 0, m, e, k: null, ke: null }; if (kp) { hand.k = silv.kappe(); root.add(hand.k); hand.ke = nahe(silv.kappe()) } d.ton('pick', 0)
     if (istRakete(a) && !glasNah()) d.say('Zuerst das Raketenglas aufstellen (G). Eine Rakete zündet man nie aus der Hand.')
   }
   const vor = (e: number): { x: number; y: number; z: number } => { const p = d.ich(), x = p.x + Math.sin(p.h) * e, z = p.z + Math.cos(p.h) * e; return { x, y: d.boden(x, z, p.y + 0.4), z } }
@@ -125,9 +131,9 @@ export function makeSilvester(d: SilvDeps) {
   const setzGlas = (g: Glas) => { g.m.position.set(g.x, g.y, g.z); root.add(g.m); glaeser.push(g); const alt = glaeser.filter((q) => q.mein === g.mein); if (alt.length > 5) wegGlas(alt[0]) }
   const wegGlas = (g: Glas) => { root.remove(g.m); const i = glaeser.indexOf(g); if (i >= 0) glaeser.splice(i, 1) }
   const r3 = (q: { x: number; y: number; z: number }) => [q.x, q.y, q.z].map((v) => Math.round(v * 100) / 100)
-  const setzDing = (a: Art, id: string, x: number, y: number, z: number, h: number, kappe: boolean, mein: boolean, glas: string, seed: number): Ding => { const m = silv.stueck(a), q: Ding = { id, art: a, x, y, z, h, m, k: kappe ? silv.kappe() : null, kappe, mein, an: null, los: false, ende: 0, seed, glas, n: 0, kipp: 0 }; m.position.set(x, y, z); m.rotation.y = h; root.add(m); if (q.k) root.add(q.k); dinge.push(q); if (dinge.length > 40) wegDing(dinge[0]); return q }
-  const wegDing = (q: Ding) => { root.remove(q.m); if (q.k) root.remove(q.k); const i = dinge.indexOf(q); if (i >= 0) dinge.splice(i, 1); if (zuend?.ding === q) zuend = null; if (abzug?.ding === q) abzug = null }
-  const spitze = (q: Ding, o = v3()): V => { const l = (q.m.userData.lunte as number[] | undefined) ?? [0, 0.1, 0]; return o.set(l[0], l[1], l[2]).applyAxisAngle(v3(0, 1, 0), q.h).add(q.m.position) }
+  const setzDing = (a: Art, id: string, x: number, y: number, z: number, h: number, kappe: boolean, mein: boolean, glas: string, seed: number): Ding => { const m = stk(a), q: Ding = { id, art: a, x, y, z, h, m, k: kappe ? silv.kappe() : null, kappe, mein, an: null, los: false, ende: 0, seed, glas, n: 0, kipp: 0 }; m.position.set(x, y, z); m.rotation.y = h; root.add(m); if (q.k) root.add(q.k); dinge.push(q); if (dinge.length > 40) wegDing(dinge[0]); return q }
+  const wegDing = (q: Ding) => { root.remove(q.m); if (q.k) root.remove(q.k); const i = dinge.indexOf(q); if (i >= 0) dinge.splice(i, 1); else if (teile.includes(q)) teile.splice(teile.indexOf(q), 1); if (zuend?.ding === q) zuend = null; if (abzug?.ding === q) abzug = null }
+  const spitze = (q: Ding, o = v3()): V => { const l = (q.m.userData.lunte as number[] | undefined) ?? [0, 0.1, 0]; return o.set(l[0], l[1], l[2]).applyQuaternion(q.m.quaternion).add(q.m.position) } // liegt das Glas um, liegt auch die Lunte woanders
   const stelle = () => {
     if (!hand) return; const a = hand.a, seed = Math.floor(Math.random() * 9999); let p = vor(0.8), glas = ''
     if (istRakete(a)) { const g = glasNah(); if (!g) { stelleGlas(); return } glas = g.id; p = { x: g.x, y: g.y + 0.03, z: g.z } } else if (d.nass(p.x, p.z)) { d.say('Hier ist es zu nass.'); return }
@@ -135,19 +141,33 @@ export function makeSilvester(d: SilvDeps) {
   }
   const beginneAbzug = (q: Ding | null) => { abzug = { ding: q, t: 0 }; if (q) hin(q); d.ton('pick', 6) }
   /** vor das Teil stellen und hinschauen */
-  const hin = (q: Ding) => { const p = d.ich(), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, e = 0.85; d.setFuss({ x: q.x - (dx / l) * e, z: q.z - (dz / l) * e, h: Math.atan2(dx, dz) }); d.ducken(true) }
+  const hin = (q: Ding) => {
+    if (q.kipp) { const p = d.ich(), t = spitze(q), c = Math.cos(q.kipp), s = Math.sin(q.kipp), seite = (p.x - t.x) * c - (p.z - t.z) * s > 0 ? 1 : -1; d.setFuss({ x: t.x + c * seite * 0.8, z: t.z - s * seite * 0.8, h: Math.atan2(-c * seite, s * seite) }); d.ducken(true); return }
+    const p = d.ich(), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, e = 0.85; d.setFuss({ x: q.x - (dx / l) * e, z: q.z - (dz / l) * e, h: Math.atan2(dx, dz) }); d.ducken(true)
+  }
   const beginneZuend = (q: Ding | null) => { if (!feuer) { d.say('Dein Feuerzeug ist weg! Such es am Boden.'); return } if (d.nass(d.ich().x, d.ich().z)) return; zuend = { ding: q, ox: 0.16, oy: -0.12, nah: 0, ang: 0, knopf: 0 }; steck = 0; blickX = blickY = 0; if (q) hin(q); d.aendert() }
   const abbruch = () => { if (zuend || abzug) { if (zuend?.ding || abzug?.ding) d.ducken(false); zuend = null; abzug = null; d.aendert(); return true } return false }
   const gesehen = () => { if (erlaubt(Date.now()) || sek - sterneAt < 25) return; const p = d.ich(); if (d.streife(p.x, p.z)) { sterneAt = sek; d.stern() } }
   const brennt = () => {
     const q = zuend!.ding; zuend = null; steck = 0.55; d.ton('lunte', 0)
-    if (q) { d.ducken(false); q.an = 0; d.senden({ k: 'l', i: q.id }); d.say(istRakete(q.art) ? 'Sie brennt! Geh ein paar Schritte zurück.' : 'Es brennt! Abstand halten.') }
+    if (q?.start) { d.ducken(false); q.an = 0; q.start() } else if (q) { d.ducken(false); q.an = 0; d.senden({ k: 'l', i: q.id }); d.say(istRakete(q.art) ? 'Sie brennt! Geh ein paar Schritte zurück.' : 'Es brennt! Abstand halten.') }
     else if (hand) { hand.an = true; hand.rest = hand.a === 'kerze' ? 46 : WARE[hand.a].lunte; if (hand.a !== 'kerze') d.say('Die Lunte brennt! Feuerzeug einstecken, dann werfen.') } d.aendert()
   }
   const wurfVon = (): V => { const p = d.ich(); return v3(p.x + Math.sin(p.h) * 0.45 - Math.cos(p.h) * 0.2, p.y + 1.45, p.z + Math.cos(p.h) * 0.45 + Math.sin(p.h) * 0.2) }
-  const wirfFeuerzeug = () => { const p = d.ich(), o = wurfVon(), v = 7; feuer = false; const m = silv.feuerzeug(); root.add(m); feuerBoden = { m, x: o.x, y: o.y, z: o.z, vx: Math.sin(p.h) * v, vy: 3.4, vz: Math.cos(p.h) * v, t: 0 }; wurfT = 0; steck = 0; d.ton('punch', 8); d.say(hand?.an ? 'Ups! Du hast das Feuerzeug geworfen. Der Böller brennt noch in deiner Hand!' : 'Ups, das Feuerzeug ist weg geflogen.') }
+  /** Nur noch selten fliegt das Feuerzeug aus Versehen mit: höchstens alle vier Minuten, und dann meistens auch nicht */
+  const ups = (): boolean => { if (sek - upsAt < 240 || Math.random() > 0.12) return false; upsAt = sek; return true }
+  const wirfFeuerzeug = () => { const p = d.ich(), o = wurfVon(), v = 7; upsAt = sek; feuer = false; const m = silv.feuerzeug(); root.add(m); feuerBoden = { m, x: o.x, y: o.y, z: o.z, vx: Math.sin(p.h) * v, vy: 3.4, vz: Math.cos(p.h) * v, t: 0 }; wurfT = 0; steck = 0; d.ton('punch', 8); d.say(hand?.an ? 'Ups! Du hast das Feuerzeug geworfen. Der Böller brennt noch in deiner Hand!' : 'Ups, das Feuerzeug ist weg geflogen.') }
+  /** Mit Absicht: brennend in die Kiste oder auf den Aufbau */
+  const feuerzeugZiel = (): { x: number; y: number; z: number } | null => {
+    const p = d.ich(); let b: { x: number; y: number; z: number } | null = null, e = 13; const nimmZ = (x: number, y: number, z: number) => { const l = Math.hypot(x - p.x, z - p.z); if (l < e && l > 0.6) { e = l; b = { x, y, z } } }
+    for (const k of kisten()) nimmZ(k.x, k.y + k.h * 0.7, k.z); const A = aufb.mein(); if (A) for (const q of A.ort) nimmZ(q.x, q.y + 0.05, q.z); return b
+  }
+  const wirfInsZiel = () => {
+    const z = feuerzeugZiel(); if (!z || !feuer || hand?.an || zuend || abzug || !d.ich().fuss) return; leg(); const p = d.ich(); d.setFuss({ h: Math.atan2(z.x - p.x, z.z - p.z) }); const o = wurfVon(), v = zielWurf(z.x - o.x, z.y - o.y, z.z - o.z, 12), m = silv.feuerzeug(); root.add(m)
+    feuer = false; feuerBoden = { m, x: o.x, y: o.y, z: o.z, ...v, t: 0, an: true }; wurfT = 0; steck = 0; d.ton('feuerzeug', 0); d.ton('punch', 10); d.aendert()
+  }
   const wirf = (k: number, fallen = false) => {
-    if (!hand) return; const a = hand.a, p = d.ich(), o = wurfVon(), v = fallen ? 0.6 : 4.5 + 10 * k, q: Wurf = { art: a, x: o.x, y: fallen ? p.y + 0.95 : o.y, z: o.z, vx: Math.sin(p.h) * v + Math.sin(p.h) * p.sp * 0.6, vy: fallen ? 0 : 2.6 + 3.2 * k, vz: Math.cos(p.h) * v + Math.cos(p.h) * p.sp * 0.6, rest: a === 'erbse' ? 99 : hand.an ? hand.rest : -1, m: silv.stueck(a), mein: true, n: 0, liegt: false, dreh: 6 + Math.random() * 9 }
+    if (!hand) return; const a = hand.a, p = d.ich(), o = wurfVon(), v = fallen ? 0.6 : 4.5 + 10 * k, q: Wurf = { art: a, x: o.x, y: fallen ? p.y + 0.95 : o.y, z: o.z, vx: Math.sin(p.h) * v + Math.sin(p.h) * p.sp * 0.6, vy: fallen ? 0 : 2.6 + 3.2 * k, vz: Math.cos(p.h) * v + Math.cos(p.h) * p.sp * 0.6, rest: a === 'erbse' ? 99 : hand.an ? hand.rest : -1, m: stk(a), mein: true, n: 0, liegt: false, dreh: 6 + Math.random() * 9 }
     if (a === 'kerze' || (!hand.an && a !== 'erbse')) { leg(); return }
     root.add(q.m); wuerfe.push(q); d.senden({ k: 't', a, p: r3(q), v: [q.vx, q.vy, q.vz].map((w) => Math.round(w * 100) / 100), r: Math.round(q.rest * 100) / 100 }); weghand(); wurfT = 0; d.ton('punch', 14)
     // gleich das nächste Stück in die Hand
@@ -170,6 +190,7 @@ export function makeSilvester(d: SilvDeps) {
     if (ort === 'trag') { const c = d.auto(p.x, p.z); return c ? { t: 'Kiste in den Kofferraum legen (G)', tu: () => inAuto(v3(p.x, p.y + 1, p.z), c) } : { t: 'Kiste abstellen (G)', tu: () => { const q = vor(0.9); kx = q.x; ky = q.y; kz = q.z; ort = 'kiste'; an = true; merk(); d.ton('punch', 6) } } }
     if (!hand && p.innen) { const f = fachNah(); if (f) return { t: `${WARE[f.a].name} ${wagen.da && Math.hypot(wagen.x - p.x, wagen.z - p.z) < 6 ? 'in den Wagen legen' : 'einstecken'} (G)`, tu: () => nimmWare(f) }; if (!wagen.schieb && wagenNah()) return { t: 'Einkaufswagen nehmen (G)', tu: () => { wagen.da = wagen.schieb = true; wagen.h = p.h; d.ton('open', 6); d.say('Feuerwerk ist umsonst. Was im Aktionsregal liegt, bezahlst du an der Kasse.') } } }
     if (wagen.schieb) { if (p.innen || !zahl(vorrat) || ort !== 'wagen') return { t: 'Wagen loslassen (G)', tu: lasWagen }; const c = d.auto(p.x, p.z); if (c) return { t: 'In den Kofferraum laden (G)', tu: () => { const v = korbWelt(); lasWagen(); inAuto(v, c) } }; return { t: 'Feuerwerk ausladen (G)', tu: () => { const v = korbWelt(); lasWagen(); ausladen(v) } } }
+    { const q = hand ? null : schnurStart(); if (q) return { t: 'Zündschnur anzünden (G)', tu: () => beginneZuend(q) } }
     if (hand) {
       const a = hand.a; if (istRakete(a)) { if (!glasNah()) return { t: 'Raketenglas aufstellen (G)', tu: stelleGlas }; if (hand.kappe) return { t: 'Orange Abdeckung abziehen (G)', tu: () => beginneAbzug(null) }; return { t: 'Rakete ins Glas stellen (G)', tu: stelle } }
       if (WARE[a].steht) return { t: `${WARE[a].kurz} hinstellen (G)`, tu: stelle }; return a === 'erbse' ? null : { t: 'Feuerzeug ranhalten (G)', tu: () => beginneZuend(null) }
@@ -181,10 +202,72 @@ export function makeSilvester(d: SilvDeps) {
     return null
   }
 
+  /* ---- Alles auf einmal ---- */
+  const teile: Ding[] = []
+  const aufb = makeAufbau({
+    THREE, fw, silv, sparsam: d.sparsam, stueck: stk, root, boden: d.boden, ich: d.ich, treffer: (n) => weh(n, false), ton: d.ton,
+    teil: (a, x, y, z, h, seed, mein, o) => { const m = o?.blind ? new THREE.Group() : stk(a); m.userData.hoch ??= o?.schief ? 0.3 : a === 'bat49' ? 0.22 : 0.18; m.position.set(x, y, z); m.rotation.y = h; if (!o?.blind) root.add(m); teile.push({ id: '', art: a, x, y, z, h, m, k: null, kappe: false, mein, an: WARE[a].lunte, los: false, ende: 0, seed: Math.abs(Math.floor(seed)), glas: '', n: 0, kipp: 0, wurf: o?.wurf, schief: o?.schief }) },
+    wurf: (a, x, y, z, vx, vy, vz, rest, mein) => { const q: Wurf = { art: a, x, y, z, vx, vy, vz, rest, m: stk(a), mein, n: 0, liegt: vy === 0 && a !== 'erbse', dreh: 9 }; q.m.position.set(x, y, z); root.add(q.m); wuerfe.push(q) },
+  })
+  /** eigene Kiste oder eigener Wagen mit Feuerwerk, dazu die Kisten der anderen */
+  const eigene = (): { x: number; y: number; z: number; h: number; wagen: boolean } | null => (laedt || !zahl(vorrat) || d.ich().innen ? null : ort === 'kiste' ? { x: kx, y: ky, z: kz, h: 0.4, wagen: false } : ort === 'wagen' && wagen.da ? { x: wagen.x, y: wagen.y, z: wagen.z, h: 0.95, wagen: true } : null)
+  const kisten = (): Array<{ u: string; x: number; y: number; z: number; h: number }> => { const l: Array<{ u: string; x: number; y: number; z: number; h: number }> = [], e = eigene(); if (e) l.push({ u: d.id, ...e }); for (const [u, f] of fremde) if (f.ki?.visible) l.push({ u, x: f.ki.position.x, y: f.ki.position.y, z: f.ki.position.z, h: 0.4 }); return l }
+  const inKiste = (x: number, y: number, z: number) => kisten().find((k) => Math.hypot(k.x - x, k.z - z) < 0.6 && y < k.y + k.h + 0.12 && y > k.y - 0.2) ?? null
+  const kisteBrennt = (vorWarnung = true) => {
+    const e = eigene(); if (!e) return; const v = vorrat, s = Math.floor(Math.random() * 9999), h = kiste.m.rotation.y; vorrat = {}; ort = ''; puff(kiste.m); if (wagen.schieb) lasWagen(); aufb.brand(e.x, e.y, e.z, h, v, s, true, e.wagen); d.senden({ k: 'kb', p: r3(e), h: Math.round(h * 100) / 100, v, s, w: e.wagen ? 1 : 0 }); merk(); d.fertig('feuer'); gesehen(); if (vorWarnung) d.say(e.wagen ? 'Der ganze Wagen brennt! Lauf weg!' : 'Die ganze Kiste brennt! Lauf weg!'); d.aendert()
+  }
+  const aufbauBrennt = (A: Aufbau) => { if (!aufb.zuende(A)) return; d.senden({ k: 'al', i: A.id }); merk(); d.fertig('feuer'); gesehen(); d.say('Die Zündschnur brennt! Geh ein Stück zurück und schau zu.'); d.aendert() }
+  /** Knall oder Flamme an dieser Stelle: Was danebensteht, geht mit los */
+  const steckAn = (x: number, y: number, z: number) => {
+    const e = eigene(); if (e && Math.hypot(e.x - x, e.z - z) < 0.95 && Math.abs(e.y + 0.3 - y) < 1.2) kisteBrennt(); const A = aufb.mein(); if (A && Math.abs(A.y - y) < 2.5 && aufb.trifft(A, x, z, 0.75)) aufbauBrennt(A)
+    for (const q of dinge) if (q.mein && q.an === null && Math.hypot(q.x - x, q.z - z) < 0.7 && Math.abs(q.y - y) < 1) { q.an = 0; if (q.k) { root.remove(q.k); q.k = null; q.kappe = false } if (zuend?.ding === q || abzug?.ding === q) abbruch(); d.senden({ k: 'l', i: q.id }) }
+  }
+  const attrappe = (x: number, y: number, z: number, hoch: number, start: () => void): Ding => { const m = new THREE.Group(); m.position.set(x, y, z); m.userData.lunte = [0, hoch, 0]; return { id: '', art: 'vulkan', x, y, z, h: 0, m, k: null, kappe: false, mein: true, an: null, los: false, ende: 0, seed: 0, glas: '', n: 0, kipp: 0, start } }
+  const schnurStart = (): Ding | null => { const A = aufb.mein(), p = d.ich(); return A && Math.hypot(A.x - p.x, A.z - p.z) < 1.9 && Math.abs(A.y - p.y) < 1.5 ? attrappe(A.x, A.y, A.z, 0.035, () => aufbauBrennt(A)) : null }
+  const kisteZuenden = () => { const e = eigene(), p = d.ich(); if (!e || !p.fuss || !p.ok || zuend || abzug || hand?.an) return; const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1; if (l > 3.4) return; if (wagen.schieb) lasWagen(); leg(); beginneZuend(attrappe(e.x + (dx / l) * 0.4, e.y, e.z + (dz / l) * 0.4, e.h + 0.02, () => kisteBrennt())) }
+  const brennbar = (v: Vorrat): Vorrat => { const o = { ...v }; delete o.erbse; return o }
+  /** Quelle für den Aufbau: die Kiste (oder der Wagen), sonst die Jackentasche */
+  const quelle = (): 'kiste' | 'tasche' | null => { const p = d.ich(), e = eigene(); return e && Math.hypot(e.x - p.x, e.z - p.z) < 30 && zahl(brennbar(vorrat)) ? 'kiste' : !p.innen && zahl(brennbar(tasche)) > 1 ? 'tasche' : null }
+  const bereit = () => {
+    const alt = aufb.mein(), p = d.ich(); if (!p.fuss || !p.ok || zuend || abzug || laedt || hand?.an) return
+    if (alt) { vorrat = dazuAlles(vorrat, alt.v); aufb.raus(alt); d.senden({ k: 'ax', i: alt.id }); if (!ort) { const q = vor(1); ort = 'kiste'; kx = q.x; ky = q.y; kz = q.z } merk(); d.ton('pick', 0); d.say('Alles wieder in der Kiste.'); d.aendert(); return }
+    leg(); const von = quelle(); if (!von) return; const v = brennbar(von === 'kiste' ? vorrat : tasche), frei = (x: number, z: number) => !d.nass(x, z) && d.frei(p.x, p.y + 0.7, p.z, x, p.y + 0.7, z)
+    const w = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI].find((a) => { const h = p.h + a; return aufb.platz(p.x + Math.sin(h), p.y, p.z + Math.cos(h), h, v, frei) }); if (w === undefined) { d.say('Hier ist zu wenig Platz. Geh auf eine freie Fläche, zum Beispiel in einen Park.'); d.ton('jam', 0); return }
+    if (wagen.schieb) lasWagen(); const h = p.h + w, x = p.x + Math.sin(h), z = p.z + Math.cos(h), A = aufb.setz(`${d.id}-${nr++}`, d.id, x, d.boden(x, z, p.y + 0.4), z, h, v, Math.floor(Math.random() * 9999), true); if (!A) return
+    const rest: Vorrat = {}, q = von === 'kiste' ? vorrat : tasche; if (q.erbse) rest.erbse = q.erbse; if (von === 'kiste') { vorrat = rest; if (!zahl(rest)) { ort = ''; puff(kiste.m) } } else tasche = rest
+    d.setFuss({ h }); sendeAufbau(A); merk(); d.ton('open', 0); d.ton('punch', 10); d.say(`Alles bereit: ${A.stellen.length} Teile an einer Zündschnur. Zünde sie vorn an (G).`); d.aendert()
+  }
+  const sendeAufbau = (A: Aufbau) => d.senden({ k: 'a', i: A.id, p: r3(A), h: Math.round(A.h * 100) / 100, v: A.v, s: A.seed })
+  let kisteWar = false
+  const sendeKiste = () => { const da = ort === 'kiste' && zahl(vorrat) > 0; if (da) d.senden({ k: 'x', p: [kx, ky, kz].map((q) => Math.round(q * 100) / 100), h: Math.round(kiste.m.rotation.y * 100) / 100, v: vorrat }); else if (kisteWar) d.senden({ k: 'x' }); kisteWar = da }
+
+  /* ---- Schüsse, die abprallen und wehtun ---- */
+  const frei3 = (a: P3, b: P3) => d.frei(...a, ...b)
+  const prall: Prall = (a, b) => {
+    const q = bkStrahl(...a, ...b); if (q) return q.n; const g = d.boden(b[0], b[2], a[1] + 0.3); if (b[1] < g + 0.05 && b[1] < a[1]) return [0, 1, 0]; if (d.frei(...a, ...b)) return null
+    if (!d.frei(a[0], a[1], a[2], b[0], a[1], a[2])) return [-Math.sign(b[0] - a[0]) || 1, 0, 0]; if (!d.frei(a[0], a[1], a[2], a[0], a[1], b[2])) return [0, 0, -Math.sign(b[2] - a[2]) || 1]; return [0, -Math.sign(b[1] - a[1]) || 1, 0]
+  }
+  interface Ladung { b: Bahn; t: number; ende: P3; r: number; n: number; mein: boolean; traf: boolean }
+  const ladungen: Ladung[] = []; let wehT = -1e9
+  /** mich treffen; mehrere Schüsse im selben Moment zählen nicht einzeln */
+  const weh = (n: number, um: boolean) => { if (n <= 0 || !d.ich().ok || sek - wehT < 0.3) return; wehT = sek; d.treffer(n, um) }
+  /** Rakete oder Batterieschuss: Schweif, Bild am Ende, und wer in der Bahn oder daneben steht, wird verletzt */
+  const schuss = (o: P3, v: P3, dauer: number, c: (typeof FARBEN)[number], dick: number, bild: Bild, fi: number, gross: number, seed: number, mein: boolean, n: number): Bahn => {
+    const innen = [[0.8, 0, 0], [-0.8, 0, 0], [0, 0, 0.8], [0, 0.8, 0]].every((q) => !d.frei(...o, o[0] + q[0], o[1] + q[1], o[2] + q[2])), b = flugbahn(o, v, dauer, innen ? (p, q) => bkStrahl(...p, ...q)?.n ?? null : prall), e = b.p[b.p.length - 1]
+    let r = gross; if (b.prall) { fw.spur(b.p, SCHRITT, fw.t, c, dick); r = Math.max(2.6, Math.min(gross, platzUm(e, gross, frei3))) } else fw.steig(o[0], o[1], o[2], v[0], v[1], v[2], dauer, fw.t, c, dick)
+    fw.bild(bild, e[0], e[1], e[2], fi, r, seed, fw.t + b.dauer); ladungen.push({ b, t: 0, ende: e, r: b.prall ? 6 : 5, n, mein, traf: false }); return b
+  }
+  const tickLadungen = (dt: number) => {
+    const p = d.ich(), my = p.y + 0.95; for (let i = ladungen.length - 1; i >= 0; i--) {
+      const q = ladungen[i]; q.t += dt; if (!q.traf && q.t > 0.08 && q.t < q.b.dauer) { const o = bahnOrt(q.b, q.t), w = bahnOrt(q.b, q.t - dt); for (const k of [0, 0.5]) if (Math.hypot(o[0] + (w[0] - o[0]) * k - p.x, o[2] + (w[2] - o[2]) * k - p.z) < 0.55 && Math.abs(o[1] + (w[1] - o[1]) * k - my) < 1) { q.traf = true; weh(Math.round(q.n * 0.7), true); break } }
+      if (q.t < q.b.dauer) continue; ladungen.splice(i, 1); const [x, y, z] = q.ende, e = Math.hypot(p.x - x, my - y, p.z - z); if (e < q.r && d.frei(x, y, z, p.x, my, p.z)) weh(splitter(q.n, e, q.r), e < q.r * 0.45); steckAn(x, y, z); if (q.mein) d.sprengung(x, y, z, q.r, q.n)
+    }
+  }
+
   /* ---- Ablauf je Bild ---- */
   const raketeLos = (q: Ding) => {
-    q.los = true; const s = Math.sin(q.seed), lx = q.kipp ? Math.sin(q.kipp) * 26 : s * 1.6, lz = q.kipp ? Math.cos(q.kipp) * 26 : Math.cos(q.seed * 1.7) * 1.6, vy = q.kipp ? 7 : 42, dauer = q.kipp ? 1 : 1.75, o = v3(0, 0.75, 0).add(q.m.position), fi = q.art === 'rgold' ? 3 : q.seed % 8, bild: Bild = q.art === 'rgold' ? 'weide' : q.art === 'rblink' ? (q.seed % 2 ? 'blink' : 'knister') : (['kugel', 'chrys', 'doppel', 'ring', 'herz', 'palme'] as const)[q.seed % 6]
-    fw.laut('pfeif', o.x, o.y, o.z); for (let i = 0; i < 5; i++) fw.rauch(q.x, q.y + 0.4, q.z, 0.5, 1.8, 0.3); const z = fw.steig(o.x, o.y, o.z, lx, vy, lz, dauer, fw.t, FARBEN[3], 1.1); fw.bild(bild, z.x, z.y, z.z, fi, q.kipp ? 9 : 24, q.seed, z.at); fluege.push({ m: q.m, a: v3(q.x, q.y, q.z), b: () => v3(q.x + lx * 1.3, q.y + vy * 1.25, q.z + lz * 1.3), t: 0, d: dauer, bogen: 0, dann: () => { q.m.visible = false } }); q.m = new THREE.Group(); q.m.position.set(q.x, q.y, q.z); q.ende = sek + 3; if (q.mein) { d.fertig('rakete'); gesehen() }
+    q.los = true; const W = q.wurf, s = Math.sin(q.seed), lx = W ? W[0] : q.kipp ? Math.sin(q.kipp) * 26 : s * 1.6, lz = W ? W[2] : q.kipp ? Math.cos(q.kipp) * 26 : Math.cos(q.seed * 1.7) * 1.6, vy = W ? W[1] : q.kipp ? 7 : 42, dauer = W ? W[3] : q.kipp ? 1 : 1.75, o = v3(0, 0.75, 0).add(q.m.position), fi = q.art === 'rgold' ? 3 : q.seed % 8, bild: Bild = q.art === 'rgold' ? 'weide' : q.art === 'rblink' ? (q.seed % 2 ? 'blink' : 'knister') : (['kugel', 'chrys', 'doppel', 'ring', 'herz', 'palme'] as const)[q.seed % 6]
+    fw.laut('pfeif', o.x, o.y, o.z); for (let i = 0; i < 5; i++) fw.rauch(q.x, q.y + 0.4, q.z, 0.5, 1.8, 0.3); const bahn = schuss([o.x, q.kipp ? q.m.position.y + 0.12 : o.y, o.z], [lx, vy, lz], dauer, FARBEN[3], 1.1, bild, fi, q.kipp ? 9 : W ? 9 + vy * 0.32 : 24, q.seed, q.mein, 42); fluege.push({ m: q.m, a: o, b: () => o, t: 0, d: bahn.dauer, bogen: 0, dann: () => undefined, bahn }); q.m = new THREE.Group(); q.m.position.set(q.x, q.y, q.z); q.ende = sek + 3; if (q.mein) { d.fertig('rakete'); gesehen() }
   }
   const tickDing = (q: Ding, dt: number) => {
     if (q.k) { spitze(q, q.k.position).y -= 0.018 }
@@ -199,15 +282,16 @@ export function makeSilvester(d: SilvDeps) {
       const D = 4.6; if (t > D) { wegDing(q); return } if (!q.n) { q.n = 1; fw.laut('pfeif', q.x, q.y, q.z) } const r = 0.5 + t * 0.42, a = t * 5 + q.seed, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r, y = d.boden(x, z, q.y + 0.4) + 0.02 + Math.abs(Math.sin(t * 9)) * 0.12; q.m.position.set(x, y, z); q.m.rotation.y = t * 48; const n = Math.round(dt * 220); for (let i = 0; i < n; i++) { const w2 = t * 48 + (i % 2) * Math.PI + Math.random() * 0.4; fw.funke(x, y + 0.02, z, Math.cos(w2) * 5, 0.6 + Math.random(), -Math.sin(w2) * 5, 0.25 + Math.random() * 0.25, FARBEN[(q.seed + Math.floor(t * 1.5)) % 8], 0.055, { k: 3 }) } if (t + dt > D) fw.knall(x, y, z, 0.6)
     } else {
       const gross = q.art === 'bat49', N = gross ? 49 : 16, takt = gross ? 0.42 : 0.85, h = (q.m.userData.hoch as number | undefined) ?? 0.2
-      while (q.n < N && t >= (gross && q.n >= 40 ? 40 * takt + (q.n - 40) * 0.09 : q.n * takt)) { const i = q.n++, seite = gross ? ((i % 7) - 3) / 3 : ((i % 4) - 1.5) / 3, a = q.h + Math.PI / 2, v = gross ? 34 + (i % 3) * 3 : 30, z = fw.steig(q.x + Math.sin(a) * seite * 0.12, q.y + h, q.z + Math.cos(a) * seite * 0.12, Math.sin(a) * seite * 9, v, Math.cos(a) * seite * 9, 1.05, fw.t, FARBEN[(q.seed + i) % 8], 0.8); fw.bild(gross ? BILDER[(q.seed + (i / 7 | 0)) % BILDER.length] : (['kugel', 'blink', 'chrys', 'knister'] as const)[(i / 4 | 0) % 4], z.x, z.y, z.z, q.seed + (i >> 2), gross ? 13 : 10, q.seed + i, z.at); fw.laut('schuss', q.x, q.y, q.z); fw.funke(q.x, q.y + h + 0.1, q.z, 0, 0, 0, 0.1, [1, 0.8, 0.5], 1, { art: 3 }); if (i % 3 === 0) fw.rauch(q.x, q.y + h + 0.3, q.z, 0.8, 2.4, 0.28, undefined, 1.4) }
+      while (q.n < N && t >= (gross && q.n >= 40 ? 40 * takt + (q.n - 40) * 0.09 : q.n * takt)) { const i = q.n++, seite = gross ? ((i % 7) - 3) / 3 : ((i % 4) - 1.5) / 3, a = q.h + Math.PI / 2, v = gross ? 34 + (i % 3) * 3 : 30; schuss([q.x + Math.sin(a) * seite * 0.12, q.y + h, q.z + Math.cos(a) * seite * 0.12], [Math.sin(a) * seite * 9 + (q.schief?.[0] ?? 0), v, Math.cos(a) * seite * 9 + (q.schief?.[1] ?? 0)], 1.05, FARBEN[(q.seed + i) % 8], 0.8, gross ? BILDER[(q.seed + (i / 7 | 0)) % BILDER.length] : (['kugel', 'blink', 'chrys', 'knister'] as const)[(i / 4 | 0) % 4], q.seed + (i >> 2), gross ? 13 : 10, q.seed + i, q.mein, gross ? 24 : 20); fw.laut('schuss', q.x, q.y, q.z); fw.funke(q.x, q.y + h + 0.1, q.z, 0, 0, 0, 0.1, [1, 0.8, 0.5], 1, { art: 3 }); if (i % 3 === 0) fw.rauch(q.x, q.y + h + 0.3, q.z, 0.8, 2.4, 0.28, undefined, 1.4) }
       if (q.n >= N && !q.ende) q.ende = sek + 60; if (q.ende && sek > q.ende) wegDing(q)
     }
   }
-  const peng = (x: number, y: number, z: number, s: number, mein: boolean) => { fw.knall(x, y, z, s); const p = d.ich(), e = Math.hypot(p.x - x, p.z - z, p.y - y); if (mein && e < 2.6 && p.ok) d.treffer(Math.round((e < 0.9 ? 30 : 14) * s), e < 1.2) }
+  const peng = (x: number, y: number, z: number, s: number, mein: boolean) => { fw.knall(x, y, z, s); steckAn(x, y, z); const p = d.ich(), e = Math.hypot(p.x - x, p.z - z, p.y - y); if (e < 3 && d.frei(x, y + 0.25, z, p.x, p.y + 0.9, p.z)) weh(splitter(36 * s, e, 3), e < 1.2); if (mein) d.sprengung(x, y + 0.2, z, 3, 36 * s) }
   const tickWurf = (q: Wurf, dt: number): boolean => {
     if (q.rest < 90) { q.rest -= dt; const l = (q.m.userData.lunte as number[] | undefined) ?? [0, 0.1, 0], e = v3(l[0], l[1], l[2]).applyQuaternion(q.m.quaternion).add(q.m.position); if (!q.n) fw.lunte(e.x, e.y, e.z, dt * 60 + Math.random() | 0) }
     if (!q.liegt) {
       q.vy -= 12.5 * dt; const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt, nz = q.z + q.vz * dt; if (Math.hypot(q.vx, q.vz) > 1 && !d.frei(q.x, q.y + 0.1, q.z, nx + q.vx * 0.02, ny + 0.1, nz + q.vz * 0.02)) { q.vx *= -0.35; q.vz *= -0.35; if (q.art === 'erbse') { fw.plopp(q.x, q.y, q.z); return false } } else { q.x = nx; q.z = nz } q.y = ny
+      if (q.vy < 0 && q.art !== 'erbse' && q.rest < 90) { const k = inKiste(q.x, q.y, q.z); if (k && !aufb.braende.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < 1)) { q.x = k.x + (q.x - k.x) * 0.3; q.z = k.z + (q.z - k.z) * 0.3; q.y = k.y + k.h * 0.8; q.liegt = true; q.rest = Math.min(q.rest, 1.4); d.ton('punch', 12) } }
       const b = d.boden(q.x, q.z, q.y + 0.5) + 0.02; if (q.y < b) { q.y = b; if (d.nass(q.x, q.z)) { fw.rauch(q.x, b, q.z, 0.4, 1, 0.3); return false } if (q.art === 'erbse') { fw.plopp(q.x, b, q.z); if (q.mein) gesehen(); return false } if (q.vy < -1.6) { q.vy *= -0.34; q.vx *= 0.55; q.vz *= 0.55 } else { q.vy = 0; q.vx *= Math.exp(-dt * 5); q.vz *= Math.exp(-dt * 5); if (Math.hypot(q.vx, q.vz) < 0.15) q.liegt = true } }
       q.m.rotation.x += q.dreh * dt * (q.y > b + 0.03 ? 1 : 0.2); q.m.rotation.z = q.y > b + 0.03 ? q.m.rotation.z + q.dreh * 0.6 * dt : Math.PI / 2
     }
@@ -248,7 +332,7 @@ export function makeSilvester(d: SilvDeps) {
     })
     glasFest.visible = festNah >= 0; if (festNah >= 0) { const f = FESTE[festNah], gy = d.boden(f.x, f.z, 60); glasFest.position.set(f.x, gy, f.z); const u = feierPhase(s, festNah); glasFest.children[1].visible = u.t > 1.5 && u.t < 9; const lx = f.x - 3.2, lz = f.z + 2.4, li = glasFest.children[3].getObjectByName('Licht'); if (li) li.scale.setScalar(1 + Math.sin(sek * 9) * 0.03 + Math.sin(sek * 23) * 0.02); for (let n = 0; n < dt * (d.sparsam ? 40 : 90); n++) { const a = Math.random() * 6.283, q = Math.random() * 0.36; fw.funke(lx + Math.sin(a) * q, gy + 0.72, lz + Math.cos(a) * q, 0, 1 + Math.random() * 1.6, 0, 0.35 + Math.random() * 0.45, [1, 0.62, 0.18], 0.34, { k: 0.9, g: -0.5, d: [0.9, 0.18, 0.02] }) } if (Math.random() < dt * 5) fw.funke(lx, gy + 0.9, lz, (Math.random() - 0.5) * 1.4, 2 + Math.random() * 2, (Math.random() - 0.5) * 1.4, 1.6, [1, 0.6, 0.2], 0.03, { k: 0.7, g: 0.4 }) }
   }
-  const glasFest = new THREE.Group(); { const g = silv.glas(), r = silv.stueck('rbunt'), bt = silv.stueck('bat16'); r.position.y = 0.03; bt.position.set(1.2, 0, 0); const sch = silv.schale(); sch.position.set(-3.2, 0, 2.4); glasFest.add(g, r, bt, sch); glasFest.visible = false; root.add(glasFest) }
+  const glasFest = new THREE.Group(); { const g = silv.glas(), r = stk('rbunt'), bt = stk('bat16'); r.position.y = 0.03; bt.position.set(1.2, 0, 0); const sch = silv.schale(); sch.position.set(-3.2, 0, 2.4); glasFest.add(g, r, bt, sch); glasFest.visible = false; root.add(glasFest) }
 
   let weg = false
   const tick = (dt: number, cam: T.PerspectiveCamera, knopf: boolean) => {
@@ -267,10 +351,12 @@ export function makeSilvester(d: SilvDeps) {
     } else if (ort === 'wagen') { ort = 'auto'; merk() }
     // Kiste
     if (ort === 'kiste' || ort === 'trag') { if (ort === 'trag') { kx = p.x + Math.sin(p.h) * 0.42; kz = p.z + Math.cos(p.h) * 0.42; ky = p.y + 0.86; kiste.m.rotation.y = p.h; if (!p.fuss || !p.ok) { ky = p.y; ort = 'kiste'; merk() } } kiste.m.position.set(kx, ky, kz); kiste.m.visible = Math.hypot(kx - p.x, kz - p.z) < 160; const n = zahl(vorrat); if (n !== kiste.n) { kiste.n = n; if (kiste.stapel) kiste.m.remove(kiste.stapel); kiste.stapel = stapel(vorrat, false); kiste.m.add(kiste.stapel) } } else if (!laedt) kiste.m.visible = false; else if (kiste.stapel) { kiste.m.remove(kiste.stapel); kiste.stapel = null; kiste.n = -1 }
-    for (let i = fluege.length - 1; i >= 0; i--) { const f = fluege[i]; f.t += dt; const u = kl(f.t / f.d), b = f.b(); if (f.bogen) { const g = glatt(kl((u - 0.25) / 0.75)); f.m.position.lerpVectors(f.a, b, g); f.m.position.y += Math.sin(g * Math.PI) * f.bogen; f.m.rotation.x = g * 1.2; f.m.rotation.y += dt * 2 } else { const K = 0.42, q = (1 - Math.exp(-K * f.t)) / K / 1.3; f.m.position.lerpVectors(f.a, b, q) } if (u >= 1) { fluege.splice(i, 1); root.remove(f.m); f.dann() } }
+    for (let i = fluege.length - 1; i >= 0; i--) { const f = fluege[i]; f.t += dt; const u = kl(f.t / f.d), b = f.b(); if (f.bogen) { const g = glatt(kl((u - 0.25) / 0.75)); f.m.position.lerpVectors(f.a, b, g); f.m.position.y += Math.sin(g * Math.PI) * f.bogen; f.m.rotation.x = g * 1.2; f.m.rotation.y += dt * 2 } else if (f.bahn) { const o = bahnOrt(f.bahn, f.t), n = bahnOrt(f.bahn, f.t + 0.02); tmp.set(n[0] - o[0], n[1] - o[1], n[2] - o[2]); if (tmp.lengthSq() > 1e-6) f.m.quaternion.setFromUnitVectors(hoch, tmp.normalize()); f.m.position.set(0, -0.75, 0).applyQuaternion(f.m.quaternion).add(tmp.set(...o)) } if (u >= 1) { fluege.splice(i, 1); root.remove(f.m); f.dann() } }
     for (let i = faellt.length - 1; i >= 0; i--) { const f = faellt[i]; f.t += dt; f.vy -= 9.8 * dt; f.m.position.x += f.vx * dt; f.m.position.z += f.vz * dt; f.m.position.y = Math.max(f.boden + 0.012, f.m.position.y + f.vy * dt); if (f.m.position.y <= f.boden + 0.013) { f.vx = f.vz = 0; f.m.rotation.z = Math.PI / 2 } else f.m.rotation.z += dt * 9; if (f.t > 25) { root.remove(f.m); faellt.splice(i, 1) } }
-    if (feuerBoden) { const f = feuerBoden; f.t += dt; if (f.vy || f.y > 0) { f.vy -= 12 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; const b = d.boden(f.x, f.z, f.y + 0.6) + 0.014; if (f.y < b) { f.y = b; f.vy = Math.abs(f.vy) > 2 ? -f.vy * 0.3 : 0; f.vx *= 0.5; f.vz *= 0.5; f.m.rotation.z = Math.PI / 2 } else f.m.rotation.x += dt * 14 } f.m.position.set(f.x, f.y, f.z); if (Math.sin(sek * 5) > 0.93) fw.funke(f.x, f.y + 0.05, f.z, 0, 0.4, 0, 0.4, [1, 0.3, 0.3], 0.06); if (f.t > 90 || Math.hypot(f.x - p.x, f.z - p.z) > 60) { root.remove(f.m); feuerBoden = null; feuer = true; d.say('Du hast noch ein Ersatz-Feuerzeug in der Tasche gefunden.') } }
-    for (const q of [...dinge]) tickDing(q, dt); for (let i = wuerfe.length - 1; i >= 0; i--) if (!tickWurf(wuerfe[i], dt)) { root.remove(wuerfe[i].m); wuerfe.splice(i, 1) }
+    if (feuerBoden) { const f = feuerBoden; f.t += dt; if (f.vy || f.y > 0) { f.vy -= 12 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; if (f.an && f.vy < 0) { fw.funke(f.x, f.y + 0.04, f.z, 0, 0, 0, 0.06, [1, 0.6, 0.2], 0.3, { art: 3 }); const k = inKiste(f.x, f.y, f.z), A = aufb.mein(); if (k || (A && f.y < A.y + 0.25 && aufb.trifft(A, f.x, f.z, 0.8))) { if (k && k.u !== d.id) d.senden({ k: 'kz', an: k.u }); else if (k) kisteBrennt(); else if (A) aufbauBrennt(A); f.t = 99; ersatz = 1 } } const b = d.boden(f.x, f.z, f.y + 0.6) + 0.014; if (f.y < b) { f.y = b; f.vy = Math.abs(f.vy) > 2 ? -f.vy * 0.3 : 0; f.vx *= 0.5; f.vz *= 0.5; f.m.rotation.z = Math.PI / 2 } else f.m.rotation.x += dt * 14 } f.m.position.set(f.x, f.y, f.z); if (Math.sin(sek * 5) > 0.93) fw.funke(f.x, f.y + 0.05, f.z, 0, 0.4, 0, 0.4, [1, 0.3, 0.3], 0.06); if (f.t > 90 || Math.hypot(f.x - p.x, f.z - p.z) > 60) { root.remove(f.m); feuerBoden = null; feuer = true; if (ersatz) ersatz = 0; else d.say('Du hast noch ein Ersatz-Feuerzeug in der Tasche gefunden.') } }
+    for (const q of [...dinge]) tickDing(q, dt); for (const q of [...teile]) tickDing(q, dt); aufb.tick(dt); tickLadungen(dt)
+    { const A = aufb.mein(); if (A && Math.hypot(A.x - p.x, A.z - p.z) > 380) { vorrat = dazuAlles(vorrat, A.v); if (!ort) ort = 'auto'; aufb.raus(A); d.senden({ k: 'ax', i: A.id }); merk(); d.say('Du bist weit weg. Dein aufgebautes Feuerwerk liegt wieder in der Kiste.') } }
+    for (let i = wuerfe.length - 1; i >= 0; i--) if (!tickWurf(wuerfe[i], dt)) { root.remove(wuerfe[i].m); wuerfe.splice(i, 1) }
     // Glas umgestoßen: die Rakete fliegt quer
     for (const g of [...glaeser]) { if (!g.kipp && p.fuss && p.sp > 1.6 && Math.hypot(g.x - p.x, g.z - p.z) < 0.4 && Math.abs(g.y - p.y) < 0.6) stoss(g, p.h, true); if (g.kipp) { g.m.rotation.set(0, g.kipp, 0); g.m.rotateX(Math.PI / 2 * 0.94); g.m.position.y = g.y + 0.042; const q = dinge.find((o) => o.glas === g.id && !o.los); if (q) { q.kipp = g.kipp; q.m.rotation.copy(g.m.rotation); q.m.position.y = g.y + 0.05 } } if (Math.hypot(g.x - p.x, g.z - p.z) > 300) wegGlas(g) }
     // Eingabe
@@ -283,15 +369,15 @@ export function makeSilvester(d: SilvDeps) {
     } else if (abzug) { const war = abzug.t; abzug.t += dt; if (war < 0.42 && abzug.t >= 0.42) d.ton('pick', 2); if (abzug.t > 0.85) { const q = abzug.ding; abzug = null; const k = q ? q.k : hand?.k ?? null; if (k) { k.visible = true; faellt.push({ m: k, vx: Math.random() - 0.5, vy: 0.6, vz: Math.random() - 0.5, t: 0, boden: d.boden(p.x, p.z, p.y + 0.3) }) } if (q) { q.k = null; q.kappe = false; d.senden({ k: 'k', i: q.id }); beginneZuend(q) } else if (hand) { hand.k = null; if (hand.ke) nah.remove(hand.ke); hand.ke = null; hand.kappe = false; d.say('Jetzt die Rakete ins Glas stellen (G).') } } }
     else if (hand) {
       if (steck > 0 && !knopf) steck -= dt
-      if (neu && steck > 0 && feuer) wirfFeuerzeug()
-      else if (hand.a === 'erbse') { erbseT -= dt; if (neu && erbseT <= 0) { erbseT = 0.12; wirf(0.35 + Math.random() * 0.2) } }
+      if (neu && steck > 0 && feuer) { if (ups()) { wirfFeuerzeug(); return } steck = 0 }
+      if (hand.a === 'erbse') { erbseT -= dt; if (neu && erbseT <= 0) { erbseT = 0.12; wirf(0.35 + Math.random() * 0.2) } }
       else if (hand.an && hand.a === 'kerze') { hand.rest -= dt; kreisT = knopf ? kreisT + dt : 0; if (hand.rest <= 0) { weghand(); d.say('Die Wunderkerze ist abgebrannt.') } }
-      else if (hand.an) { hand.rest -= dt; if (neu) kraft = 0; if (knopf && kraft >= 0) kraft = Math.min(1, kraft + dt / 0.8); if (los && kraft >= 0) { const k = kraft; kraft = -1; wirf(k) } if (hand && hand.rest <= 0) { const a = hand.a, o = wurfVon(); weghand(); d.senden({ k: 'b', p: r3(o) }); fw.knall(o.x, o.y - 0.2, o.z, a === 'kette' ? 0.8 : 1); d.treffer(34, true); d.say('Autsch, zu spät geworfen! Im echten Leben wäre das richtig gefährlich.') } }
+      else if (hand.an) { hand.rest -= dt; if (neu) kraft = 0; if (knopf && kraft >= 0) kraft = Math.min(1, kraft + dt / 0.8); if (los && kraft >= 0) { const k = kraft; kraft = -1; wirf(k) } if (hand && hand.rest <= 0) { const a = hand.a, o = wurfVon(); weghand(); d.senden({ k: 'b', p: r3(o) }); fw.knall(o.x, o.y - 0.2, o.z, a === 'kette' ? 0.8 : 1); d.treffer(34, true); d.sprengung(o.x, o.y, o.z, 3, 36); d.say('Autsch, zu spät geworfen! Im echten Leben wäre das richtig gefährlich.') } }
       else if (neu && !WARE[hand.a].steht) beginneZuend(null); else if (neu) aktion()?.tu()
-    } else { steck = Math.max(0, steck - dt); if (neu && steck > 0.05 && feuer && an) wirfFeuerzeug() }
+    } else { steck = Math.max(0, steck - dt); if (neu && steck > 0.05 && feuer && an && ups()) wirfFeuerzeug() }
     // Meldungen an andere
-    { const b = hand ? (hand.an ? 3 : zuend ? 2 : 1) : zuend ? 2 : 0, k = `${hand?.a ?? ''}|${b}`; hT -= dt; if (k !== hK || (hT <= 0 && b)) { hK = k; hT = 3; d.senden({ k: 'h', a: hand?.a ?? '', b }) } dT -= dt; if (dT <= 0) { dT = 6; for (const q of dinge) if (q.mein && q.an === null) d.senden({ k: 'p', i: q.id, a: q.art, p: r3(q), h: Math.round(q.h * 100) / 100, c: q.kappe ? 1 : 0, g: q.glas, s: q.seed }); for (const g of glaeser) if (g.mein && !g.kipp) d.senden({ k: 'g', i: g.id, p: r3(g) }) } }
-    for (const [u, f] of fremde) { if (sek - f.am > 9 && f.b) { f.b = 0; f.art = ''; raeumFremd(f) } if (f.wagen) { f.wagen.visible = sek - f.wAm < 90; const k = Math.min(1, dt * 8), o = f.wagen; o.position.x += (f.wx - o.position.x) * k; o.position.z += (f.wz - o.position.z) * k; o.rotation.y = f.wh; o.position.y = d.boden(o.position.x, o.position.z, 3); if (sek - f.wAm > 100) { root.remove(f.wagen); f.wagen = null; if (!f.b) fremde.delete(u) } } }
+    { const b = hand ? (hand.an ? 3 : zuend ? 2 : 1) : zuend ? 2 : 0, k = `${hand?.a ?? ''}|${b}`; hT -= dt; if (k !== hK || (hT <= 0 && b)) { hK = k; hT = 3; d.senden({ k: 'h', a: hand?.a ?? '', b }) } dT -= dt; if (dT <= 0) { dT = 6; for (const q of dinge) if (q.mein && q.an === null) d.senden({ k: 'p', i: q.id, a: q.art, p: r3(q), h: Math.round(q.h * 100) / 100, c: q.kappe ? 1 : 0, g: q.glas, s: q.seed }); for (const g of glaeser) if (g.mein && !g.kipp) d.senden({ k: 'g', i: g.id, p: r3(g) }); const A = aufb.mein(); if (A) sendeAufbau(A); sendeKiste() } else if (kisteWar !== (ort === 'kiste' && zahl(vorrat) > 0)) sendeKiste() }
+    for (const [u, f] of fremde) { if (f.ki) { f.ki.visible = sek - f.kAm < 20 && Math.hypot(f.ki.position.x - p.x, f.ki.position.z - p.z) < 160; if (sek - f.kAm > 40) raeumKiste(f) } if (sek - f.am > 9 && f.b) { f.b = 0; f.art = ''; raeumFremd(f) } if (f.wagen) { f.wagen.visible = sek - f.wAm < 90; const k = Math.min(1, dt * 8), o = f.wagen; o.position.x += (f.wx - o.position.x) * k; o.position.z += (f.wz - o.position.z) * k; o.rotation.y = f.wh; o.position.y = d.boden(o.position.x, o.position.z, 3); if (sek - f.wAm > 100) { root.remove(f.wagen); f.wagen = null; if (!f.b) fremde.delete(u) } } }
     uiT -= dt; if (uiT <= 0) { uiT = 0.1; d.aendert() }
   }
   const stoss = (g: Glas, h: number, mein: boolean) => { g.kipp = h || 0.01; d.ton('glass', 12); if (mein) { d.senden({ k: 'u', i: g.id, h: Math.round(g.kipp * 100) / 100 }); if (dinge.some((q) => q.glas === g.id && q.an !== null && !q.los)) d.say('Das Glas ist umgefallen. In Deckung!') } }
@@ -372,44 +458,51 @@ export function makeSilvester(d: SilvDeps) {
   const arme = (m: G, L: V | null, R: V | null, quer = false) => { const u = m.userData as Record<string, T.Object3D | undefined>; if (L && u.armL) { reach(u.armL, u.elbowL, L, 1); if (m.userData.neu) { finger(m, 'L', 0.88); faustHoch(m, 'L', quer) } } if (R && u.armR) { reach(u.armR, u.elbowR, R, -1); if (m.userData.neu) { finger(m, 'R', 0.88); faustHoch(m, 'R', quer) } } m.userData.ik = true }
 
   /* ---- Mitspieler ---- */
+  const raeumKiste = (f: Fremd) => { if (f.ki) root.remove(f.ki); f.ki = f.kist = null; f.kv = '' }
   const raeumFremd = (f: Fremd) => { for (const g of [f.m, f.f, f.fl]) if (g) root.remove(g); f.m = f.f = f.fl = null }
   const fremdPose = (id: string, m: G) => {
     const f = fremde.get(id); if (!f) return; const inner = m.children[0]; m.updateMatrixWorld(true)
     if (f.wagen && sek - f.wAm < 1.2) { arme(m, v3(0.19, 1.02, 0.44), v3(-0.19, 1.02, 0.44), true); return } if (!f.b) return
     const L = v3(0.08, 1.2, 0.42), R = v3(-0.06, 1.24, 0.42), an2 = f.b === 3, H2 = an2 ? v3(-0.24, 1.32, 0.42) : L
-    if (f.art && !f.m) { f.m = silv.stueck(f.art); root.add(f.m) } if (f.m) { f.m.quaternion.setFromAxisAngle(hoch, m.rotation.y); f.m.position.copy(inner.localToWorld(H2.clone())); f.m.position.y -= GRIFF[f.art as Art] ?? 0; if (an2) { const t = spitzeVon(f.m); if (f.art === 'kerze') kerzenFunken(t, 0.016, 0.022); else fw.lunte(t.x, t.y, t.z, Math.random() < 0.6 ? 1 : 0) } }
+    if (f.art && !f.m) { f.m = stk(f.art); root.add(f.m) } if (f.m) { f.m.quaternion.setFromAxisAngle(hoch, m.rotation.y); f.m.position.copy(inner.localToWorld(H2.clone())); f.m.position.y -= GRIFF[f.art as Art] ?? 0; if (an2) { const t = spitzeVon(f.m); if (f.art === 'kerze') kerzenFunken(t, 0.016, 0.022); else fw.lunte(t.x, t.y, t.z, Math.random() < 0.6 ? 1 : 0) } }
     if (f.b === 2) { if (!f.f) { f.f = silv.feuerzeug(); f.fl = silv.flamme(); root.add(f.f, f.fl) } f.f.position.copy(inner.localToWorld(R.clone())); f.f.position.y += 0.045; flackern(f.fl!, true, f.f.position.clone().add(v3(0, 0.016, 0))) } else if (f.f) { root.remove(f.f, f.fl!); f.f = f.fl = null }
     handZurueck(m); arme(m, an2 ? null : L, an2 ? H2 : f.b === 2 ? R : null)
   }
   const zahl3 = (a: unknown): a is number[] => Array.isArray(a) && a.length === 3 && a.every((v) => typeof v === 'number' && Number.isFinite(v))
   const empfang = (raw: unknown, istAdmin: (u: string) => boolean) => {
     const m = raw as Record<string, unknown> | null; if (!m || typeof m !== 'object' || typeof m.u !== 'string' || m.u === d.id) return; const u = m.u, a = ARTEN.includes(m.a as Art) ? (m.a as Art) : null, i = typeof m.i === 'string' ? m.i.slice(0, 60) : ''
-    const f = (): Fremd => { let q = fremde.get(u); if (!q) fremde.set(u, (q = { art: '', b: 0, m: null, f: null, fl: null, am: sek, wagen: null, wx: 0, wz: 0, wh: 0, wAm: -99 })); return q }
+    const f = (): Fremd => { let q = fremde.get(u); if (!q) fremde.set(u, (q = { art: '', b: 0, m: null, f: null, fl: null, am: sek, wagen: null, wx: 0, wz: 0, wh: 0, wAm: -99, ki: null, kist: null, kv: '', kAm: -99 })); return q }
     if (m.k === 'h') { const q = f(); q.am = sek; const b = Math.max(0, Math.min(3, Number(m.b) || 0)); if ((a ?? '') !== q.art || !b) raeumFremd(q); q.art = a ?? ''; q.b = b }
     else if (m.k === 'g' && i && zahl3(m.p)) { if (!glaeser.some((g) => g.id === i)) setzGlas({ id: i, x: m.p[0], y: m.p[1], z: m.p[2], m: silv.glas(), mein: false, kipp: 0 }) }
     else if (m.k === 'u') { const g = glaeser.find((q) => q.id === i); if (g && !g.kipp) stoss(g, Number(m.h) || 0.01, false) }
     else if (m.k === 'p' && a && i && zahl3(m.p)) { if (!dinge.some((q) => q.id === i)) { const q = setzDing(a, i, m.p[0], m.p[1], m.p[2], Number(m.h) || 0, m.c === 1, false, typeof m.g === 'string' ? m.g : '', Math.abs(Number(m.s) || 0)); q.ende = sek + 600 } }
     else if (m.k === 'k') { const q = dinge.find((o) => o.id === i); if (q?.k) { root.remove(q.k); q.k = null; q.kappe = false } }
     else if (m.k === 'l') { const q = dinge.find((o) => o.id === i); if (q && q.an === null) { q.an = 0; q.ende = 0; if (q.k) { root.remove(q.k); q.k = null } } }
-    else if (m.k === 't' && a && zahl3(m.p) && zahl3(m.v)) { if (wuerfe.length < 40) { const q: Wurf = { art: a, x: m.p[0], y: m.p[1], z: m.p[2], vx: kl(m.v[0], -25, 25), vy: kl(m.v[1], -25, 25), vz: kl(m.v[2], -25, 25), rest: kl(Number(m.r) || 0, 0.05, 99), m: silv.stueck(a), mein: false, n: 0, liegt: false, dreh: 9 }; root.add(q.m); wuerfe.push(q) } }
+    else if (m.k === 't' && a && zahl3(m.p) && zahl3(m.v)) { if (wuerfe.length < 40) { const q: Wurf = { art: a, x: m.p[0], y: m.p[1], z: m.p[2], vx: kl(m.v[0], -25, 25), vy: kl(m.v[1], -25, 25), vz: kl(m.v[2], -25, 25), rest: kl(Number(m.r) || 0, 0.05, 99), m: stk(a), mein: false, n: 0, liegt: false, dreh: 9 }; root.add(q.m); wuerfe.push(q) } }
     else if (m.k === 'b' && zahl3(m.p)) fw.knall(m.p[0], m.p[1], m.p[2], 1)
     else if (m.k === 'c' && zahl3(m.x)) { const q = f(); q.wx = m.x[0]; q.wz = m.x[2]; q.wh = Number(m.h) || 0; q.wAm = m.s === 1 ? sek : Math.min(q.wAm, sek - 2); if (m.s !== 1) q.wAm = sek - 2; if (!q.wagen) { q.wagen = silv.wagen(); q.wagen.position.set(q.wx, m.x[1], q.wz); root.add(q.wagen) } }
+    else if (m.k === 'x') { const q = f(), v = liesVorrat(m.v); if (!zahl3(m.p) || !zahl(v)) { raeumKiste(q); return } const neu = !q.ki; q.ki ??= silv.kiste(); q.kAm = sek; q.ki.position.set(m.p[0], m.p[1], m.p[2]); if (neu) root.add(q.ki); q.ki.rotation.y = Number(m.h) || 0; const s = JSON.stringify(v); if (s !== q.kv) { q.kv = s; if (q.kist) q.ki.remove(q.kist); q.kist = stapel(v, false); q.ki.add(q.kist) } }
+    else if (m.k === 'kz' && m.an === d.id) kisteBrennt()
+    else if (m.k === 'kb' && zahl3(m.p)) { raeumKiste(f()); if (aufb.braende.length < 6) aufb.brand(m.p[0], m.p[1], m.p[2], Number(m.h) || 0, liesVorrat(m.v), Math.abs(Number(m.s) || 0), false, m.w === 1) }
+    else if (m.k === 'a' && i && zahl3(m.p)) { const da = aufb.alle.find((q) => q.id === i); if (da) { aufb.gesehen(da); return } for (const q of aufb.alle.filter((o) => o.u === u && o.an === null)) aufb.raus(q); if (aufb.alle.length < 8) aufb.setz(i, u, m.p[0], m.p[1], m.p[2], Number(m.h) || 0, brennbar(liesVorrat(m.v)), Math.abs(Number(m.s) || 0), false) }
+    else if (m.k === 'al' || m.k === 'ax') { const q = aufb.alle.find((o) => o.id === i && o.u === u); if (q) { if (m.k === 'al') aufb.zuende(q); else aufb.raus(q) } }
     else if (m.k === 'probe' && istAdmin(u)) starteProbe(false)
   }
   const starteProbe = (mein: boolean) => { probe = Date.now() + 10_400; letzteS = -1e9; if (mein) d.senden({ k: 'probe' }); d.say('Generalprobe für das Mitternachts-Feuerwerk! Schau in den Himmel.') }
+  const kisteNah = (): boolean => { const e = eigene(), p = d.ich(); return !!e && feuer && !hand?.an && !zuend && !abzug && Math.hypot(e.x - p.x, e.z - p.z) < 3.2 }
   const ui = (): SilvUi => {
-    const s = seitNull(Date.now()); return { an, hand: hand?.a ?? null, brennt: hand?.an ? kl(hand.rest / (hand.a === 'kerze' ? 46 : WARE[hand.a].lunte)) : null, kappe: !!hand?.kappe, zuend: !!zuend, nah: zuend ? kl(zuend.nah / ZUENDZEIT) : 0, kraft, feuer, schiebt: wagen.schieb, schleppt: ort === 'trag', liste: ARTEN.map((a) => ({ a, n: verfuegbar(a) + (hand?.a === a && !hand.an ? 1 : 0) })).filter((q) => q.n > 0), kiste: beiKiste(), admin: d.admin(), cd, jahr: neuesJahr(Date.now()), rest: s > -3600 && s < -10 ? Math.ceil(-s) : null }
+    const s = seitNull(Date.now()); return { an, hand: hand?.a ?? null, brennt: hand?.an ? kl(hand.rest / (hand.a === 'kerze' ? 46 : WARE[hand.a].lunte)) : null, kappe: !!hand?.kappe, zuend: !!zuend, nah: zuend ? kl(zuend.nah / ZUENDZEIT) : 0, kraft, feuer, schiebt: wagen.schieb, schleppt: ort === 'trag', liste: ARTEN.map((a) => ({ a, n: verfuegbar(a) + (hand?.a === a && !hand.an ? 1 : 0) })).filter((q) => q.n > 0), kiste: beiKiste(), admin: d.admin(), cd, jahr: neuesJahr(Date.now()), rest: s > -3600 && s < -10 ? Math.ceil(-s) : null, bereit: hand?.an || zuend || abzug || laedt || ort === 'trag' ? null : aufb.mein() ? (Math.hypot(aufb.mein()!.x - d.ich().x, aufb.mein()!.z - d.ich().z) < 40 ? 'ein' : null) : quelle() ? 'auf' : null, kisteNah: kisteNah(), zielNah: feuer && !hand?.an && !zuend && !abzug && !!feuerzeugZiel() }
   }
   return {
     tick, kamera, zeichne, fremdPose, empfang, ui, waehl, leg: () => { if (!abbruch()) leg() }, probe: () => { if (d.admin()) starteProbe(true) },
     hinweis: () => aktion()?.t ?? null, taste: () => { if (zuend || abzug) return true; const a = aktion(); if (!a) return false; a.tu(); return true },
     /** Knöpfe gehören gerade dem Feuerwerk (keine Waffe, kein Schlag) */ belegt: () => an && (!!hand || !!zuend || !!abzug || steck > 0), haendeVoll: () => wagen.schieb || ort === 'trag', zuendet: () => !!zuend || !!abzug, langsam: () => (wagen.schieb ? 0.85 : ort === 'trag' ? 0.75 : 1), steht: () => !!zuend?.ding || !!abzug?.ding || (!!zuend && zuend.ang < 0.5),
     schieb: (dx: number, dy: number) => { blickX += dx * 0.00062; blickY -= dy * 0.00062 }, fallen: () => { if (hand?.an) wirf(0, true); else leg() },
-    schalte: () => { if (an) { leg(); abbruch(); an = false } else { an = true; if (!ui().liste.length) d.say(ort === 'auto' ? 'Dein Feuerwerk liegt im Kofferraum. Geh zu einem Auto und hol es raus.' : 'Du hast noch kein Feuerwerk. Im Supermarkt gibt es alles umsonst.') } d.aendert() }, an: () => an,
+    bereit, kisteZuenden, wirfInsZiel, schalte: () => { if (an) { leg(); abbruch(); an = false } else { an = true; if (!ui().liste.length) d.say(ort === 'auto' ? 'Dein Feuerwerk liegt im Kofferraum. Geh zu einem Auto und hol es raus.' : 'Du hast noch kein Feuerwerk. Im Supermarkt gibt es alles umsonst.') } d.aendert() }, an: () => an,
     ego: () => (H.el || H.er ? { l: H.el ? H.el.toArray() as [number, number, number] : null, r: H.er ? H.er.toArray() as [number, number, number] : null } : null), saison: () => saison(Date.now()),
     /** eigener Einkaufswagen (auch geschoben), wenn er bei der Figur steht */ wagenBei: () => { const p = d.ich(); return wagen.da && Math.hypot(wagen.x - p.x, wagen.z - p.z) < 6 ? wagen.m : null }, wagenDa: () => wagen.da, wagenModell: () => silv.wagen(),
     laden: () => { const p = d.ich(); return laeden.reduce((b, l) => (Math.hypot(l.b.x - p.x, l.b.z - p.z) < Math.hypot(b.b.x - p.x, b.b.z - p.z) ? l : b)) }, showLaeuft: () => probe > 0,
-    dev: () => ({ hand, zuend, abzug, dinge, wuerfe, glaeser, wagen, vorrat, tasche, ort, fw, feuer, laden, weltU, maL, leute, setz: (v: Vorrat, o: typeof ort, x: number, y: number, z: number) => { vorrat = v; ort = o; kx = x; ky = y; kz = z } }),
-    dispose: () => { weg = true; fw.dispose(); scene.remove(...alle, nah); silv.weg(); for (const m of naheM.values()) m.dispose() },
+    dev: () => ({ hand, zuend, abzug, dinge, wuerfe, glaeser, wagen, vorrat, tasche, ort, fw, feuer, laden, weltU, maL, leute, aufb, teile, ladungen, fremde, ups, kisteBrennt, setz: (v: Vorrat, o: typeof ort, x: number, y: number, z: number) => { vorrat = v; ort = o; kx = x; ky = y; kz = z } }),
+    dispose: () => { weg = true; aufb.dispose(); fw.dispose(); scene.remove(...alle, nah); silv.weg(); for (const m of naheM.values()) m.dispose() },
   }
 }

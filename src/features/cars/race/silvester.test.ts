@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ARTEN, FESTE, PLAETZE, SHOW_ENDE, WARE, ZUENDZEIT, dazu, dichte, erlaubt, feierPhase, flammeSchritt, liesVorrat, mitternacht, neuesJahr, saison, schuesse, seitNull, silvesterNacht, zahl } from './silvester'
+import { aufbau, aufbauZeiten, brennWeg, kistenPlan, schnur, zielWurf, KISTE_VOR, PACK_MAX, ARTEN, FESTE, PLAETZE, SHOW_ENDE, WARE, ZUENDZEIT, dazu, dichte, erlaubt, feierPhase, flammeSchritt, liesVorrat, mitternacht, neuesJahr, saison, schuesse, seitNull, silvesterNacht, zahl } from './silvester'
 const B = (s: string) => Date.parse(`${s}+01:00`)
 describe('Silvester', () => {
   it('kennt Mitternacht, erlaubte Tage und die lange Nacht', () => {
@@ -21,5 +21,18 @@ describe('Silvester', () => {
     let o = { ox: 0.17, oy: -0.13, nah: 0 }; for (let i = 0; i < 300; i++) o = flammeSchritt(o, 0, 0, false, 1 / 60); expect(o.nah).toBe(0)
     let n = 0; while (o.nah < ZUENDZEIT && n < 600) { o = flammeSchritt(o, 0, 0, true, 1 / 60); n++ } expect(n / 60).toBeLessThan(3.5); expect(n / 60).toBeGreaterThan(1)
     let s = { ox: 0.17, oy: -0.13, nah: 0 }, m = 0; while (s.nah < ZUENDZEIT && m < 600) { s = flammeSchritt(s, m < 17 ? -0.01 : 0, m < 13 ? 0.01 : 0, true, 1 / 60); m++ } expect(m).toBeLessThan(n)
+  })
+  it('Alles bereit: jedes Teil hängt an der Schnur und geht bald los, nichts steht ineinander', () => {
+    const voll = Object.fromEntries(ARTEN.filter((a) => a !== 'erbse').map((a) => [a, WARE[a].pack * PACK_MAX]))
+    for (const v of [voll, { boeller: 1 }, { rgold: 2, rbunt: 2 }, { bat49: 3, kerze: 40 }]) {
+      const { stellen, tief } = aufbau(v), S = schnur(stellen), z = aufbauZeiten(stellen, 5); expect(stellen).toHaveLength(zahl(v)); expect(tief).toBeLessThan(18); expect(S.s).toHaveLength(stellen.length); for (const q of stellen) expect(Math.abs(q.u)).toBeLessThanOrEqual(3.01)
+      expect(Math.min(...z)).toBeGreaterThan(2.5); expect(Math.max(...z)).toBeLessThan(20); expect(brennWeg(0, S.lang)).toBe(0); expect(brennWeg(18, S.lang)).toBeCloseTo(S.lang)
+      stellen.forEach((q, i) => { let t = 0; while (brennWeg(t, S.lang) < S.s[i] - 1e-6 && t < 30) t += 0.02; expect(z[i]).toBeGreaterThan(t - 0.05); const p = S.p[S.nr[i]]; expect(Math.hypot(p[0] - q.u, p[1] - q.v)).toBeLessThan(0.33) })
+      const g = stellen.filter((q) => q.i === 0); g.forEach((a, i) => g.slice(i + 1).forEach((b) => expect(Math.hypot(a.u - b.u, a.v - b.v)).toBeGreaterThan(0.2)))
+    }
+  })
+  it('Kiste: alles darin geht los, für alle in derselben Reihenfolge', () => {
+    const v = { boeller: 60, bat49: 3, rgold: 18, erbse: 120 }, a = kistenPlan(v, 9); expect(a).toEqual(kistenPlan(v, 9)); expect(a.filter((q) => q.a !== 'erbse')).toHaveLength(81); expect(a[0].t).toBeGreaterThanOrEqual(KISTE_VOR); expect(a[a.length - 1].t).toBeLessThan(28); expect(kistenPlan({}, 1)).toEqual([])
+    const w = zielWurf(6, -1, 3, 12); let x = 0, y = 0, z = 0, vy = w.vy; for (let i = 0; i < 2000 && !(vy < 0 && y <= -1); i++) { const dt = 0.001; vy -= 12 * dt; x += w.vx * dt; y += vy * dt; z += w.vz * dt } expect(x).toBeCloseTo(6, 0); expect(z).toBeCloseTo(3, 0)
   })
 })

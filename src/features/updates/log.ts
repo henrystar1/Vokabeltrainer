@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 243,
+    title: 'Update 243: Alles auf einmal zünden',
+    items: [
+      'Feuerwerk: Mit „Alles bereit machen“ (B) steht der ganze Inhalt deiner Kiste in einem Schritt auf dem Boden, verbunden mit einer Zündschnur. Vorn anzünden, zurückgehen, zuschauen. „Wieder einpacken“ geht auch.',
+      'Du kannst die ganze Kiste oder den vollen Einkaufswagen anzünden: mit dem Feuerzeug (K), mit einem geworfenen Feuerzeug (L) oder mit einem Böller, der hineinfliegt. Dann geht alles daraus durcheinander los. Mitspieler sehen deine Kiste und können auch hineinwerfen.',
+      'Raketen und Batterieschüsse kommen nicht mehr durch gebaute Decken und Wände. Sie prallen ab und explodieren drinnen.',
+      'Böller, Raketen und Batterien verletzen jetzt jeden in der Nähe, auch Passanten, Polizei und Gangs. Eine Batterie im eigenen Haus ist also richtig gefährlich.',
+      'Umgefallene Raketen lassen sich gut anzünden: Du kniest dich neben die Lunte und siehst sie.',
+      'Das Feuerzeug fliegt nur noch ganz selten aus Versehen weg.',
+      '„Wer ist da?“ zeigt jetzt, wer gerade in der Stadt ist.',
+    ],
+  },
+  {
     nr: 242,
     title: 'Update 242: Spielfehler mit Minecraft-Skin behoben',
     items: [

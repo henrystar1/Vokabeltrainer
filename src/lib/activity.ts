@@ -35,6 +35,7 @@ const LABELS: Record<string, string> = {
   shop: 'ist im Shop',
   books: 'stöbert in den Büchern',
   admin: 'ist in der Verwaltung',
+  city: 'ist in der Stadt',
   app: 'ist in der App',
 }
 

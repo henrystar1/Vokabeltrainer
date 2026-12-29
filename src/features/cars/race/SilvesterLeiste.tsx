@@ -18,14 +18,19 @@ const TON: Record<Art, string> = { erbse: '#fcd34d', kerze: '#93c5fd', boeller: 
 export const SilvBild = ({ a, size = 28 }: { a: Art; size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={TON[a]} strokeWidth="1.700" strokeLinejoin="round" strokeLinecap="round" aria-hidden>{P[a]}</svg>
 
 /** Leiste mit dem Feuerwerk, das man gerade benutzen kann */
-export default function SilvesterLeiste({ u, maus, onWahl, onProbe }: { u: SilvUi; maus: boolean; onWahl: (a: Art) => void; onProbe: () => void }) {
+export default function SilvesterLeiste({ u, maus, onWahl, onProbe, onBereit, onKiste, onWurf }: { u: SilvUi; maus: boolean; onWahl: (a: Art) => void; onProbe: () => void; onBereit: () => void; onKiste: () => void; onWurf: () => void }) {
   const t = u.zuend ? null : u.brennt !== null && u.hand !== 'kerze' ? 'Kurz drücken wirft nah, lange halten wirft weit' : u.hand === 'erbse' ? 'Klicken: werfen' : u.hand === 'kerze' && u.brennt !== null ? 'Halten: Kreise malen' : maus ? '1–9: auswählen · R: fallen lassen oder weglegen · #: fertig' : null
   return (
     <div className="silv-leiste" role="group" aria-label="Feuerwerk">
       {u.brennt !== null && <div className="silv-lunte" role="progressbar" aria-label="Lunte" aria-valuenow={Math.round(u.brennt * 100)}><i style={{ width: `${u.brennt * 100}%` }} /></div>}
       {u.kraft >= 0 && <div className="silv-kraft" aria-hidden><i style={{ width: `${20 + u.kraft * 80}%` }} /></div>}
+      {(u.bereit || u.kisteNah || u.zielNah) && <div className="silv-alles">
+        {u.bereit && <button type="button" onClick={onBereit}>{u.bereit === 'auf' ? 'Alles bereit machen' : 'Wieder einpacken'}{maus && <kbd>B</kbd>}</button>}
+        {u.kisteNah && <button type="button" className="silv-heiss" onClick={onKiste}>Kiste anzünden{maus && <kbd>K</kbd>}</button>}
+        {u.zielNah && <button type="button" className="silv-heiss" onClick={onWurf}>Feuerzeug werfen{maus && <kbd>L</kbd>}</button>}
+      </div>}
       <div className="silv-reihe">
-        {u.liste.length ? u.liste.map((q, i) => <button key={q.a} type="button" aria-pressed={u.hand === q.a} aria-label={`${WARE[q.a].name}, ${q.n} Stück`} onClick={() => onWahl(q.a)}><SilvBild a={q.a} /><span>{WARE[q.a].kurz}</span><b>{q.n}</b>{maus && i < 9 && <kbd>{i + 1}</kbd>}</button>) : <p>Kein Feuerwerk hier. Im Supermarkt gibt es alles umsonst.</p>}
+        {u.liste.length ? u.liste.map((q, i) => <button key={q.a} type="button" aria-pressed={u.hand === q.a} aria-label={`${WARE[q.a].name}, ${q.n} Stück`} onClick={() => onWahl(q.a)}><SilvBild a={q.a} /><span>{WARE[q.a].kurz}</span><b>{q.n}</b>{maus && i < 9 && <kbd>{i + 1}</kbd>}</button>) : <p>{u.bereit === 'ein' ? 'Dein Feuerwerk steht bereit.' : 'Kein Feuerwerk hier. Im Supermarkt gibt es alles umsonst.'}</p>}
         {u.admin && <button type="button" className="silv-probe" onClick={onProbe}><span aria-hidden className="silv-stern">🎆</span><span>Probe</span></button>}
       </div>
       {(t || !u.feuer) && <p className={`bau-text ${u.feuer ? '' : 'bau-nein'}`}>{u.feuer ? t : 'Feuerzeug weg! Es blinkt rot am Boden.'}</p>}

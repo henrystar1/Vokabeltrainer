@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { formatDateTime } from '../../lib/format'
 import { activityFor } from '../../lib/activity'
 import { useSettings } from '../settings/SettingsProvider'
+import { useChat } from '../gamechat/useChat'
 import { every } from '../../lib/poll'
 
 const INTERVAL_MS = 90_000
@@ -30,7 +31,7 @@ export default function PresenceProvider({ children }: { children: ReactNode }) 
   const { settings } = useSettings()
   /** „Am Rand“: Nachrichten vom Team zeigt dann NotifyProvider als Hinweis, hier kommt kein Fenster. */
   const edge = settings.notify_dm === 'edge'
-  const activity = activityFor(pathname)
+  const activity = useChat().inStadt ? 'city' : activityFor(pathname)
   const activityRef = useRef(activity)
   activityRef.current = activity
 

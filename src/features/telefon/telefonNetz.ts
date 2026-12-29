@@ -1,12 +1,19 @@
 import { useSyncExternalStore } from 'react'
 import type { Person } from '../gamechat/store'
 
-/** Leute aus der Anmeldeliste des Kanals: jeder einmal (auch mit zwei Fenstern), ohne mich, Namen gesäubert */
+/** Leute aus der Anmeldeliste des Kanals: jeder einmal (auch mit zwei Fenstern), ohne mich, Namen gesäubert. `a: 0` = will nicht angerufen werden */
 export function leuteAus(state: Record<string, unknown>, me: string): Person[] {
   const l: Person[] = []
-  for (const [id, m] of Object.entries(state)) { if (!id || id === me || id.length > 80 || !Array.isArray(m) || !m.length) continue; const n = (m[m.length - 1] as { n?: unknown }).n; l.push({ id, name: (typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 24) : '') || 'Spieler' }) }
+  for (const [id, m] of Object.entries(state)) { if (!id || id === me || id.length > 80 || !Array.isArray(m) || !m.length) continue; if (m.every((q) => (q as { a?: unknown }).a === 0)) continue; const n = (m[m.length - 1] as { n?: unknown }).n; l.push({ id, name: (typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 24) : '') || 'Spieler' }) }
   return l.sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** Wer ist gerade in der 3D-Stadt? (`s: 1` in der Anmeldung; bei mehreren Fenstern reicht eines) */
+export function stadtAus(state: Record<string, unknown>): string[] { return Object.entries(state).flatMap(([id, m]) => (id && Array.isArray(m) && m.some((q) => (q as { s?: unknown } | null)?.s === 1) ? [id] : [])).sort() }
+let stadt: readonly string[] = []; const stadtSubs = new Set<() => void>()
+export function setStadtLeute(l: readonly string[]): void { if (l.join() === stadt.join()) return; stadt = l; for (const f of [...stadtSubs]) f() }
+/** Kennungen aller, die gerade in der Stadt sind (für „Wer ist da?“) */
+export const useStadtLeute = (): readonly string[] => useSyncExternalStore((f) => { stadtSubs.add(f); return () => { stadtSubs.delete(f) } }, () => stadt, () => stadt)
 
 const KEY = 'vt-erreichbar', subs = new Set<() => void>()
 const lies = (): boolean => { try { return localStorage.getItem(KEY) !== '0' } catch { return true } }

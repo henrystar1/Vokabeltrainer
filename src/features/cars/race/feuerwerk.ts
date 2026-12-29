@@ -66,6 +66,10 @@ export class Feuerwerk {
     for (let i = 0; i < n; i++) { const t = (i / n) * dauer, p = ort(t); this.f.setz(p[0], p[1], p[2], (Math.random() - 0.5) * 1.6, -1.5 - Math.random() * 3, (Math.random() - 0.5) * 1.6, at + t, 0.35 + Math.random() * 0.55, 1.2, 4, WEISS, sg * dick, c, 0) }
     const p = ort(dauer); return { x: p[0], y: p[1], z: p[2], at: at + dauer }
   }
+  /** Funkenschweif entlang einer Bahn mit Knicken (abgeprallte Rakete) */
+  spur(p: ReadonlyArray<readonly [number, number, number]>, dt: number, at: number, c: F3, dick: number): void {
+    const n = Math.max(1, Math.round(dt * 150 * this.viel)); for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], vx = (b[0] - a[0]) / dt, vy = (b[1] - a[1]) / dt, vz = (b[2] - a[2]) / dt; this.f.setz(a[0], a[1], a[2], vx, vy, vz, at + i * dt, dt * 1.3, 0.001, 0, WEISS, 0.4 * dick, c, 0); for (let k = 0; k < n; k++) { const u = k / n; this.f.setz(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, (Math.random() - 0.5) * 1.6, -1 - Math.random() * 2, (Math.random() - 0.5) * 1.6, at + (i + u) * dt, 0.3 + Math.random() * 0.5, 1.2, 4, WEISS, 0.2 * dick, c, 0) } }
+  }
   /** ein Bild am Himmel; r = Größe in etwa 20–60 m */
   bild(b: Bild, x: number, y: number, z: number, fi: number, r: number, seed: number, at = this.t, text = ''): void {
     const R = rng(seed + 1), c = FARBEN[fi % FARBEN.length], c2 = FARBEN[(fi + 2 + Math.floor(R() * 5)) % FARBEN.length], f = this.f, e = Math.hypot(x - this.ohr.x, z - this.ohr.z), fern = e > 700 ? 0.6 : 1, V = this.viel * fern

@@ -130,6 +130,7 @@ import { CRANE, activeCrane } from './crane'
 import { MEISTERIN } from './frachtSys'
 import GangPanel, { type GangApi } from './GangPanel'
 import { aufArmen, makeGang } from './gangSys'
+import { splitter } from './raketenBahn'
 import { makeSilvester, type SilvUi } from './silvesterSys'
 import { saison, silvesterNacht, neuesJahr, type Art as SilvArt } from './silvester'
 import SilvesterLeiste, { SilvBild, SilvesterKarte, SilvesterZahl, SilvesterZuenden } from './SilvesterLeiste'
@@ -1026,7 +1027,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (fotoS) { if (k === 'f' || k === 'Enter' || k === 'q') fotoRef.current.knips(); else if (k === 'c' || k === 'v') fotoRef.current.dreh(); else if (k === 'z') fotoRef.current.zoom(fotoS.zoom >= 5 ? 1 : fotoS.zoom >= 2 ? 5 : 2); else if (k === 'Escape' || k === 'x') fotoRef.current.aus(); return true }
           if (seated()) { if (k !== 'x' && k !== 'Escape') return false; gameStop.current(); tuneRef.current.close(); return true }
           if (k === '#' && foot && isCity) { silv?.schalte(); return true }
-          if (silv?.an() && foot && !bauK.an) { if (k >= '1' && k <= '9') { const q = silv.ui().liste[Number(k) - 1]; if (q) silv.waehl(q.a); return true } if (k === 'r' && silv.ui().hand) { silv.fallen(); return true } if ((k === 'x' || k === 'Escape') && (silv.belegt())) { silv.leg(); return true } }
+          if (silv?.an() && foot && !bauK.an) { if (k >= '1' && k <= '9') { const q = silv.ui().liste[Number(k) - 1]; if (q) silv.waehl(q.a); return true } if (k === 'b' || k === 'k' || k === 'l') { const u = silv.ui(); if (k === 'b' && u.bereit) { silv.bereit(); return true } if (k === 'k' && u.kisteNah) { silv.kisteZuenden(); return true } if (k === 'l' && u.zielNah) { silv.wirfInsZiel(); return true } } if (k === 'r' && silv.ui().hand) { silv.fallen(); return true } if ((k === 'x' || k === 'Escape') && (silv.belegt())) { silv.leg(); return true } }
           if (k === 'e' && foot && isCity) { bauK.schalte(); return true }
           if (bauK.an && (k === '1' || k === '2' || k === '3' || k === '4')) { bauK.form((Number(k) - 1) as BauTeil); return true }
           if (bauK.an && (k === 'Delete' || k === 'delete' || k === 'Backspace' || k === 'backspace')) { bauK.loesche(); return true }
@@ -4862,7 +4863,11 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           auto: (x, z) => { let b: (typeof parked)[number] | null = null, e = 4.4; for (const q of parked) { if (isZwei(q.kind) || isBike(q.kind) || isBoat(q.kind) || /heli|tank|quad|jet|boot|ski/.test(q.kind)) continue; const l = Math.hypot(q.car.x - x, q.car.z - z); if (l < e && Math.abs((q.car.y ?? 0) - (foot?.y ?? 0)) < 2.5) { e = l; b = q } } return b ? { x: b.car.x, y: carY(b.car), z: b.car.z, h: b.car.h } : null },
           streife: (x, z) => patrols.some((q) => q.sleep <= 0 && Math.hypot(q.car.x - x, q.car.z - z) < 70 && clearLine(q.car.x, q.car.z, x, z)),
           stern: () => { if (hunted() || stars > 0) return; startWanted('boellern', 'Eine Streife hat dich beim Böllern erwischt. Vor Silvester ist das verboten!') },
-          treffer: (n, um) => { if (!foot || foot.inv > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - n * hpCfg.armor) }; lastRegenHit = performance.now(); if (um && foot) foot = { ...foot, stun: ruck(foot.stun, 0.9) } }, say, ton: (k, dd) => sfx(k, dd), schein: (r, g, b, k) => rs.schein(r, g, b, k),
+          treffer: (n, um) => { if (!foot || foot.inv > 0) return; foot = { ...foot, hp: Math.max(0, foot.hp - n * hpCfg.armor) }; lastRegenHit = performance.now(); if (um && foot) foot = { ...foot, stun: ruck(foot.stun, 0.9) } },
+          sprengung: (x, y, z, r, n) => {
+            const k = (w: { x: number; y: number; z: number }) => { const e = Math.hypot(w.x - x, w.y + 0.9 - y, w.z - z); return e < r && !schussFrei0(x, y, z, w.x, w.y + 0.9, w.z) ? splitter(n, e, r) : 0 }, summe = (o: object, q: number) => { const h = (hitCount.get(o as never) ?? 0) + q; hitCount.set(o as never, h); return h }
+            for (const pd of peds) if (pd.st !== 'dead') { const q = k(pd.w); if (q) pedWund(pd, q, true) } for (const pb of [...pbots]) { if (pb.w) { const q = k(pb.w); if (q && summe(pb, q) >= 60) killCop(pb, false, true) } for (const mn of [...(pb.men ?? [])]) { const q = k(mn.w); if (q && summe(mn, q) >= 90) killMan(pb, mn) } } gangS?.druck(x, y, z, r * 0.7)
+          }, say, ton: (k, dd) => sfx(k, dd), schein: (r, g, b, k) => rs.schein(r, g, b, k),
           senden: (p) => { if (online && ready) void ch?.send({ type: 'broadcast', event: 'sv', payload: { ...p, u: online.userId } }).catch(() => undefined) }, fertig: (k) => { silvFertig.add(k) },
           aendert: () => { const u = silv?.ui() ?? null, k = JSON.stringify(u); if (k !== silvKey) { silvKey = k; setSilvUi(u) } }, figur: (hemd, hose, n) => figurN(hemd, hose, undefined, n), pose: (m, ph, sp) => poseWalker(m, ph, sp, 0, false), hoehe: () => renderer.domElement.height,
         })
@@ -8949,7 +8954,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {silvUi && <SilvesterZahl u={silvUi} />}
       {silvKarte && <SilvesterKarte jahr={neuesJahr(Date.now())} onLos={() => { setSilvKarte(false); questRef.current('silvester') }} onSpaeter={() => setSilvKarte(false)} />}
       {silvUi?.zuend && <SilvesterZuenden u={silvUi} touch={!finePointer} onSchieb={(x, y) => silvRef.current?.schieb(x, y)} onFlamme={(an) => { silvKnopf.current = an }} onAus={() => { silvKnopf.current = false; silvRef.current?.leg() }} />}
-      {silvUi?.an && !silvUi.zuend && footUi.on && !bauUi && <Movable id="weapons" label="Feuerwerk" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 max-[1180px]:bottom-[190px] max-[1180px]:left-[42%] [@media(max-height:480px)]:!bottom-2"><div className="pointer-events-auto"><SilvesterLeiste u={silvUi} maus={finePointer} onWahl={(a: SilvArt) => silvRef.current?.waehl(a)} onProbe={() => silvRef.current?.probe()} /></div></Movable>}
+      {silvUi?.an && !silvUi.zuend && footUi.on && !bauUi && <Movable id="weapons" label="Feuerwerk" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 max-[1180px]:bottom-[190px] max-[1180px]:left-[42%] [@media(max-height:480px)]:!bottom-2"><div className="pointer-events-auto"><SilvesterLeiste u={silvUi} maus={finePointer} onWahl={(a: SilvArt) => silvRef.current?.waehl(a)} onProbe={() => silvRef.current?.probe()} onBereit={() => silvRef.current?.bereit()} onKiste={() => silvRef.current?.kisteZuenden()} onWurf={() => silvRef.current?.wirfInsZiel()} /></div></Movable>}
       {bauUi && footUi.on && <Movable id="weapons" label="Bauteile" edit={hudEdit} layout={hudPos} onMove={moveHud} className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 max-[1180px]:bottom-[104px] max-[900px]:!bottom-[230px] [@media(max-height:480px)]:!bottom-2"><div className="pointer-events-auto"><BauLeiste u={bauUi} maus={finePointer} onForm={(t) => bauApi.current?.form(t)} onLoch={(o) => bauApi.current?.oeffnung(o)} onWeg={() => bauApi.current?.loesche()} /></div></Movable>}
       {zugUi && <div className="absolute bottom-3 left-[176px] z-20 max-[1180px]:bottom-[104px] max-[1180px]:left-1/2 max-[1180px]:-translate-x-1/2 max-[700px]:!bottom-[282px] [@media(max-height:480px)]:!bottom-2"><ZugHud u={zugUi} onZiel={(i) => zugZiel.current(i)} /></div>}
       {wheelUi && wheelUi.list.length > 0 && !planeUi && !seeUi && !driveUi && !(bauUi && footUi.on) && !(silvUi?.an && footUi.on) && !zugUi && (
