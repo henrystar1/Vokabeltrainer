@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 244,
+    title: 'Update 244: Sniper-Fehler behoben',
+    items: [
+      'Beim Zielen mit der Sniper kam „Spielfehler: Maximum call stack size exceeded“. Das ist behoben.',
+      'Auf der Rennstrecke und den Straßen vor der Stadt stehen Figuren und Feuerwerk jetzt auf dem Asphalt. Vorher steckten sie darin, und kleine Sachen wie Kreisel und Zündschnüre waren nicht zu sehen.',
+    ],
+  },
+  {
     nr: 243,
     title: 'Update 243: Alles auf einmal zünden',
     items: [

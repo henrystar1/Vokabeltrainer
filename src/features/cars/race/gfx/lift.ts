@@ -1,11 +1,20 @@
 import type * as T from 'three'
+import { RING, hillH, outRoads } from '../mountains'
 
 /** Früher gab es Mini-Hügel auf den Stadtstraßen. Seit Update 217 ist die Stadt eben: Diese Bausteine bleiben als einfache Fassung bestehen, damit die vielen Aufrufer gleich bleiben. */
 const P = 120, ROAD = 12.4, EDGE = 15.2, T0 = 16.8 / P
 export const cityLift = (_x: number, _z: number, _y = 0): number => 0
+/** Asphalt vor der Stadt (Rennstrecke und Landstraßen, outlandMesh.ts) liegt 13 cm über dem gerechneten Boden */
+const ASPHALT = 0.13, C = 40; let strassen: Map<number, Array<[number, number, number, number, number]>> | null = null
+const zelle = (i: number, j: number) => (i + 512) * 1024 + j + 512
+function aufAsphalt(x: number, z: number): boolean {
+  if (!strassen) { strassen = new Map(); const all = outRoads(); all.forEach((p, n) => { const w = n === all.length - 1 ? RING.w - 7 : 7; for (let k = 0; k < p.length - 1; k++) { const [ax, az] = p[k], [bx, bz] = p[k + 1]; for (let i = Math.floor((Math.min(ax, bx) - w) / C); i <= Math.floor((Math.max(ax, bx) + w) / C); i++) for (let j = Math.floor((Math.min(az, bz) - w) / C); j <= Math.floor((Math.max(az, bz) + w) / C); j++) { const q = zelle(i, j), l = strassen!.get(q), s: [number, number, number, number, number] = [ax, az, bx, bz, w]; if (l) l.push(s); else strassen!.set(q, [s]) } } }) }
+  return (strassen.get(zelle(Math.floor(x / C), Math.floor(z / C))) ?? []).some(([ax, az, bx, bz, w]) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * u, z - az - dz * u) < w })
+}
 /** Füße auf der gezeichneten Fläche: Gehwege und Hausböden liegen 25 cm über der Fahrbahn, gerechnet wird mit Höhe 0 */
 export function feetY(x: number, z: number, y: number): number {
-  if (y > 0.05 || y < -0.05 || Math.abs(x) > 720 || Math.abs(z) > 720) return y
+  if (Math.abs(x) > 720 || Math.abs(z) > 720) return Math.abs(y - hillH(x, z)) < 0.05 && aufAsphalt(x, z) ? y + ASPHALT : y
+  if (y > 0.05 || y < -0.05) return y
   const dx = Math.abs(x - (Math.floor(x / P) + 0.5) * P), dz = Math.abs(z - (Math.floor(z / P) + 0.5) * P), t = Math.max(0, Math.min(1, (48.25 - Math.max(dx, dz)) / 0.5))
   return Math.hypot(x - 540, z + 540) < 190 ? y : y + 0.26 * t
 }

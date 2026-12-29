@@ -1267,6 +1267,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 244 – Sniper-Fehler
+- `egoNow` → `gunNow` → `inHand` → `grube.traegt` → `ich()`: In `ich()` von Systemen, die `inHand` abfragt, darf `egoNow()` nur als Getter stehen, sonst endlose Schleife. `feetY` in `gfx/lift.ts` hebt jetzt auch auf den Asphalt vor der Stadt (13 cm).
+
 ## Update 243 – Alles auf einmal zünden
 - **Aufbau und Kiste:** `aufbau`, `schnur`, `aufbauZeiten`, `kistenPlan` in `silvester.ts` sind rein und hängen nur von Vorrat und Zufallszahl ab. Deshalb reicht je eine Nachricht (`a`/`al`/`ax` für den Aufbau, `x` = Kiste, `kb` = Kiste brennt, `kz` = bitte anzünden). `silvesterAufbau.ts` zeichnet (InstancedMesh je Sorte) und startet die Teile über `tickDing`/`tickWurf`. Ob etwas Fremdes zündet, entscheidet immer der Besitzer (`steckAn`).
 - **Raketenbahn:** `raketenBahn.ts` rechnet den Flug vorab mit Abprallen (`bkStrahl` liefert die Fläche). `schuss` in `silvesterSys.ts` ist der einzige Weg für Raketen und Batterieschüsse und verteilt den Schaden; NPCs trifft `sprengung` in `RaceView.tsx`.

@@ -55,7 +55,7 @@ describe('Läden, Tresor, Juwelier', () => {
 describe('Höhenlinien der Stadt und Sichtbarkeit', () => {
   it('die ganze Stadt ist eben, der Bordstein bleibt', () => {
     for (let x = -600; x <= 600; x += 37) for (let z = -600; z <= 600; z += 41) { expect(cityLift(x, z)).toBe(0); expect(Math.abs(liftSlope(x, z, 0))).toBe(0) }
-    expect(feetY(60, 60, 0)).toBeGreaterThan(0.1); expect(feetY(0, 0, 0)).toBe(0)
+    expect(feetY(60, 60, 0)).toBeGreaterThan(0.1); expect(feetY(0, 0, 0)).toBe(0); expect(feetY(-118, -798, 0)).toBeCloseTo(0.13); expect(feetY(-118, -780, 0)).toBe(0); expect(feetY(-118, -798, 3)).toBe(3)
   })
   it('ein Haus verdeckt, was dahinter liegt – aber nicht, was höher ist oder daneben', () => {
     const o = new Occlusion([{ x: 60, z: 60, w: 60, d: 20, h: 20 }]), l = cityLift(60, 60)
