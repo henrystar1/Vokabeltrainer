@@ -7,6 +7,8 @@ import { makeBoatModel } from './boatMesh'
 import { LAKE, isBoat, inLakeArea } from './lake'
 import { buildLake } from './lakeMesh'
 import { buildPort } from './portMesh'
+import { makeJetski } from './jetskiMesh'
+import { baueHafen } from './hafenMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildWetter, type WetterFx } from './wetterMesh'
 import { nassAmount, nassHimmel } from './gfx/surfaces'
@@ -773,6 +775,7 @@ function nameSprite(THREE: THREE, name: string, y: number): T.Sprite {
 
 /** Schönes Auto aus abgerundeten Teilen: Karosserie, Kabine mit Glas, Räder mit Felgen, Lichter, je Art Besonderheiten. */
 function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe: boolean): T.Group {
+  if (kind === 'jetski') { const j = makeJetski(THREE, color); if (!isMe) j.add(nameSprite(THREE, name, 2.6)); return j }
   if (isBoat(kind)) { const b = makeBoatModel(THREE, kind, color); if (!isMe) b.add(nameSprite(THREE, name, 3)); return b }
   if (kind === 'quad') { const q = makeQuadModel(THREE, color); if (!isMe) q.add(nameSprite(THREE, name, 2.8)); return q }
   if (kind === 'heli' && color === HELI_POL) { const ph = makePoliceHeli(THREE); if (name) ph.add(nameSprite(THREE, name, 5)); return ph }
@@ -1015,7 +1018,8 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   let kaserne: T.Group | null = null
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const lakeFx = buildLake(THREE, scene, night)
-  let portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
+  let nachtN = night ? 1 : 0
+  let hafenFx: ReturnType<typeof baueHafen> | undefined, portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = [], kinds: number[] = []
   // Wandart je Haus: 0 Putz, 1 Ziegel, 2 Betonplatten
@@ -1319,7 +1323,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     scene.add(bar)
   }
   baked(THREE, scene, () => buildParkhaus(THREE, scene, night))
-  stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) })
+  stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) }, () => { hafenFx = baueHafen(THREE, scene, night) })
 
   // Brücken
   for (const br of BRIDGES) {
@@ -1356,7 +1360,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number, cam?: T.Vector3) => { lakeFx.tick(ms); portFx?.tick(ms); skiFx?.tick(Date.now()); transitFx?.tick(Date.now(), cam) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
+  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { nachtN = n; for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number, cam?: T.Vector3) => { lakeFx.tick(ms); portFx?.tick(ms); hafenFx?.tick((Date.now() / 1000) % 86400, nachtN); skiFx?.tick(Date.now()); transitFx?.tick(Date.now(), cam) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 

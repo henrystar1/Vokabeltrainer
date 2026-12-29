@@ -1,5 +1,6 @@
 import { BAD, badDepth, inBath } from './freibad'
 import { FLUSS_TIEF, flussUfer, imFluss, laufY } from './fluss'
+import { JETSKIS } from './hafen'
 import { aufPier, meerTiefe } from './meer'
 import { inselH, inselLand } from './insel'
 import { V_POOLS } from './villa'
@@ -76,8 +77,8 @@ export function dockRoot(d: Dock): { x: number; z: number; dx: number; dz: numbe
   return { x: x0 + dx * s, z: z0 + dz * s, dx, dz }
 }
 
-export type BoatKind = 'boat' | 'policeboat' | 'swatboat' | 'armyboat' | 'rescueboat'
-export const BOAT_KINDS: ReadonlyArray<string> = ['boat', 'policeboat', 'swatboat', 'armyboat', 'rescueboat']
+export type BoatKind = 'boat' | 'policeboat' | 'swatboat' | 'armyboat' | 'rescueboat' | 'jetski'
+export const BOAT_KINDS: ReadonlyArray<string> = ['boat', 'policeboat', 'swatboat', 'armyboat', 'rescueboat', 'jetski']
 export const isBoat = (kind: string): boolean => BOAT_KINDS.includes(kind)
 
 /** Liegeplätze der Boote an den Stegen: je Steg zwei (links/rechts vom Steg), Bug zeigt ins offene Wasser. */
@@ -103,6 +104,7 @@ export function boatSlots(): Array<{ kind: BoatKind; x: number; z: number; h: nu
 export const SEA_BOATS: ReadonlyArray<{ kind: BoatKind; x: number; z: number; h: number; color: string }> = [
   { kind: 'armyboat', x: 846, z: -698, h: Math.PI / 2, color: '#4d5d3a' }, { kind: 'armyboat', x: 862, z: -698, h: Math.PI / 2, color: '#4d5d3a' },
   { kind: 'boat', x: SEA.x0 + 5, z: 215, h: 0, color: '#f8fafc' }, { kind: 'boat', x: SEA.x0 + 5, z: -215, h: Math.PI, color: '#0f766e' },
+  ...JETSKIS.map((q) => ({ ...q, kind: 'jetski' as const })),
   // Stadthafen am Nordfluss und Anleger am Süd- und Westfluss
   { kind: 'boat', x: 676, z: 526, h: -Math.PI / 2, color: '#e11d48' }, { kind: 'boat', x: 676, z: 554, h: -Math.PI / 2, color: '#f8fafc' }, { kind: 'boat', x: -60, z: -534.4, h: Math.PI / 2, color: '#0ea5e9' }, { kind: 'boat', x: -534.4, z: 60, h: 0, color: '#f59e0b' },
 ]
@@ -200,4 +202,12 @@ export function lakeEject(x: number, z: number): { x: number; z: number } | null
   if (inSea(x, z)) return { x: coastX(z) - 10, z } // Meer: an die Kaimauer bzw. den Strand
   const dx = x - LAKE_CX, dz = z - LAKE_CZ, d = Math.hypot(dx, dz) || 1, r = lakeR(Math.atan2(dz, dx)) + 8
   return { x: LAKE_CX + (dx / d) * r, z: LAKE_CZ + (dz / d) * r }
+}
+
+/** So lange schwimmt ein Auto, bevor es untergeht (s) */
+export const SCHWIMM_ZEIT = 9
+/** Lage eines Autos im Wasser: Höhe über der Wasserlinie, Nicken (Nase nach unten = +) und Rollen. `t` Sekunden seit dem Eintauchen, `v` Tempo dabei */
+export function sinkLage(t: number, v: number): { y: number; nick: number; roll: number } {
+  const w = Math.min(1, Math.abs(v) / 14), stoss = Math.exp(-1.5 * t), u = Math.max(0, Math.min(1, (t - 2) / (SCHWIMM_ZEIT - 2))), voll = u * u * (3 - 2 * u), ab = Math.max(0, t - SCHWIMM_ZEIT)
+  return { y: -0.42 - voll * 0.55 - (0.25 + 0.7 * w) * stoss * Math.sin(Math.min(t * 3.4, 40)) + Math.sin(t * 1.7) * 0.05 * (1 - voll) - ab * 0.5 - ab * ab * 0.32, nick: 0.04 + voll * 0.42 + stoss * (0.1 + 0.3 * w) * Math.cos(t * 3.1) + Math.min(0.5, ab * 0.16), roll: Math.sin(t * 1.2) * 0.05 * (1 - 0.5 * voll) + voll * 0.09 }
 }

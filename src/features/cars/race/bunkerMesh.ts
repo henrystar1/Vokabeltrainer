@@ -2,6 +2,7 @@ import type * as T from 'three'
 import { BUNKER, BK, hatchK, liftY, type QuadWeapon } from './bunker'
 import { makeQuadModel, setQuadWeapon } from './quad'
 import { makeWalkerModel } from './walkerMesh'
+import { baueGewoelbe } from './bunkerGewoelbe'
 import { decorateBunker, type BunkerDecor } from './bunkerDecor'
 import { addIronSuit } from './ironSuit'
 
@@ -53,7 +54,7 @@ interface Screen { cv: HTMLCanvasElement; tex: T.CanvasTexture; kind: 'radar' | 
 export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
   const by = BUNKER.y, C = BUNKER.ceil
   const lm = (c: number, rough = 0.85, metal = 0.1, em = 0, emi = 1.2) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, emissive: em, emissiveIntensity: em ? emi : 0 })
-  const concrete = lm(0x6f757c, 0.95, 0.02, 0x14171a, 1), concreteD = lm(0x4a5058, 0.95, 0.02, 0x0c0e10, 1), floorM = lm(0x3a3f45, 0.55, 0.15, 0x0c0e10, 1)
+  const concrete = lm(0x4b525b, 0.92, 0.05, 0x0f1215, 1), concreteD = lm(0x4a5058, 0.95, 0.02, 0x0c0e10, 1), floorM = lm(0x23272d, 0.3, 0.35, 0x0a0c0e, 1)
   const steel = lm(0x8a93a0, 0.35, 0.8, 0x15181c, 1), dark = lm(0x1b1e23, 0.6, 0.5), black = lm(0x0a0b0d, 0.5, 0.4)
   const yellow = lm(0xf2c200, 0.6, 0.1, 0x3a2e00, 1), red = lm(0xc81e1e, 0.5, 0.2, 0x300606, 1), orange = lm(0xea7a10, 0.55, 0.2), olive = lm(0x3d4a32, 0.8, 0.1, 0x0c1008, 1), sand = lm(0x8a7a52, 0.8, 0.1)
   const lamp = lm(0xffffff, 0.3, 0, 0xffffff, 2.2), cyan = lm(0x22d3ee, 0.3, 0.3, 0x22d3ee, 1.6), green = lm(0x22c55e, 0.4, 0.2, 0x22c55e, 1.4)
@@ -90,12 +91,6 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
   for (let i = 0; i < 12; i++) { const z = BUNKER.z0 + 3 + i * (D - 6) / 11; for (const sx of [BUNKER.x0, BUNKER.x1]) B.box(concreteD, 0.3, C, 0.5, sx + (sx === BUNKER.x0 ? 0.15 : -0.15), by + C / 2, z) }
   for (const sx of [BUNKER.x0, BUNKER.x1]) { const k = sx === BUNKER.x0 ? 1 : -1; for (let i = 0; i < 20; i++) B.box(i % 2 ? black : yellow, 0.06, 0.4, 2, sx + k * 0.33, by + 0.5, BUNKER.z0 + 2 + i * 3.9) }
   // Deckenträger, Rohre, Kabeltrassen, Leuchtbänder
-  for (let i = 0; i < 10; i++) B.box(steel, W, 0.5, 0.45, cx, by + C - 0.35, BUNKER.z0 + 10 + i * 7)
-  for (let i = 0; i < 6; i++) B.box(lamp, 0.7, 0.1, D - 14, BUNKER.x0 + 8 + i * 13, by + C - 0.15, cz + 6)
-  for (const y of [C - 1.1, C - 1.7]) for (const sx of [BUNKER.x0 + 1.4, BUNKER.x1 - 1.4]) B.cyl(steel, 0.22, D - 4, sx, by + y, cz, 'z', 12)
-  B.cyl(red, 0.16, D - 4, BUNKER.x0 + 1.4, by + C - 2.2, cz, 'z', 10); B.cyl(cyan, 0.1, D - 4, BUNKER.x1 - 1.4, by + C - 2.2, cz, 'z', 8)
-  B.box(steel, 0.9, 0.1, D - 6, cx, by + C - 1.0, cz + 4)
-  for (let i = 0; i < 9; i++) B.box(dark, 1.0, 0.05, 0.3, cx, by + C - 0.93, BUNKER.z0 + 10 + i * 8)
   // Lüftungsgitter und Türen
   for (const i of [0, 4]) { const vx = BUNKER.x0 + 14 + i * 13; B.box(dark, 3, 1.6, 0.2, vx, by + 6.8, BUNKER.z1 - 0.4); for (let k = 0; k < 6; k++) B.box(steel, 2.8, 0.06, 0.1, vx, by + 6.2 + k * 0.25, BUNKER.z1 - 0.52) }
   B.box(steel, 5, 5, 0.4, BUNKER.x0 + 7, by + 2.5, BUNKER.z1 - 0.3); B.box(yellow, 5.4, 0.3, 0.45, BUNKER.x0 + 7, by + 5.1, BUNKER.z1 - 0.3); B.box(red, 0.4, 0.6, 0.5, BUNKER.x0 + 4.6, by + 2.4, BUNKER.z1 - 0.3)
@@ -241,7 +236,7 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
   // Leitlinien am Boden
   B.box(yellow, 0.35, 0.02, 24, BK.lift.x, by + 0.02, BK.lift.z + 12.5); B.box(yellow, 30, 0.02, 0.35, BK.lift.x - 15, by + 0.02, BK.lift.z + 6); B.box(cyan, 0.3, 0.02, 20, BK.lift.x + 14, by + 0.02, BK.lift.z + 22)
   B.build(hall)
-  const decor = decorateBunker(THREE, hall)
+  const decor = decorateBunker(THREE, hall), gewoelbe = baueGewoelbe(THREE, hall)
 
   // ── Oberfläche: Luke, Rahmen, Tastenfeld, Leuchten ──
   const SB = new Batch(THREE)
@@ -305,7 +300,7 @@ export function buildBunker(THREE: THREE, scene: T.Scene): BunkerView {
     cage.position.y = liftY(o.lift)
     if (!o.showHall && !(o.hatch > 0.02)) return
     for (const f of dyn) f(o)
-    decor.tick(o.t, o.dt)
+    decor.tick(o.t, o.dt); gewoelbe(o.t)
     if (o.t - lastDraw > 0.12) { lastDraw = o.t; for (const s of screens) drawScreen(s, o.t) }
   }
   return { hall, surface, update, setQuad, range: decor, dispose: () => { scene.remove(hall); scene.remove(surface); for (const grp of [hall, surface]) grp.traverse((x) => { const m = x as T.Mesh; if (m.geometry) m.geometry.dispose() }); for (const d of disposables) d.dispose() } }

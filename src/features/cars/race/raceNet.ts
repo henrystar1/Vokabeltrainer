@@ -25,6 +25,13 @@ export interface NetDeps {
 interface Link { u: string; conn: Conn; open: boolean; last: number; sent: number; at: number; parts: Map<string, string[]> }
 interface Member { /** PeerJS-Kennung aus dem letzten `hi` */ p: string; hi: number; /** zuletzt über Supabase gehört */ sb: number; link?: Link; next: number; tries: number }
 export const NET = { hiEvery: 20000, hiGone: 52000, sbGone: 9000, alive: 7000, dead: 15000, dial: 14000, ping: 2000, chunk: 14000, full: 160000 }
+/** Wahl auf diesem Gerät: `auto` erkennt Netze, die Direktverbindungen sperren (Schule), und nimmt dort nur Supabase */
+export type NetWahl = 'auto' | NetMode
+const WKEY = 'vt-netz', SPERRE_MS = 8 * 3600e3
+export function netzWahl(): { w: NetWahl; /** bis dann gilt das Netz als gesperrt */ bis: number } { try { const q = JSON.parse(localStorage.getItem(WKEY) ?? '{}') as { w?: unknown; bis?: unknown }; return { w: q.w === 'supabase' || q.w === 'peer' ? q.w : 'auto', bis: Number(q.bis) || 0 } } catch { return { w: 'auto', bis: 0 } } }
+export function setNetzWahl(w: NetWahl, bis = 0): void { try { localStorage.setItem(WKEY, JSON.stringify({ w, bis })) } catch { /* egal */ } }
+/** So lange darf es ohne eine einzige Direktverbindung dauern, bis das Netz als gesperrt gilt */
+const PRUEF = 32000
 /** Meldungen je Sekunde über Direktverbindungen (kosten kein Kontingent) */
 export const peerRate = (i: { near: boolean; moving: boolean; busy?: boolean }): number => (!i.moving && !i.busy ? 2 : i.near ? 20 : 8)
 
@@ -63,12 +70,26 @@ export class RaceNet {
   /** Muss Supabase mitsenden? (jemand ist da, aber nicht direkt verbunden) */
   get need(): boolean { if (this.mode === 'supabase') return true; for (const m of this.members.values()) if (this.present(m) && !this.alive(m.link)) return true; return false }
   /** Leute in der Lobby: gesamt und davon direkt verbunden */
-  info(): { mode: NetMode; all: number; direct: number; server: boolean; /** Treffpunkt ohne Supabase steht */ room: boolean } { let all = 0; for (const m of this.members.values()) if (this.alive(m.link) || this.present(m)) all++; return { mode: this.mode, all, direct: this.live, server: !!this.peer?.open, room: !!this.room?.up } }
+  info(): { mode: NetMode; all: number; direct: number; server: boolean; /** Treffpunkt ohne Supabase steht */ room: boolean; sperre: boolean } { let all = 0; for (const m of this.members.values()) if (this.alive(m.link) || this.present(m)) all++; return { mode: this.mode, all, direct: this.live, server: !!this.peer?.open, room: !!this.room?.up, sperre: this.gesperrt } }
 
   /** Geschätzte Last auf dem Spiel-Server je Sekunde: Jede Nachricht zählt beim Senden und einmal je Empfänger, also mal Zahl der Leute */
   load(): number { const t = this.now(); if (this.countAt < 0) { this.countAt = t; this.count = 0 } else if (t - this.countAt > 1500) { let n = 1; for (const m of this.members.values()) if (t - m.sb < NET.sbGone) n++; this.rate = Math.round((this.count * n * 1000) / (t - this.countAt)); this.count = 0; this.countAt = t } return this.rate }
 
-  setMode(m: NetMode): void {
+  /** Betriebsart aus der Verwaltung; dieses Gerät weicht ab, wenn sein Netz Direktverbindungen sperrt oder es von Hand so gewählt ist */
+  private wish: NetMode = 'supabase'; private ohne = 0; private jeDirekt = false
+  setMode(m: NetMode): void { this.wish = m; this.apply() }
+  get gesperrt(): boolean { return this.wish === 'peer' && this.mode === 'supabase' }
+  apply(): void { const q = netzWahl(); this.enter(q.w !== 'auto' ? q.w : this.wish === 'peer' && q.bis > Date.now() ? 'supabase' : this.wish) }
+  /** Kommt lange keine Leitung zustande, obwohl der Spiel-Server steht, sperrt das Netz (Schule, Firma) */
+  private pruefe(t: number): void {
+    if (netzWahl().w !== 'auto') return
+    if (this.mode === 'supabase') { if (this.gesperrt && !this.d.sbUp()) { this.ohne ||= t; if (t - this.ohne > 15000) { this.ohne = 0; setNetzWahl('auto'); this.enter('peer') } } else this.ohne = 0; return }
+    if (this.live > 0) { this.jeDirekt = true; this.ohne = 0; return }
+    let da = false; for (const m of this.members.values()) if (this.present(m) && m.p) da = true
+    if (this.jeDirekt || !this.d.sbUp() || (this.peer?.open && !da)) { this.ohne = 0; return }
+    this.ohne ||= t; if (t - this.ohne > PRUEF) { this.ohne = 0; setNetzWahl('auto', Date.now() + SPERRE_MS); this.enter('supabase') }
+  }
+  private enter(m: NetMode): void {
     if (m === this.mode || this.gone) return
     this.mode = m
     if (m === 'peer') { this.lastHi = -1e9; this.peerNext = 0; this.peerTries = 0; this.tick() } else { this.hi(true); this.stop() }
@@ -185,7 +206,7 @@ export class RaceNet {
   /** Jede Sekunde: Lebenszeichen, tote Leitungen ersetzen, Vermittlung am Leben halten */
   tick(): void {
     if (this.gone) return
-    const t = this.now(), slept = this.lastTick > 0 && t - this.lastTick > 4000; this.lastTick = t
+    const t = this.now(), slept = this.lastTick > 0 && t - this.lastTick > 4000; this.lastTick = t; if (!slept) this.pruefe(t)
     if (this.mode !== 'peer') { for (const [u, m] of this.members) if (t - m.sb > 60000) this.members.delete(u); return }
     this.keepPeer(t); this.meet(t)
     if (t - this.lastHi > NET.hiEvery) this.hi()

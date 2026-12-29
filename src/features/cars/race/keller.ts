@@ -12,7 +12,7 @@ export function kellerClamp(x: number, z: number): { x: number; z: number; raus:
   let dx = x - KELLER.x; const k = KELLER, cl = (w: number) => { dx = Math.max(-w, Math.min(w, dx)) }
   if (z < k.t + 0.5) { if (z > k.t - 0.6 && kStand.tresor < 0.7) z = k.t - 0.6; z = Math.max(k.l0 + 0.4, z); cl(1.25) }
   else if (z < k.k1 - 0.5) {
-    if (z < k.t + 1 && (Math.abs(dx) > 1.3 || kStand.tresor < 0.7)) z = k.t + 1; if (z > k.k1 - 1 && (Math.abs(dx) > 1 || kStand.flucht < 0.7)) z = k.k1 - 1; cl(k.kw - 0.6)
+    if (z < k.t + 1 && (Math.abs(dx) > 1.3 || kStand.tresor < 0.7)) z = k.t + 1; if (z > k.k1 - 1 && (Math.abs(dx) > 1 || kStand.flucht < 0.7)) z = k.k1 - 1; cl(k.kw - 2.2)
     for (const [p, r] of [[KERN, KERN.r + 0.35], ...K_SAEULEN.map((s) => [s, 1.25] as const)] as const) { const ex = k.x + dx - p.x, ez = z - p.z, e = Math.hypot(ex, ez) || 1; if (e < r) { dx = p.x + (ex / e) * r - k.x; z = p.z + (ez / e) * r } }
   } else { cl(0.95); z = Math.min(k.f1 - 0.6, z) }
   return { x: k.x + dx, z, raus: false }

@@ -4,6 +4,7 @@ import { racePerkAnswer, racePerkBuy, type PerkItem, type RacePerks } from '../.
 import { errorMessage } from '../../../lib/errors'
 import { isAnswerCorrect } from '../../vocabApi'
 import { buildIndexes, makeQuestion, type Question } from '../../vocabApi'
+import { ARTIKEL, type KaufItem } from './einkauf'
 import type { PoolVocab } from '../../../types'
 
 /** Vokabel-Abfrage im Shop (Auto-Spawns) oder Fitnessstudio (Leben): jede richtige Antwort zählt, nach 10 gibt es die Belohnung (Server zählt und prüft). */
@@ -19,7 +20,7 @@ const ITEMS: Record<'shop' | 'gym', Array<{ id: PerkItem; name: string; text: st
 }
 
 /** Theke im Shop / Training im Fitnessstudio: richtige Vokabeln sammeln Punkte (Server zählt), damit kauft man Artikel. Admin bekommt alles gratis. */
-export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onClose, packs = 0 }: { packs?: number; kind: 'shop' | 'gym'; perks: RacePerks | null; isAdmin: boolean; onPerks: (p: RacePerks) => void; onBought: (item: PerkItem) => void; onClose: () => void }) {
+export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onClose, packs = 0, korb = [], onWeg }: { packs?: number; /** Sachen auf dem Kassenband */ korb?: KaufItem[]; /** Artikel zurücklegen */ onWeg?: (id: KaufItem) => void; kind: 'shop' | 'gym'; perks: RacePerks | null; isAdmin: boolean; onPerks: (p: RacePerks) => void; onBought: (item: PerkItem) => void; onClose: () => void }) {
   const [pool, setPool] = useState<PoolVocab[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState<Question | null>(null)
@@ -46,16 +47,28 @@ export default function VocabShop({ kind, perks, isAdmin, onPerks, onBought, onC
   const buy = async (id: PerkItem) => {
     try { onPerks(await racePerkBuy(id)); onBought(id); setErr(null); setFb({ ok: true, text: 'Gekauft!' }) } catch (e) { setErr(errorMessage(e)) }
   }
+  /** Alles auf dem Band bezahlen, ein Artikel nach dem anderen */
+  const [zahlt, setZahlt] = useState(false), summe = korb.reduce((a, id) => a + (ARTIKEL.find((q) => q.id === id)?.cost ?? 0), 0)
+  const zahlen = async () => {
+    setZahlt(true); setErr(null); let n = 0
+    try { for (const id of korb) { onPerks(await racePerkBuy(id)); onBought(id); n++ } setFb({ ok: true, text: 'Bezahlt! Alles gehört jetzt dir.' }) } catch (e) { setErr(`${errorMessage(e)}${n ? ` ${n} Artikel sind schon bezahlt.` : ''}`) }
+    setZahlt(false)
+  }
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center overflow-auto bg-black/60 p-3" role="dialog" aria-label={kind === 'shop' ? 'Shop' : 'Fitnessstudio'}>
       <div className="w-full max-w-sm space-y-3 rounded-2xl border border-white/15 bg-slate-900/95 p-4 text-white">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">{kind === 'shop' ? 'Shop – Theke' : 'Fitnessstudio'}</h2>
+          <h2 className="font-bold">{kind === 'shop' ? 'Kasse' : 'Fitnessstudio'}</h2>
           <button type="button" onClick={onClose} className="min-h-[40px] rounded-lg bg-white/15 px-3 text-sm">Schließen</button>
         </div>
         <p className="text-xs text-slate-300">{isAdmin ? 'Admin: alles gratis.' : `Du hast ${pts} richtige Vokabeln gesammelt. Beantworte unten Vokabeln, um mehr zu sammeln.`}</p>
+        {kind === 'shop' && <div className="space-y-2">
+          {korb.length === 0 ? <p className="rounded-lg bg-white/10 p-3 text-sm">Auf dem Band liegt nichts. Hol dir die Sachen aus dem Aktionsregal hinten im Laden und komm damit zur Kasse.</p>
+            : <ul className="space-y-1.5">{korb.map((id, i) => { const a = ITEMS.shop.find((q) => q.id === id)!; return <li key={`${id}-${i}`} className="flex items-center gap-2 rounded-lg bg-white/10 p-2"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{a.name}</p><p className="text-xs text-slate-300">{a.text}</p></div><span className="text-sm tabular-nums">{a.cost} Vok.</span><button type="button" onClick={() => onWeg?.(id)} aria-label={`${a.name} zurücklegen`} className="min-h-[40px] min-w-[40px] rounded-lg bg-white/15 text-sm">✕</button></li> })}</ul>}
+          {korb.length > 0 && <button type="button" disabled={zahlt || (!isAdmin && pts < summe)} onClick={() => void zahlen()} className="min-h-[48px] w-full rounded-lg bg-emerald-500 font-bold text-slate-950 disabled:opacity-40">{zahlt ? 'Kassiere …' : isAdmin ? 'Bezahlen (gratis)' : pts < summe ? `Es fehlen noch ${summe - pts} Vokabeln` : `${summe} Vokabeln bezahlen`}</button>}
+        </div>}
         <ul className="space-y-1.5">
-          {ITEMS[kind].map((it) => (
+          {kind === 'gym' && ITEMS[kind].map((it) => (
             <li key={it.id} className="flex items-center gap-2 rounded-lg bg-white/10 p-2">
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{it.name}{it.id === 'heal' ? ` (${packs} dabei)` : ''}</p><p className="text-xs text-slate-300">{it.text}</p></div>
               <button type="button" onClick={() => void buy(it.id)} disabled={(!isAdmin && pts < it.cost) || (it.id === 'heal' && packs >= 5)} className="min-h-[40px] shrink-0 rounded-lg bg-emerald-500 px-3 text-sm font-bold text-slate-950 disabled:opacity-40">{isAdmin ? 'Gratis' : `${it.cost} Vok.`}</button>

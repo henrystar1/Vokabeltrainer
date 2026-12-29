@@ -3,6 +3,7 @@ import type { EinsatzUi } from './einsatzSys'
 import { SEA_Y, inSea } from './lake'
 import { CB, MINEN, bootStoss, insSchiff, vomSchiff, type Punkt } from './meer'
 import type { MeerDeps, Modus } from './meerSys'
+import { makeWachen } from './bordWachen'
 import { CT, DECK, FRACHTER, SHIP, lageVon, yardStacks, type FLage, type FrachterId } from './port'
 import { DREH_X, LADUNG, PLAETZE, WEG, allesFrei, anlegen, fahrplan, frachterTick, freierPlatz, fremdVon, gibFrei, hub, inRumpf, minuten, rinne, steuern, tafel, uebernimm, verspaetung } from './frachter'
 
@@ -15,8 +16,10 @@ export const FRACHT_JOBS: ReadonlyArray<{ k: FrachtJob; titel: string; text: str
 /** Hafenmeisterin und Tafel, Treffpunkt der Schmuggler auf See */
 export const MEISTERIN = { x: 818, z: 28 }, HEHLER_SEE = { x: 1430, z: 340 }
 const KAI_AN = { x: 817, z: 20 }, SUCHZEIT = 180
+/** Frachterraub: Motor starten (s), Poller mit den Leinen (Schiffskoordinaten), Abstand zwischen zwei Enterkommandos (s) */
+export const MOTOR = 16, POLLER: ReadonlyArray<{ s: number; f: number; t: string }> = [{ s: -16.2, f: 47, t: 'Bugleine' }, { s: -16.2, f: -58, t: 'Heckleine' }], ENTER = 42
 const kl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-export interface FrachtDeps extends Pick<MeerDeps, 'THREE' | 'bau' | 'ich' | 'setFuss' | 'eingabe' | 'figur' | 'pose' | 'say' | 'ton' | 'lohn' | 'blende' | 'senden' | 'stern' | 'name'> {
+export interface FrachtDeps extends Pick<MeerDeps, 'THREE' | 'bau' | 'ich' | 'setFuss' | 'eingabe' | 'figur' | 'pose' | 'say' | 'ton' | 'lohn' | 'blende' | 'senden' | 'stern' | 'name' | 'spur' | 'hurt'> {
   root: T.Group; setModus: (m: Modus) => void; modus: () => Modus; frei: () => boolean; andererJob: () => boolean; fertig: (k: FrachtJob) => void
 }
 export function makeFracht(d: FrachtDeps) {
@@ -33,6 +36,7 @@ export function makeFracht(d: FrachtDeps) {
   const rot = d.bau.E(0xdc2626, 0.5, 0.1), gruen = d.bau.E(0x16a34a, 0.5, 0.1), boje = (m: T.Material) => { const g = new THREE.Group(), k = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.6, 12), m), f = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.7, 1.2, 14), m), l = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshBasicMaterial({ color: m === rot ? 0xff5a4a : 0x5affa0 })); k.position.y = 2.6; l.position.y = 5.2; g.add(f, k, l); g.visible = false; root.add(g); return g }
   const tore = Array.from({ length: 5 }, () => [boje(rot), boje(gruen)] as const); let torOrt: Array<{ x: number; z: number; h: number }> = []
   const ring = new THREE.Mesh(new THREE.TorusGeometry(70, 1.1, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75, depthWrite: false, fog: false })); ring.visible = false; ring.userData.neu = true; root.add(ring)
+  const wachen = makeWachen({ root, figur: () => d.figur('wache'), pose: d.pose, ich: d.ich, spur: d.spur, hurt: d.hurt }); let leinen = [false, false], amKai = false, enterT = 0, enterN = 0
   const schm = d.bau.mach('schnellboot', 1); schm.visible = false; root.add(schm)
 
   const lage = (): FLage | null => (mein ? lageVon(mein) : null)
@@ -41,10 +45,10 @@ export function makeFracht(d: FrachtDeps) {
   const amRuder = (): FLage | null => { const p = d.ich(); if (!d.frei() || Math.abs(p.y - CB.y) > 1.4) return null; const f = anBord(); if (!f) return null; const w = vomSchiff({ ...f, art: 'frachter' }, 0, CB.z1 - 3.4); return Math.hypot(p.x - w.x, p.z - w.z) < 2.3 ? f : null }
   const beiMeisterin = () => { const p = d.ich(); return d.frei() && p.y < 2 && Math.hypot(p.x - MEISTERIN.x, p.z - MEISTERIN.z) < 3 }
   const amStapel = (): boolean => { const p = d.ich(), s = job?.k === 'schmuggel' ? yardStacks()[job.stapel] : null; return !!s && d.frei() && p.y < 2 && Math.abs(p.x - s.x) < CT.wid / 2 + 2 && Math.abs(p.z - s.z) < CT.len / 2 + 2 }
-  const amZiel = () => !!job && mein !== null && !schlepp && !vertaeut && Math.abs(q.v) < 4.5 && (job.k === 'lotse' ? Math.hypot(q.x - 930, q.z - job.platz) < 115 : job.k === 'klau' && Math.hypot(q.x - HEHLER_SEE.x, q.z - HEHLER_SEE.z) < 105)
+  const amZiel = () => !!job && mein !== null && !schlepp && !vertaeut && Math.abs(q.v) < 4.5 && (job.k === 'lotse' ? Math.hypot(q.x - 930, q.z - job.platz) < 115 : job.k === 'klau' && job.ph === 3 && Math.hypot(q.x - HEHLER_SEE.x, q.z - HEHLER_SEE.z) < 105)
   const melde = (sofort = false) => { if (!mein || (!sofort && sendT > 0)) return; sendT = d.modus() === 'frachter' ? 0.25 : 1; d.senden({ id: mein, x: Math.round(q.x * 10) / 10, z: Math.round(q.z * 10) / 10, h: Math.round(q.h * 1000) / 1000, v: Math.round(q.v * 10) / 10, ...(vertaeut ? { p: vertaeut.z0, s: Math.round(vertaeut.seit * 10) / 10 } : {}), n: d.name() }) }
   const setz = () => { if (mein) uebernimm(mein, { ...q, platz: vertaeut?.z0 ?? null, seit: vertaeut?.seit ?? 0 }, d.name(), true, jetzt()) }
-  const lass = () => { if (mein) { q.v = 0; setz(); melde(true); gibFrei(mein, jetzt()) } mein = null; schlepp = null; vertaeut = null; los = 0; if (d.modus() === 'frachter') d.setModus('') }
+  const lass = () => { wachen.weg(); if (mein) { q.v = 0; setz(); melde(true); gibFrei(mein, jetzt()) } mein = null; schlepp = null; vertaeut = null; los = 0; if (d.modus() === 'frachter') d.setModus('') }
   const weg = () => { for (const t of tore) for (const b of t) b.visible = false; ring.visible = schm.visible = false; torOrt = [] }
   const anLand = (t: string) => { d.blende(); if (d.modus() === 'frachter') d.setModus(''); d.setFuss({ x: KAI_AN.x, y: 0.1, z: KAI_AN.z, h: 0, sw: false }); d.say(t) }
   const ansRuder = () => { d.setModus('frachter'); setz(); melde(true) }
@@ -61,18 +65,21 @@ export function makeFracht(d: FrachtDeps) {
       job = { k, ph: 0, t: 0, n: 0, platz: z0, ladung: 100, stapel: 0, tore: [] }; setz(); frachterTick(jetzt(), 0, d.ich()); d.blende(); const w = vomSchiff({ ...lageVon('fern'), art: 'frachter' }, 0, CB.z1 - 3.4); d.setFuss({ x: w.x, y: CB.y + 0.05, z: w.z, h: q.h, sw: false }); ansRuder(); d.ton('schiffshorn', 0)
       d.say(`Du steuerst die „MS Fernweh“! Platz ${PLAETZE.find((p) => p.z === z0)?.nr} ist frei. Fahr zwischen den Bojen durch. W/S Fahrt, A/D Ruder, C Ansicht.`); return true
     }
-    const l = yardStacks(), p = d.ich(); let s = 0; for (let i = 0; i < 20; i++) { s = Math.floor(Math.random() * l.length); if (Math.hypot(l[s].x - p.x, l[s].z - p.z) > 140 && Math.hypot(l[s].x - p.x, l[s].z - p.z) < 460) break }
+    const l = yardStacks(), p = d.ich(); let s = l.findIndex((o) => o.rand); for (let i = 0; i < 60; i++) { const n = Math.floor(Math.random() * l.length); if (!l[n].rand) continue; s = n; if (Math.hypot(l[s].x - p.x, l[s].z - p.z) > 140 && Math.hypot(l[s].x - p.x, l[s].z - p.z) < 460) break }
     job = { k, ph: 0, t: 0, n: 0, platz: 0, ladung: 100, stapel: s, tore: [] }; d.ton('open', 0); d.say(info.text); return true
   }
   const fertig = (t: string) => { const j = job; job = null; weg(); d.ton('pick', 0); d.say(t); if (j) { d.lohn(j.k === 'klau' ? 'Frachter verkauft' : FRACHT_JOBS.find((o) => o.k === j.k)!.titel); if (j.k !== 'klau') d.fertig(j.k) } }
   const stop = (t = 'Auftrag abgebrochen.') => { const an = !!anBord(); job = null; weg(); lass(); if (an) anLand(t); else d.say(t) }
 
+  /** Poller, an dem man gerade steht und dessen Leine noch fest ist */
+  const amPoller = (): number => { if (job?.k !== 'klau' || job.ph !== 1 || !mein) return -1; const p = d.ich(); if (Math.abs(p.y - DECK.top) > 1.4) return -1; const r = insSchiff({ ...lage()!, art: 'frachter' }, p.x, p.z); return POLLER.findIndex((o, i) => !leinen[i] && Math.hypot(o.s - r.s, o.f - r.f) < 3) }
   const hinweis = (): string | null => {
     if (d.modus() === 'frachter') return schlepp ? null : amZiel() ? (job!.k === 'lotse' ? 'Schlepper rufen und anlegen (G)' : 'Schiff den Schmugglern übergeben (G)') : null
     if (d.modus()) return null
     if (amStapel()) return 'Container aufbrechen (G)'
+    { const i = amPoller(); if (i >= 0) return `${POLLER[i].t} losmachen (G)` }
     if (beiMeisterin()) return job ? 'Auftrag abbrechen (G)' : d.andererJob() ? null : `${FRACHT_JOBS[naechster % FRACHT_JOBS.length].titel} (G)`
-    const f = amRuder(); if (!f) return null; if (f.id === mein) return vertaeut || schlepp ? null : 'Ans Ruder (G)'
+    const f = amRuder(); if (!f) return null; if (f.id === mein) return vertaeut || schlepp || (job?.k === 'klau' && job.ph < 2) ? null : wachen.wach() && job?.k === 'klau' ? null : 'Ans Ruder (G)'
     const a = fremdVon(f.id); return (a && !a.frei) || job || d.andererJob() ? null : 'Frachter klauen (G)'
   }
   const taste = (): boolean => {
@@ -84,9 +91,10 @@ export function makeFracht(d: FrachtDeps) {
     }
     if (amStapel()) { d.ton('jam', 0); fertig(['Volltreffer! Kisten voller geklauter Handys. Der Zoll zahlt dir eine Belohnung.', 'Gefunden! Falsche Turnschuhe bis unter die Decke. Der Zoll zahlt dir eine Belohnung.', 'Gefunden! Ein gestohlener Sportwagen. Der Zoll zahlt dir eine Belohnung.'][Math.floor(Math.random() * 3)]); return true }
     if (beiMeisterin()) { if (job) stop(); else start(FRACHT_JOBS[naechster++ % FRACHT_JOBS.length].k); return true }
-    const f = amRuder()!; if (f.id === mein) { ansRuder(); return true }
-    mein = f.id; q = { x: f.x, z: f.z, h: f.h, v: f.v }; los = f.fest ? 9 : 0; vertaeut = null; schlepp = null; job = { k: 'klau', ph: 0, t: 0, n: 0, platz: 0, ladung: 100, stapel: 0, tore: [] }; ansRuder(); d.stern(3); d.ton('schiffshorn', 0)
-    d.say(`Du klaust die „${f.name}“! Bring sie zum Boot der Schmuggler draußen auf dem Meer. W/S Fahrt, A/D Ruder, C Ansicht.`); return true
+    { const i = amPoller(); if (i >= 0) { leinen[i] = true; d.ton('open', 0); if (leinen.every(Boolean)) { job!.ph = 2; d.say('Alle Leinen los! Zurück auf die Brücke ans Ruder.') } else d.say(`${POLLER[i].t} ist los. Jetzt die ${POLLER[1 - i].t}!`); return true } }
+    const f = amRuder()!; if (f.id === mein) { if (job?.k === 'klau' && job.ph === 2) { job.ph = 3; los = amKai ? 9 : 0; enterT = ENTER; enterN = 0; d.stern(4); d.ton('schiffshorn', 0); d.say('Volle Fahrt! Polizeiboote und die Marine sind unterwegs. Bring das Schiff zum Boot der Schmuggler.') } ansRuder(); return true }
+    mein = f.id; q = { x: f.x, z: f.z, h: f.h, v: f.v }; los = 0; vertaeut = null; schlepp = null; job = { k: 'klau', ph: 0, t: 0, n: 0, platz: 0, ladung: 100, stapel: 0, tore: [] }; amKai = f.fest; leinen = f.fest ? [false, false] : [true, true]; setz(); melde(true); d.stern(2); d.ton('alarm', 0); wachen.weg(); for (const s of [-7, 7]) wachen.neu(s, CB.z0 + 1.2, CB.y, 3)
+    d.say(`Alarm auf der „${f.name}“! Bleib am Ruder, bis der Motor läuft, und wehr die Wachen ab.`); return true
   }
   const raus = () => { if (schlepp) { d.say('Warte, bis das Schiff fest liegt.'); return } d.setModus(''); const f = lage(); if (f) { const w = vomSchiff({ ...f, art: 'frachter' }, -2.6, CB.z1 - 4); d.setFuss({ x: w.x, y: CB.y + 0.05, z: w.z }) } d.say('Ruder losgelassen. Das Schiff treibt aus.') }
   const frei = (x: number, z: number): boolean => inSea(x, z, 2) && !bootStoss(x, z, 1) && !FRACHTER.some((f) => f.id !== mein && inRumpf(f, x, z, 1))
@@ -100,7 +108,8 @@ export function makeFracht(d: FrachtDeps) {
         if (schlepp.t >= 1) { vertaeut = { z0: schlepp.z0, seit: jz }; schlepp = null; if (job) { job.ph = 1; job.t = 0 } weg(); if (d.modus() === 'frachter') { d.setModus(''); const w = vomSchiff({ x: q.x, z: q.z, h: 0, v: 0, art: 'frachter' }, 0, CB.z0 + 3); d.setFuss({ x: w.x, y: CB.y + 0.05, z: w.z, h: 0 }) } d.ton('schiffshorn', 0); d.say('Festgemacht! Der Hafenkran entlädt jetzt dein Schiff. Mit dem Aufzug hinten kommst du aufs Deck.'); melde(true) }
       } else if (!vertaeut) {
         const e = d.modus() === 'frachter' ? d.eingabe() : { gas: 0, dreh: 0 }
-        if (los > 0) { los -= dt; q = { ...q, x: q.x + 7 * dt, h: q.h + 0.03 * dt } }
+        if (job?.k === 'klau' && job.ph < 3) q.v = 0
+        else if (los > 0) { los -= dt; q = { ...q, x: q.x + 7 * dt, h: q.h + 0.03 * dt } }
         else { const r = steuern(q, e, dt, frei); q = r.q; if (r.hit > 0.8 && stossT <= 0) { stossT = 2; d.ton('crash', 10); if (job) { job.ladung = Math.max(0, job.ladung - r.hit * 5); d.say(job.ladung > 0 ? `Rums! Ladung noch ${Math.ceil(job.ladung)} %.` : 'Die Ladung ist hin!') } } }
         for (const m of MINEN) if (stossT <= 0 && inRumpf({ ...lageVon(mein), ...q }, m.x, m.z, 1)) { stossT = 8; d.ton('bigboom', 10); q.v *= 0.4; if (job) job.ladung = Math.max(0, job.ladung - 30); d.say('Eine Seemine! Halt dich an die Bojen.') }
         if (job?.k === 'lotse') torOrt.forEach((o, i) => { if (job!.tore.includes(i)) return; const dx = q.x - o.x, dz = q.z - o.z; if (Math.abs(dx * Math.cos(o.h) - dz * Math.sin(o.h)) < 36 && Math.abs(dx * Math.sin(o.h) + dz * Math.cos(o.h)) < 40) { job!.tore.push(i); d.ton('pick', 0); for (const b of tore[i]) b.visible = false } })
@@ -108,6 +117,12 @@ export function makeFracht(d: FrachtDeps) {
       }
       setz(); melde()
       if (vertaeut && job?.k === 'lotse') { const n = hub(jz - vertaeut.seit, 6, true).n; job.n = n; if (n >= LADUNG) { const g = job.tore.length, l = Math.round(job.ladung); lass(); fertig(`Alles entladen! Ladung ${l} %, Bojentore ${g} von ${torOrt.length || 5}.${l >= 95 && g >= 5 ? ' Perfekte Fahrt!' : ''}`) } }
+      if (job?.k === 'klau' && !vertaeut) {
+        const L = { ...lage()!, art: 'frachter' as const }, r = insSchiff(L, p.x, p.z), oben = Math.abs(p.y - CB.y) < 1.5
+        if (job.ph === 0) { const da = oben && Math.hypot(r.s, r.f - (CB.z1 - 3.4)) < 3.4; job.n = Math.max(0, Math.min(MOTOR, job.n + (da ? dt : -dt * 0.5))); if (job.n >= MOTOR) { if (leinen.every(Boolean)) { job.ph = 2; d.say('Der Motor läuft! Ans Ruder mit dir.') } else { job.ph = 1; for (const o of POLLER) for (const e of [-4, 5]) wachen.neu(o.s, o.f + e, DECK.top, 1); d.ton('schiffshorn', 0); d.say('Der Motor läuft! Jetzt runter an Deck: Mach Bugleine und Heckleine los. Vorsicht, Wachen!') } } }
+        else if (job.ph === 3) { enterT -= dt; if (enterT <= 0 && enterN < 3) { enterN++; enterT = ENTER + 8; for (let i = 0; i <= enterN; i++) wachen.neu(-8 + i * (16 / enterN), CB.z0 + 1.2, CB.y, 3.5); d.ton('alarm', 0); d.say('Ein Enterkommando ist auf der Brücke! Lass das Ruder los (X) und wehr dich!') } }
+        wachen.tick(dt, L)
+      }
       if (!p.ok && job) { stop('Der Auftrag im Hafen ist abgebrochen.') }
       else if (job && !vertaeut && !bord && d.modus() !== 'frachter' && Math.hypot(p.x - q.x, p.z - q.z) > 200) { job = null; weg(); lass(); d.say('Du hast das Schiff verlassen. Schlepper holen es ab.') }
     }
@@ -128,14 +143,15 @@ export function makeFracht(d: FrachtDeps) {
       const s = yardStacks()[job.stapel], e = Math.hypot(p.x - s.x, p.z - s.z), n = kl(1 - e / 170); job.n = n; piep -= dt; if (piep <= 0) { piep = 0.18 + (1 - n) * 1.7; if (n > 0) d.ton('msg', (1 - n) * 26) }
       if (job.t > SUCHZEIT) { job = null; d.say('Zu spät! Die Schmuggler haben die Ware abgeholt.') } else if (!p.ok) { job = null; d.say('Der Auftrag im Hafen ist abgebrochen.') }
     }
-    const z = job && !vertaeut && !schlepp ? (job.k === 'lotse' ? { x: 940, z: job.platz } : job.k === 'klau' ? HEHLER_SEE : null) : null; ring.visible = !!z; if (z) { ring.position.set(z.x, SEA_Y + 1 + Math.sin(sec * 2) * 0.3, z.z); (ring.material as T.MeshBasicMaterial).color.setHex(amZiel() ? 0x34d399 : 0xfacc15) }
+    const z = job && !vertaeut && !schlepp ? (job.k === 'lotse' ? { x: 940, z: job.platz } : job.k === 'klau' && job.ph === 3 ? HEHLER_SEE : null) : null; ring.visible = !!z; if (z) { ring.position.set(z.x, SEA_Y + 1 + Math.sin(sec * 2) * 0.3, z.z); (ring.material as T.MeshBasicMaterial).color.setHex(amZiel() ? 0x34d399 : 0xfacc15) }
     schm.visible = job?.k === 'klau'; if (schm.visible) { schm.position.set(HEHLER_SEE.x, SEA_Y + 0.15 + Math.sin(sec * 1.3) * 0.15, HEHLER_SEE.z); schm.rotation.set(0, sec * 0.05, Math.sin(sec) * 0.04) }
     for (const t of tore) for (const b of t) if (b.visible) b.rotation.set(Math.sin(sec * 1.1 + b.position.x) * 0.07, 0, Math.cos(sec * 0.9 + b.position.z) * 0.07)
   }
-  const ziel = (): Punkt | null => { if (!job) return null; if (job.k === 'schmuggel' || vertaeut || schlepp) return null; if (job.k === 'klau') return HEHLER_SEE; const i = torOrt.findIndex((o, n) => !job!.tore.includes(n) && o.x < q.x + 20); return i >= 0 ? torOrt[i] : { x: 940, z: job.platz } }
+  const ziel = (): Punkt | null => { if (!job) return null; if (job.k === 'schmuggel' || vertaeut || schlepp) return null; if (job.k === 'klau') { if (job.ph === 1) { const o = POLLER[leinen[0] ? 1 : 0]; return vomSchiff({ ...lage()!, art: 'frachter' }, o.s, o.f) } return job.ph < 3 ? null : HEHLER_SEE } const i = torOrt.findIndex((o, n) => !job!.tore.includes(n) && o.x < q.x + 20); return i >= 0 ? torOrt[i] : { x: 940, z: job.platz } }
   const ui = (): EinsatzUi | null => {
     if (!job) return null; const S = (l: Array<[string, boolean]>) => { const n = l.findIndex(([, ok]) => !ok); return l.map(([t, ok], k) => ({ t, ok, jetzt: k === n })) }, kmh = `${Math.round(Math.abs(q.v) * 3.6)} km/h`
     if (job.k === 'schmuggel') return { titel: 'Schmuggelware', frage: false, rest: Math.max(0, Math.round(SUCHZEIT - job.t)), funk: `Signal ${Math.round(job.n * 100)} %`, schritte: S([['Folge dem Piepen zum richtigen Stapel', job.n > 0.93], ['Brich den Container auf', false]]), stand: Math.round(job.n * 100) }
+    if (job.k === 'klau' && job.ph < 3) return { titel: 'Frachter klauen', frage: false, rest: 0, funk: `${wachen.wach() ? `${wachen.wach()} Wachen an Bord` : 'Keine Wachen in Sicht'}${job.ph === 0 ? ` · Motor ${Math.round((job.n / MOTOR) * 100)} %` : ''}`, schritte: S([['Bleib am Ruder, bis der Motor läuft', job.ph > 0], [`Mach die Leinen an Deck los (${leinen.filter(Boolean).length}/2)`, job.ph > 1], ['Geh zurück ans Ruder', false]]), stand: Math.round(job.ph === 0 ? (job.n / MOTOR) * 40 : job.ph === 1 ? 40 + leinen.filter(Boolean).length * 25 : 95) }
     if (job.k === 'klau') return { titel: 'Frachter geklaut', frage: false, rest: 0, funk: `${kmh} · Rumpf ${Math.ceil(job.ladung)} %`, schritte: S([['Fahr zum Boot der Schmuggler', Math.hypot(q.x - HEHLER_SEE.x, q.z - HEHLER_SEE.z) < 105], ['Bremse und übergib das Schiff', false]]), stand: Math.round(kl(1 - Math.hypot(q.x - HEHLER_SEE.x, q.z - HEHLER_SEE.z) / 700) * 100) }
     const nah = Math.hypot(q.x - 930, q.z - job.platz) < 115
     return { titel: 'Frachter einlaufen', frage: false, rest: 0, funk: vertaeut ? `Container ${job.n}/${LADUNG} an Land` : `${kmh} · Ladung ${Math.ceil(job.ladung)} % · Tore ${job.tore.length}/${torOrt.length}`, schritte: S([[`Fahr zum freien Platz ${PLAETZE.find((o) => o.z === job!.platz)?.nr}`, nah || job.ph > 0 || !!schlepp], ['Bremse im gelben Ring und ruf die Schlepper', job.ph > 0 || !!schlepp], ['Warte, bis der Kran entladen hat', false]]), stand: vertaeut ? Math.round((job.n / LADUNG) * 100) : Math.round(kl(1 - (q.x - DREH_X) / 1000) * 60) }
@@ -147,5 +163,5 @@ export function makeFracht(d: FrachtDeps) {
     else { const R = 165, c = Math.cos(b.pitch); cam.position.set(f.x - Math.sin(a) * R * c, Math.max(6, 58 - Math.sin(b.pitch) * R), f.z - Math.cos(a) * R * c); cam.lookAt(f.x + Math.sin(a) * 60, 6 + Math.sin(b.pitch) * 40, f.z + Math.cos(a) * 60); cam.fov = 60 }
   }
   const net = (raw: unknown) => { const m = raw as { id?: unknown; x?: unknown; z?: unknown; h?: unknown; v?: unknown; p?: unknown; s?: unknown; n?: unknown } | null; if (!m || typeof m !== 'object') return; const id = FRACHTER.find((f) => f.id === m.id)?.id, ok = (v: unknown, g: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= g; if (!id || !ok(m.x, 4000) || !ok(m.z, 4000) || !ok(m.h, 1e4) || !ok(m.v, 20)) return; uebernimm(id, { x: m.x, z: m.z, h: m.h, v: m.v, platz: PLAETZE.some((q2) => q2.z === m.p) ? (m.p as number) : null, seit: ok(m.s, 1e11) ? Math.min(jetzt(), m.s) : 0 }, typeof m.n === 'string' ? m.n.slice(0, 24) : 'jemand', false, jetzt()) }
-  return { tick, hinweis, taste, raus, start, stop, ziel, ui, kamera, net, im: () => !!job, job: () => job?.k ?? '', kranFrei: (id: FrachterId): string | null => { const f = lageVon(id), pl = fahrplan(id, jetzt() - verspaetung(id)); return f.fest && f.z === pl.z ? null : `Der Liegeplatz ist leer. Das Schiff ist in ${minuten(pl.rest)} wieder da.` }, stand: () => ({ job, q, mein, vertaeut, schlepp: !!schlepp }), dispose: () => { allesFrei() } }
+  return { tick, hinweis, taste, raus, ziele: wachen.ziele, /** Fahrt des Schiffs, das man gerade steuert */ steuert: (): { v: number } | null => (d.modus() === 'frachter' ? { v: q.v } : null), start, stop, ziel, ui, kamera, net, im: () => !!job, job: () => job?.k ?? '', kranFrei: (id: FrachterId): string | null => { const f = lageVon(id), pl = fahrplan(id, jetzt() - verspaetung(id)); return f.fest && f.z === pl.z ? null : `Der Liegeplatz ist leer. Das Schiff ist in ${minuten(pl.rest)} wieder da.` }, stand: () => ({ job, q, mein, vertaeut, schlepp: !!schlepp }), dispose: () => { allesFrei() } }
 }

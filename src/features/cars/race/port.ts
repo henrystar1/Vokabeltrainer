@@ -1,4 +1,5 @@
 import { SEA } from './lake'
+import { HAFEN_FEST } from './hafen'
 
 /** Containerhafen am Meer östlich der Stadt: Kai (Land) zwischen Stadtrand und Küste, davor drei riesige Containerschiffe. Reine Daten und Regeln (ohne three). */
 export const PORT = { x0: 722, x1: SEA.x0, z0: SEA.z0, z1: SEA.z1 }
@@ -171,35 +172,36 @@ export const BRIDGE = { hx: 14, z0: -SHIP.len / 2 + 5, z1: -SHIP.len / 2 + 23 }
 /** Lagerhalle je Schiff (Weltrechteck): zwischen Stadtrand und Rennstrecke (x = 785…815), damit die Strecke frei bleibt */
 export const warehouseOf = (ship: Ship): { x0: number; x1: number; z0: number; z1: number } => ({ x0: 738, x1: 766, z0: ship.z + 90, z1: ship.z + 124 })
 
-/** Containerstapel auf dem Kai: Mitte, Stapelhöhe (1–3), Farbzahl */
-export interface YardStack { x: number; z: number; n: number; seed: number }
+/** Containerstapel im Terminal: Mitte, Stapelhöhe (1–4), Farbzahl; `rand` = man kommt zu Fuß heran */
+export interface YardStack { x: number; z: number; n: number; seed: number; rand: boolean }
 let stackCache: YardStack[] | null = null
+/** Containerblöcke: Mitte, Reihen längs (r) und quer (q); je Schiff zwei Paare beiderseits des Kranplatzes */
+export const BLOECKE: ReadonlyArray<{ x: number; z: number; r: number; q: number }> = SHIPS.flatMap((s) => [-43, 43].flatMap((dz) => [{ x: 748, z: s.z + dz, r: 5, q: 6 }, { x: 771.5, z: s.z + dz, r: 5, q: 6 }]))
 export function yardStacks(): YardStack[] {
   if (stackCache) return stackCache
   const out: YardStack[] = []
-  for (let zi = 0; zi < 26; zi++) for (let xi = 0; xi < 3; xi++) {
-    const z = PORT.z0 + 40 + zi * 50, x = PORT.x0 + 16 + xi * 18
-    if (SHIPS.some((s) => Math.abs(z - s.z) < 22)) continue
-    // Lagerhalle und Hof bleiben frei
-    if (SHIPS.some((s) => { const w = warehouseOf(s); return z > w.z0 - 8 && z < w.z1 + 50 })) continue
-    if (z < -540) continue // Kanal und Militärhafen
-    if (Math.abs(x - 800) < 17) continue // Rennstrecke läuft über den Kai
-    out.push({ x, z, n: 1 + ((zi * 7 + xi * 3) % 3), seed: zi * 5 + xi * 11 })
+  // Blöcke wie im echten Terminal: dicht an dicht unter den gelben Portalkränen, dazwischen Fahrgassen
+  for (const b of BLOECKE) for (let r = 0; r < b.r; r++) for (let q = 0; q < b.q; q++) {
+    const s = Math.abs(Math.sin((r + 1) * 12.9 + (q + 1) * 78.2 + b.z) * 43758.5) % 1; if (s < 0.06) continue
+    out.push({ x: b.x + (q - (b.q - 1) / 2) * 3.05, z: b.z + (r - (b.r - 1) / 2) * 12.6, n: 1 + Math.floor(s * 3.99), seed: Math.floor(s * 997), rand: q === 0 || q === b.q - 1 })
   }
   return (stackCache = out)
 }
 /** Feste Teile auf dem Kai: Containerstapel, Kranbeine, Kranpulte (Weltrechtecke mit Höhe) */
 interface QuaySolid { x0: number; x1: number; z0: number; z1: number; h: number; crane?: Ship['id'] }
-let solidCache: QuaySolid[] | null = null
-function quaySolids(): QuaySolid[] {
-  if (solidCache) return solidCache
+let solidCache: Map<number, QuaySolid[]> | null = null
+const LEER: QuaySolid[] = []
+/** feste Teile in der Nähe von z (in Streifen von 24 m sortiert) */
+function quaySolids(z: number): QuaySolid[] {
+  if (solidCache) return solidCache.get(Math.floor(z / 24)) ?? LEER
   const l: QuaySolid[] = yardStacks().map((q) => ({ x0: q.x - CT.wid / 2, x1: q.x + CT.wid / 2, z0: q.z - CT.len / 2, z1: q.z + CT.len / 2, h: q.n * CT.hei }))
   const bx = SEA.x0 - 7
   for (const s of SHIPS) {
     for (const dz of [-13, 13]) for (const dx of [-3, 3]) l.push({ x0: bx + dx - 0.7, x1: bx + dx + 0.7, z0: s.z + dz - 0.7, z1: s.z + dz + 0.7, h: 36, crane: s.id })
     const d = deskOf(s); l.push({ x0: d.x - 2.1, x1: d.x + 2.1, z0: d.z - 0.9, z1: d.z + 0.6, h: 2 })
   }
-  return (solidCache = l)
+  l.push(...HAFEN_FEST); solidCache = new Map(); for (const q of l) for (let k = Math.floor((q.z0 - 4) / 24); k <= Math.floor((q.z1 + 4) / 24); k++) { const a = solidCache.get(k); if (a) a.push(q); else solidCache.set(k, [q]) }
+  return quaySolids(z)
 }
 /** Fährt ein Kran gerade (Minispiel), stehen seine Beine woanders und zählen nicht als Hindernis */
 /** fahrende Lkw und Stapler (portBots.ts trägt sich hier ein) */
@@ -245,7 +247,7 @@ export function portPush(x: number, z: number, y: number, r = 0.6): Push | null 
     const w = warehouseOf(s)
     if (x > w.x0 - 3 && x < w.x1 + 3 && z > w.z0 - 3 && z < w.z1 + 3 && (car || y < 9)) { const p = boxPush(x, z, w.x0, w.x1, w.z0, w.z1, r); if (p) return p }
   }
-  if (x > PORT.x0 && x < PORT.x1 + 1 && Math.abs(z) < SEA.z1) for (const q of quaySolids()) {
+  if (x > PORT.x0 && x < PORT.x1 + 1 && Math.abs(z) < SEA.z1) for (const q of quaySolids(z)) {
     if (x < q.x0 - 3 || x > q.x1 + 3 || z < q.z0 - 3 || z > q.z1 + 3 || (!car && y > q.h - 0.4) || (q.crane && craneMoving(q.crane))) continue
     const p = boxPush(x, z, q.x0, q.x1, q.z0, q.z1, Math.min(r, 0.3)); if (p) return p
   }

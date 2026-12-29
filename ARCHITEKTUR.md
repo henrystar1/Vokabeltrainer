@@ -1267,6 +1267,18 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 241 – Hafen, Meer, Erzgrube
+- **Hafen:** `race/hafen.ts` (Daten ohne Importe: Zonen, feste Teile `HAFEN_FEST`, Mole, Stege, Jetskis), `hafenMesh.ts` (Bild). `port.ts` baut die Containerblöcke `BLOECKE` und sortiert alle festen Teile in 24-m-Streifen. Boote stoßen über `hafenStoss` in `meer.ts`.
+- **Flugzeugträger:** `traegerLage(sek)` in `meer.ts` hängt nur von der Uhrzeit ab (für alle gleich). `tickTraeger` in `RaceView.tsx` nimmt alles mit, was an Deck steht. Feste Orte auf dem Träger immer über `vomSchiff(SCHIFFE.traeger, …)` rechnen.
+- **Wasser:** `sinkLage`/`SCHWIMM_ZEIT` in `lake.ts` (Autos schwimmen und sinken; `place` setzt die Lage für alle Fahrzeuge). `wasserjagd.ts` = Polizei-, SWAT- und Armeeboote, laufen beim Gejagten und gehen als `pb-…`-Fahrzeuge an die Mitspieler. `jetskiMesh.ts`.
+- **Frachterraub:** `frachtSys.ts` Phasen 0–3 (Motor, Leinen, Ruder, Fahrt), `bordWachen.ts` = Wachen in Schiffskoordinaten.
+- **Stille Fracht:** `stilleSys.ts`, Modus `stille` in `meerSys.ts`; `hoerweite` entscheidet, ob das Sonar einen hört.
+- **Erzgrube:** Ebene −4. `grube.ts` (Würfelfels, Bewegung, Klettern, Ziel), `grubeMesh.ts` (nur sichtbare Flächen, Stirnlampe im Shader), `grubeSys.ts` (Ablauf, `localStorage` `vt-grube`). Auszahlung über `race_loot_pay` mit der Art `hehler` (100–600 Coins, gemeinsame Tagesgrenze mit dem Hehler).
+- **Retter-Aufträge:** `retter.ts` (Feuerwehr und Rettungsdienst), Start über die App „Dienst“ oder `quests.ts` (Schrittart `meer`, damit `meerFertig` genügt).
+- **Supermarkt:** `einkauf.ts` (Aktionsregal, Korb, Band), Bezahlen in `VocabShop.tsx`.
+- **Bunker und Herz:** `bunkerGewoelbe.ts`, `kernKammer.ts` (alles selbstleuchtend, keine Lichter).
+- **Netz:** `raceNet.ts` erkennt gesperrte Direktverbindungen (`pruefe`) und stellt nur dieses Gerät für 8 Stunden auf Supabase; Handschalter in `NetPanel.tsx`, Schlüssel `vt-netz`.
+
 ## Update 240 – Silvester
 - **Regeln:** `race/silvester.ts` (rein, getestet): Waren, Uhrzeit in MEZ, `schuesse(sekunde)` für die Stadt-Show. Alle Schüsse folgen aus der Uhrzeit, deshalb sehen alle dasselbe ohne Netzverkehr. `silvesterNacht` erzwingt Nacht und trockenes Wetter vom 31.12. 18 Uhr bis 7 Uhr.
 - **Funken:** `feuerwerk.ts` schreibt jeden Funken einmal in einen Ringpuffer (Ort, Tempo, Startzeit, Farbe); die Bahn rechnet der Shader. Lichtschein über `rs.schein`, Schall kommt mit 340 m/s verzögert an.

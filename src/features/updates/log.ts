@@ -3,6 +3,24 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 241,
+    title: 'Update 241: Hafen, Meer und Erzgrube',
+    items: [
+      'Der Hafen ist neu aufgebaut: dichte Containerblöcke unter gelben Portalkränen, mehr Containerbrücken, Hafenamt, Tanklager, Getreidesilos, ein Platz voller Neuwagen, Güterzüge, Fischerhafen und eine Mole mit Leuchtturm.',
+      'Der Flugzeugträger fährt jetzt langsam seine Runden auf dem Meer. Die Jets, abgestellte Autos und alle, die an Deck stehen, fahren mit. Auf der Karte siehst du ihn live.',
+      'Autos im Wasser: Sie platschen hinein, schwimmen kurz, kippen mit dem Motor nach unten und gehen dann mit Blasen unter. Steig vorher aus!',
+      'Auf dem Wasser jagt dich jetzt auch jemand: Polizeiboote, ab drei Sternen SWAT-Boote und ab vier Sternen Armeeboote mit Maschinengewehr. Sie rammen, schießen und nehmen dich fest.',
+      'Neu: Jetskis im Fischerhafen, bis 175 km/h und kostenlos.',
+      'Einen Frachter klauen ist viel schwerer: erst den Motor starten und Wachen abwehren, dann beide Leinen losmachen, und unterwegs kommen Enterkommandos an Bord.',
+      'Neuer Auftrag „Stille Fracht“: Du fährst selbst das Schmuggler-U-Boot, holst Pakete und versteckst dich vor dem Sonar im Seetang und in Wracks. Start beim Kapitän auf dem Steg im Fischerhafen.',
+      'Supermarkt: Die Einkaufswagen stehen ordentlich ineinander. Turnschuhe, Weste und alles andere nimmst du aus dem Aktionsregal und bezahlst es an der Kasse.',
+      'Neue Aufträge für die Feuerwehr (Großbrand im Hafen, Eingeklemmt) und den Rettungsdienst (Das Spenderherz, Busunfall). Du findest sie in der App „Dienst“ und bei den Aufträgen.',
+      'Neu: die Erzgrube im Ostberg. Grab dich nach vorn, links, rechts, oben und unten durch den Fels, finde Gold, Silber und Edelsteine und verkauf sie an der Waage für Coins. Ein Spürgerät zeigt dir das nächste Gold.',
+      'Das Herz der Stadt schlägt jetzt wirklich, mit leuchtenden Adern und der ganzen Stadt als Hologramm. Auch der Bunker sieht neu aus: Felsgewölbe, Stahlbögen, Jet und Heli unter der Decke.',
+      'Spielen in der Schule: Sperrt ein Netz Direktverbindungen, wechselt das Spiel nach etwa einer halben Minute von selbst auf die Datenbank. Unter „Verbindung“ kannst du das auch von Hand umstellen.',
+    ],
+  },
+  {
     nr: 240,
     title: 'Update 240: Silvester in der Stadt',
     items: [

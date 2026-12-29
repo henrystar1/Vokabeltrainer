@@ -21,7 +21,7 @@ describe('See', () => {
       expect(onPier(s.x, s.z)).toBe(false)
       expect(isBoat(s.kind)).toBe(true)
     }
-    for (const k of BOAT_KINDS) { expect(kindStats(k).kmh).toBeGreaterThan(50); expect(kindDims(k).len).toBeGreaterThan(5) }
+    for (const k of BOAT_KINDS) { expect(kindStats(k).kmh).toBeGreaterThan(50); expect(kindDims(k).len).toBeGreaterThan(k === 'jetski' ? 3 : 5) }
     expect(isBoat('suv')).toBe(false)
   })
   it('Stege: Wurzel am Ufer, Spitze im Wasser', () => {

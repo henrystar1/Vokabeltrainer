@@ -1,0 +1,102 @@
+import { hillH } from './mountains'
+/** Erzgrube „Goldader“: ein Fels aus Würfeln im Ostberg, südlich vom Stollen Maulwurf. Man gräbt frei nach vorn, links, rechts, oben und unten; in Adern stecken Kohle, Eisen, Kupfer, Silber, Gold und Edelsteine.
+ *  Reine Daten und Rechnungen (Ebene −4 der Figur). Mesh: grubeMesh.ts, Ablauf: grubeSys.ts. */
+export const GR = { /** Zellengröße */ c: 2.4, x0: 266, /** Beginn des Einschnitts */ e0: 243, z: 1432, nx: 34, ny: 18, nz: 21, /** Zellenreihe, deren Boden auf y = 0 liegt */ b0: 8, /** halbe Breite des Einschnitts */ hw: 3.3 }
+const Z0 = GR.z - (GR.nz * GR.c) / 2, Y0 = -GR.b0 * GR.c
+export const AIR = 0, LEHM = 1, SCHIEFER = 2, GRANIT = 3, FEST = 9
+export const ERZE: ReadonlyArray<{ t: number; name: string; wert: number; farbe: number; adern: number; lang: number; tief: number }> = [
+  { t: 10, name: 'Kohle', wert: 3, farbe: 0x17181c, adern: 26, lang: 8, tief: 0 }, { t: 11, name: 'Eisen', wert: 5, farbe: 0xa8542c, adern: 22, lang: 7, tief: 0 }, { t: 12, name: 'Kupfer', wert: 8, farbe: 0x2fa58c, adern: 16, lang: 6, tief: 0.2 }, { t: 13, name: 'Silber', wert: 16, farbe: 0xdfe6ee, adern: 14, lang: 5, tief: 0.4 },
+  { t: 14, name: 'Gold', wert: 28, farbe: 0xffc02e, adern: 26, lang: 6, tief: 0.3 }, { t: 15, name: 'Smaragd', wert: 50, farbe: 0x28e07a, adern: 8, lang: 3, tief: 0.6 }, { t: 16, name: 'Diamant', wert: 90, farbe: 0x9fe8ff, adern: 5, lang: 2, tief: 0.85 },
+]
+export const erzVon = (t: number) => (t >= 10 ? ERZE[t - 10] : undefined)
+/** Dauer zum Herausbohren (s) */
+export const dauer = (t: number): number => (t === LEHM ? 0.55 : t === SCHIEFER ? 1 : t === GRANIT ? 2.1 : t >= 10 ? 1.4 : Infinity)
+export const GESTEIN: Record<number, string> = { [LEHM]: 'Lehm', [SCHIEFER]: 'Schiefer', [GRANIT]: 'Granit', [FEST]: 'Urgestein' }
+export const N = GR.nx * GR.ny * GR.nz
+export const zi = (i: number, j: number, k: number): number => i + GR.nx * (j + GR.ny * k)
+const drin = (i: number, j: number, k: number) => i >= 0 && j >= 0 && k >= 0 && i < GR.nx && j < GR.ny && k < GR.nz
+export const zelle = (x: number, y: number, z: number): [number, number, number] => [Math.floor((x - GR.x0) / GR.c), Math.floor((y - Y0) / GR.c), Math.floor((z - Z0) / GR.c)]
+export const ecke = (i: number, j: number, k: number): { x: number; y: number; z: number } => ({ x: GR.x0 + i * GR.c, y: Y0 + j * GR.c, z: Z0 + k * GR.c })
+const R3 = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s) }
+/** weiches Rauschen im Raum, 0–1 */
+export function rausch(x: number, y: number, z: number): number { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t: number) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), m = (a: number, b: number, t: number) => a + (b - a) * t; return m(m(m(R3(i, j, k), R3(i + 1, j, k), u), m(R3(i, j + 1, k), R3(i + 1, j + 1, k), u), v), m(m(R3(i, j, k + 1), R3(i + 1, j, k + 1), u), m(R3(i, j + 1, k + 1), R3(i + 1, j + 1, k + 1), u), v), w) }
+/** Vorraum hinter dem Mundloch: 3 breit, 2 hoch, 4 tief */
+export const imVorraum = (i: number, j: number, k: number): boolean => i < 4 && (j === GR.b0 || j === GR.b0 + 1) && Math.abs(k - (GR.nz - 1) / 2) <= 1
+/** Gestein eines Grubenfelds; `feld` = Nummer (jedes sieht anders aus) */
+export function erzeuge(feld: number): Uint8Array {
+  const g = new Uint8Array(N); let s = feld * 7919 + 13; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }; for (let i = 0; i < 5; i++) rnd()
+  for (let k = 0; k < GR.nz; k++) for (let j = 0; j < GR.ny; j++) for (let i = 0; i < GR.nx; i++) {
+    const e = ecke(i, j, k), top = e.y + GR.c + 2.2; let t = 0
+    if (imVorraum(i, j, k)) t = AIR
+    else if (i === GR.nx - 1 || j === 0 || k === 0 || k === GR.nz - 1 || Math.min(hillH(e.x, e.z), hillH(e.x + GR.c, e.z), hillH(e.x, e.z + GR.c), hillH(e.x + GR.c, e.z + GR.c)) < top) t = FEST
+    else { const q = rausch(i * 0.33 + feld * 3, j * 0.4, k * 0.33) + (GR.b0 - j) * 0.012 + i * 0.002; t = q < 0.4 ? LEHM : q > 0.68 ? GRANIT : SCHIEFER }
+    g[zi(i, j, k)] = t
+  }
+  const frei = (i: number, j: number, k: number) => drin(i, j, k) && g[zi(i, j, k)] >= LEHM && g[zi(i, j, k)] <= GRANIT
+  const gang = (t: number, lang: number, tief: number) => {
+    let i = 0, j = 0, k = 0; for (let v = 0; v < 40; v++) { i = 2 + Math.floor((rnd() * 0.75 + 0.25 * tief) * (GR.nx - 4)); j = 1 + Math.floor(rnd() ** (1 + tief) * (GR.ny - 3)); k = 1 + Math.floor(rnd() * (GR.nz - 2)); if (frei(i, j, k)) break }
+    let r = Math.floor(rnd() * 6); for (let n = 0; n < lang; n++) { if (frei(i, j, k)) g[zi(i, j, k)] = t; if (rnd() < 0.45) r = Math.floor(rnd() * 6); i += r === 0 ? 1 : r === 1 ? -1 : 0; j += r === 2 ? 1 : r === 3 ? -1 : 0; k += r === 4 ? 1 : r === 5 ? -1 : 0 }
+  }
+  for (const e of ERZE) for (let n = 0; n < e.adern; n++) gang(e.t, e.lang + Math.floor(rnd() * 3) - 1, e.tief)
+  for (let n = 0; n < 7; n++) gang(AIR, 11, 0.4) // Hohlräume
+  // die erste Goldader ist leicht zu finden: gleich hinter dem Vorraum
+  for (const [i, j, k] of [[6, GR.b0, 11], [7, GR.b0, 12], [7, GR.b0 + 1, 12]] as const) if (frei(i, j, k)) g[zi(i, j, k)] = 14
+  return g
+}
+/** Zustand des Grubenfelds (für Bild, Bewegung und Ablauf) */
+export const gStand: { feld: number; g: Uint8Array | null; /** herausgebrochene Zellen */ weg: Set<number>; offen: boolean } = { feld: 1, g: null, weg: new Set(), offen: false }
+const holen = (): Uint8Array => { if (!gStand.g) { gStand.g = erzeuge(gStand.feld); for (const n of gStand.weg) gStand.g[n] = AIR } return gStand.g }
+export const art = (i: number, j: number, k: number): number => (drin(i, j, k) ? holen()[zi(i, j, k)] : i < 0 ? -1 : FEST)
+/** ist der Punkt Fels? Vor dem Mundloch: Boden und Stützmauern des Einschnitts */
+export function fels(x: number, y: number, z: number): boolean {
+  if (x < GR.x0) return y < 0 || Math.abs(z - GR.z) > GR.hw
+  const [i, j, k] = zelle(x, y, z); return art(i, j, k) !== AIR
+}
+export const imEinschnitt = (x: number, z: number): boolean => x > GR.e0 && x < GR.x0 + 0.5 && Math.abs(z - GR.z) < GR.hw + 0.4
+const RAD = 0.42, HOCH = 1.72
+const passt = (x: number, y: number, z: number): boolean => { for (const dx of [-RAD, RAD]) for (const dz of [-RAD, RAD]) for (const dy of [0.25, 1, HOCH]) if (fels(x + dx, y + dy, z + dz)) return false; return true }
+/** Schritt von (ax, az) nach (x, z) in Höhe y: an Wänden entlanggleiten. `wand` = angestoßen, `hoch` = darüber ist Platz zum Klettern */
+export function grubeSchritt(ax: number, az: number, x: number, z: number, y: number): { x: number; z: number; raus: boolean; wand: boolean; hoch: boolean } {
+  if (x < GR.e0) return { x, z, raus: true, wand: false, hoch: false }
+  const sx = x, sz = z; let wand = false; if (!passt(ax, y, az)) { // steckt fest (z. B. nach dem Laden): zur Zellmitte schieben
+    const c = GR.c, mx = ax >= GR.x0 ? GR.x0 + (Math.floor((ax - GR.x0) / c) + 0.5) * c : ax, mz = ax >= GR.x0 ? Z0 + (Math.floor((az - Z0) / c) + 0.5) * c : Math.max(GR.z - GR.hw + 0.6, Math.min(GR.z + GR.hw - 0.6, az)); return { x: ax + Math.max(-0.12, Math.min(0.12, mx - ax)), z: az + Math.max(-0.12, Math.min(0.12, mz - az)), raus: false, wand: false, hoch: false } }
+  if (!passt(x, y, az)) { x = ax; wand = true } if (!passt(x, y, z)) { z = az; wand = true }
+  // Klettern nur, wenn vor einem weiter oben eine Öffnung liegt
+  let hoch = false; if (wand && !fels(ax, y + HOCH + 0.35, az)) { const l = Math.hypot(sx - ax, sz - az) || 1, d = grubeDecke(ax, az, y), vx = ax + ((sx - ax) / l) * 1.1, vz = az + ((sz - az) / l) * 1.1; for (let h = y + 0.4; h < d - 0.3; h += 0.4) if (!fels(vx, h, vz) && fels(vx, y + 0.24, vz)) hoch = true }
+  return { x, z, raus: false, wand, hoch }
+}
+/** Boden unter der Figur (höchstens 0,6 m über den Füßen) */
+export function grubeBoden(x: number, z: number, y: number): number {
+  if (x < GR.x0 - RAD) return 0; let b = -1e9
+  for (const dx of [-RAD * 0.8, RAD * 0.8]) for (const dz of [-RAD * 0.8, RAD * 0.8]) { if (x + dx < GR.x0) { b = Math.max(b, 0); continue } let j = Math.floor((y + 0.6 - Y0) / GR.c); const [i, , k] = zelle(x + dx, y, z + dz); while (j >= 0 && art(i, j, k) === AIR) j--; b = Math.max(b, Y0 + (j + 1) * GR.c) }
+  return b
+}
+/** Unterkante der Decke über dem Kopf */
+export function grubeDecke(x: number, z: number, y: number): number { if (x < GR.x0) return 1e9; const [i, j0, k] = zelle(x, y + 1, z); let j = j0; while (j < GR.ny && art(i, j, k) === AIR) j++; return Y0 + j * GR.c }
+/** Steht man in einem engen Schacht (drei Wände, mindestens drei Zellen hoch)? Dort klettert man mit Springen und rutscht sonst langsam ab */
+export function imSchacht(x: number, z: number, y: number): boolean { if (x < GR.x0) return false; const [i, j, k] = zelle(x, y + 1, z); let n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (art(i + a, j, k + b) !== AIR) n++; return n >= 3 && grubeDecke(x, z, y) - grubeBoden(x, z, y) > 2.6 * GR.c }
+/** Erste Felszelle in Blickrichtung */
+export function zielZelle(x: number, y: number, z: number, yaw: number, pitch: number, weit = 3.7): { i: number; j: number; k: number; t: number; x: number; y: number; z: number; d: number } | null {
+  const c = Math.cos(pitch), dx = Math.sin(yaw) * c, dy = Math.sin(pitch), dz = Math.cos(yaw) * c
+  for (let d = 0.2; d < weit; d += 0.06) { const X = x + dx * d, Y = y + dy * d, Z = z + dz * d; if (X < GR.x0) continue; const [i, j, k] = zelle(X, Y, Z), t = art(i, j, k); if (t !== AIR) return { i, j, k, t, x: X, y: Y, z: Z, d } }
+  return null
+}
+/** Darf die Zelle weg? (Urgestein und die Decke zum Himmel bleiben) */
+export const grabbar = (t: number): boolean => t > 0 && t !== FEST
+/** nächstes Vorkommen einer Art: Abstand und Richtung */
+export function naechstes(x: number, y: number, z: number, t: number): { x: number; y: number; z: number; d: number } | null {
+  const g = holen(); let b: { x: number; y: number; z: number; d: number } | null = null
+  for (let n = 0; n < N; n++) if (g[n] === t) { const i = n % GR.nx, r = Math.floor(n / GR.nx), e = ecke(i, r % GR.ny, Math.floor(r / GR.ny)), X = e.x + 1.2, Y = e.y + 1.2, Z = e.z + 1.2, d = Math.hypot(X - x, Y - y - 1, Z - z); if (!b || d < b.d) b = { x: X, y: Y, z: Z, d } }
+  return b
+}
+/** Speichern: gegrabene Zellen als kurze Zeichenkette */
+export const packe = (weg: ReadonlySet<number>): string => { const a = new Uint8Array(Math.ceil(N / 8)); for (const n of weg) a[n >> 3] |= 1 << (n & 7); let s = ''; for (const b of a) s += String.fromCharCode(b); return btoa(s) }
+export const entpacke = (t: string): Set<number> => { const o = new Set<number>(); try { const s = atob(t); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); if (b) for (let q = 0; q < 8; q++) if (b & (1 << q) && i * 8 + q < N) o.add(i * 8 + q) } } catch { /* kaputt: neu anfangen */ } return o }
+/** Autos bleiben draußen, keine Bäume im Einschnitt */
+export const grubeFrei = (x: number, z: number): boolean => x > 228 && x < 272 && Math.abs(z - GR.z) < 11
+export function grubePush(x: number, z: number, y: number, r = 0.35): { nx: number; nz: number; depth: number } | null {
+  if (x < 236 || x > 270 || Math.abs(z - GR.z) > 9) return null
+  if (y > -90) return null
+  const q = { x0: GR.e0 + 0.5, x1: GR.x0 + 1, z0: GR.z - GR.hw - 0.5, z1: GR.z + GR.hw + 0.5 }, a = x - q.x0 + r, b = q.x1 + r - x, c = z - q.z0 + r, d = q.z1 + r - z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) return null
+  const m = Math.min(a, b, c, d); return m === a ? { nx: -1, nz: 0, depth: a } : m === b ? { nx: 1, nz: 0, depth: b } : m === c ? { nx: 0, nz: -1, depth: c } : { nx: 0, nz: 1, depth: d }
+}

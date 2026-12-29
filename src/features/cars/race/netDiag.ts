@@ -35,7 +35,7 @@ export async function probe(o: { site: string; game: string; key: string; f?: Fe
   return { web: w.ms, game: g.ms, code: g.r?.status ?? 0, peer: p.ms, status, at: Date.now() }
 }
 
-export interface NetView { /** Kanal des Spiel-Servers steht */ sb: boolean; mode: 'supabase' | 'peer'; /** Mitspieler gesamt und direkt */ all: number; direct: number; /** Vermittlung für Direktverbindungen steht */ broker: boolean; /** Treffpunkt ohne Spiel-Server steht */ room?: boolean; onLine: boolean; /** seit wann weg (ms) */ down: number; cause: Cause | null; /** Antwortzeit des Lebenszeichens */ ping: number; /** Nachrichten je Sekunde auf dem Spiel-Server, geschätzt */ load: number; events: ReadonlyArray<NetEvent>; probe: Probe }
+export interface NetView { /** Kanal des Spiel-Servers steht */ sb: boolean; mode: 'supabase' | 'peer'; /** Mitspieler gesamt und direkt */ all: number; direct: number; /** Vermittlung für Direktverbindungen steht */ broker: boolean; /** Treffpunkt ohne Spiel-Server steht */ room?: boolean; /** das Netz sperrt Direktverbindungen, dieses Gerät spielt über Supabase */ sperre?: boolean; onLine: boolean; /** seit wann weg (ms) */ down: number; cause: Cause | null; /** Antwortzeit des Lebenszeichens */ ping: number; /** Nachrichten je Sekunde auf dem Spiel-Server, geschätzt */ load: number; events: ReadonlyArray<NetEvent>; probe: Probe }
 /** Gesamturteil: Woran liegt es, und was kann man tun? */
 export function verdict(v: NetView): { who: Who; title: string; tip: string } {
   const p = v.probe, fresh = p.at > 0

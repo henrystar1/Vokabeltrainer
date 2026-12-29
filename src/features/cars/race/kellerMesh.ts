@@ -1,7 +1,8 @@
 import type * as T from 'three'
 import { GEHEIM, HAUS } from './villa'
-import { KELLER as K, KERN, K_LASER, K_SAEULEN, LUKE, kStand, laserAn } from './keller'
+import { KELLER as K, K_LASER, LUKE, kStand, laserAn } from './keller'
 import { hillH } from './mountains'
+import { baueKammer } from './kernKammer'
 import { Batch } from './gfx/meshKit'
 import { withSurface } from './gfx/surfaces'
 import { makeFurnKit } from './furnMesh'
@@ -20,14 +21,9 @@ export function baueKeller(THREE: THREE, scene: T.Scene): KellerBau {
     for (let z = z0 + 2.5; z < z1 - 0.5; z += 5) { b.box(stahl, 0.16, h, 0.35, X - w + 0.06, h / 2, z); b.box(stahl, 0.16, h, 0.35, X + w - 0.06, h / 2, z); b.box(stahl, w * 2, 0.16, 0.35, X, h - 0.07, z); b.box(weiss, 0.9, 0.04, 0.16, X, h - 0.03, z + 2.5) }
   }
   // Kammer
-  wand(X - K.kw, X + K.kw, K.t, K.k1, K.kh); for (const s of [-1, 1]) { b.box(beton, 0.4, K.kh, K.k1 - K.t, X + s * (K.kw + 0.2), K.kh / 2, mitte); b.box(streifen, 0.05, 0.12, K.k1 - K.t, X + s * (K.kw - 0.02), 1.4, mitte); b.box(streifen, 0.05, 0.12, K.k1 - K.t, X + s * (K.kw - 0.02), 6.6, mitte)
+  wand(X - K.kw, X + K.kw, K.t, K.k1, K.kh); for (const s of [-1, 1]) { b.box(beton, 0.4, K.kh, K.k1 - K.t, X + s * (K.kw + 0.2), K.kh / 2, mitte); 
     for (const [z, w, h] of [[K.t, 1.25, 2.7], [K.k1, 0.95, 2.6]] as const) { const br = K.kw - w; b.box(beton, br, K.kh, 0.6, X + s * (w + br / 2), K.kh / 2, z); if (s > 0) b.box(beton, w * 2, K.kh - h, 0.6, X, h + (K.kh - h) / 2, z) }
-    for (let i = 0; i < 6; i++) { const z = K.t + 3 + i * 4; b.box(dunkel, 0.9, 2.7, 1.9, X + s * (K.kw - 0.6), 1.35, z); for (let k = 0; k < 9; k++) b.box(k % 4 === i % 4 ? gruen : k % 3 ? streifen : weiss, 0.02, 0.05, 0.12 + (k % 3) * 0.3, X + s * (K.kw - 1.06), 0.4 + k * 0.25, z - 0.5 + ((k * 7) % 10) * 0.1); b.box(stahl, 0.3, K.kh, 0.5, X + s * (K.kw - 0.1), K.kh / 2, z + 2) } }
-  for (const p of K_SAEULEN) { b.cyl(stahl, 0.85, 0.85, 0.5, p.x, 0.25, p.z, 28); b.cyl(dunkel, 0.6, 0.6, K.kh, p.x, K.kh / 2, p.z, 28); for (const y of [1.4, 3.4, 5.4, 7.4]) b.geo(new THREE.TorusGeometry(0.64, 0.06, 8, 32), streifen, p.x, y, p.z, 0, Math.PI / 2); for (let i = 0; i < 4; i++) b.cyl(kabel, 0.09, 0.09, 9, p.x + (X - p.x) * 0.5, K.kh - 0.5 - i * 0.02, p.z + (KERN.z - p.z) * 0.5 + (i - 1.5) * 0.2, 8, 0, Math.PI / 2) }
-  for (const [r, m] of [[4.4, streifen], [6.2, gelb]] as const) b.geo(new THREE.RingGeometry(r - 0.07, r + 0.07, 64).rotateX(-Math.PI / 2), m, X, 0.015, KERN.z); for (let i = 0; i < 24; i++) b.box(i % 2 ? gelb : dunkel, 0.75, 0.012, 0.35, X + Math.cos(i * 0.2618) * 5.3, 0.012, KERN.z + Math.sin(i * 0.2618) * 5.3, -i * 0.2618)
-  // Sockel mit Stadt im Kleinen
-  b.cyl(dunkel, 1.7, 1.5, 0.5, X, 0.25, KERN.z, 48); b.cyl(stahl, 1.3, 1.1, 0.5, X, 0.75, KERN.z, 40); b.geo(new THREE.TorusGeometry(1.5, 0.05, 8, 48), streifen, X, 0.5, KERN.z, 0, Math.PI / 2); for (let i = 0; i < 46; i++) { const a = i * 2.399, r = 0.55 + (i % 9) * 0.09, h = 0.08 + ((i * 37) % 10) * 0.035; b.box(streifen, 0.07, h, 0.07, X + Math.cos(a) * r, 1 + h / 2, KERN.z + Math.sin(a) * r) }
-  b.cyl(stahl, 1.2, 1.5, 0.7, X, K.kh - 0.35, KERN.z, 40); b.cyl(dunkel, 0.5, 0.8, 1.2, X, K.kh - 1.3, KERN.z, 30)
+  }
   // Leiter am Ende
   for (const s of [-1, 1]) b.box(stahl, 0.07, 3, 0.07, X + s * 0.3, 1.5, K.f1 - 0.25); for (let i = 0; i < 9; i++) b.box(stahl, 0.6, 0.05, 0.05, X, 0.3 + i * 0.32, K.f1 - 0.25); b.box(beton, 3, 3, 0.3, X, 1.5, K.f1 + 0.1); b.box(gruen, 0.9, 0.3, 0.04, X, 2.5, K.f1 - 0.3)
   for (const o of b.build(root)) o.receiveShadow = false
@@ -47,11 +43,7 @@ export function baueKeller(THREE: THREE, scene: T.Scene): KellerBau {
   // Tresortür, Fluchttür
   const tresor = new THREE.Group(); { const q = new Batch(THREE); q.cyl(stahl, 1.45, 1.45, 0.4, 0, 0, 0, 48, Math.PI / 2); q.cyl(dunkel, 1.1, 1.1, 0.46, 0, 0, 0, 40, Math.PI / 2); for (let i = 0; i < 12; i++) q.cyl(stahl, 0.09, 0.09, 0.56, Math.cos(i * 0.5236) * 1.27, Math.sin(i * 0.5236) * 1.27, 0, 12, Math.PI / 2); q.geo(new THREE.TorusGeometry(0.5, 0.06, 10, 36), gelb, 0, 0, -0.32); for (let i = 0; i < 3; i++) q.box(gelb, 1, 0.07, 0.07, 0, 0, -0.32, 0, 0, i * 1.0472); q.geo(new THREE.TorusGeometry(0.9, 0.03, 8, 40), streifen, 0, 0, -0.24); q.build(tresor) } tresor.position.set(X, 1.35, K.t - 0.3); root.add(tresor)
   const flucht = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.6, 0.2), gelb); flucht.position.set(X, 1.3, K.k1 - 0.2); root.add(flucht)
-  // Kern: Herz aus Licht, Ringe, Glas, Strahl
-  const kern = new THREE.Group(); { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshStandardMaterial({ color: 0x7df3ff, emissive: 0x22c8ff, emissiveIntensity: 1.5, roughness: 0.1, flatShading: true })), n = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), L(0xffffff)); kern.add(m, n); for (const [r, o] of [[0.62, 0.32], [0.9, 0.16], [1.3, 0.07]] as const) { const h = new THREE.Mesh(new THREE.SphereGeometry(r, 26, 18), new THREE.MeshBasicMaterial({ color: 0x3fd8ff, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); kern.add(h) } } kern.position.set(X, 2.5, KERN.z); root.add(kern)
-  const ringe = [1, 1.18, 1.36].map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 10, 64), i % 2 ? gelb : streifen); m.position.copy(kern.position); root.add(m); return m })
-  const glas = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 3.4, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false })); glas.position.set(X, 2.7, KERN.z); glas.renderOrder = 4; root.add(glas)
-  const strahl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, K.kh - 1.5, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x5fe3ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); strahl.position.set(X, 1 + (K.kh - 1.5) / 2, KERN.z); root.add(strahl)
+  const kammer = baueKammer(THREE, root), kern = kammer.kern
   // Laserschranken: je vier Strahlen
   const las = K_LASER.map((l) => { const g = new THREE.Group(), q = new Batch(THREE); for (const y of [0.35, 0.85, 1.35, 1.85, 2.35]) q.cyl(rot, 0.018, 0.018, 3.4, X, y, l.z, 6, 0, Math.PI / 2); q.build(g); root.add(g); const r = new Batch(THREE); for (const s of [-1, 1]) r.box(dunkel, 0.14, 2.7, 0.2, X + s * 1.62, 1.35, l.z); r.build(root); return g })
   const blau = new THREE.Color(0x35d6ff), alarmF = new THREE.Color(0xff2412)
@@ -61,8 +53,7 @@ export function baueKeller(THREE: THREE, scene: T.Scene): KellerBau {
       void dt; regal.position.x = X - 3.3 * kStand.regal; for (const [k, v] of [[kO, s.lift], [kU, s.liftUnten]] as const) { k.tuer.forEach((t, i) => (t.position.x = (i ? 1 : -1) * k.W * (0.25 + 0.235 * v))); k.licht.forEach((m, i) => { m.visible = s.fahrt !== 0; m.position.y = ((((sec * 1.9 * s.fahrt + i / 3) % 1) + 1) % 1) * 2.8 + 0.05 }) }
       tresor.rotation.set(0, 0, 0); const t = kStand.tresor; tresor.position.x = X - Math.max(0, t * 1.6 - 0.6) * 3; tresor.rotation.z = t * 4; tresor.position.z = K.t - 0.3 - Math.min(0.35, t); tresor.visible = t < 0.98; flucht.position.y = 1.3 + 2.55 * kStand.flucht
       streifen.color.copy(s.alarm && Math.sin(sec * 9) > 0 ? alarmF : blau); las.forEach((g, i) => (g.visible = !s.frei && laserAn(i, sec))); luke.rotation.x = -1.5 * kStand.flucht
-      kern.visible = strahl.visible = s.da; kern.rotation.set(sec * 0.4, sec * 0.9, 0); kern.scale.setScalar(1 + 0.07 * Math.max(0, Math.sin(sec * 4.4)) + 0.05 * Math.max(0, Math.sin(sec * 4.4 + 0.9))); kern.position.y = 2.5 + Math.sin(sec * 1.3) * 0.1
-      ringe.forEach((m, i) => m.rotation.set(sec * (0.7 + i * 0.3) * (s.da ? 1 : 0.15) + i, sec * (0.5 - i * 0.35) * (s.da ? 1 : 0.15), 0))
+      kammer.tick(sec, s)
     },
   }
 }

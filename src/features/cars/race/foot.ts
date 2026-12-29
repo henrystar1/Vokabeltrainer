@@ -11,6 +11,7 @@ import { kanalPush } from './fluss'
 import { inselPush } from './insel'
 import { villaPush, villaTop } from './villa'
 import { inSchnitt, mineClamp, minePush } from './mine'
+import { grubeBoden, grubeDecke, grubeSchritt, imEinschnitt, imSchacht } from './grube'
 import { KELLER, kellerClamp } from './keller'
 import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
@@ -76,6 +77,8 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   if (lvl === -3) return x < -900 ? KELLER.y : 0 // Bunker der Villa bzw. Stollen der Mine
+  if (lvl === -4) return grubeBoden(x, z, y)
+  if (lvl === 0 && x > 240 && x < 268 && imEinschnitt(x, z)) return 0
   if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
   const g0 = lvl === 0 && inBad(x, z) ? -badDepth(x, z) : groundAt0(x, z, y, lvl)
   return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), z > 880 ? huetteTop(x, z, y) : -Infinity, spaceTop(x, z, y), carTop(x, z, y), bkTop(x, z, y)) : g0
@@ -149,7 +152,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   if (Math.hypot(vx, vz) < (ice ? 0.01 : 0.05)) { vx = 0; vz = 0 }
   const spUsed = ice ? 0 : sp
   let x = w.x + (Math.sin(h) * spUsed - Math.cos(h) * sd + vx) * dt, z = w.z + (Math.cos(h) * spUsed + Math.sin(h) * sd + vz) * dt
-  let lvl = lvl0
+  let lvl = lvl0, steigt = false, schacht = false
   // Berge: Bergauf wird man langsamer, steile Hänge kommt man nicht hoch und rutscht ab. Auf Dächern, Stegen und in Häusern zählt das Gelände nicht.
   if (lvl0 === 0 && !swim) {
     const ground = hillH(w.x, w.z), q = (ground > 0.3 || hillH(x, z) > 0.3) && w.y < ground + 1.7 && w.y > ground - 0.5 && g0 < ground + 0.3 ? gradient(x, z) : null
@@ -165,6 +168,8 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     if (d > 0.05 && w.y <= 0.3 && tunnelRamp(x, z)) lvl = -1 // von vorn die Rampe hinunter oder von der Seite hineinspringen
     else if (onDeck(x, z) && bridgeH(x, z) > 0.05 && w.y >= bridgeH(x, z) - 0.6 && w.y <= bridgeH(x, z) + 1) lvl = 1
     else if (x > 230 && x < 710 && w.y < 1.2 && inSchnitt(x, z)) lvl = -3
+    else if (x > 240 && x < 268 && w.y < 1.2 && imEinschnitt(x, z)) lvl = -4
+  } else if (lvl === -4) { const c = grubeSchritt(w.x, w.z, x, z, w.y); x = c.x; z = c.z; if (c.raus) lvl = 0; schacht = imSchacht(x, z, w.y); steigt = !stunned && ((c.hoch && !!inp.fwd) || (schacht && !!inp.jump && !grounded))
   } else if (lvl === -3) { const c = x < -900 ? kellerClamp(x, z) : mineClamp(x, z); x = c.x; z = c.z; if (c.raus) lvl = 0
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
@@ -197,7 +202,10 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     dv = y < g - 0.45
   }
   else if (inp.jump && grounded && !stunned) { vy = (footConfig.jumpH > 0 ? Math.sqrt(2 * footConfig.grav * footConfig.jumpH) : JUMP_V) * footConfig.jump; y = w.y + 0.02 }
-  if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; auf = Math.max(0, -vy); vy = 0 } } else { y = g; vy = 0 }
+  if (steigt) { vy = 0; y = w.y + 2.7 * dt } // Leiter in der Erzgrube
+  else if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; auf = Math.max(0, -vy); vy = 0 } } else { y = g; vy = 0 }
+  if (schacht && vy < -1.6) { vy = -1.6; y = Math.max(g, w.y - 1.6 * dt) }
+  if (lvl === -4) { const d = grubeDecke(x, z, w.y) - 1.78; if (y > d) { y = Math.max(g, d); vy = Math.min(0, vy) } }
   const speed = Math.hypot(Math.sin(h) * sp - Math.cos(h) * sd + vx, Math.cos(h) * sp + Math.sin(h) * sd + vz)
   return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow, dv, du: du && !swimNow, auf }
 }

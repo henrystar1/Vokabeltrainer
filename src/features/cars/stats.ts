@@ -38,6 +38,7 @@ export const KIND_STATS: Record<string, KindStats> = {
   swatboat: { kmh: 150, acc: 19, turn: 1.7, brake: 18 },
   armyboat: { kmh: 130, acc: 16, turn: 1.5, brake: 18 },
   rescueboat: { kmh: 120, acc: 18, turn: 1.8, brake: 18 },
+  jetski: { kmh: 175, acc: 26, turn: 2.6, brake: 20 },
   chopper: { kmh: 190, acc: 17, turn: 2.1, brake: 30 },
   crossbike: { kmh: 175, acc: 24, turn: 2.7, brake: 34 },
   sportbike: { kmh: 260, acc: 30, turn: 2.6, brake: 44 },
@@ -60,7 +61,7 @@ export const KIND_DIMS: Record<string, { len: number; wid: number }> = {
   oldtimer: { len: 4.4, wid: 1.8 }, buggy: { len: 3.4, wid: 1.9 }, monstertruck: { len: 4.8, wid: 2.4 }, muscle: { len: 4.9, wid: 1.95 },
   rallye: { len: 4.1, wid: 1.85 }, gt: { len: 4.7, wid: 2.0 }, hypercar: { len: 4.6, wid: 2.05 }, rennwagen: { len: 5.0, wid: 2.0 },
   roadster: { len: 4.2, wid: 1.85 }, supercar: { len: 4.5, wid: 1.85 }, zweihundert: { len: 4.7, wid: 2.0 }, zweigold: { len: 4.7, wid: 2.0 }, swat: { len: 6.4, wid: 2.5 }, ambulance: { len: 6.2, wid: 2.3 }, firetruck: { len: 9.4, wid: 2.5 }, tank: { len: 7.4, wid: 3.6 }, quad: { len: 2.8, wid: 1.6 }, heli: { len: 8.5, wid: 3.0 }, armycar: { len: 4.8, wid: 2.2 },
-  boat: { len: 6, wid: 2.4 }, policeboat: { len: 6, wid: 2.4 }, swatboat: { len: 6, wid: 2.4 }, armyboat: { len: 7.6, wid: 2.8 }, rescueboat: { len: 7.6, wid: 2.8 },
+  boat: { len: 6, wid: 2.4 }, policeboat: { len: 6, wid: 2.4 }, swatboat: { len: 6, wid: 2.4 }, armyboat: { len: 7.6, wid: 2.8 }, rescueboat: { len: 7.6, wid: 2.8 }, jetski: { len: 3.2, wid: 1.2 },
   chopper: { len: 2.6, wid: 0.9 }, crossbike: { len: 2.1, wid: 0.8 }, sportbike: { len: 2.1, wid: 0.8 }, hyperbike: { len: 2.2, wid: 0.8 },
   ski: { len: 1.8, wid: 0.6 }, hardtail: { len: 1.8, wid: 0.6 }, rennrad: { len: 1.8, wid: 0.6 }, gravel: { len: 1.8, wid: 0.6 }, fully: { len: 1.85, wid: 0.6 },
 }

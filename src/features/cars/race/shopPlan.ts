@@ -1,10 +1,10 @@
 import type { PoiKind, SpotKind } from './poi'
 
 /** Einrichtungspläne der Läden, der Bank und des Juweliers (kanonisch: u quer, v Tiefe, Tür bei u = −W+10, v = −D). Aus demselben Plan entstehen Hindernisse, Bedienstellen, Beute und die Modelle (shopMesh.ts). */
-export type FixKind = 'silv' | 'kuebel' | 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk' | 'terminal' | 'steelrack' | 'press' | 'weldcell' | 'paintbooth' | 'shipping' | 'line' | 'slot' | 'roulette' | 'cardtable' | 'bar' | 'barwall' | 'kiosk' | 'cab' | 'hockey' | 'bunker' | 'neonwall' | 'markerwall' | 'barrier' | 'arch' | 'rail' | 'shoewall' | 'model' | 'cabin' | 'spiegel' | 'tisch'
+export type FixKind = 'silv' | 'ware' | 'kuebel' | 'gondola' | 'fridge' | 'fruit' | 'checkout' | 'freezer' | 'carts' | 'treadmill' | 'spin' | 'bench' | 'rack' | 'dumbbells' | 'ring' | 'bag' | 'reception' | 'lockers' | 'gunwall' | 'glasscounter' | 'dummy' | 'crate' | 'vitrine' | 'showcase' | 'jewelcounter' | 'workbench' | 'repair' | 'accwall' | 'plant' | 'sofa' | 'teller' | 'boxes' | 'goldshelf' | 'trolley' | 'desk' | 'terminal' | 'steelrack' | 'press' | 'weldcell' | 'paintbooth' | 'shipping' | 'line' | 'slot' | 'roulette' | 'cardtable' | 'bar' | 'barwall' | 'kiosk' | 'cab' | 'hockey' | 'bunker' | 'neonwall' | 'markerwall' | 'barrier' | 'arch' | 'rail' | 'shoewall' | 'model' | 'cabin' | 'spiegel' | 'tisch'
 /** Grundfläche (Breite, Tiefe) und Höhe; Vorderseite zeigt bei turn 0 zur Tür (−v) */
 export const FIX: Record<FixKind, readonly [number, number, number]> = {
-  silv: [7, 1.2, 2.4], kuebel: [0.95, 0.95, 0.7], gondola: [7, 1.2, 1.9], fridge: [2.4, 0.9, 2.3], fruit: [2.6, 1.6, 1.1], checkout: [1.5, 3.4, 1.1], freezer: [2.6, 1.3, 1], carts: [0.9, 3.4, 1.1],
+  silv: [7, 1.2, 2.4], ware: [7, 1.2, 2.2], kuebel: [0.95, 0.95, 0.7], gondola: [7, 1.2, 1.9], fridge: [2.4, 0.9, 2.3], fruit: [2.6, 1.6, 1.1], checkout: [1.5, 3.4, 1.1], freezer: [2.6, 1.3, 1], carts: [0.9, 3.4, 1.1],
   treadmill: [0.95, 2.1, 1.1], spin: [0.6, 1.4, 1.1], bench: [2.3, 2.1, 1.2], rack: [2.3, 1.7, 2.4], dumbbells: [3.4, 0.9, 1.2], ring: [7.4, 7.4, 1.2], bag: [0.6, 0.6, 2.2], reception: [4.4, 1.2, 1.2], lockers: [3.2, 0.6, 2.1],
   gunwall: [4.2, 0.5, 2.9], glasscounter: [3, 0.9, 1.05], dummy: [0.7, 0.7, 1.9], crate: [1.5, 1, 1], vitrine: [1.5, 0.9, 1.5], showcase: [2.6, 0.6, 2.3], jewelcounter: [5, 1, 1.05], workbench: [4.6, 0.9, 1], repair: [0.8, 1.9, 1.6], accwall: [4.4, 0.7, 2.6],
   plant: [0.8, 0.8, 1.4], sofa: [2.6, 1, 0.8], teller: [6, 1.3, 1.1], boxes: [6, 0.4, 3], goldshelf: [2.2, 0.8, 1], trolley: [1.7, 0.9, 1], desk: [2.2, 1.1, 0.8],
@@ -31,7 +31,7 @@ export function shopPlan(kind: PoiKind, W: number, D: number): Plan | null {
     for (const u of [2, 6.4, 10.8]) f('checkout', u, -D + 5.6)
     s(4.2, -D + 8.4, 4.4, 'counter', 'Zur Kasse')
     for (const u of [-6.5, 2.5]) f('silv', u, -1); for (let i = 0; i < 3; i++) f('kuebel', -4.6 + i * 1.7, -5.4) // Silvester-Ecke, gezeichnet in silvesterSys.ts
-    for (const v of [2.8, 6.6]) for (const u of [-6.5, 2.5]) f('gondola', u, v)
+    for (const [u, v] of [[-6.5, 2.8], [2.5, 2.8], [-6.5, 6.6]]) f('gondola', u, v); f('ware', 2.5, 6.6) // Aktionsregal mit den Sachen zum Kaufen, gezeichnet in einkauf.ts
     for (let u = -W + 2.4; u < W - 1.8; u += 2.5) f('fridge', u, D - 1.05)
     f('fruit', -W + 3, -2, -1); f('fruit', -W + 3, 1.4, -1); f('fruit', -W + 3, 4.8, -1)
     f('freezer', 10, 0.5, 1); f('freezer', 10, 4.2, 1); for (const v of [-3, -0.4, 2.2, 4.8, 7.4]) f('fridge', W - 1.05, v, 1)

@@ -1,3 +1,4 @@
+import { hafenStoss, hafenTop } from './hafen'
 import { FLUSS } from './fluss'
 import { inselBoot } from './insel'
 
@@ -13,7 +14,7 @@ export const M_BAUTEN: ReadonlyArray<MBau> = [
   { art: 'kommando', x0: 742, x1: 764, z0: -596, z1: -580, h: 8.4, innen: true }, { art: 'halle', x0: 740, x1: 776, z0: -640, z1: -612, h: 12, innen: true }, { art: 'kaserne', x0: 740, x1: 772, z0: -668, z1: -656, h: 7, innen: true },
   { art: 'bunker', x0: 742, x1: 754, z0: -694, z1: -684, h: 3.4 }, { art: 'radar', x0: 766, x1: 771, z0: -692, z1: -687, h: 21 }, { art: 'wache', x0: 776, x1: 779, z0: -576, z1: -573, h: 3 },
 ]
-export const aufPier = (x: number, z: number, m = 0): boolean => (LIFT.y < 2 && aufLift(x, z)) || PIERS.some((p) => x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m)
+export const aufPier = (x: number, z: number, m = 0): boolean => (LIFT.y < 2 && aufLift(x, z)) || hafenTop(x, z, 1) > 0 || PIERS.some((p) => x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m)
 
 /* ---------- Schiffe ---------- */
 export type SchiffArt = 'fregatte' | 'forschung' | 'uboot' | 'traeger' | 'frachter' | 'schnellboot' | 'schmuggler'
@@ -99,7 +100,7 @@ export const aufLift = (x: number, z: number, m = 0): boolean => { const q = SCH
 export function deckTop(x: number, z: number, y: number): number {
   if (x < 700) return -Infinity
   let t = -Infinity; const nimm = (h: number) => { if (y >= h - 1.25 && h > t) t = h }
-  if (aufPier(x, z)) nimm(0)
+  if (aufPier(x, z)) nimm(Math.max(0, hafenTop(x, z, 1)))
   for (const q of TREPPEN) if (amLiegeplatz(q.k)) { if (in4(q, x, z)) nimm(((x - q.x0) / (q.x1 - q.x0)) * q.y); if (in4(q.steg, x, z)) nimm(q.y) }
   for (const k of BEGEHBAR) {
     const s = SCHIFFE[k], p = PLAN[k], w = p.L / 2 + 20; if (Math.abs(x - s.x) > w || Math.abs(z - s.z) > w) continue; const { s: u, f } = insSchiff(s, x, z)
@@ -160,10 +161,21 @@ export function deckPush(x: number, z: number, y: number, r = 0.35): Stoss | nul
   if (y > 20 && x > 830) for (const c of CONTAINER) { const l = cNah(c, x, z); if (l) for (const w of cWaende) if (y < w.y1 - 0.4) { const d = kasten(l.s, l.f, w, r); if (d) return dreh(d, c.h) } }
   return null
 }
+/** Kurs des Flugzeugträgers: langsame Runde auf offener See, für alle gleich (nur von der Uhrzeit abhängig). Zwei Geraden, zwei Halbkreise. */
+export const T_KURS = { x: 1960, z: 1010, a: 360, r: 225, v: 6.5 }
+export function traegerLage(sec: number): Lage {
+  const { x, z, a, r, v } = T_KURS, g = 2 * a, b = Math.PI * r; let s = (((sec * v) % (2 * (g + b))) + 2 * (g + b)) % (2 * (g + b))
+  const q = (qx: number, qz: number, h: number): Lage => ({ art: 'traeger', x: x + qx, z: z + qz, h, v })
+  if (s < g) return q(-a + s, -r, Math.PI / 2); s -= g
+  if (s < b) { const w = s / r; return q(a + Math.sin(w) * r, -Math.cos(w) * r, Math.PI / 2 - w) } s -= b
+  if (s < g) return q(a - s, r, -Math.PI / 2); s -= g
+  const w = s / r; return q(-a - Math.sin(w) * r, Math.cos(w) * r, -Math.PI / 2 - w)
+}
 /** Boote stoßen an Piers und Schiffe */
 export function bootStoss(x: number, z: number, r = 2.2): Stoss | null {
   if (x > 1880) { const i = inselBoot(x, z); if (i) return i }
   if (x < KAI - 4) return null
+  { const s = hafenStoss(x, z, r); if (s) return s }
   for (const p of PIERS) { const s = kasten(x, z, p, r); if (s) return s }
   for (const k of ['fregatte', 'forschung', 'uboot', 'traeger'] as const) { const s = rumpfStoss(SCHIFFE[k], x, z, r); if (s) return s }
   if (aufLift(x, z, r)) { const q = SCHIFFE.traeger, { s, f } = insSchiff(q, x, z), d = kasten(s, f, LIFT, r); if (d) return dreh(d, q.h) }

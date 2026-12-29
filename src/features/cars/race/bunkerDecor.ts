@@ -15,7 +15,7 @@ export interface BunkerDecor { tick: (t: number, dt: number) => void; /** Klapps
 export function decorateBunker(THREE: THREE, hall: T.Group): BunkerDecor {
   const Y = BUNKER.y, C = BUNKER.ceil, { x0, x1, z0, z1 } = BUNKER, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, b = new Batch(THREE)
   const M = (c: number, r = 0.7, m = 0.1, em = 0.22) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: em })
-  const wall = withSurface(THREE, M(0x7b828a, 0.92, 0.02, 0.2), 'concrete', { bump: 0.02, tint: 0.5, macro: 0.35 }), floor = withSurface(THREE, M(0x565c63, 0.42, 0.15, 0.2), 'concrete', { bump: 0.005, tint: 0.35, macro: 0.4 })
+  const wall = withSurface(THREE, M(0x4a525c, 0.9, 0.05, 0.18), 'concrete', { bump: 0.02, tint: 0.5, macro: 0.35 }), floor = withSurface(THREE, M(0x3d444d, 0.24, 0.4, 0.2), 'concrete', { bump: 0.005, tint: 0.35, macro: 0.4 })
   const panel = M(0x3a4048, 0.5, 0.55, 0.18), steel = M(0x969ea7, 0.35, 0.8, 0.12), dark = M(0x1d2126, 0.6, 0.4, 0.2), black = M(0x101215, 0.5, 0.4, 0.1), olive = M(0x4d5a3a, 0.8, 0.05, 0.22), sand = M(0x9a8a62, 0.85, 0.02, 0.2), wood = M(0x8a6238, 0.65, 0, 0.2), white = M(0xdfe2e5, 0.7, 0, 0.25), blanket = M(0x5b6a48, 0.95, 0, 0.22), red = M(0xb3261e, 0.55, 0.1, 0.3), yellow = M(0xe5b414, 0.6, 0.05, 0.3)
   const lamp = new THREE.MeshBasicMaterial({ color: 0xfff4dc }), cyan = new THREE.MeshBasicMaterial({ color: 0x46d7f5 }), led = new THREE.MeshBasicMaterial({ color: 0x3ee07a }), amber = new THREE.MeshBasicMaterial({ color: 0xffb02e }), glass = new THREE.MeshStandardMaterial({ color: 0x8fc7da, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.2, depthWrite: false })
   // ── Boden: glänzender Industrieboden, farbige Zonen, Fahrwege, Wappenkreis ──
@@ -33,8 +33,6 @@ export function decorateBunker(THREE: THREE, hall: T.Group): BunkerDecor {
   // ── Wände: Betonfelder, dunkler Sockel, Lichtband, Stahlrippen; Decke: Kassetten und Lampenreihen ──
   for (const s of [0, 1]) { const x = s ? x1 : x0, k = s ? -1 : 1; b.box(wall, 0.1, C - 1.4, D, x + k * 0.05, Y + 1.4 + (C - 1.4) / 2, cz); b.box(panel, 0.14, 1.4, D, x + k * 0.07, Y + 0.7, cz); b.box(cyan, 0.05, 0.07, D - 2, x + k * 0.17, Y + 1.46, cz); for (let i = 0; i <= 10; i++) b.box(steel, 0.5, C, 0.35, x + k * 0.25, Y + C / 2, z0 + 1 + (i * (D - 2)) / 10) }
   b.box(wall, W, C - 1.4, 0.1, cx, Y + 1.4 + (C - 1.4) / 2, z0 + 0.05); b.box(panel, W, 1.4, 0.14, cx, Y + 0.7, z0 + 0.07); for (const [a, e] of [[x0 + 1, 85], [95, x1 - 1]]) b.box(cyan, e - a, 0.07, 0.05, (a + e) / 2, Y + 1.46, z0 + 0.17)
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) { const x = 57 + i * 13.2, z = 1401 + j * 10; b.box(dark, 5, 0.22, 1.1, x, Y + C - 1.15, z); b.box(lamp, 4.7, 0.05, 0.7, x, Y + C - 1.28, z) }
-  for (const x of [70, 110]) { b.cyl(steel, 0.55, 0.55, D - 12, x, Y + C - 1.7, cz + 4, 20, Math.PI / 2); for (let i = 0; i < 8; i++) { b.cyl(panel, 0.6, 0.6, 0.16, x, Y + C - 1.7, 1402 + i * 8.6, 20, Math.PI / 2); b.box(dark, 0.7, 0.35, 0.7, x, Y + C - 2.3, 1406 + i * 8.6) } }
   // ── Waffenkammer: beleuchtete Wandschränke mit echten Waffenmodellen, Theke, Munitionskisten ──
   for (let i = 0; i < 5; i++) {
     const z = 1441.8 + i * 3.6; b.box(black, 0.5, 3, 3.4, x0 + 0.55, Y + 1.7, z); b.box(panel, 0.1, 2.7, 3.1, x0 + 0.82, Y + 1.75, z); b.box(lamp, 0.1, 0.06, 3, x0 + 1, Y + 3.12, z); for (const q of [-1.68, 1.68]) b.box(steel, 0.75, 3.1, 0.08, x0 + 0.7, Y + 1.7, z + q); b.box(steel, 0.75, 0.08, 3.4, x0 + 0.7, Y + 3.24, z)
