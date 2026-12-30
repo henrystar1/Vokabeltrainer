@@ -95,3 +95,14 @@ export function sfx(k: Snd, dist = 0): void {
   else if (k === 'alarm') { for (let i = 0; i < 2; i++) { tone(c, v * 0.16, 0.24, 980, 980, 'square', i * 0.5); tone(c, v * 0.16, 0.24, 740, 740, 'square', i * 0.5 + 0.25) } }
   else tone(c, v * 0.12, 0.6, 620, 940, 'triangle')
 }
+/** kleine eigene Melodie auf dem Klavier: `n` = welche der drei; liefert die Dauer in Sekunden */
+export function klavier(n: number): number {
+  const L: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
+    [[0, 0], [4, 0.25], [7, 0.5], [12, 0.75], [11, 1.25], [7, 1.5], [9, 1.75], [5, 2.25], [9, 2.5], [14, 2.75], [12, 3.25], [7, 3.75], [4, 4], [0, 4.5]],
+    [[7, 0], [7, 0.2], [10, 0.4], [7, 0.8], [5, 1], [3, 1.2], [0, 1.6], [3, 2], [5, 2.2], [7, 2.4], [12, 2.8], [10, 3.2], [7, 3.6], [0, 4.2]],
+    [[12, 0], [7, 0.5], [4, 1], [9, 1.5], [5, 2], [0, 2.5], [2, 3], [4, 3.25], [5, 3.5], [7, 4], [0, 4.6]],
+  ]
+  const c = ready(), l = L[n % L.length], ende = l[l.length - 1][1] + 1.6; if (!c) return ende
+  bus = mix(c); for (const [h, t] of l) { const f = 261.6 * 2 ** (h / 12); tone(c, 0.2, 1.5, f, f, 'triangle', t); tone(c, 0.07, 0.9, f * 2, f * 2, 'sine', t); if (h < 8) tone(c, 0.09, 1.8, f / 2, f / 2, 'sine', t) }
+  return ende
+}

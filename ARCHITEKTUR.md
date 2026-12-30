@@ -1267,6 +1267,17 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 254 – Hafenstadt, Landstraßen, Feuerwerk-Editor, Aufträge
+- **`hafenstadt.ts`** (Daten, Stoß, Boden, Schusslinie) + `hafenstadtMesh.ts`: Stadtteil nördlich der Mole (x 806–1024, z 712–880). `meer.ts` bindet alles ein (`aufPier`, `deckTop`, `deckPush`, `deckHoch`, `bootStoss`); der Boden liegt auf Höhe 0 und ist befahrbar. `coastX` bleibt im Norden bis z ≈ 870 gerade, damit beide Fleete Wasser haben. `LIEGE.uboot` = `MUSEUM_SUB`.
+- **`hausauftrag.ts`** (Ablauf, ohne three) + `hausSys.ts`: Aufträge von Konrad und Adele aus den Schritten `orte`, `ringe`, `fang`. In `quests.ts` laufen sie als `t: 'meer'` mit `on` = Kennung. `gast.an` in `villaSys.ts` ist der Gästepass. `EXTRAS` = Orte mit einer G-Aktion (Villa und Hafenstadt).
+- Neue Kinder in einer Gruppe stehen bis zum nächsten Durchzählen (`visible.ts`, alle 90 Bilder) am Ursprung: selbst `updateMatrixWorld(true)` rufen.
+- **`landstrassen.ts`** + `landstrassenMesh.ts`: Stützpunkte je Straße, `strassenHoehe` glättet das Gelände darunter; `ringPath` bleibt in `outRoads()` das letzte Element.
+- **`feuerPlan.ts`** (Plan aus Teil, Zeit, Kabel), `feuerPlanSys.ts` (Welt), `FeuerEditor.tsx`. Netz: `pl`/`pw`/`pf`/`pz`/`px`.
+- **`heckklappe.ts`** schneidet die Klappe aus der fertigen Karosserie und bewegt sie; `kx` zeigt sie Mitspielern.
+- **`anzugFlug.ts`**: Fluganzug in kleinen Schritten gegen Boden, Decke und Wand.
+- Schweres Scharfschützengewehr: `sd` mit `sw: 1`; wer den Fluganzug trägt, geht sofort k. o. Beide Geräte brauchen Update 254.
+- `zuschauen.ts`: `hinterDemSpiel` blendet im Abbild alles aus, was unter dem Spiel liegt.
+
 ## Update 253 – Kofferraum, Tasche nach dem Tod
 - **`kofferraum.ts`**: ein Inhalt je geparktem Auto (`parked.id`) oder `FAHR` für das gerade gefahrene. Beim Ein- und Aussteigen `um(alt, neu)` rufen, beim Sprengen `knall`. Autos ohne Nachfolger geben ihren Inhalt an `rest`, der ins nächste eigene Auto kommt. Gespeichert wird alles zusammen unter `vt-koffer-<id>`.
 - Der Besitzer des Autos entscheidet: andere fragen über `bw` mit `ka`/`kr`/`kt` (ansehen, hineinlegen, nehmen), Antwort `ki`/`kg`. `ku`/`kn` = Auto übernommen. Bleibt die Antwort aus, kommt Hineingelegtes nach 6 s zurück. Taschen am Boden: `ta` (Stand mit Zähler `n`), `tw` (weg).

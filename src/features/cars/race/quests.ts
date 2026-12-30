@@ -1,7 +1,8 @@
 import type { PoiKind } from './poi'
+import { HAUS_JOBS, jobVon, type HausJob } from './hausauftrag'
 
 /** Aufträge (wie in Gangster-Spielen): eine Liste von Schritten, die nacheinander erledigt werden. Reine Daten und Ablauf, testbar ohne 3D. */
-export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler' | 'marine' | 'stadthafen' | 'frachthafen' | 'fischerhafen' | 'grube' | 'feuerwache' | 'krankenhaus'
+export type PlaceKey = 'toni' | 'garage' | 'a' | 'b' | 'c' | 'hafen' | 'hehler' | 'marine' | 'stadthafen' | 'frachthafen' | 'fischerhafen' | 'grube' | 'feuerwache' | 'krankenhaus' | 'villa' | 'schloss' | 'museumshafen'
 export type Step =
   | { t: 'go'; at: PlaceKey; text: string; /** nur in einem geklauten Auto */ car?: boolean }
   | { t: 'jack'; text: string }
@@ -10,7 +11,7 @@ export type Step =
   | { t: 'stars'; n: number; text: string }
   | { t: 'escape'; text: string }
   | { t: 'ski'; miss: number; text: string }
-  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen' | 'insel' | 'schatz' | 'floss' | 'lotse' | 'schmuggel' | 'stille' | 'grossbrand' | 'spreizer' | 'organ' | 'busunfall' | 'erz'; text: string }
+  | { t: 'meer'; on: 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen' | 'insel' | 'schatz' | 'floss' | 'lotse' | 'schmuggel' | 'stille' | 'grossbrand' | 'spreizer' | 'organ' | 'busunfall' | 'erz' | HausJob; text: string }
   | { t: 'silvester'; on: 'laden' | 'raus' | 'rakete' | 'feuer' | 'boeller'; text: string }
   | { t: 'museum'; on: 'auf' | 'beute' | 'fertig'; text: string }
   | { t: 'heist'; on: 'plan' | 'karte' | 'beute' | 'fertig'; text: string }
@@ -28,7 +29,7 @@ export const QUESTS: readonly Quest[] = [
   { id: 'forschung', icon: '🔬', level: 1, title: 'Heiße Quellen', text: 'Fahr mit dem Forschungsschiff hinaus und steuere den Tauchroboter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'forschung', text: 'Hol fünf Proben aus der Tiefsee' }] },
   { id: 'minen', icon: '💣', level: 2, title: 'Freie Fahrt', text: 'Räum fünf Seeminen aus dem Weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'minen', text: 'Schalte fünf Seeminen aus' }] },
   { id: 'banditen', icon: '🚤', level: 2, title: 'Piratenjagd', text: 'Vier Schnellboote der Banditen müssen weg.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'banditen', text: 'Versenk die vier Schnellboote' }] },
-  { id: 'uboot', icon: '🌊', level: 3, title: 'Lautlose Jagd', text: 'Versenk mit dem U-Boot drei Schmuggler-Frachter.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'uboot', text: 'Versenk drei Frachter mit dem U-Boot' }] },
+  { id: 'uboot', icon: '🌊', level: 3, title: 'Lautlose Jagd', text: 'Versenk mit dem Museums-U-Boot drei Schmuggler-Frachter.', steps: [{ t: 'go', at: 'museumshafen', text: 'Geh zum U-Boot-Museum in der Hafenstadt' }, { t: 'meer', on: 'uboot', text: 'Versenk drei Frachter mit dem U-Boot' }] },
   { id: 'gold', icon: '🤿', level: 2, title: 'Gold am Grund', text: 'Leih dir eine Taucherausrüstung und birg fünf Goldbarren.', steps: [{ t: 'go', at: 'marine', text: 'Melde dich im Militärhafen' }, { t: 'meer', on: 'gold', text: 'Birg fünf Goldbarren und bring sie ins Tauchzentrum' }] },
   { id: 'lotse', icon: '🚢', level: 2, title: 'Dicker Pott', text: 'Bring einen Frachter vom offenen Meer an den freien Liegeplatz.', steps: [{ t: 'go', at: 'frachthafen', text: 'Geh zur Hafenmeisterin am Frachthafen' }, { t: 'meer', on: 'lotse', text: 'Bring die „MS Fernweh“ in den Hafen und lass sie entladen' }] },
   { id: 'schmuggel', icon: '📡', level: 1, title: 'Heiße Kisten', text: 'Finde mit dem Suchgerät den Container mit Schmuggelware.', steps: [{ t: 'go', at: 'frachthafen', text: 'Geh zur Hafenmeisterin am Frachthafen' }, { t: 'meer', on: 'schmuggel', text: 'Finde die Schmuggelware am Kai' }] },
@@ -38,6 +39,7 @@ export const QUESTS: readonly Quest[] = [
   { id: 'spreizer', icon: '🧯', level: 1, title: 'Eingeklemmt', text: 'Befrei einen Fahrer mit dem Rettungsspreizer aus seinem Auto.', steps: [{ t: 'go', at: 'feuerwache', text: 'Melde dich an der Feuerwache' }, { t: 'meer', on: 'spreizer', text: 'Hol den Fahrer aus dem Wrack' }] },
   { id: 'organ', icon: '🫀', level: 1, title: 'Das Spenderherz', text: 'Bring ein Spenderherz schnell und ohne Rempler ins Krankenhaus.', steps: [{ t: 'go', at: 'krankenhaus', text: 'Melde dich am Krankenhaus' }, { t: 'meer', on: 'organ', text: 'Hol die Kühlbox und bring sie zurück' }] },
   { id: 'busunfall', icon: '🚑', level: 2, title: 'Busunfall', text: 'Versorg vier Verletzte in der richtigen Reihenfolge.', steps: [{ t: 'go', at: 'krankenhaus', text: 'Melde dich am Krankenhaus' }, { t: 'meer', on: 'busunfall', text: 'Rette alle vier Verletzten' }] },
+  ...HAUS_JOBS.map((j): Quest => ({ id: j.k, icon: { party: '🍹', dieb: '🕵️', tresor: '🔐', geister: '👻', turnier: '🏇', siegel: '🛡️' }[j.k], level: j.k === 'siegel' ? 3 : j.k === 'party' || j.k === 'geister' ? 1 : 2, title: j.titel, text: j.text, steps: [{ t: 'go', at: j.wo, text: j.wo === 'villa' ? 'Geh zu Butler Konrad vor der Villa' : 'Geh zu Baronin Adele am Schlossgartenweg' }, { t: 'meer', on: j.k, text: j.schritte[0].t }] })),
   { id: 'insel', icon: '🏝️', level: 2, title: 'Einsame Insel', text: 'Überleb fünf Minuten auf einer einsamen Insel, ganz ohne Waffen.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'insel', text: 'Überleb fünf Minuten auf der Palmeninsel' }] },
   { id: 'schatz', icon: '🗺️', level: 1, title: 'Der Schatz der Insel', text: 'Finde die Kartenteile und grab den Piratenschatz aus.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'schatz', text: 'Finde den Schatz auf der Palmeninsel' }] },
   { id: 'floss', icon: '⛵', level: 2, title: 'Floß bauen', text: 'Bau ein Floß und segle an den Haien vorbei nach Hause.', steps: [{ t: 'go', at: 'stadthafen', text: 'Geh zu Käpt\'n Piet am Stadthafen' }, { t: 'meer', on: 'floss', text: 'Bau ein Floß und segle zur Boje' }] },
@@ -93,7 +95,7 @@ export function tickQuest(r: QuestRun, c: QuestCtx, dt: number): { r: QuestRun; 
   return { r: n, ev: { ev: n.i >= q.steps.length ? 'done' : 'step' } }
 }
 /** Wohin zeigt die Markierung? Läden und Orte; null = kein fester Ort */
-export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'silvester' ? (s.on === 'laden' ? { poi: 'shop' } : null) : s.t === 'meer' ? { place: s.on === 'stille' ? 'fischerhafen' : s.on === 'erz' ? 'grube' : s.on === 'grossbrand' || s.on === 'spreizer' ? 'feuerwache' : s.on === 'organ' || s.on === 'busunfall' ? 'krankenhaus' : s.on === 'lotse' || s.on === 'schmuggel' ? 'frachthafen' : INSEL_Q.has(s.on) ? 'stadthafen' : 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
+export const targetOf = (s: Step | undefined): { place?: PlaceKey; poi?: PoiKind } | null => (!s ? null : s.t === 'silvester' ? (s.on === 'laden' ? { poi: 'shop' } : null) : s.t === 'meer' ? { place: s.on === 'stille' ? 'fischerhafen' : s.on === 'erz' ? 'grube' : s.on === 'uboot' ? 'museumshafen' : s.on === 'grossbrand' || s.on === 'spreizer' ? 'feuerwache' : jobVon(s.on) ? jobVon(s.on)!.wo : s.on === 'organ' || s.on === 'busunfall' ? 'krankenhaus' : s.on === 'lotse' || s.on === 'schmuggel' ? 'frachthafen' : INSEL_Q.has(s.on) ? 'stadthafen' : 'marine' } : s.t === 'go' ? { place: s.at } : s.t === 'rob' ? { poi: s.poi } : s.t === 'loot' ? { poi: s.shop } : s.t === 'museum' ? (s.on === 'fertig' ? { place: 'hehler' } : { poi: 'museum' }) : s.t === 'heist' ? (s.on === 'plan' || s.on === 'fertig' ? { place: 'hehler' } : { poi: 'casino' }) : null)
 const KEY = 'vt-race-quests'
 export const loadDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
 export const addDone = (id: string): Record<string, number> => { const d = loadDone(); d[id] = (d[id] ?? 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* egal */ } return d }

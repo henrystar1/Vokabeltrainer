@@ -31,11 +31,28 @@ export function abbild(haupt: HTMLCanvasElement | null, doc: Document = document
     if (b.width > 4 && b.height > 4) try { const k = Math.min(1, 480 / Math.max(c.width, c.height, 1)), q = doc.createElement('canvas'); q.width = Math.max(1, Math.round(c.width * k)); q.height = Math.max(1, Math.round(c.height * k)); q.getContext('2d')!.drawImage(c, 0, 0, q.width, q.height); img.src = q.toDataURL('image/webp', 0.6) } catch { /* fremdes Bild: bleibt leer */ }
     z.replaceWith(img)
   })
+  if (haupt) hinterDemSpiel(haupt, body, kopie)
   for (const e of kopie.querySelectorAll('.zuschau')) e.remove()
   for (const e of kopie.querySelectorAll('[data-privat]')) e.textContent = 'Privat'
   saeubern(kopie)
   const v = haupt?.isConnected ? haupt.getBoundingClientRect() : null, h = doc.documentElement
   return { w: window.innerWidth, h: window.innerHeight, v: v ? [v.x, v.y, v.width, v.height].map(Math.round) as Abbild['v'] : null, html: kopie.innerHTML, k: h.className, s: h.getAttribute('style') ?? '', t: h.getAttribute('data-theme') ?? '' }
+}
+/** Das Spiel liegt wie ein Deckel über der Vokabelseite. Im Abbild ist es durchsichtig, damit das Video durchscheint; also muss alles, was dahinter liegt, unsichtbar werden. Fenster und Meldungen darüber bleiben. */
+function hinterDemSpiel(haupt: HTMLElement, body: HTMLElement, kopie: HTMLElement): void {
+  const weg: HTMLElement[] = []; for (let e: HTMLElement | null = haupt; e && e !== body; e = e.parentElement) weg.unshift(e)
+  const deckel = weg.findIndex((e) => getComputedStyle(e).position === 'fixed'); if (deckel < 0) return
+  const z = (e: Element): number => Number(getComputedStyle(e).zIndex) || 0, hoehe = z(weg[deckel]), schwebt = (e: Element): boolean => getComputedStyle(e).position === 'fixed' && z(e) >= hoehe
+  let o: Element = body, k: Element = kopie
+  for (let i = 0; i <= deckel; i++) {
+    const nr = [...o.children].indexOf(weg[i]); if (nr < 0) return
+    ;[...o.children].forEach((c, j) => {
+      const q = k.children[j] as HTMLElement | undefined; if (j === nr || !q?.style || schwebt(c)) return
+      q.style.setProperty('visibility', 'hidden', 'important')
+      const innen = c.querySelectorAll('.fixed,[role=dialog],[role=alertdialog]'), neu = q.querySelectorAll<HTMLElement>('.fixed,[role=dialog],[role=alertdialog]'); innen.forEach((x, n) => { if (neu[n] && schwebt(x)) neu[n].style.setProperty('visibility', 'visible', 'important') })
+    })
+    const n = k.children[nr]; if (!n) return; o = weg[i]; k = n
+  }
 }
 /** Nichts Ausführbares und keine Eingaben: gilt beim Senden und noch einmal beim Empfangen */
 export function saeubern(w: ParentNode): void {

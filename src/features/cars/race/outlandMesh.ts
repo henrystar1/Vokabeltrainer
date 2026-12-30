@@ -11,12 +11,13 @@ import { bakeStatic } from './gfx/meshKit'
 import { coniferGeometry, crownGeometry, leafMaterial } from './gfx/foliage'
 import { withSurface } from './gfx/surfaces'
 import type { Job } from './gfx/stages'
+import { buildLandstrassen } from './landstrassenMesh'
 
 type THREE = typeof import('three')
 
 /** Alles rund um die Stadt: hügeliges Gelände bis zu den Randbergen, Strand, Wald, die drei Berge, Rennstrecke und Landstraßen. */
 export function outlandJobs(THREE: THREE, scene: T.Scene): Job[] {
-  return [() => buildTerrain(THREE, scene), () => buildRoads(THREE, scene), () => { peakGrid() }, () => buildMountains(THREE, scene), () => { trees() }, () => buildForest(THREE, scene)]
+  return [() => buildTerrain(THREE, scene), () => buildRoads(THREE, scene), () => buildLandstrassen(THREE, scene), () => { peakGrid() }, () => buildMountains(THREE, scene), () => { trees() }, () => buildForest(THREE, scene)]
 }
 
 /** Gelände aus dem Höhenraster von terrain.ts (gleiche Dreiecke wie in der Physik) */

@@ -1,4 +1,5 @@
 import { bwStrahl } from './bauwerk'
+import { hsStrahl } from './hafenstadt'
 import { offen } from './schaden'
 import { innerWall } from './casino'
 import { bridgeH, city, onDeck, type Bld } from './city'
@@ -66,6 +67,7 @@ export function shotHit(ax: number, ay: number, az: number, bx: number, by: numb
   { const q = bkStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, ...q.n) }
   { const q = bwStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, -dx / L, 0, -dz / L) }
   { const q = huetteStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, ...q.n) }
+  { const q = hsStrahl(ax, ay, az, bx, by, bz); if (q) hit(q.t, -dx / L, 0, -dz / L) }
   // Gelände und Decken, die keine Häuser sind. Wer unter der Erde kämpft (Tunnel, Bunker, Tiefgarage), hat keinen Boden über sich.
   if (ay > -0.4) {
     const N = Math.max(2, Math.ceil((L * k) / (L > 150 ? 2 : 1))), top = k; let py = ay, pt = 0

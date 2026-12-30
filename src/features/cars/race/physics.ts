@@ -115,6 +115,7 @@ function surfAt(x: number, z: number, y: number, chase: boolean): number {
   if (imFluss(x, z)) return laufY(x, z) + 0.12
   const inP = inParkXZ(x, z)
   let g = inP ? -Infinity : hillH(x, z)
+  if (x > 806 && z > 700 && aufPier(x, z)) g = Math.max(g, 0) // Hafenstadt: Kai über dem Strand
   const r = chase ? 0 : roofH(x, z)
   if (r > 0 && r <= y + 1.4) g = Math.max(g, r)
   for (const h of parkSurfaces(x, z)) if (h <= y + 1.4) g = Math.max(g, h)

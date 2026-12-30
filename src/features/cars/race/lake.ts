@@ -18,8 +18,9 @@ export const inSea = (x: number, z: number, m = 0): boolean => x > (Math.abs(z) 
 export function coastX(z: number): number {
   const a = Math.abs(z)
   if (a <= SEA.z1) return SEA.x0
-  const t = Math.min(1, (a - SEA.z1) / 900)
-  return SEA.x0 + 640 * t * t * (3 - 2 * t) + Math.sin(z / 83) * 14 * Math.min(1, (a - SEA.z1) / 120)
+  // im Norden bleibt die Küste vor der Hafenstadt gerade, erst dahinter weicht sie zurück
+  const w = z > 0 ? Math.max(0, Math.min(1, (965 - z) / 90)) : 0, b = a - Math.min(a - SEA.z1, 150) * w * w * (3 - 2 * w), t = Math.min(1, (b - SEA.z1) / 900)
+  return SEA.x0 + 640 * t * t * (3 - 2 * t) + Math.sin(z / 83) * 14 * Math.min(1, (b - SEA.z1) / 120)
 }
 /** Breite des Strandes bis zur Wasserlinie (das Gelände fällt mit 6 % ab) */
 const BEACH = 15

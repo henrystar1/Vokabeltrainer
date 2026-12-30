@@ -18,13 +18,14 @@ const TON: Record<Art, string> = { erbse: '#fcd34d', kerze: '#93c5fd', boeller: 
 export const SilvBild = ({ a, size = 28 }: { a: Art; size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={TON[a]} strokeWidth="1.700" strokeLinejoin="round" strokeLinecap="round" aria-hidden>{P[a]}</svg>
 
 /** Leiste mit dem Feuerwerk, das man gerade benutzen kann */
-export default function SilvesterLeiste({ u, maus, onWahl, onProbe, onBereit, onKiste, onWurf }: { u: SilvUi; maus: boolean; onWahl: (a: Art) => void; onProbe: () => void; onBereit: () => void; onKiste: () => void; onWurf: () => void }) {
+export default function SilvesterLeiste({ u, maus, onWahl, onProbe, onBereit, onKiste, onWurf, onPlan }: { onPlan: () => void; u: SilvUi; maus: boolean; onWahl: (a: Art) => void; onProbe: () => void; onBereit: () => void; onKiste: () => void; onWurf: () => void }) {
   const t = u.zuend ? null : u.brennt !== null && u.hand !== 'kerze' ? 'Kurz drücken wirft nah, lange halten wirft weit' : u.hand === 'erbse' ? 'Klicken: werfen' : u.hand === 'kerze' && u.brennt !== null ? 'Halten: Kreise malen' : maus ? '1–9: auswählen · R: fallen lassen oder weglegen · #: fertig' : null
   return (
     <div className="silv-leiste" role="group" aria-label="Feuerwerk">
       {u.brennt !== null && <div className="silv-lunte" role="progressbar" aria-label="Lunte" aria-valuenow={Math.round(u.brennt * 100)}><i style={{ width: `${u.brennt * 100}%` }} /></div>}
       {u.kraft >= 0 && <div className="silv-kraft" aria-hidden><i style={{ width: `${20 + u.kraft * 80}%` }} /></div>}
-      {(u.bereit || u.kisteNah || u.zielNah) && <div className="silv-alles">
+      {u.brennt === null && !u.zuend && <div className="silv-alles">
+        {u.bereit !== 'ein' && <button type="button" onClick={onPlan}>Selbst aufstellen{maus && <kbd>P</kbd>}</button>}
         {u.bereit && <button type="button" onClick={onBereit}>{u.bereit === 'auf' ? 'Alles bereit machen' : 'Wieder einpacken'}{maus && <kbd>B</kbd>}</button>}
         {u.kisteNah && <button type="button" className="silv-heiss" onClick={onKiste}>Kiste anzünden{maus && <kbd>K</kbd>}</button>}
         {u.zielNah && <button type="button" className="silv-heiss" onClick={onWurf}>Feuerzeug werfen{maus && <kbd>L</kbd>}</button>}

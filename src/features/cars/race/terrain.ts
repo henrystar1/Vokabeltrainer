@@ -6,6 +6,7 @@ import { PAD } from './space'
 import { SEA, coastX } from './lake'
 import { SCHOOL_AREA } from './school'
 import { VILLA, ZUFAHRT } from './villa'
+import { strassenHoehe } from './landstrassen'
 
 /** Sanfte Hügel rund um die Stadt. Reine Daten: ein Höhenraster (20 m), das Physik und Zeichnung gemeinsam benutzen –
  *  so stehen Räder und Füße genau auf der gezeichneten Fläche. Stadt, Rennstrecke, Gleise, Hof, Schule, Flughafen und Startrampe bleiben eben. */
@@ -38,9 +39,15 @@ function hillMask(x: number, z: number): number {
   for (const [mx, mz] of [[-480, 1250], [480, 1250], [0, 1750]]) m = Math.min(m, sm((Math.hypot(x - mx, z - mz) - 350) / 90))
   return m
 }
+/** Raster mit Landstraßen: Wo das Gelände eben bleiben muss (Stadt, Villa, Flughafen …), ändert die Straße nichts */
 function nodeH(x: number, z: number): number {
+  const h = rohH(x, z); if (x > coastX(z) - 100 || hillMask(x, z) < 0.001 || (x < -960 && x > -1220 && z < -300 && z > -500)) return h
+  return strassenHoehe(x, z, h, rohH)
+}
+function rohH(x: number, z: number): number {
   const roll = 3 + 17 * noise2(x / 210 + 3.7, z / 210 + 9.1) + 6 * noise2(x / 85 + 41, z / 85 + 17) - 6
-  let h = Math.max(0, roll) * hillMask(x, z)
+  // weiter draußen werden die Hügel deutlich höher
+  let h = Math.max(0, roll) * hillMask(x, z) * (1 + 1.1 * sm((rectDist(x, z, -905, 860, -905, 850) - 90) / 170) * (z > 800 && z < 1450 ? sm((Math.abs(x) - 60) / 90) : 1))
   const d = Math.max(RIM.x0 - x, z - RIM.z1, RIM.z0 - z)
   if (d > 0) h += sm(d / RIM.w) * RIM.h * (0.55 + 0.9 * noise2(x / 130 + 5, z / 130 + 5))
   if (x < -890 && x > -1220 && z < -300 && z > -500) h = Math.max(h, burgFels(x, z)) // Felsen unter dem Schloss

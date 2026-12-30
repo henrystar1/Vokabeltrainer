@@ -13,6 +13,8 @@ export const HALT = { x: -999.5, z: 115 }
 export const ZUFAHRT: R4 = { x0: -1005, x1: -812, z0: 110, z1: 120 }
 /** steht im Garten neben der Auffahrt, damit der Weg vom Tor zum Haus frei ist */
 export const BRUNNEN = { x: -1040, z: 143, r: 4.6 }
+/** Whirlpool auf der Terrasse, Feuerstelle mit Sofas und der Teich der Flamingos (hausSys.ts) */
+export const WHIRL = { x: -1135.4, z: 139.6, r: 2.1 }, FEUER = { x: -1056, z: 82, r: 1.1 }, TEICH = { x: -1020, z: 49, r: 7.5 }
 export const HELIPAD = { x: -1032, z: 168, r: 9 }
 export const V_POOLS: ReadonlyArray<R4> = [{ x0: -1158, x1: -1146, z0: 94, z1: 136 }, { x0: -1066, x1: -1050, z0: 52, z1: 62 }]
 export const TUERME: ReadonlyArray<{ x: number; z: number }> = [{ x: -1171, z: 39 }, { x: -1171, z: 191 }, { x: -1009, z: 39 }, { x: -1009, z: 191 }]
@@ -118,6 +120,7 @@ export function villaPush(x: number, z: number, y: number, r = 0.35): { nx: numb
   if (vStand.rollo > 0.5) { for (const [zz, X, y0] of [...TUEREN_O.map((q) => [q, H.x1, 0] as const), ...TUEREN_W.map((q) => [q, H.x0, 0] as const), ...BALKON_T.map((q) => [q, H.x0, H.y1] as const)]) if (Math.abs(fy - y0) < 3) { const s = G4(x, z, { x0: X - 0.2, x1: X + 0.2, z0: zz[0], z1: zz[1] }, r); if (s) return s } if (fy < 4) { const s = G4(x, z, { x0: GARAGE.x0, x1: GARAGE.x1, z0: GARAGE.z0 - 0.2, z1: GARAGE.z0 + 0.2 }, r); if (s) return s } }
   if (!auto) for (const m of moebelR) if (y < m.y1 - 0.3 && y > m.y0 - 0.8) { const s = G4(x, z, m, r * 0.8); if (s) return s }
   if (fy < 1.2) for (const h of HECKEN) { const s = G4(x, z, h, r); if (s) return s }
+  if (fy < 0.6) for (const q of [WHIRL, FEUER]) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), R = q.r + 0.3 + r; if (d < R) return { nx: dx / (d || 1), nz: dz / (d || 1), depth: R - d } }
   if (fy < 1.4) { const dx = x - BRUNNEN.x, dz = z - BRUNNEN.z, d = Math.hypot(dx, dz), R = BRUNNEN.r + r; if (d < R) return { nx: dx / (d || 1), nz: dz / (d || 1), depth: R - d } }
   return null
 }

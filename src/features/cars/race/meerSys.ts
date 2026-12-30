@@ -16,7 +16,7 @@ type G = T.Group
 export type MeerJob = 'uboot' | 'patrouille' | 'forschung' | 'minen' | 'banditen' | 'gold' | 'drogen'
 export type Modus = '' | 'uboot' | 'rov' | 'geschuetz' | 'ruder' | 'frachter' | 'stille'
 export const MEER_JOBS: ReadonlyArray<{ k: MeerJob; titel: string; text: string }> = [
-  { k: 'uboot', titel: 'U-Boot-Jagd', text: 'Drei Frachter der Banditen schmuggeln Waffen. Nimm das U-Boot am Pier und versenk sie mit Torpedos.' },
+  { k: 'uboot', titel: 'U-Boot-Jagd', text: 'Drei Frachter der Banditen schmuggeln Waffen. Nimm das Museums-U-Boot in der Hafenstadt und versenk sie mit Torpedos.' },
   { k: 'patrouille', titel: 'Patrouille', text: 'Geh auf die Brücke der Fregatte und sprich mit dem Kapitän. Du bedienst das Geschütz gegen Banditenboote und Minen.' },
   { k: 'forschung', titel: 'Tiefsee-Forschung', text: 'Geh an Bord der „Meeresstern“. Mit dem ferngesteuerten Tauchroboter holst du fünf Proben vom Meeresgrund.' },
   { k: 'minen', titel: 'Minen räumen', text: 'Im Osten treiben alte Seeminen. Schalte fünf davon aus: abschießen, mit Torpedos treffen oder beim Tauchen entschärfen.' },
@@ -123,13 +123,13 @@ export function makeMeer(d: MeerDeps) {
     if (modus === 'uboot') {
       if (!not && boot.y < SEA_Y - 2.4) { d.say('Erst auftauchen (E)!'); return }
       setModus(''); const nah = Math.hypot(boot.x - LIEGE.uboot.x, boot.z - LIEGE.uboot.z) < 45
-      if (nah || not) { d.blende(); ubootHeim(); d.setFuss({ x: LIEGE.uboot.x, y: 0, z: -640, h: 0, sw: false }) } else { const w = vomSchiff(S.uboot, 6.5, 2); d.setFuss({ x: w.x, y: SEA_Y, z: w.z, sw: true }) }
+      if (nah || not) { d.blende(); ubootHeim(); d.setFuss({ x: LIEGE.uboot.x - 8.4, y: 0.05, z: LIEGE.uboot.z, h: -Math.PI / 2, sw: false }) } else { const w = vomSchiff(S.uboot, 6.5, 2); d.setFuss({ x: w.x, y: SEA_Y, z: w.z, sw: true }) }
     } else if (modus === 'rov') { d.say('Der Roboter muss erst zurück ans Schiff.') } else if (modus) { const g = modus === 'geschuetz' ? gPlatz.y : FB.y; setModus(''); if (anBord('fregatte')) d.setFuss({ y: g + 0.02 }) }
   }
   const vorneDran = () => { const p = d.ich(); return p.fuss && p.ok && !modus && !p.fliegt }
   const fr = makeFracht({ ...d, root, setModus, modus: () => modus, frei: vorneDran, andererJob: () => !!job || st.im(), fertig: d.fertig })
   const st = makeStille({ ...d, root, setModus, modus: () => modus, frei: vorneDran, andererJob: () => !!job || fr.im(), fertig: () => d.fertig('stille') })
-  const nahU = () => { const p = d.ich(); return vorneDran() && boot.y > SEA_Y - 2.6 && !!rumpfStoss(S.uboot, p.x, p.z, amLiegeplatz('uboot') && p.y > -0.5 ? 3.4 : 1.6) && p.y < 3 }
+  const nahU = () => { const p = d.ich(); return vorneDran() && boot.y > SEA_Y - 2.6 && !!rumpfStoss(S.uboot, p.x, p.z, amLiegeplatz('uboot') && p.y > -0.5 ? 7 : 1.6) && p.y < 3 }
   const nahMine = (): Mine | null => { const p = d.ich(); return vorneDran() && p.y < 0.5 ? minen.find((m) => !m.weg && Math.hypot(m.x - p.x, m.z - p.z) < 2.6 && Math.abs(m.y - p.y) < 3) ?? null : null }
   const nahTruhe = () => { const p = d.ich(); return vorneDran() && p.y < SEA_Y - 1 ? truh.findIndex((t) => !t.auf && Math.hypot(t.g.position.x - p.x, t.g.position.z - p.z) < 2.6 && Math.abs(t.g.position.y - p.y) < 2.6) : -1 }
   /** Orte auf dem Träger, den Containerschiffen und im Tauchzentrum */
@@ -311,7 +311,7 @@ export function makeMeer(d: MeerDeps) {
   const nah = <Q extends Punkt>(l: Q[]): Q | null => { const p = d.ich(); return l.reduce<Q | null>((a, b) => (!a || Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a), null) }
   const ziel = (): Punkt | null => {
     const j = job; if (!j) return st.ziel() ?? fr.ziel()
-    if (j.k === 'uboot') return modus === 'uboot' ? nah(feinde.filter((f) => !f.sinkt).map((f) => f.q)) : { x: S.uboot.x, z: S.uboot.z + 5.6 }
+    if (j.k === 'uboot') return modus === 'uboot' ? nah(feinde.filter((f) => !f.sinkt).map((f) => f.q)) : { x: S.uboot.x - 7, z: S.uboot.z }
     if (j.k === 'patrouille') return anBord('fregatte') ? (j.ph === 0 ? vomSchiff(S.fregatte, -1.9, 14.4) : modus === 'geschuetz' ? nah(feinde.filter((f) => !f.sinkt).map((f) => f.q)) : vomSchiff(S.fregatte, 2.8, 15)) : { x: TREPPEN[0].x0 - 1, z: -632 }
     if (j.k === 'forschung') { if (j.ph === 3) { if (j.n >= PROBEN.length) return vomSchiff(S.forschung, 0, -38); return PROBEN.filter((_, i) => probM[i].visible).reduce<Punkt | null>((a, b) => (!a || Math.hypot(b.x - rov.x, b.z - rov.z) < Math.hypot(a.x - rov.x, a.z - rov.z) ? b : a), null) } return j.ph ? null : anBord('forschung') ? vomSchiff(S.forschung, 0, -8.2) : { x: TREPPEN[1].x0 - 1, z: -687 } }
     if (j.k === 'gold') { if (!ausr || j.n >= 5) return TAUCHSHOP; return nah(GOLD.filter((_, i) => goldW[i] <= 0)) }
@@ -322,7 +322,7 @@ export function makeMeer(d: MeerDeps) {
   const ui = (): EinsatzUi | null => {
     const j = job; if (!j && st.im()) return st.ui(); if (!j && fr.im()) return fr.ui(); if (!j) return modus === 'uboot' ? { titel: 'U-Boot', frage: false, rest: 0, funk: `Tiefe ${Math.max(0, Math.round(SEA_Y - 1.2 - boot.y))} m · ${Math.round(Math.abs(boot.v) * 3.6)} km/h · Rumpf ${Math.ceil(bootHp)} % · Torpedos ${rohre.filter((t) => t <= 0).length}/2`, schritte: [] } : null
     const Sch = (l: Array<[string, boolean]>) => { const n = l.findIndex(([, ok]) => !ok); return l.map(([t, ok], k) => ({ t, ok, jetzt: k === n })) }, b = { titel: info(j.k).titel, frage: false, rest: 0 }
-    if (j.k === 'uboot') return { ...b, funk: modus === 'uboot' ? `Tiefe ${Math.max(0, Math.round(SEA_Y - 1.2 - boot.y))} m · Rumpf ${Math.ceil(bootHp)} % · Torpedos ${rohre.filter((t) => t <= 0).length}/2` : 'Das U-Boot liegt am großen Pier.', schritte: Sch([['Steig ins U-Boot', modus === 'uboot' || j.n > 0], [`Versenk die Frachter (${j.n}/3)`, false]]), stand: Math.round((j.n / 3) * 100) }
+    if (j.k === 'uboot') return { ...b, funk: modus === 'uboot' ? `Tiefe ${Math.max(0, Math.round(SEA_Y - 1.2 - boot.y))} m · Rumpf ${Math.ceil(bootHp)} % · Torpedos ${rohre.filter((t) => t <= 0).length}/2` : 'Das U-Boot liegt am Ponton der Landungsbrücken.', schritte: Sch([['Steig ins U-Boot', modus === 'uboot' || j.n > 0], [`Versenk die Frachter (${j.n}/3)`, false]]), stand: Math.round((j.n / 3) * 100) }
     if (j.k === 'patrouille') return { ...b, funk: j.ph ? `Fregatte ${Math.max(0, Math.ceil(fregHp))} %` : 'Die Treppe steht am großen Pier.', schritte: Sch([['Geh an Bord der Fregatte', j.ph > 0 || anBord('fregatte')], ['Geh die Treppe hoch zum Kapitän auf der Brücke', j.ph > 0], ['Beschütz das Schiff mit dem Geschütz', false]]), stand: Math.round((wp / PATROUILLE.length) * 100) }
     if (j.k === 'forschung') return { ...b, funk: j.ph === 3 ? `Tiefe ${Math.round(SEA_Y - rov.y)} m · Akku ${Math.max(0, Math.round((strom / 360) * 100))} %` : j.ph === 1 ? 'Unterwegs zu den heißen Quellen …' : j.ph === 2 ? 'Der Roboter wird abgesetzt …' : '', schritte: Sch([['Geh an Bord der „Meeresstern“', j.ph > 0 || anBord('forschung')], ['Sprich mit Dr. Meer', j.ph > 0], [`Sammle Proben (${j.n}/${PROBEN.length})`, j.n >= PROBEN.length], ['Bring den Roboter zurück ans Heck', j.ph > 3]]), stand: Math.round((j.n / PROBEN.length) * 100) }
     if (j.k === 'gold') return { ...b, funk: ausr ? `Du trägst ${tragen} Goldbarren.` : 'Das Tauchzentrum ist in der Bootshalle im Militärhafen.', schritte: Sch([['Leih dir die Taucherausrüstung', ausr], [`Birg fünf Goldbarren (${Math.min(5, j.n)}/5)`, j.n >= 5], ['Bring das Gold ins Tauchzentrum', false]]), stand: Math.min(5, j.n) * 20 }

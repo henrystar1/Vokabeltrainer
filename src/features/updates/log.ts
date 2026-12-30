@@ -3,6 +3,23 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 254,
+    title: 'Update 254: Hafenstadt, Landstraßen und Feuerwerk-Editor',
+    items: [
+      'Neuer Stadtteil am Hafen nach dem Vorbild von Hamburg: Landungsbrücken mit Uhrturm, Speicherstadt an zwei Fleeten, Fischmarkthalle und Konzerthaus mit Wellendach. Mit dem Aufzug kommst du auf die Plaza, an der Promenade gibt es Fischbrötchen.',
+      'Am Ponton liegt jetzt das U-Boot-Museum. Das U-Boot dort ist das, mit dem du fahren kannst. Den Dreimaster und den alten Frachter kannst du betreten, und mit dem Jetski kommst du unter den Bogenbrücken durch.',
+      'Sechs neue Landstraßen führen kurvig über die Hügel rund um die Stadt, zusammen etwa 14 Kilometer, mit Namensschildern und Aussichtsplätzen.',
+      'Feuerwerk selbst aufstellen: Tippe beim Feuerwerk auf „Selbst aufstellen“ oder drück P. Stell alles hin, zieh Zündschnüre und wähl die Länge, dann zündet es verzögert. Du kannst Pläne speichern und vorher einen Probelauf machen. Der Admin hat unbegrenzt viel Feuerwerk.',
+      'Butler Konrad vor der Villa und Baronin Adele am Schlossgartenweg haben je drei Aufträge für dich. Für Konrads Aufträge bekommst du einen Gästepass.',
+      'In der Villa gibt es mehr zu tun: Whirlpool, Feuerstelle, Flamingos, Klavier, Küche, Saftbar und Billard.',
+      'Beim Einladen geht der Kofferraum richtig auf, und man sieht, was drin liegt. Beim SWAT-Wagen kommt alles hinten hinein, wo sonst jemand sitzt.',
+      'Mit dem Fluganzug kannst du nicht mehr durch Dächer und Decken fliegen.',
+      'Das schwere Scharfschützengewehr holt jemanden im Fluganzug mit einem einzigen Treffer herunter.',
+      'Auf dem Jetski bleibst du beim Schießen richtig im Sattel sitzen und hältst die Waffe mit beiden Händen.',
+      'Zuschauen: Die Vokabelseite liegt nicht mehr vor der Stadt, du siehst jetzt wieder das Spiel.',
+    ],
+  },
+  {
     nr: 253,
     title: 'Update 253: Kofferraum und liegen gebliebene Sachen',
     items: [

@@ -45,7 +45,8 @@ export interface KofferDeps {
   waffen: () => Stueck[]; ablegen: (k: Sache, bis: number) => void; nehmen: (q: Stueck) => string | null; /** gekaufte Waffe wieder ins Versteck bzw. mit Frist */ frist: (k: Sache, bis: number) => void; /** im Kofferraum gemeldete eigene Waffen */ imAuto: () => Sache[]
   feuer: { da: () => Vorrat; geben: (a: Art | null) => Vorrat; nehmen: (v: Vorrat) => Vorrat; kiste: (v: Vorrat) => boolean; /** alles am Körper */ alles: () => Vorrat; brand: (x: number, y: number, z: number, v: Vorrat) => void; /** Rest aus alten Spielständen */ alt: () => Vorrat | null }
   beute: { geben: () => { s?: number[]; c?: number[] }; nehmen: (s: number[] | undefined, c: number[] | undefined) => void }
-  modell: (i: Inhalt) => T.Object3D; say: (s: string) => void; ton: (k: 'open' | 'pick' | 'punch' | 'jam') => void; senden: (p: Record<string, unknown>) => void; zeig: (u: KofferUi | null) => void
+  modell: (i: Inhalt) => T.Object3D; say: (s: string) => void; ton: (k: 'open' | 'pick' | 'punch' | 'jam') => void; senden: (p: Record<string, unknown>) => void; zeig: (u: KofferUi | null, a?: KofferAuto | null, i?: Inhalt | null) => void
+  /** Sachen fliegen zwischen Hand und Auto */ flug?: (i: Inhalt, rein: boolean, a: KofferAuto) => void; /** ein Mitspieler hat an diesem Auto die Klappe auf (oder zu) */ fremdAuf?: (von: string, key: string, auf: boolean, i: Inhalt) => void
 }
 interface Tasche { id: string; u: string; x: number; y: number; z: number; lvl: number; am: number; n: number; i: Inhalt; m: T.Group; nass: boolean }
 
@@ -80,12 +81,12 @@ export function makeKoffer(d: KofferDeps) {
   }
 
   /* ---- Kofferraum ---- */
-  const zeig = () => { if (!offen) { d.zeig(null); return } const i = offen.von ? fremd : holt(offen.key); d.zeig({ hier: { w: d.waffen().map((q) => q.k), f: d.feuer.da() }, drin: i ? { w: i.w, f: i.f } : null, fremd: !!offen.von, ich: d.id }) }
-  const zu = () => { if (!offen) return; offen = null; fremd = null; d.ton('punch'); zeig() }
+  const zeig = () => { if (!offen) { d.zeig(null); return } const i = offen.von ? fremd : holt(offen.key); d.zeig({ hier: { w: d.waffen().map((q) => q.k), f: d.feuer.da() }, drin: i ? { w: i.w, f: i.f } : null, fremd: !!offen.von, ich: d.id }, offen, i); d.senden({ k: 'kx', i: offen.key, b: offen.von || d.id, o: 1, v: flach(i ?? leer()) }) }
+  const zu = () => { if (!offen) return; d.senden({ k: 'kx', i: offen.key, b: offen.von || d.id, o: 0 }); offen = null; fremd = null; d.ton('punch'); zeig() }
   const melde = (key: string) => d.senden({ k: 'ki', i: key, v: flach(holt(key)) })
   const zurueck = (i: Inhalt) => { if (istLeer(i)) return; const r = anMich(i).rest; if (istLeer(r)) return; const p = d.ich(); hinlegen(p.x + Math.sin(p.h) * 0.8, p.y, p.z + Math.cos(p.h) * 0.8, p.lvl, r); d.say('Dafür war kein Platz mehr. Es liegt neben dir.') }
   const rein = (v: Inhalt) => {
-    if (!offen || istLeer(v)) return
+    if (!offen || istLeer(v)) return; d.flug?.(v, true, offen)
     if (offen.von) { const n = nr++; wartet.set(n, { am: uhr, zurueck: v }); if (fremd) fremd = einpacken(fremd, v).drin; d.senden({ k: 'kr', an: offen.von, i: offen.key, n, v: flach(v) }) }
     else { const r = einpacken(holt(offen.key), v); for (const q of v.w) if (q.o === d.id && !r.rest.w.includes(q)) d.frist(q.k, 0); setz(offen.key, r.drin); if (!istLeer(r.rest)) { zurueck(r.rest); d.say('Der Kofferraum ist voll.') } }
     d.ton('punch'); zeig()
@@ -93,7 +94,7 @@ export function makeKoffer(d: KofferDeps) {
   const raus = (was: Inhalt) => {
     if (!offen || istLeer(was)) return
     if (offen.von) { const n = nr++; wartet.set(n, { am: uhr, zurueck: null }); d.senden({ k: 'kt', an: offen.von, i: offen.key, n, v: flach(was) }); return }
-    const r = auspacken(holt(offen.key), was), m = anMich(r.da); setz(offen.key, zusammen(r.drin, m.rest)); for (const q of m.rest.w) if (q.o === d.id) d.frist(q.k, 0); d.ton(m.grund ? 'jam' : 'pick'); if (m.grund) d.say(m.grund); zeig()
+    const r = auspacken(holt(offen.key), was), m = anMich(r.da); { const w = auspacken(r.da, m.rest).drin; if (!istLeer(w)) d.flug?.(w, false, offen) } setz(offen.key, zusammen(r.drin, m.rest)); for (const q of m.rest.w) if (q.o === d.id) d.frist(q.k, 0); d.ton(m.grund ? 'jam' : 'pick'); if (m.grund) d.say(m.grund); zeig()
   }
   const aktion = (): { t: string; tu: () => void } | null => {
     const p = d.ich(); if (!p.fuss || !p.ok || offen) return null; const q = nahTasche(); if (q) return { t: `${q.u === d.id ? 'Deine Sachen' : 'Tasche'} aufheben (G)`, tu: () => aufheben(q) }
@@ -137,8 +138,9 @@ export function makeKoffer(d: KofferDeps) {
       if (m.k === 'ta') { const p = m.p; if (weg.has(i) || !Array.isArray(p) || p.length !== 3 || !p.every((v) => typeof v === 'number' && Number.isFinite(v))) return; const v = liesInhalt(m.v); if (!istLeer(v)) legTasche(i, typeof m.o === 'string' ? m.o.slice(0, 64) : u, p[0] as number, p[1] as number, p[2] as number, Number(m.l) || 0, v, n, m.w === 1); return }
       if (m.k === 'tw') { weg.add(i); wegTasche(i); return }
       if (m.k === 'ki') { if (offen?.von === u && offen.key === i) { fremd = liesInhalt(m.v); zeig() } return }
+      if (m.k === 'kx') { if (typeof m.b === 'string') d.fremdAuf?.(m.b.slice(0, 64), i, m.o === 1, liesInhalt(m.v)); return }
       if (m.an !== d.id) return
-      if (m.k === 'kg') { const w = wartet.get(n); if (!w) return; wartet.delete(n); const v = liesInhalt(m.v); if (w.zurueck) { zurueck(v); if (!istLeer(v)) d.say('Der Kofferraum ist voll.') } else { const r = anMich(v); d.ton(r.grund ? 'jam' : 'pick'); if (r.grund) d.say(r.grund); if (!istLeer(r.rest)) { if (offen) rein(r.rest); else zurueck(r.rest) } } zeig(); return }
+      if (m.k === 'kg') { const w = wartet.get(n); if (!w) return; wartet.delete(n); const v = liesInhalt(m.v); if (w.zurueck) { zurueck(v); if (!istLeer(v)) d.say('Der Kofferraum ist voll.') } else { const r = anMich(v); if (offen) { const q = auspacken(v, r.rest).drin; if (!istLeer(q)) d.flug?.(q, false, offen) } d.ton(r.grund ? 'jam' : 'pick'); if (r.grund) d.say(r.grund); if (!istLeer(r.rest)) { if (offen) rein(r.rest); else zurueck(r.rest) } } zeig(); return }
       if (i !== FAHR && !mein.has(i) && !d.steht(i)) { if (m.k === 'kr') d.senden({ k: 'kg', an: u, i, n, v: flach(liesInhalt(m.v)) }); return }
       if (m.k === 'ka') melde(i)
       else if (m.k === 'kr') { const r = einpacken(holt(i), liesInhalt(m.v)); setz(i, r.drin); d.senden({ k: 'kg', an: u, i, n, v: flach(r.rest) }); melde(i) }

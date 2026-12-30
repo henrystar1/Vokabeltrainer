@@ -4,6 +4,21 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 254
+  'Selbst aufstellen': 'Installer soi-même',
+  'Fischbrötchen essen (G)': 'Manger un sandwich au poisson (G)',
+  'Aufzug zur Plaza (G)': 'Ascenseur vers la Plaza (G)',
+  'Aufzug nach unten (G)': 'Ascenseur vers le bas (G)',
+  'Flamingos füttern (G)': 'Nourrir les flamants roses (G)',
+  'Marshmallow grillen (G)': 'Griller un marshmallow (G)',
+  'In den Whirlpool setzen (G)': 'Entrer dans le jacuzzi (G)',
+  'Billardkugeln anstoßen (G)': 'Casser les billes de billard (G)',
+  'Die Gartenparty': 'La fête au jardin',
+  'Der Einbrecher': 'Le cambrioleur',
+  'Der vergessene Code': 'Le code oublié',
+  'Die Geister im Schlosspark': 'Les fantômes du parc du château',
+  'Das Ringturnier': 'Le tournoi des anneaux',
+  'Das verlorene Siegel': 'Le sceau perdu',
   // Update 253
   'Kofferraum öffnen (G)': 'Ouvrir le coffre (G)',
   'Deine Sachen aufheben (G)': 'Ramasser tes affaires (G)',

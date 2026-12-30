@@ -23,6 +23,8 @@ export interface VillaDeps {
 }
 const KEY = 'vt-villa-ausweis'
 export const hatAusweis = (): boolean => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
+/** Gästepass vom Butler, gilt nur während eines Auftrags in der Villa */
+export const gast = { an: false }
 export const setAusweis = (an: boolean): void => { try { if (an) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY) } catch { /* egal */ } }
 interface Wache { m: G; art: 'wache' | 'sniper'; x: number; y: number; z: number; h: number; heim: { x: number; z: number; h: number }; runde: Array<{ x: number; z: number }>; ri: number; hp: number; tot: number; cd: number; ziel: number; ph: number; sp: number; salve: number }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), kl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -39,7 +41,7 @@ export function makeVilla(d: VillaDeps) {
   const waerter = d.figur('waerter', 20); bau.root.add(waerter); waerter.position.set(PX, 0.18, PFORTE.z0 + 1.35); waerter.rotation.y = Math.PI
   const laser = TUERME.map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; m.frustumCulled = false; scene.add(m); return m })
   let check: { t: number; ok: boolean; gesagt: boolean } | null = null, sperre = 0, torZu = 0, alarm = 0, warn = 0, torT = 0, karten = 0, rolloZiel = 0, drinT = 0, letzteV = 0, naehe = false, rolloT = 0, schutz = 0
-  const darf = () => d.admin() || hatAusweis()
+  const darf = () => d.admin() || gast.an || hatAusweis()
   /** Der Admin ist der Chef: für ihn gibt es nie Alarm */
   const alarmAn = (t: string) => { if (d.admin()) { if (warn <= 0) { warn = 6; d.say('Security: „Alles gut, Chef! Auf Sie schießt hier niemand.“') } return } if (alarm <= 0) { d.say(t); d.ton('alarm', 0); for (const w of wachen) { w.cd = Math.max(w.cd, w.art === 'sniper' ? 0.9 + Math.random() * 0.8 : 0.5); w.ziel = 0 } } if (alarm <= 0) rolloT = 18; torZu = 0; alarm = 14 }
   const bruch = (v: number, eigen: boolean) => { if (vStand.kaputt) return; vStand.kaputt = true; torT = 90; bau.torWeg(Math.abs(v)); d.funken(TOR.x, 1.4, TOR.z, 26); if (eigen) { d.ton('crash', 0); d.senden({ a: 'bruch' }) } }

@@ -5,6 +5,7 @@ import { bumpH, pruneBumps } from './skislope'
 import { inselH } from './insel'
 import { krater, kraterTief } from './krater'
 import { rollH } from './terrain'
+import { landWege } from './landstrassen'
 import { PEAKS, mountainRoad, peakH, type Mountain } from './peaks'
 
 /** Gelände hinter der Stadt: Außenbereich nördlich der Stadtmauer (Tor in der Mitte) mit drei Bergen und Straßen darüber. */
@@ -70,7 +71,8 @@ export function outRoads(): Pt[][] {
     roads.push(m.z === 1250 ? line([0, 1250], s[0]) : [...line([0, 1385], [150, 1425]), ...line([150, 1425], [300, 1540]), ...line([300, 1540], s[0])])
     roads.push(s)
   }
-  roads.push(ringPath())
+  roads.push(...landWege())
+  roads.push(ringPath()) // immer zuletzt (outlandMesh.ts, gfx/lift.ts)
   return roads
 }
 /** Liegt der Punkt im Außenbereich (hinter dem Tor/der Mauer)? */

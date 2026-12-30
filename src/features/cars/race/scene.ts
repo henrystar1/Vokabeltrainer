@@ -9,6 +9,7 @@ import { buildLake } from './lakeMesh'
 import { buildPort } from './portMesh'
 import { makeJetski } from './jetskiMesh'
 import { baueHafen } from './hafenMesh'
+import { baueHafenstadt } from './hafenstadtMesh'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildWetter, type WetterFx } from './wetterMesh'
 import { nassAmount, nassHimmel } from './gfx/surfaces'
@@ -1021,7 +1022,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
   let setFacHidden: (b: Bld, on: boolean) => void = () => undefined
   const lakeFx = buildLake(THREE, scene, night)
   let nachtN = night ? 1 : 0
-  let hafenFx: ReturnType<typeof baueHafen> | undefined, portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
+  let hafenFx: ReturnType<typeof baueHafen> | undefined, stadtFx: ReturnType<typeof baueHafenstadt> | undefined, portFx: ReturnType<typeof buildPort> | undefined, skiFx: ReturnType<typeof buildSkiArea> | undefined, transitFx: ReturnType<typeof buildTransit> | undefined
   nightHooks.push(buildStreetLamps(THREE, scene))
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = [], kinds: number[] = []
   // Wandart je Haus: 0 Putz, 1 Ziegel, 2 Betonplatten
@@ -1325,7 +1326,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     scene.add(bar)
   }
   baked(THREE, scene, () => buildParkhaus(THREE, scene, night))
-  stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) }, () => { hafenFx = baueHafen(THREE, scene, night) })
+  stages.add(() => buildStreetSigns(THREE, scene), ...outlandJobs(THREE, scene), () => { transitFx = buildTransit(THREE, scene) }, () => { skiFx = buildSkiArea(THREE, scene) }, () => { portFx = buildPort(THREE, scene, night) }, () => { hafenFx = baueHafen(THREE, scene, night) }, () => { stadtFx = baueHafenstadt(THREE, scene, night) })
 
   // Brücken
   for (const br of BRIDGES) {
@@ -1362,7 +1363,7 @@ function buildCity(THREE: THREE, scene: T.Scene, ground: T.Mesh, night: boolean,
     d.position.set(x, bridgeH(x, zc) + 0.08, zc); scene.add(d)
   } })
   }
-  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { nachtN = n; for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number, cam?: T.Vector3) => { lakeFx.tick(ms); portFx?.tick(ms); hafenFx?.tick((Date.now() / 1000) % 86400, nachtN); skiFx?.tick(Date.now()); transitFx?.tick(Date.now(), cam) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
+  return { haus, showInterior, setVault: shops.setVault, shops, smashGlass, setNight: (n) => { nachtN = n; for (const h of nightHooks) h(n) }, refreshInterior: () => viewer.refresh(wallFor), tickLake: (ms: number, cam?: T.Vector3) => { lakeFx.tick(ms); portFx?.tick(ms); hafenFx?.tick((Date.now() / 1000) % 86400, nachtN); stadtFx?.tick((Date.now() / 1000) % 86400, nachtN); skiFx?.tick(Date.now()); transitFx?.tick(Date.now(), cam) }, decorHide: (b, on) => { houseDecor.hide(b, on); undefined }, hideBuilding }
 }
 
 
