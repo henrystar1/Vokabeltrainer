@@ -119,6 +119,8 @@ export function makeKoffer(d: KofferDeps) {
     knall: (k: string, x: number, y: number, z: number) => { const i = mein.get(k); if (!i) return; mein.delete(k); if (offen && !offen.von && offen.key === k) zu(); if (zahl(i.f)) d.feuer.brand(x, y, z, i.f); if (i.w.length) { const a = Math.random() * 6; hinlegen(x + Math.sin(a) * 3.2, y, z + Math.cos(a) * 3.2, 0, { w: i.w, f: {} }) } merk() },
     /** Tod: alles, was man bei sich hatte, bleibt liegen */
     tod: (x: number, y: number, z: number, lvl: number, waffen: boolean): boolean => { zu(); const w = waffen ? d.waffen() : []; for (const q of w) d.ablegen(q.k, jetzt() + FRIST); const i: Inhalt = { w, f: d.feuer.alles(), ...d.beute.geben() }; if (istLeer(i)) return false; hinlegen(x, y, z, lvl, i); return true },
+    /** Feuerwerk aus allen eigenen Kofferräumen holen (die Kiste wird gerufen) */
+    feuerwerk: (): Vorrat => { let f: Vorrat = {}; for (const [k, i] of [...mein]) if (zahl(i.f)) { f = zusammen({ w: [], f }, { w: [], f: i.f }).f; setz(k, { w: i.w, f: {} }) } if (zahl(rest.f)) { f = zusammen({ w: [], f }, { w: [], f: rest.f }).f; rest = { w: rest.w, f: {} } } merk(); return f },
     voll: () => { let a = rest; for (const i of mein.values()) a = zusammen(a, i); return zahl(a.f) > 0 },
     meine: () => [...taschen.values()].filter((q) => q.u === d.id).map((q) => ({ x: q.x, z: q.z })),
     tick: (dt: number) => {

@@ -48,7 +48,7 @@ function seaGeometry(THREE: THREE): T.BufferGeometry {
   for (let z = -5200; z < -1700; z += 700) zs.push(z)
   for (let z = -1700; z <= 1720; z += 20) zs.push(z)
   for (let z = 2400; z <= 5400; z += 750) zs.push(z)
-  for (const z of zs) for (const [o, s] of off) { const quay = Math.abs(z) <= SEA.z1; pos.push(coastX(z) + (quay ? Math.max(o, -0.6) : o + 14), SEA_Y, z); sh.push(quay ? s * 0.55 : s) }
+  for (const z of zs) for (const [o, s] of off) { const quay = Math.abs(z) <= SEA.z1 + 20; pos.push(coastX(z) + (quay ? Math.max(o, -0.6) : o + 14), SEA_Y, z); sh.push(quay ? s * 0.55 : s) }
   const n = off.length
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(sh, 1)); g.setIndex(idx); g.computeVertexNormals(); return g

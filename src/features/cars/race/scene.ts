@@ -10,6 +10,7 @@ import { buildPort } from './portMesh'
 import { makeJetski } from './jetskiMesh'
 import { baueHafen } from './hafenMesh'
 import { baueHafenstadt } from './hafenstadtMesh'
+import { aufBoden, bauGold } from './goldLicht'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildWetter, type WetterFx } from './wetterMesh'
 import { nassAmount, nassHimmel } from './gfx/surfaces'
@@ -769,7 +770,8 @@ function addJets(THREE: THREE, g: T.Group, len: number, wid: number): void {
 function nameSprite(THREE: THREE, name: string, y: number): T.Sprite {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64
   const g = c.getContext('2d')!
-  g.font = 'bold 32px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#000b'; g.fillText(name.slice(0, 14), 129, 44); g.fillStyle = '#fff'; g.fillText(name.slice(0, 14), 128, 42)
+  const t = name.slice(0, 26); let px = 32; do { g.font = `bold ${px}px sans-serif`; px -= 2 } while (px > 14 && g.measureText(t).width > 250)
+  g.textAlign = 'center'; g.fillStyle = '#000b'; g.fillText(t, 129, 44); g.fillStyle = '#fff'; g.fillText(t, 128, 42)
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), /** Namen von Polizei und Armee sieht man nicht durch Wände */ depthTest: /^(Polizei|Panzer|SWAT|Kampf|Streife|Sniper)/.test(name), depthWrite: false, transparent: true }))
   s.scale.set(5, 1.25, 1); s.position.y = y; s.renderOrder = 10
   return s
@@ -957,8 +959,9 @@ function buildZwei(THREE: THREE, kind: string, color: string, name: string, isMe
     for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), m); q.position.set(s * (W / 2 + 0.012), 0.47, 0.14); q.rotation.y = s * Math.PI / 2; q.userData.badge = s; g.add(q) }
   }
   // Leuchtkante: Schein auf der Straße
-  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (cv) { cv.width = 64; cv.height = 128; const x = cv.getContext('2d'); if (x) { x.setTransform(1, 0, 0, 2, 0, 0); const q = x.createRadialGradient(32, 32, 4, 32, 32, 31); q.addColorStop(0, 'rgba(255,196,80,.8)'); q.addColorStop(0.55, 'rgba(255,170,40,.28)'); q.addColorStop(1, 'rgba(255,170,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64) } const u = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, L * 1.35).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 })); u.position.y = 0.06; u.userData.noCast = true; g.add(u) }
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (cv) { cv.width = 64; cv.height = 128; const x = cv.getContext('2d'); if (x) { x.setTransform(1, 0, 0, 2, 0, 0); const q = x.createRadialGradient(32, 32, 4, 32, 32, 31); q.addColorStop(0, 'rgba(255,196,80,.8)'); q.addColorStop(0.55, 'rgba(255,170,40,.28)'); q.addColorStop(1, 'rgba(255,170,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64) } const u = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, L * 1.35).rotateX(-Math.PI / 2), aufBoden(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }))); u.position.y = 0.06; u.userData.noCast = true; g.add(u) }
   groundShade(THREE, g, W * 1.25, L * 1.12)
+  if (au) bauGold(THREE, g, L, W)
   if (!isMe) g.add(nameSprite(THREE, name, 2.6))
   Object.assign(g.userData, { wheels: p.wheels, wheelR: 0.375, paint: p.paint, paint0: new THREE.Color(col), body: p.body, len: L, wid: W, door: p.door, wingDoor: true, win: { x: 0.9, y: 0.72, z: 0 } })
   return g

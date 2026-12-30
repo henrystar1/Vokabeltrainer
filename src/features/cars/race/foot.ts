@@ -16,6 +16,7 @@ import { amFels, GR, gStand, grubeBoden, grubeDecke, grubeSchritt, imEinschnitt,
 import { KELLER, kellerClamp } from './keller'
 import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
+import { raumBoden, raumClamp, raumDecke } from './raum'
 import { huettePush, huetteTop } from './huette'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
@@ -81,6 +82,7 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 /** Boden unter der Figur: Gelände oder Parkhaus-Ebene, die höchstens 0,6 m über den Füßen liegt. */
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   if (lvl === -3) return x < -900 ? KELLER.y : 0 // Bunker der Villa bzw. Stollen der Mine
+  if (lvl === -5) return raumBoden(x, z, y) // Innenräume (raum.ts)
   if (lvl === -4) return Math.max(grubeBoden(x, z, y), x > GR.x0 ? bkTop(x, z, y) : -Infinity)
   if (lvl === 0 && x > 240 && x < 268 && imEinschnitt(x, z)) return 0
   if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
@@ -176,6 +178,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   } else if (lvl === -4) { const c = grubeSchritt(w.x, w.z, x, z, w.y); x = c.x; z = c.z; if (c.raus) lvl = 0; if (x > GR.x0) { const q = bkPush(x, z, w.y); if (q) { const X = x + q.nx * q.depth, Z = z + q.nz * q.depth; if (passt(X, w.y, Z)) { x = X; z = Z } else { x = w.x; z = w.z } } } schacht = imSchacht(x, z, w.y); const a = c.raus || stunned || grounded ? null : amFels(x, z, w.y, h), will = inp.kletter ?? 0
     // Am Fels klettern: Springen halten = hoch, runter = Umschalt, loslassen = festhalten. An der Kante zieht man sich von selbst hinauf. Ein kurzer Sprung bleibt ein Sprung.
     if (a && (kl > 0 || will < 0 || (will > 0 && w.vy < 2.5))) { steigt = true; kl = 1; klettert = will > 0 ? (a.oben ? 0 : 1) : will; if (will > 0 && a.oben) { const q = grubeSchritt(x, z, x + a.dx * 2 * dt, z + a.dz * 2 * dt, w.y); x = q.x; z = q.z } } else if (!a) kl = 0
+  } else if (lvl === -5) { const c = raumClamp(x, z, w.y); x = c.x; z = c.z
   } else if (lvl === -3) { const c = x < -900 ? kellerClamp(x, z) : mineClamp(x, z); x = c.x; z = c.z; if (c.raus) lvl = 0
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
@@ -211,6 +214,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
   if (steigt) { vy = 0; y = Math.max(g, w.y + 2.6 * gStand.tempo * klettert * dt) } // Klettern in der Erzgrube
   else if (swimNow) { /* Auftrieb: Höhe folgt dem Wasser */ } else if (y > g + 0.02 || vy > 0) { vy -= footConfig.grav * dt; y += vy * dt; if (y <= g) { y = g; auf = Math.max(0, -vy); vy = 0 } } else { y = g; vy = 0 }
   if (schacht && vy < -1.6) { vy = -1.6; y = Math.max(g, w.y - 1.6 * dt) }
+  if (lvl === -5) { const d = raumDecke(w.y) - 1.82; if (y > d) { y = Math.max(g, d); vy = Math.min(0, vy) } }
   if (lvl === -4) { const d = grubeDecke(x, z, w.y) - 1.78; if (y > d) { y = Math.max(g, d); vy = Math.min(0, vy) } }
   const speed = Math.hypot(Math.sin(h) * sp - Math.cos(h) * sd + vx, Math.cos(h) * sp + Math.sin(h) * sd + vz)
   return { ...w, x, z, h, y, vy, vx, vz, lvl, stun: Math.max(0, w.stun - dt), inv: Math.max(0, w.inv - dt), ph: w.ph + Math.min(speed, 8) * dt * (swimNow ? 1.6 : 1.7), sp: speed, sw: swimNow, dv, du: du && !swimNow, auf, kl }

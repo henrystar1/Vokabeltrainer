@@ -4,6 +4,26 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 255
+  'Ins U-Boot steigen (G)': 'Monter dans le sous-marin (G)',
+  'Mit dem Beiboot zum U-Boot fahren (G)': 'Rejoindre le sous-marin en canot (G)',
+  'Hinausgehen (G)': 'Sortir (G)',
+  'Hinaufklettern (G)': 'Remonter (G)',
+  'Raus aus dem Boot! (G)': 'Quitter le bateau ! (G)',
+  'Ans Steuer setzen (G)': 'Prendre la barre (G)',
+  'Durchs Sehrohr schauen (G)': 'Regarder dans le périscope (G)',
+  'Sonar-Ping senden (G)': 'Envoyer un ping sonar (G)',
+  'Volle Kraft voraus! (G)': 'En avant toute ! (G)',
+  'Leck abdichten (G)': 'Colmater la fuite (G)',
+  'Jagd auf Schmuggler starten (G)': 'Lancer la chasse aux contrebandiers (G)',
+  'Selbst schwimmen (X)': 'Nager soi-même (X)',
+  'MELDEN': 'SIGNALER',
+  'Kiste rufen': 'Appeler la caisse',
+  'LICHTHUPE': 'APPEL DE PHARES',
+  'Miniaturwelt betreten (G)': 'Entrer dans le monde miniature (G)',
+  'Unter Deck gehen (G)': 'Descendre sous le pont (G)',
+  'In den Hangar hinunter (G)': 'Descendre au hangar (G)',
+  'In den Schiffsbauch steigen (G)': 'Descendre dans la cale (G)',
   // Update 254
   'Selbst aufstellen': 'Installer soi-même',
   'Fischbrötchen essen (G)': 'Manger un sandwich au poisson (G)',

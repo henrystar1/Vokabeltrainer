@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { kindDims } from '../stats'
 import { isBoat } from './lake'
+import { aufBoden } from './goldLicht'
 
 /** Unterbodenlicht: eigene Farbe je Auto, auch „Regenbogen“. Wird mitgeschickt (`ug`), damit andere es sehen. */
 export const GLOW_RAINBOW = 'bunt'
@@ -25,7 +26,7 @@ export function applyGlow(THREE: typeof T, g: T.Object3D, kind: string, v: strin
     tex = new THREE.CanvasTexture(c)
   }
   const { wid: W, len: L } = kindDims(kind), o = new THREE.Group(), col = new THREE.Color(v === GLOW_RAINBOW ? '#ff0040' : v)
-  const pool = new THREE.MeshBasicMaterial({ map: tex, color: col, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), tube = new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.35) })
+  const pool = aufBoden(new THREE.MeshBasicMaterial({ map: tex, color: col, transparent: true, opacity: 0.85, depthWrite: false })), tube = new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.35) })
   const p = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.1, L * 1.4).rotateX(-Math.PI / 2), pool); p.position.y = 0.07; p.renderOrder = 1; p.userData.noCast = true; o.add(p)
   for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, L * 0.5), tube); t.position.set(s * W * 0.46, 0.17, 0); t.userData.noCast = true; o.add(t) }
   if (v === GLOW_RAINBOW) o.userData.cycle = [pool, tube]

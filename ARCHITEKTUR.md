@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 255 – Innenräume, U-Boot-Crew, 200-Gold
+- **`raum.ts`** (Daten, ohne three): 17 Räume auf Ebene `lvl === -5` (`R_LVL`), jeder an `ORT[id]` auf y = −120 − 30·i. `raumBoden`/`raumClamp`/`raumDecke` nutzt `foot.ts`, `raumSicht` die Kamera. `tueren()` rechnet die Eingänge jedes Mal neu, weil Träger und Frachter fahren.
+- `raumMesh.ts` baut einen Raum erst beim ersten Betreten, `raumSys.ts` macht Türen, Luken, G-Aktionen und den Rundgang (Lohn einmal je Raum, gemerkt in `vt-raum-rundgang`). Nur der aktuelle Raum ist sichtbar.
+- **`crewSys.ts`**: Besatzung des U-Boots. `chefVon` = am längsten an Bord, bei Gleichstand die kleinere Kennung; nur er rechnet Fahrt, Gegner und Schaden. Netz über `bw`: `ua` da, `ux` weg, `us` Zustand, `ue` Ruder, `uk` Befehl, `um` Meldung, `uu` Untergang. `meerSys.ts` hängt es ein (Modi `uboot`, `ausguck`, `insel`); Gegner beim Gast sind gespiegelt (`fern`).
+- **`goldLicht.ts`**: Lichthupe und Rücklicht nur für `zweigold`; `aufBoden` schiebt die Tiefe des Bodenlichts zur Kamera. Villa-Autos sind `fest` und zählen nicht zum 8-Auto-Limit.
+
 ## Update 254 – Hafenstadt, Landstraßen, Feuerwerk-Editor, Aufträge
 - **`hafenstadt.ts`** (Daten, Stoß, Boden, Schusslinie) + `hafenstadtMesh.ts`: Stadtteil nördlich der Mole (x 806–1024, z 712–880). `meer.ts` bindet alles ein (`aufPier`, `deckTop`, `deckPush`, `deckHoch`, `bootStoss`); der Boden liegt auf Höhe 0 und ist befahrbar. `coastX` bleibt im Norden bis z ≈ 870 gerade, damit beide Fleete Wasser haben. `LIEGE.uboot` = `MUSEUM_SUB`.
 - **`hausauftrag.ts`** (Ablauf, ohne three) + `hausSys.ts`: Aufträge von Konrad und Adele aus den Schritten `orte`, `ringe`, `fang`. In `quests.ts` laufen sie als `t: 'meer'` mit `on` = Kennung. `gast.an` in `villaSys.ts` ist der Gästepass. `EXTRAS` = Orte mit einer G-Aktion (Villa und Hafenstadt).

@@ -3,6 +3,22 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 255,
+    title: 'Update 255: U-Boot mit Crew, Miniaturwelt und begehbare Schiffe',
+    items: [
+      'Das U-Boot ist jetzt innen eingerichtet: Zentrale, Kojen, Kombüse, Maschine und Torpedoraum. Steig am U-Boot-Museum mit G ein und lauf selbst zum Steuer, zum Sehrohr, zum Sonar, zu den Torpedorohren oder zur Maschine.',
+      'Freunde können jederzeit dazusteigen, auch wenn das Boot schon unterwegs ist. Plätze, an denen niemand sitzt, übernimmt die Crew.',
+      'Einfach herumfahren oder Schmuggler jagen: Am Kartentisch gibst du den Kurs an, mit dem roten Knopf neben dem Sehrohr startet der Auftrag.',
+      'Bei harten Treffern dringt Wasser ein, das du abdichten kannst. Geht das Boot unter, reißt der Rumpf auf und die ganze Crew paddelt in einer Rettungsinsel davon.',
+      'In der Hafenstadt kannst du in zehn Häuser hinein. In der Speicherstadt findest du die Miniaturwelt mit kleinen Zügen, Flughafen, Bergen und Hafen. Dazu kommen Gruselkeller, Schokoladenwerkstatt, Teppichlager, Konzertsaal, Fischmarkt und mehr.',
+      'Große Schiffe haben einen begehbaren Rumpf: der Dreimaster, die „Windrose“, die Fregatte, das Forschungsschiff, die Frachter und der Hangar im Flugzeugträger. Such die gelbe Luke an Deck. Wer überall alles ausprobiert, bekommt Coins.',
+      'Silvesterkiste rufen: Mit N oder dem Knopf „Kiste rufen“ kommt deine Kiste am Fallschirm zu dir. Auf dem Flugzeugträger kannst du jetzt auch böllern, die Kiste fährt mit.',
+      'Nur das goldene Zweihundert hat jetzt eine Lichthupe (U) und ein besonders helles Rücklicht. So erkennst du es sofort.',
+      'Das Licht unter dem Zweihundert ist auf allen Straßen und in der Villa zu sehen, und in der Villa stehen immer alle Autos.',
+      'Das schwarze Loch zwischen Kaimauer und Strand ist weg.',
+    ],
+  },
+  {
     nr: 254,
     title: 'Update 254: Hafenstadt, Landstraßen und Feuerwerk-Editor',
     items: [

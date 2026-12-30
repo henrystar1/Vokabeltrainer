@@ -54,7 +54,7 @@ function rohH(x: number, z: number): number {
   // Küste: flacher Strand, der ins Meer abfällt
   const c = coastX(z)
   if (x > c - 160) h *= sm((c - x) / 160)
-  if (x > c) h = -Math.min(11, (x - c) * (Math.abs(z) <= SEA.z1 ? 1 : 0.06))
+  if (x > c) h = -Math.min(11, (x - c) * (Math.abs(z) < SEA.z1 ? 1 : 0.06) /* am Ende der Kaimauer beginnt der Strand, sonst klafft dort ein Loch */)
   return h
 }
 
