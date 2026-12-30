@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Icon } from './icons'
 import { useChat } from './useChat'
+import { STUFEN } from '../telefon/ruf'
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 /** Mitteilungen oben am Bildschirm wie auf einem Handy: Chat, Anrufe und Hinweise aus dem Spiel */
@@ -10,8 +11,8 @@ export default function Banners({ hint, onOpen }: { /** Hinweis aus dem Spiel */
   return (
     <div className="mitteilungen" aria-live="polite">
       {call && (call.phase === 'klingelt' ? (
-        <div className="mitteilung mitteilung-ruf" role="alertdialog" aria-label={`Anruf von ${call.name}`}>
-          <span className="mitteilung-i mitteilung-gruen"><Icon n="hoerer" /></span><div className="mitteilung-t"><b>{call.name}</b><p>{call.voice ? 'ruft dich an' : 'ruft an und hört nur zu'}</p></div>
+        <div className="mitteilung mitteilung-ruf" data-stufe={call.w || undefined} role="alertdialog" aria-label={`${STUFEN[call.w ?? 0].lang} von ${call.name}`}>
+          <span className="mitteilung-i mitteilung-gruen"><Icon n="hoerer" /></span><div className="mitteilung-t"><b><span translate="no">{call.name}</span>{call.w ? ` · ${STUFEN[call.w].lang}` : ''}</b><p>{call.w ? STUFEN[call.w].satz : call.voice ? 'ruft dich an' : 'ruft an und hört nur zu'}</p></div>
           <button type="button" className="ruf-knopf bg-rose-600" onClick={() => c.decline()} aria-label="Ablehnen"><Icon n="zu" /></button>
           <button type="button" className="ruf-knopf bg-slate-600" onClick={() => void c.accept(false)} aria-label="Annehmen, nur zuhören"><Icon n="ohr" /></button>
           <button type="button" className="ruf-knopf bg-emerald-600" onClick={() => void c.accept(true)} aria-label="Annehmen und sprechen"><Icon n="hoerer" /></button>

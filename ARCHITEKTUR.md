@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 257 – Absturzberichte, Admin-Anruf, Besitzer des Fahrradladens
+- `features/absturz/`: `AbsturzKarte` schickt den Bericht von selbst (`submitFeedback('bug')`) und pingt über den Kanal `vt-telefon` (`cr`, ohne Inhalt). `AbsturzWache` (nur Admin, in `main.tsx`) holt neue Berichte, belohnt sie über `set_feedback_status` mit 50 Coins und zeigt sie. `BerichtListe` steht im Feedback-Reiter.
+- `features/telefon/ruf.ts`: Admin-Anruf = Nachricht in `user_messages` (löst über Migration 0025 den Push aus) plus Klingeln mit `nr` und `w`. Das angerufene Gerät prüft `nr` mit `get_unread_messages`, erst dann gilt `ok: true` (klingelt trotz „Anrufe aus“). `ok` aus dem Netz wird immer überschrieben. `public/sw.js` zeigt Nachrichten mit 📞 mehrmals als Anruf.
+- Besitzer: `startImLaden` in `RaceView`, Räder umsonst über `useRaceCars` (nur lokal ergänzt, nichts in der Datenbank).
+
 ## Update 256 – Speicherleck, Weiterspielen, Autohaus an der Villa
 - **Speicherleck:** `units` in `gfx/visible.ts` hielt jedes je gesehene Objekt fest (Passanten, Autos), etwa 50 MB je Minute. `vergiss()` wirft beim Neuzählen alles hinaus, was nicht mehr in der Szene hängt. Solche Listen immer als `WeakMap` oder mit Aufräumen bauen.
 - `schlankGeo` (`gfx/speicher.ts`): Senkrechte als vier Bytes (`itemSize` 4, normalisiert) auf Geräten mit wenig Speicher (`knapp.an`). Wer `attributes.normal.array` direkt liest, muss `dreier()` aus `gfx/merge.ts` nehmen.

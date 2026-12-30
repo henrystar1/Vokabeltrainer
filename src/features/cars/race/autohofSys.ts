@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { FEST, HOF, PLAETZE_H, SERVICE, VORFUEHR, ABHOLEN, autosLesen, inHof, ortBei, type HofAuto, type HofStand, type Platz } from './autohof'
+import { FEST, HOF, PLAETZE_H, RAD_ABHOLEN, SERVICE, VORFUEHR, ABHOLEN, autosLesen, inHof, ortBei, type HofAuto, type HofStand, type Platz } from './autohof'
 import { baueHof, type HofBau } from './autohofMesh'
 import { setStatisch } from './customData'
 type G = T.Group
@@ -26,7 +26,7 @@ export function makeAutohof(d: HofDeps) {
   kollision(); hole()
   const aktion = () => { const p = d.ich(); return p.fuss && p.ok ? ortBei(p.x, p.z, p.y) : null }
   return {
-    stand: () => stand, hinweis: () => aktion()?.t ?? null, taste: () => { const a = aktion(); if (!a) return false; d.ton('open'); d.oeffne(a.id); return true }, amSchalter: () => aktion()?.id === 'auto', plaetze: ABHOLEN,
+    stand: () => stand, hinweis: () => aktion()?.t ?? null, taste: () => { const a = aktion(); if (!a) return false; d.ton('open'); d.oeffne(a.id); return true }, amSchalter: () => aktion()?.id === 'auto', amRad: () => aktion()?.id === 'rad', meins: () => !!stand.u && stand.u === d.id, plaetze: ABHOLEN, radPlaetze: RAD_ABHOLEN,
     /** Admin: verschenken (leere Kennung = niemandem) */
     schenke: async (u: string, n: string) => { const s: HofStand = { u, n, c: u === stand.u ? stand.c : u === d.id ? d.meine().slice(0, PLAETZE_H.length) : [] }; await d.speichern(s); stand = s; merke(); d.senden({ k: 'ah', neu: 1 }); d.say(u ? `Das Autohaus gehört jetzt ${n}.` : 'Das Autohaus gehört jetzt niemandem.') },
     empfang: (p: Record<string, unknown>, von: string) => { if (p.neu) { hole(); return } if (von !== stand.u || !p.c) return; const c = autosLesen(p.c); if (!c.length || JSON.stringify(c) === JSON.stringify(stand.c)) return; stand = { ...stand, c }; merke(); if (d.admin()) saveT = 4 },

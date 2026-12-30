@@ -67,7 +67,7 @@ export default function PushPrompt() {
       <p className="flex items-center gap-2 pr-8 font-semibold text-slate-100"><BellRing size={18} className="text-accent-cyan" /> Mitteilungen einschalten?</p>
       {mode === 'ask' ? (
         <>
-          <p className="mt-1 text-sm text-slate-300">Dann kommen Nachrichten vom Team, @-Erwähnungen im Chat und Hinweise (z. B. „Druck fertig“) auch, wenn die App geschlossen ist.</p>
+          <p className="mt-1 text-sm text-slate-300">Dann klingelt dein Gerät bei Anrufen vom Admin, und Nachrichten vom Team, @-Erwähnungen im Chat und Hinweise (z. B. „Druck fertig“) kommen auch, wenn die App geschlossen ist.</p>
           <div className="mt-3 flex gap-2">
             <Button
               busy={busy}

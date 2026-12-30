@@ -8,6 +8,8 @@ export interface CarRow { id: string; name: string; kind: string; color: string;
 export const carList = async (): Promise<CarRow[]> => { const alle = await rpc<CarRow[]>('car_list'), l = alle.filter((c) => c.id !== HOF_ID); hofStand = standLesen((alle.find((c) => c.id === HOF_ID)?.spec as { hof?: unknown } | undefined)?.hof); registerCustomRows(l); return l }
 /** Wem gehört das Autohaus an der Villa? Liegt als unverkäuflicher Eintrag in der Autoliste: Alle dürfen lesen, nur Admins dürfen ändern. Im Shop taucht er nicht auf. */
 const HOF_ID = 'autohof_besitz'; let hofStand: HofStand | null = null
+/** Kennung des Besitzers nach dem letzten Laden der Autoliste */
+export const autohofBesitzer = (): string => hofStand?.u ?? ''
 export const autohofLaden = async (): Promise<HofStand | null> => { await carList(); return hofStand }
 export const autohofSpeichern = (s: HofStand) => rpc<void>('admin_car_custom_save', { p_id: HOF_ID, p_name: 'Autohaus an der Villa', p_price: 1000000000, p_top: 50, p_color: '#16317f', p_spec: { parts: [{}], hof: s } })
 export const adminCarCustomSave = (id: string, name: string, price: number, top: number, color: string, spec: unknown) => rpc<void>('admin_car_custom_save', { p_id: id, p_name: name, p_price: price, p_top: top, p_color: color, p_spec: spec })

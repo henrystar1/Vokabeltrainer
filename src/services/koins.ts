@@ -86,7 +86,9 @@ export async function adminListItems(): Promise<AdminShopItem[]> {
 export const sendHeartbeat = (activity: string | null = null) => rpc<void>('heartbeat', { p_activity: activity })
 export const adminListOnline = () => rpc<OnlineUser[]>('admin_list_online')
 /** Technische Nachrichten fürs Zuschauen in der Stadt (gamechat/zuschauen.ts) sind keine Post */
-const post = <M extends { body: string }>(l: M[]): M[] => l.filter((m) => !m.body.includes('[zs:'))
+/** Nachrichten zu Anrufen, die gerade klingeln: nicht noch einmal als Fenster zeigen (telefon/ruf.ts) */
+export const verborgeneRufe = new Set<string>()
+const post = <M extends { body: string }>(l: M[]): M[] => l.filter((m) => !m.body.includes('[zs:') && !verborgeneRufe.has((m as { id?: string }).id ?? ''))
 export const getUnreadRaw = () => rpc<UserMessage[]>('get_unread_messages')
 export const getUnreadMessages = () => getUnreadRaw().then(post)
 export const markMessagesRead = (ids: string[]) => rpc<void>('mark_messages_read', { p_ids: ids })

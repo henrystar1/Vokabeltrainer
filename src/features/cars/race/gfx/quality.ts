@@ -23,7 +23,7 @@ export class AutoQuality {
   constructor(public level: Quality, private min = 27, private boden: Quality = 'fluessig') {}
   /** Sekunden seit dem letzten Bild melden; liefert die neue Stufe, wenn gewechselt werden soll */
   frame(dt: number): Quality | null {
-    if (dt > 0.5) return null // Tab war im Hintergrund
+    if (dt > 1.6) return null // Tab war im Hintergrund (1–2 Bilder je Sekunde sind dagegen ein langsames Gerät)
     if (this.wait > 0) { this.wait -= dt; return null }
     this.slow = Math.max(0, this.slow + (dt > 1 / this.min ? dt : -dt * 1.5))
     if (this.slow < 3 || this.level === 'fluessig' || this.level === this.boden) return null

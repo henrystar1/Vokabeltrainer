@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 257,
+    title: 'Update 257: Absturzberichte mit Belohnung, wichtige Anrufe und der eigene Fahrradladen',
+    items: [
+      'Stürzt das Spiel ab, geht der Bericht jetzt von selbst an den Admin. Darin steht nur, wo du im Spiel warst, was du zuletzt gemacht hast und welches Gerät du benutzt. Für jeden Bericht bekommst du 50 Coins.',
+      'Für Admins: Bei einem Absturz erscheint überall auf der Website ein Hinweis mit dem Bericht. Unter „Feedback“ kannst du alle Berichte auf einmal kopieren und abhaken.',
+      'Der Admin kann jetzt alle anrufen, auch wenn jemand Anrufe ausgeschaltet hat. Vorher wählt er, wie wichtig es ist, und das steht dann groß beim Anruf. Annehmen oder ablehnen kannst du weiterhin selbst.',
+      'Anrufe vom Admin kommen auch an, wenn die Website zu ist: als Mitteilung, die mehrmals klingelt. Dafür musst du auf der Seite „Anrufen“ die Mitteilungen einschalten. Am iPad muss die Seite auf dem Home-Bildschirm liegen.',
+      'Wem das Autohaus an der Villa gehört, der wacht jetzt im Fahrradladen auf. Dort steht hinten ein Bett.',
+      'Für den Besitzer sind alle Fahrräder kostenlos, solange ihm der Laden gehört. Mit „Nehmen“ steht das Rad vor der Tür.',
+      'Nach einem Absturz am iPad startet die Stadt von selbst auf der Stufe „Flüssig“.',
+      'Sehr langsame Geräte schalten jetzt auch dann auf einfachere Grafik um, wenn nur noch ein bis zwei Bilder pro Sekunde kommen.',
+    ],
+  },
+  {
     nr: 256,
     title: 'Update 256: Autohaus mit Fahrradladen und Speicherleck behoben',
     items: [

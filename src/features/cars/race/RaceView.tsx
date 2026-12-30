@@ -188,10 +188,11 @@ import { VAN_ID, type Auftrag, makeSonder, parkplatzNahe } from './sonder'
 import { makeHaus } from './hausSys'
 import { makeRaeume } from './raumSys'
 import { rund } from './winkel'
+import { klingel } from '../../telefon/telefonNetz'
 import { gesichtSpar } from './menschStoff'
 import { stadtAbbruch, stadtEnde, stadtMerken } from '../../../lib/stadtLauf'
 import { makeAutohof } from './autohofSys'
-import { hofFest, hofRaum, inHof, type HofStand } from './autohof'
+import { ABHOLEN, AUFWACHEN, hofFest, hofRaum, inHof, type HofStand } from './autohof'
 import { autohofLaden, autohofSpeichern } from '../../../services/cars'
 import { raumSicht } from './raum'
 import { MUSEUM_SUB } from './hafenstadt'
@@ -616,6 +617,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   /** Spawn-Limit (2, oder 5 nach Lernen im Shop) und Ablaufzeit */
   const perkRef = useRef({ until: 0, speed: 0, jump: 0, armor: 0, hearts: 100 })
   const applyPerks = (p: RacePerks) => { const t = Date.now(); perkRef.current = { until: p.spawn_sec > 0 ? t + p.spawn_sec * 1000 : 0, speed: p.speed_sec > 0 ? t + p.speed_sec * 1000 : 0, jump: p.jump_sec > 0 ? t + p.jump_sec * 1000 : 0, armor: p.armor_sec > 0 ? t + p.armor_sec * 1000 : 0, hearts: p.hearts }; hpCfg.max = p.hearts; setPerksUi(p) }
+  const rcarsRef = useRef<() => Promise<void>>(async () => undefined); rcarsRef.current = rcars.reload
   const [hofUi, setHofUi] = useState<HofStand | null>(null), schenkeRef = useRef<(u: string, n: string) => void>(() => undefined)
   const [shopUi, setShopUi] = useState<'shop' | 'gym' | 'weapons' | 'bikes' | 'clothes' | null>(null)
   const [dutyUi, setDutyUi] = useState<'' | 'p' | 'm' | 'f'>('')
@@ -788,11 +790,12 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       if (def.mode === 'city') rs.stages.onDone(() => { if (!dead) void loadCustomWorld(THREE, scene).then((undo) => { if (dead) undo(); else cleanups.push(undo) }).catch(() => undefined) })
       /** Handy und Tablet haben wenig Speicher: nie mit doppelter Auflösung zeichnen */
       const tablet = window.matchMedia?.('(pointer: coarse)').matches ?? false
+      const ort0 = def.mode === 'city' && online ? stadtAbbruch() : null; if (ort0 && tablet) gfxRef.current = 'fluessig' // hat gerade nicht gereicht: diese Sitzung sparsamer
       const renderer = new THREE.WebGLRenderer({ antialias: gfxRef.current !== 'fluessig', stencil: true })
       const beste: Quality = tablet ? 'mittel' : 'hoch', autoQ = new AutoQuality(beste, tablet ? 34 : 27, tablet ? 'fluessig' : 'niedrig'), dynRes = new DynRes(1 / 30, 1 / 42, 0.9)
       const speicher = tablet || gfxRef.current === 'fluessig' ? makeSpeicher(scene, renderer) : null; rs.klein = gesichtSpar.an = knapp.an = !!speicher; rs.stages.knapp = () => speicher?.notfall(performance.now() / 1000)
       /** Nach einem Abbruch geht es an derselben Stelle weiter, auf dem Tablet von Anfang an sparsamer */
-      const ort0 = city3d && online ? stadtAbbruch() : null; let weiterOrt = ort0; if (ort0) speicher?.notfall(0)
+      let weiterOrt = ort0; if (ort0) speicher?.notfall(0)
       let gfx: Quality = 'hoch', bootFrames = 0, bootWait = 0, bootSlow = 1 / 60
       const pixelRatio = () => Math.min(window.devicePixelRatio, rrRef.current ? 1 : Math.min(QUALITY[gfx].pixel, tablet ? 1.5 : 2)) * (tablet && (gfxRef.current === 'auto' || gfxRef.current === 'fluessig') ? dynRes.scale : 1) /* am PC immer volle Schärfe */
       const applyGfx = (q: Quality) => { gfx = q; renderer.setPixelRatio(pixelRatio()); rs.setQuality(renderer, q); resize() }
@@ -5017,7 +5020,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (turm) turm.tick(dt, s); else if (rs.turm && rs.stages.done && villa) turm = makeTurm({ scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, h: q.h, fuss: !!foot, ok: gesund() && !seat } }, setFuss: fussSetzen, figur: (i) => figurN(i ? '#111827' : '#7f1d2d', '#111827', i ? 'Barkeeper Milo' : 'Empfang: Clara', 71 + i * 6), pose: pose0, say, ton: (k, dd) => sfx(k, dd), tafel: (o) => { if (o && document.pointerLockElement) document.exitPointerLock(); inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; setLiftUi(o) }, anzug: () => wingTrag, setAnzug: (an) => { wingTrag = an; if (!an && footMesh) wingAn(THREE, footMesh, false, false) } })
         if (hofS) hofS.tick(dt, s); else if (rs.stages.done && villa) hofS = makeAutohof({ THREE, scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, fuss: !!foot && !planeOn && (foot.lvl ?? 0) === 0, ok: footKo <= 0 && !rescue && !jail } }, id: online?.userId ?? 'ich', admin: () => adminRef.current,
           makeCar: (k, c) => rs.makeCar(k, c, '', true), masse: (k) => { const m = kindDims(k); return { len: m.len, wid: m.wid } }, meine: () => bestFirst(garageRef.current).filter((c) => !isBicycle(c.kind)).map((c) => ({ k: c.kind, c: c.color, g: getGlow(c.id) || undefined })), max: () => (rs.klein ? 8 : 13),
-          say, ton: (k) => sfx(k), senden: (p) => sendBw(p), laden: autohofLaden, speichern: autohofSpeichern, geaendert: (q) => { if (!dead) setHofUi(q) }, oeffne: (w) => { if (w === 'rad') setShopUi('bikes'); else setPick(true) } })
+          say, ton: (k) => sfx(k), senden: (p) => sendBw(p), laden: autohofLaden, speichern: autohofSpeichern, geaendert: (q) => { if (dead) return; setHofUi(q); if (hofWer !== q.u) { hofWer = q.u; void rcarsRef.current() } }, oeffne: (w) => { if (w === 'rad') setShopUi('bikes'); else setPick(true) } })
         if (weiterOrt) { weiterOrt = null; startDort() }
         schenkeRef.current = (u, n) => { void hofS?.schenke(u, n).catch((e) => say(errorMessage(e))) }
         if (raeume) raeume.tick(dt, s); else if (rs.stages.done && villa) raeume = makeRaeume({ THREE, scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, h: q.h, lvl: q.lvl ?? 0, fuss: !!foot && !planeOn && !foot.sw, ok: footKo <= 0 && !rescue && !jail } }, setFuss: fussSetzen,
@@ -5036,7 +5039,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (rescue || footKo > 0) lkw?.verlier()
         klappen.tick(dt); if (koffer) koffer.tick(dt); else kofferBau()
       }
-      let insel: ReturnType<typeof makeInsel> | null = null, bauS: ReturnType<typeof makeBau> | null = null, villa: ReturnType<typeof makeVilla> | null = null, haus: ReturnType<typeof makeHaus> | null = null, raeume: ReturnType<typeof makeRaeume> | null = null, hofS: ReturnType<typeof makeAutohof> | null = null, kern: ReturnType<typeof makeKern> | null = null, mine: ReturnType<typeof makeMine> | null = null; cleanups.push(() => { insel?.dispose(); bauS?.dispose(); villa?.dispose(); haus?.dispose(); raeume?.dispose(); hofS?.dispose(); kern?.dispose(); mine?.dispose() })
+      let insel: ReturnType<typeof makeInsel> | null = null, bauS: ReturnType<typeof makeBau> | null = null, villa: ReturnType<typeof makeVilla> | null = null, haus: ReturnType<typeof makeHaus> | null = null, raeume: ReturnType<typeof makeRaeume> | null = null, hofS: ReturnType<typeof makeAutohof> | null = null, hofWer = '', kern: ReturnType<typeof makeKern> | null = null, mine: ReturnType<typeof makeMine> | null = null; cleanups.push(() => { insel?.dispose(); bauS?.dispose(); villa?.dispose(); haus?.dispose(); raeume?.dispose(); hofS?.dispose(); kern?.dispose(); mine?.dispose() })
       /** In Räumen kleinere Namen, damit sie nicht das halbe Bild füllen */
       const klein = (m: ReturnType<typeof rs.makeWalker>) => { m.traverse((o) => { if ((o as import('three').Sprite).isSprite) { o.scale.multiplyScalar(0.4); o.position.y = 2.02 } }); return m }
       const figurN = (hemd: string, hose: string, name: string | undefined, n: number, art: 'zivil' | 'soldat' | 'polizei' = 'zivil', gr = 0) => { const m = rs.makeWalker(hemd, hose, name, undefined, art, n); if (gr) addGear(THREE, m, gr); return m }
@@ -5626,20 +5629,21 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       /** Autohaus: gekaufte Autos im Hof abholen, höchstens 2 in 10 Minuten (mit Autoschlüssel-Paket 5). Woanders gibt es keine Autos – laufen oder eines klauen. */
       const dealerP = pois().find((q) => q.kind === 'cars'), PICK_MS = 600000
       const pickTimes = (): number[] => { try { return (JSON.parse(localStorage.getItem('vt-race-pickups') ?? '[]') as number[]).filter((t) => Date.now() - t < PICK_MS && t <= Date.now()) } catch { return [] } }
-      const amHofS = () => !!foot && !!hofS?.amSchalter(), atDealer = () => amHofS() || !!foot && !!dealerP?.spots.some((q) => q.kind === 'cars' && Math.hypot(q.x - foot!.x, q.z - foot!.z) < q.r + 1.5)
+      const amHofS = () => !!foot && !!hofS?.amSchalter(), amRadS = () => !!foot && !!hofS?.amRad() && hofS.meins(), atDealer = () => amHofS() || amRadS() || !!foot && !!dealerP?.spots.some((q) => q.kind === 'cars' && Math.hypot(q.x - foot!.x, q.z - foot!.z) < q.r + 1.5)
       const spawnCar = (o?: RaceCarOption) => {
         if (!isCity || rescue || !dealerP) return
         if (!atDealer()) { say('Deine Autos bekommst du nur im Autohaus (A auf der Karte) oder neben der Villa.'); return }
-        const cap = adminRef.current ? 50 : Date.now() < perkRef.current.until ? 5 : 2, l = pickTimes()
+        const gratis = amRadS() && !!o && isBicycle(o.kind); if (amRadS() && !gratis) { say('Autos gibt es vorne an der Annahme.'); return }
+        const cap = adminRef.current || gratis ? 50 : Date.now() < perkRef.current.until ? 5 : 2, l = pickTimes()
         if (l.length >= cap) { say(`Du hast schon ${l.length} Autos geholt. Das nächste gibt es in ${Math.ceil((PICK_MS - (Date.now() - l[0])) / 60000)} Min – oder klau dir eins.`); return }
-        const hier = amHofS() ? hofS!.plaetze : null
+        const hier = gratis ? hofS!.radPlaetze : amHofS() ? hofS!.plaetze : null
         for (let k = 0; k < (hier ? hier.length : 7); k++) {
           const x = hier ? hier[k].x : dealerP.b.x + [0, 6, -6, 12, -12, 18, -18][k], z = hier ? hier[k].z : dealerP.b.z - dealerP.b.d / 2 - 11
-          if ([...parked.map((q) => q.car), ...[...remotes.values()].filter((q) => fresh(q))].some((q) => Math.hypot(q.x - x, q.z - z) < 5)) continue
+          if ([...parked.map((q) => q.car), ...[...remotes.values()].filter((q) => fresh(q))].some((q) => Math.hypot(q.x - x, q.z - z) < (gratis ? 1.6 : 5))) continue
           const kd = o?.kind ?? me.kind, mine = !o || o.id === me.id, cid = o?.id ?? me.id ?? '', col = mine ? own.color : o!.color, tp = o ? o.top : userTop, up = mine ? own.up : o!.up
           const np = mkParked({ ...startCar(track, 0), x, z, h: Math.PI, v: 0, lvl: 0, y: 0 }, kd, col, statsFor(kd, tp, up), tp, up, false); np.cid = cid; np.ug = cid ? getGlow(cid) : ''
-          try { localStorage.setItem('vt-race-pickups', JSON.stringify([...l, Date.now()])) } catch { /* egal */ }
-          setPick(false); say(`Dein Auto steht ${hier ? 'draußen im Hof' : 'vor dem Autohaus'}. Noch ${Math.max(0, cap - l.length - 1)} in den nächsten 10 Minuten.`); return
+          try { if (!gratis) localStorage.setItem('vt-race-pickups', JSON.stringify([...l, Date.now()])) } catch { /* egal */ }
+          setPick(false); setShopUi((u) => (u === 'bikes' ? null : u)); say(gratis ? 'Dein Fahrrad steht vor dem Laden.' : `Dein Auto steht ${hier ? 'draußen im Hof' : 'vor dem Autohaus'}. Noch ${Math.max(0, cap - l.length - 1)} in den nächsten 10 Minuten.`); return
         }
         say('Der Hof ist voll – fahr erst ein Auto weg.')
       }
@@ -5881,7 +5885,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         gameChat.connect({
           me: online.userId, name: me.name, people: () => [...remotes.values()].filter(realPlayer).map((r) => ({ id: r.id, name: r.name || 'Spieler' })).sort((a, b) => a.name.localeCompare(b.name)),
           send: (to, event, payload) => { if (!ready || !net || !chatOkRef.current) return false; if (to) return net.sendTo(to, event, payload); net.send(event, payload); return true },
-          sound: (k) => sfx(k === 'end' ? 'pick' : k),
+          sound: (k, w) => (k === 'ring' && w ? klingel(k, w) : sfx(k === 'end' ? 'pick' : k)),
         }); cleanups.push(() => gameChat.connect(null))
         clips.mitschnitt = new Mitschnitt(sfxPort, sfxSpur, tablet); if (clips.an) { const t = window.setTimeout(() => { if (!dead && clips.an) clips.setAn(true, false) }, 9000); cleanups.push(() => window.clearTimeout(t)) } cleanups.push(() => clips.ende())
         zuschauRef.current = (u, name) => void zuschauer.start(u, name, online.userId, (to, p) => (ready && net ? net.sendTo(to, 'gu', p) : false)); gezeigt.onAn = (an, st) => setZugeschaut(an ? (st ? 'steuert' : 'schaut') : false); cleanups.push(() => { gezeigt.stop(); gezeigt.onAn = () => undefined; zuschauer.stop() })
@@ -6480,10 +6484,15 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const startDort = () => {
         if (!ort0?.ok || homeStarted || dead || foot || ride || chase || rescue || myRole || Math.hypot(car.x - c0.x, car.z - c0.z) > 8 || Math.abs(car.v) > 1 || buildingAt(ort0.x, ort0.z) || inWater(ort0.x, ort0.z)) return
         homeStarted = true; mkParked({ ...car, v: 0 }, eff.kind, eff.color, myStats, topNow, eff.up, false)
-        foot = newWalker(ort0.x, ort0.z, 0); makeFootMesh(); myMesh.visible = false; footKo = 0; say('Die Seite wurde neu geladen. Du spielst hier weiter.')
+        foot = newWalker(ort0.x, ort0.z, 0); makeFootMesh(); myMesh.visible = false; footKo = 0; say(tablet ? 'Die Seite wurde neu geladen. Du spielst hier weiter, die Grafik steht jetzt auf „Flüssig“.' : 'Die Seite wurde neu geladen. Du spielst hier weiter.')
+      }
+      /** Der Besitzer des Autohauses wacht in der Schlafecke seines Fahrradladens auf, sein Auto steht im Hof */
+      const startImLaden = () => {
+        if (homeStarted || dead || foot || ride || chase || rescue || myRole || Math.hypot(car.x - c0.x, car.z - c0.z) > 8 || Math.abs(car.v) > 1) return
+        homeStarted = true; const p = ABHOLEN[0]; mkParked({ ...car, x: p.x, z: p.z, h: p.h, v: 0, lvl: 0, y: 0 }, eff.kind, eff.color, myStats, topNow, eff.up, false)
+        foot = newWalker(AUFWACHEN.x, AUFWACHEN.z, AUFWACHEN.h, 0.1); makeFootMesh(); myMesh.visible = false; footKo = 0; car = { ...car, x: p.x, z: p.z }; say('Guten Morgen! Du wachst in deinem Fahrradladen auf. Dein Auto steht nebenan im Hof.')
       }
       const startAtHome = () => {
-        startDort()
         if (adminRef.current) { startInVilla(); return }
         if (homeStarted || dead || foot || ride || chase || rescue || myRole || !houses.length) return
         if (Math.hypot(car.x - c0.x, car.z - c0.z) > 8 || Math.abs(car.v) > 1) return
@@ -6507,7 +6516,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         car = { ...car, x: sx, z: sz }
         say(wake ? 'Du wachst neben deinem Bett auf. Dein Auto steht vor der Garage.' : 'Du startest in deinem Haus. Dein Auto steht vor der Garage.')
       }
-      if (online && isCity) void raceHouseList().then((j) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld(); startAtHome() }).catch(() => { if (!dead && adminRef.current) startInVilla() })
+      if (online && isCity) void Promise.all([raceHouseList(), autohofLaden().catch(() => null)]).then(([j, h]) => { if (dead) return; houses = parseHouses(j); syncWalls(); refreshHouseWorld(); startDort(); if (h?.u === online.userId && !adminRef.current) startImLaden(); startAtHome() }).catch(() => { if (!dead && adminRef.current) startInVilla() })
       let homeCache: Bld[] | null = null
       const homes = () => (homeCache ??= city().buildings.filter(houseEligible))
       let inGarage: { bld: number } | null = null
@@ -9263,7 +9272,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         </div></Movable>
       )}
       {shopUi === 'clothes' && <Suspense fallback={null}><ClothesShop fit={fitUi} skin={!fitUi && ownSkin()} onWear={(f) => { applyFit(f); setShopUi(null) }} onClose={() => setShopUi(null)} /></Suspense>}
-      {shopUi === 'bikes' && <BikeShop coins={wallet?.balance ?? null} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} />}
+      {shopUi === 'bikes' && <BikeShop coins={wallet?.balance ?? null} onKoins={(k) => walletRef.current?.setBalance(k)} onClose={() => setShopUi(null)} gratis={!!online && hofUi?.u === online.userId} onHolen={(o) => { const c = rcars.cars.find((q) => q.id === o.id); if (c) spawnRef.current(c) }} />}
       {kofferUi && <KofferPanel u={kofferUi} onRein={(k) => kofferApi.current?.rein(k)} onRaus={(k) => kofferApi.current?.raus(k)} onKiste={() => kofferApi.current?.kiste()} onClose={() => kofferApi.current?.zu()} />}
       {schrankUi && <SchrankPanel u={schrankUi} onWechsel={(k) => schrankApi.current?.wechsel(k)} onAlle={() => schrankApi.current?.alle()} onClose={() => schrankApi.current?.zu()} />}
       {stashUi && <WeaponStash baton={batonRef.current} carry={carryUi} onCarry={applyCarry} place={stashUi.place} onSleep={stashUi.sleep} onClose={() => setStashUi(null)} />}

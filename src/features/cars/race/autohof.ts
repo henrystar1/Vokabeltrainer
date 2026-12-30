@@ -15,6 +15,10 @@ const b = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: numbe
 /** Wand entlang z mit Öffnungen [von, bis, Höhe] */
 const laengs = (x: number, z0: number, z1: number, h: number, auf: Array<[number, number, number]>): HitBox[] => { const o: HitBox[] = []; let a = z0; for (const [p, q, H] of auf) { o.push(b(x - T / 2, x + T / 2, a, p, 0, h), b(x - T / 2, x + T / 2, p, q, H, h, true)); a = q } o.push(b(x - T / 2, x + T / 2, a, z1, 0, h)); return o }
 export const THEKE_A = { x0: -925.4, x1: -920.4, z0: 131.4, z1: 132.2 }, THEKE_R = { x0: -976.5, x1: -972.5, z0: 137.4, z1: 138.2 }
+/** Schlafecke hinten im Fahrradladen: hier wacht der Besitzer auf */
+export const BETT = { x0: -988.7, x1: -986.8, z0: 136, z1: 138.9 }, AUFWACHEN = { x: -985.4, z: 137.4, h: Math.PI / 2 }
+/** abgeholte Fahrräder stehen vor dem Laden */
+export const RAD_ABHOLEN: ReadonlyArray<{ x: number; z: number; h: number }> = [-970.5, -973.5, -976.5, -979.5].map((x) => ({ x, z: 124.6, h: Math.PI }))
 export const FEST: ReadonlyArray<HitBox> = [
   ...laengs(W.x0, W.z0, W.z1, W.h, [[TUER.z0, TUER.z1, TUER.h], ...TORE.map(([p, q]): [number, number, number] => [p, q, TOR_H])]), b(W.x1 - T / 2, W.x1 + T / 2, W.z0, W.z1, 0, W.h), b(W.x0, W.x1, W.z0 - T / 2, W.z0 + T / 2, 0, W.h), b(W.x0, W.x1, W.z1 - T / 2, W.z1 + T / 2, 0, W.h),
   b(W.x0, -915.6, W.wand - 0.1, W.wand + 0.1, 0, W.h - 0.3), b(-912.8, W.x1, W.wand - 0.1, W.wand + 0.1, 0, W.h - 0.3), b(-915.6, -912.8, W.wand - 0.1, W.wand + 0.1, 2.5, W.h - 0.3, true), b(W.x0 - 0.2, W.x1 + 0.2, W.z0 - 0.2, W.z1 + 0.2, W.h - 0.3, W.h, true),
@@ -24,6 +28,7 @@ export const FEST: ReadonlyArray<HitBox> = [
   b(G.x0 + 0.7, G.x1 - 0.7, G.z0, G.z0 + 0.2, 0, L.decke), b(G.x0, G.x0 + 0.2, G.z0 + 0.7, G.z1, 0, L.decke), b(G.x1 - 0.2, G.x1, G.z0 + 0.7, G.z1, 0, L.decke),
   b(L.x0, L.x1, L.z0, L.z1, L.decke, L.trauf, true), ...[0, 1, 2, 3].map((i) => b(L.x0, L.x1, L.z0 + i * 1.22, L.z1 - i * 1.22, L.trauf + i * 1.02, L.trauf + (i + 1) * 1.02, true)), b(VORDACH.x0, VORDACH.x1, VORDACH.z0, VORDACH.z1, VORDACH.y, VORDACH.y + VORDACH.d, true),
   ...STUETZEN.map(([x, z]) => b(x - 0.1, x + 0.1, z - 0.1, z + 0.1, 0, VORDACH.y)), b(THEKE_R.x0, THEKE_R.x1, THEKE_R.z0, THEKE_R.z1, 0, 1.1), b(L.x0 + 0.2, L.x1 - 0.2, L.z1 - 0.8, L.z1, 0, 2.3),
+  b(BETT.x0, BETT.x1, BETT.z0, BETT.z1, 0, 0.75),
   b(CONTAINER.x0, CONTAINER.x1, CONTAINER.z0, CONTAINER.z1, 0, CONTAINER.h),
 ]
 /** Räume mit Decke (Kamera bleibt darunter) */

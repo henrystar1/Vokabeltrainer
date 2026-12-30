@@ -11,6 +11,7 @@ import ThemeApplier from './features/shop/ThemeProvider'
 import { SettingsProvider } from './features/settings/SettingsProvider'
 import './index.css'
 import Fehlerschutz from './components/ui/Fehlerschutz'
+import AbsturzWache from './features/absturz/AbsturzWache'
 import Telefon from './features/telefon/Telefon'
 import { schutzAn } from './lib/absturz'
 import { registerServiceWorker } from './lib/serviceWorker'
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
               <PresenceProvider>
                 <App />
                 <Telefon />
+                <AbsturzWache />
               </PresenceProvider>
             </LocksProvider>
           </SettingsProvider>

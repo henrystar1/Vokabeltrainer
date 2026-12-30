@@ -4,6 +4,9 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 257
+  'kostenlos': 'gratuit',
+  'Das ist dein Laden: Alle Räder sind für dich kostenlos.': 'C’est ton magasin : tous les vélos sont gratuits pour toi.',
   // Update 256
   'Auto abholen (G)': 'Récupérer une voiture (G)',
   'Fahrräder ansehen (G)': 'Voir les vélos (G)',

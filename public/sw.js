@@ -19,6 +19,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 self.addEventListener('push', (event) => {
   let d = {}
   try { d = event.data ? event.data.json() : {} } catch { d = { title: 'Vokabeltrainer', body: event.data ? event.data.text() : '' } }
+  if (typeof d.body === 'string' && d.body.startsWith('📞')) { event.waitUntil(klingeln(d)); return }
   const title = d.title || 'Vokabeltrainer'
   event.waitUntil(
     self.registration.showNotification(title, {
@@ -31,6 +32,20 @@ self.addEventListener('push', (event) => {
     }),
   )
 })
+
+/* Anruf vom Admin: Die Mitteilung kommt mehrmals hintereinander, damit das Gerät eine Weile klingelt. Ist die App schon offen, reicht einmal: dort klingelt sie selbst. */
+async function klingeln(d) {
+  const wer = String(d.title || '').replace(/^Nachricht von /, '') || 'Jemand', text = d.body.replace(/^📞\s*/, '').replace(/\s*\(Ruf \d+\)$/, '')
+  const zeig = () => self.registration.showNotification(`📞 ${wer} ruft dich an`, { body: `${text} Tippe hier, um ranzugehen.`, tag: 'ruf', renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400], icon: 'icon-192.png', badge: 'icon-192.png', data: { url: '/anrufen' } })
+  await zeig()
+  for (let i = 0; i < 5; i++) {
+    await new Promise((ok) => setTimeout(ok, 4500))
+    const offen = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (offen.some((c) => c.visibilityState === 'visible')) return
+    // weggewischt oder angetippt: aufhören
+    const da = await self.registration.getNotifications({ tag: 'ruf' }).catch(() => [1]); if (!da.length) return
+    await zeig()
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

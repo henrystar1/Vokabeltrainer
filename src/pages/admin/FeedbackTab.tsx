@@ -7,6 +7,8 @@ import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL } from '../../features/koins
 import { formatDateTime } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
+import BerichtListe from '../../features/absturz/BerichtListe'
+import { istBericht } from '../../features/absturz/berichte'
 import { listFeedback, setFeedbackStatus } from '../../services/koins'
 import type { FeedbackItem, FeedbackStatus } from '../../types'
 
@@ -32,7 +34,8 @@ export default function FeedbackTab() {
       {list.loading && !list.data && <Spinner />}
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.data && list.data.length === 0 && <EmptyState title="Kein Feedback in dieser Ansicht" />}
-      {list.data?.map((f) => (
+      <BerichtListe onChanged={list.reload} />
+      {list.data?.filter((f) => !istBericht(f)).map((f) => (
         <FeedbackCard key={f.id} item={f} onChanged={list.reload} />
       ))}
     </div>
