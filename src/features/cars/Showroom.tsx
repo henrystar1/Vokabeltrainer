@@ -3,7 +3,7 @@ import { findCars } from './carSearch'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
-import { adminCarDmgSet, adminFootSet, adminSeatsSet, carBuilderOk, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
+import { panzerGratis, adminCarDmgSet, adminFootSet, adminSeatsSet, carBuilderOk, carBuy, carSell, carUpgrade, raceSuperInfo, type CarRow } from '../../services/cars'
 import { setFootSpeeds } from './race/foot'
 import { setDmgConfig, setSeats } from './stats'
 import { useWallet } from '../koins/WalletProvider'
@@ -232,7 +232,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
   const hits = findCars(all, find, (e) => `${e.kind} ${isBicycle(e.kind) ? `fahrrad ${BICYCLE_INFO[e.kind as keyof typeof BICYCLE_INFO]?.label ?? ''}` : isBike(e.kind) ? 'motorrad' : 'auto'}${canFly(e.kind) ? ' fliegen' : ''}${e.owned ? ' garage' : ''}`)
   const pickHit = (e: Entry) => { const i = entries.findIndex((q) => q.id === e.id || (isBicycle(e.kind) && isBicycle(q.kind))); if (i < 0) return; if (isBicycle(e.kind)) setBikeSel(e.id); setIdx(i); setPick(e.id); setFind(''); setMsg(null); setView(null) }
   const go = (d: number) => { const n = (idx + d + entries.length) % entries.length; setIdx(n); setPick(entries[n].id); setMsg(null); setView(null) }
-  const up = cur.up ?? { motor: 0, reifen: 0, bremse: 0 }
+  const up = cur.up ?? { motor: 0, reifen: 0, bremse: 0, panzer: 0 }
   const f = upFactors(up), ks = kindStats(cur.kind), base = carKmh(cur.kind, cur.top)
   const stat = { top: Math.round(base * f.top), acc: Math.round(ks.acc * f.acc * 10) / 10, turn: Math.round(ks.turn * f.turn * 100) / 100, brake: Math.round(ks.brake * f.brake) }
 
@@ -251,7 +251,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
     try {
       const r = await carUpgrade(cur.id, part); wallet.setBalance(r.koins); await onChanged()
       const after = Math.round(base * upFactors({ ...up, [part]: r[part] }).top)
-      const txt = part === 'motor' ? `+${after - before} km/h` : part === 'reifen' ? '+4 % Lenkung' : '+6 % Bremsen'
+      const txt = part === 'motor' ? `+${after - before} km/h` : part === 'panzer' ? '+15 % Haltbarkeit' : part === 'reifen' ? '+4 % Lenkung' : '+6 % Bremsen'
       setPop({ key: Date.now(), text: txt }); setTimeout(() => setPop((p) => (p && Date.now() - p.key >= 1700 ? null : p)), 1800)
     } catch (e) { setMsg(errorMessage(e)) } finally { setBusy(null) }
   }
@@ -329,7 +329,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
         </div>
       </div>
       {cur.owned && !cur.special && (
-        <ul className="grid gap-2 md:grid-cols-3">
+        <ul className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
           {UP_PARTS.map((p) => {
             const lvl = up[p], max = lvl >= UP_MAX, cost = upPrice(cur.price, lvl)
             return (
@@ -338,7 +338,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
                 <p className="text-xs text-slate-400">{UP_LABEL[p].text}</p>
                 <div className="mt-1 flex gap-1" aria-hidden="true">{Array.from({ length: UP_MAX }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < lvl ? 'bg-accent-cyan' : 'bg-white/10'}`} />)}</div>
                 {max ? <p className="mt-2 rounded-lg bg-emerald-500/20 px-3 py-2 text-center text-sm text-emerald-300">Maximal</p>
-                  : <button type="button" disabled={busy !== null} onClick={() => void tune(p)} className="mt-2 min-h-[44px] w-full rounded-lg bg-accent-cyan px-3 font-semibold text-slate-950 disabled:opacity-40">{busy === p ? '…' : `Verbessern · ${cost.toLocaleString('de-DE')}`}</button>}
+                  : <button type="button" disabled={busy !== null} onClick={() => void tune(p)} className="mt-2 min-h-[44px] w-full rounded-lg bg-accent-cyan px-3 font-semibold text-slate-950 disabled:opacity-40">{busy === p ? '…' : p === 'panzer' && panzerGratis() ? 'Verbessern · gratis' : `Verbessern · ${cost.toLocaleString('de-DE')}`}</button>}
               </li>
             )
           })}

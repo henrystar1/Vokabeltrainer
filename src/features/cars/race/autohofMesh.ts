@@ -1,12 +1,12 @@
 import type * as T from 'three'
 import { buildBicycle } from './bicycleMesh'
-import { ABHOLEN, BETT, CONTAINER, GLASBAU, HOF, LADEN, LADENTUER, SERVICE, STUETZEN, THEKE_A, THEKE_R, TORE, TOR_H, TUER, VORDACH, WERK, ZELT } from './autohof'
+import { ABHOLEN, BETT, CONTAINER, GLASBAU, TUNE_H, ZU, HOF, LADEN, LADENTUER, SERVICE, STUETZEN, THEKE_A, THEKE_R, TORE, TOR_H, TUER, VORDACH, WERK, ZELT } from './autohof'
 import { Batch } from './gfx/meshKit'
 import { withSurface } from './gfx/surfaces'
 type THREE = typeof T
 type G = T.Group
 /** Baut Werkstatt, Hof und Fahrradladen. Gebaut wird erst, wenn jemand in die Nähe kommt (autohofSys.ts). */
-export interface HofBau { root: G; /** Name über der Werkstatt */ schild: (besitzer: string) => void; tick: (sec: number) => void; weg: () => void }
+export interface HofBau { root: G; /** Name über der Werkstatt */ schild: (besitzer: string) => void; /** Rollläden und Türen zu */ zu: (an: boolean) => void; tick: (sec: number) => void; weg: () => void }
 export function baueHof(THREE: THREE, makeCar: (kind: string, color: string) => G): HofBau {
   const root = new THREE.Group(), innen = new THREE.Group(), tafeln: T.Texture[] = []; root.name = 'Autohaus Villa'; innen.userData.lod = [0, 90, -950, 140]; root.add(innen)
   const S = (c: number, r = 0.7, m = 0, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e }), L = (c: number) => new THREE.MeshBasicMaterial({ color: c })
@@ -97,8 +97,13 @@ export function baueHof(THREE: THREE, makeCar: (kind: string, color: string) => 
   // Servicewagen mit gelben Rundumleuchten und Anhänger
   { const w = makeCar('pickup', '#f2c10f'); w.position.set(SERVICE.x, 0.07, SERVICE.z); w.rotation.y = SERVICE.h; root.add(w); const q = new Batch(THREE), g = new THREE.Group(); q.box(dunkel, 1.3, 0.1, 0.3, 0, 0, 0).box(L(0xff8a1c), 0.4, 0.16, 0.26, -0.42, 0.12, 0).box(L(0xff8a1c), 0.4, 0.16, 0.26, 0.42, 0.12, 0); q.build(g); const box = new THREE.Box3().setFromObject(w); g.position.set(SERVICE.x, box.max.y + 0.04, SERVICE.z - 0.35); root.add(g); const a = new Batch(THREE), h = new THREE.Group(); a.box(S(0xc4662a, 0.8), 1.7, 0.95, 2.3, 0, 0.95, 0).box(stahl, 1.8, 0.1, 2.4, 0, 0.46, 0).box(stahl, 0.08, 0.08, 1.3, 0, 0.45, -1.7).box(planeM, 1.74, 0.05, 2.34, 0, 1.45, 0); for (const s of [-1, 1]) a.geo(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 18).rotateZ(Math.PI / 2), dunkel, s * 0.98, 0.32, 0.1); a.build(h); h.position.set(SERVICE.x, 0.05, SERVICE.z + 5); root.add(h) }
   void ABHOLEN
+  // Tuner-Platz: Drehscheibe mit Leuchtring, Werkzeug und Schild
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.05, 8, 48).rotateX(Math.PI / 2), L(0xff4fa3)); ring.position.set(TUNE_H.x, 0.12, TUNE_H.z); innen.add(ring)
+  { const q = new Batch(THREE), t = TUNE_H; q.cyl(S(0x2b3036, 0.4, 0.5), 2.6, 2.6, 0.03, t.x, 0.1, t.z, 40).cyl(S(0x8d979e, 0.35, 0.6), 2.2, 2.2, 0.012, t.x, 0.122, t.z, 40); for (let k = 0; k < 4; k++) q.box(k % 2 ? licht : L(0xff4fa3), 3.6, 0.05, 0.08, t.x, W.h - 0.42, t.z - 1.8 + k * 1.2); q.build(innen); const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), male(512, 128, (x) => { x.fillStyle = '#1b1020'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#ff4fa3'; x.lineWidth = 8; x.strokeRect(8, 8, 496, 112); text(x, 'TUNER-BOX', 256, 68, 72, '#ffd1e6', 460) })); m.position.set(W.x0 + 0.2, 3.95, t.z); m.rotation.y = Math.PI / 2; innen.add(m); const a = tafel(m.material, 3.4, 0.85, W.x0 - 0.42, 4.35, t.z, HW); a.position.y = 4.3 }
+  // Geschlossen: Rollläden vor Tür, Toren und Ladentür
+  const laden = new THREE.Group(); laden.visible = false; root.add(laden); { const q = new Batch(THREE), r = S(0xaab1b6, 0.5, 0.4), n = S(0x7f878d, 0.6, 0.4); for (const z of ZU) { const w = z.x1 - z.x0, d = z.z1 - z.z0, X = (z.x0 + z.x1) / 2, Z = (z.z0 + z.z1) / 2; q.box(r, w, z.y1, d, X, z.y1 / 2, Z); for (let y = 0.2; y < z.y1; y += 0.24) q.box(n, w + (w < d ? 0.03 : -0.02), 0.03, d + (w < d ? -0.02 : 0.03), X, y, Z) } q.build(laden) }
   return {
-    root, schild, tick: (sec) => { for (const f of fahnen) { const p = f.m.geometry.attributes.position as T.BufferAttribute; for (let k = 0; k < p.count; k++) { const x = f.b[k * 3], u = 0.675 - x, y = f.b[k * 3 + 1]; void u; p.setZ(k, Math.sin(sec * 2.6 + f.ph + x * 2.4 + y * 0.9) * 0.16 * (0.4 + (1.8 - y) / 3)) } p.needsUpdate = true } },
+    root, schild, zu: (an) => { laden.visible = an }, tick: (sec) => { (ring.material as T.MeshBasicMaterial).color.setHSL(0.92, 1, 0.55 + 0.15 * Math.sin(sec * 3)); for (const f of fahnen) { const p = f.m.geometry.attributes.position as T.BufferAttribute; for (let k = 0; k < p.count; k++) { const x = f.b[k * 3], u = 0.675 - x, y = f.b[k * 3 + 1]; void u; p.setZ(k, Math.sin(sec * 2.6 + f.ph + x * 2.4 + y * 0.9) * 0.16 * (0.4 + (1.8 - y) / 3)) } p.needsUpdate = true } },
     weg: () => { root.traverse((q) => { const m = q as T.Mesh; if (m.isMesh) m.geometry.dispose() }); for (const t of tafeln) t.dispose() },
   }
 }

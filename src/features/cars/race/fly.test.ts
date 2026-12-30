@@ -65,16 +65,16 @@ describe('Motorräder und Tuning', () => {
     expect(statsFor('sportbike').bike).toBe(true)
   })
   it('Tuning-Faktoren und Preise (wie im SQL)', () => {
-    expect(upFactors({ motor: 5, reifen: 0, bremse: 0 }).top).toBeCloseTo(1.2)
-    expect(upFactors({ motor: 0, reifen: 5, bremse: 5 })).toMatchObject({ turn: 1.2, brake: 1.3 })
+    expect(upFactors({ motor: 5, reifen: 0, bremse: 0, panzer: 0 }).top).toBeCloseTo(1.2)
+    expect(upFactors({ motor: 0, reifen: 5, bremse: 5, panzer: 0 })).toMatchObject({ turn: 1.2, brake: 1.3 })
     expect(upPrice(30000, 0)).toBe(3000)
     expect(upPrice(30000, 2)).toBe(9000)
     expect(upPrice(1000, 0)).toBe(500)
     expect(UP_MAX).toBe(5)
-    expect(upFromShort({ m: 2 })).toEqual({ motor: 2, reifen: 0, bremse: 0 })
+    expect(upFromShort({ m: 2 })).toEqual({ motor: 2, reifen: 0, bremse: 0, panzer: 0 })
   })
   it('Motor-Stufen machen das Auto schneller', () => {
-    expect(statsFor('sportwagen', 250, { motor: 5, reifen: 0, bremse: 0 }).top).toBeGreaterThan(statsFor('sportwagen', 250).top * 1.19)
+    expect(statsFor('sportwagen', 250, { motor: 5, reifen: 0, bremse: 0, panzer: 0 }).top).toBeGreaterThan(statsFor('sportwagen', 250).top * 1.19)
   })
 })
 

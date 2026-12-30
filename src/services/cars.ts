@@ -11,6 +11,8 @@ const HOF_ID = 'autohof_besitz'; let hofStand: HofStand | null = null
 /** Kennung des Besitzers nach dem letzten Laden der Autoliste */
 export const autohofBesitzer = (): string => hofStand?.u ?? ''
 export const autohofLaden = async (): Promise<HofStand | null> => { await carList(); return hofStand }
+/** Der Besitzer legt Einlass und Autos selbst ab (Migration 0142; ohne sie übernimmt das der Admin im Spiel) */
+export const autohofRechte = (s: HofStand) => rpc<void>('autohof_rechte', { p_d: s.d ?? {}, p_c: s.c }).catch((e) => { if (!missing(e)) throw e })
 export const autohofSpeichern = (s: HofStand) => rpc<void>('admin_car_custom_save', { p_id: HOF_ID, p_name: 'Autohaus an der Villa', p_price: 1000000000, p_top: 50, p_color: '#16317f', p_spec: { parts: [{}], hof: s } })
 export const adminCarCustomSave = (id: string, name: string, price: number, top: number, color: string, spec: unknown) => rpc<void>('admin_car_custom_save', { p_id: id, p_name: name, p_price: price, p_top: top, p_color: color, p_spec: spec })
 /** Admin: eigenes Auto löschen (liefert die Zahl der Besitzer, die den Preis zurückbekamen) */
@@ -48,9 +50,21 @@ export const adminCarDmgSet = (kind: string, crash: boolean, shot: boolean) => r
 export const adminNightSet = (on: boolean) => rpc<void>('admin_night_set', { p_on: on })
 export const adminSeatsSet = (n: number) => rpc<void>('admin_seats_set', { p_n: n })
 export const raceSuperInfo = () => rpc<SuperInfo>('race_super_info')
-export interface CarUpRow { car_id: string; motor: number; reifen: number; bremse: number }
-export const carUpgrades = () => rpc<CarUpRow[]>('car_upgrades')
-export const carUpgrade = (car: string, part: string) => rpc<{ koins: number } & CarUpRow>('car_upgrade', { p_car: car, p_part: part })
+export interface CarUpRow { car_id: string; motor: number; reifen: number; bremse: number; panzer: number }
+/** Karosserie-Tuning braucht die Migration 0142. Solange sie fehlt, ist es gratis und wird nur auf diesem Gerät gemerkt. */
+const PANZER = 'vt-panzer:'
+let panzerServer: Promise<boolean> | null = null, panzerDa = false
+const panzerOk = (): Promise<boolean> => (panzerServer ??= rpc<boolean>('car_panzer_ok').then((x) => (panzerDa = x === true), (e) => { if (!missing(e)) panzerServer = null; return false }))
+export const panzerGratis = (): boolean => !panzerDa
+export const panzerLokal = (car: string): number => { if (panzerDa) return 0; try { return Math.max(0, Math.min(5, Math.floor(Number(localStorage.getItem(PANZER + car)) || 0))) } catch { return 0 } }
+export const carUpgrades = async (): Promise<CarUpRow[]> => { const [l] = await Promise.all([rpc<CarUpRow[]>('car_upgrades'), panzerOk()]); return l.map((u) => ({ ...u, panzer: panzerDa ? u.panzer ?? 0 : panzerLokal(u.car_id) })) }
+export async function carUpgrade(car: string, part: string): Promise<{ koins: number } & CarUpRow> {
+  if (part === 'panzer' && !(await panzerOk())) {
+    const n = panzerLokal(car) + 1; if (n > 5) throw new Error('Das ist schon auf der höchsten Stufe.'); try { localStorage.setItem(PANZER + car, String(n)) } catch { throw new Error('Das ließ sich auf diesem Gerät nicht speichern.') }
+    const [koins, l] = await Promise.all([rpc<number>('get_wallet'), carUpgrades()]), u = l.find((q) => q.car_id === car); return { koins, car_id: car, motor: u?.motor ?? 0, reifen: u?.reifen ?? 0, bremse: u?.bremse ?? 0, panzer: n }
+  }
+  const r = await rpc<{ koins: number } & CarUpRow>('car_upgrade', { p_car: car, p_part: part }); return { ...r, panzer: panzerDa ? r.panzer ?? 0 : panzerLokal(car) }
+}
 /** Coins fürs Rennen (Platz, Starterfeld inkl. dir, Zeit); der Server rechnet und deckelt pro Tag. */
 export interface RaceRewardResult { coins: number; koins: number | null; capped: boolean }
 /** Coins für die Polizeijagd: mit Menschen mehr als nur mit Bots, Sieger mehr als Verlierer (Server rechnet und deckelt). */

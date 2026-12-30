@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import CoinIcon from '../../../components/ui/CoinIcon'
 import { UP_LABEL, UP_MAX, UP_PARTS, upPrice, type Up, type UpPart } from '../tuning'
+import { panzerGratis } from '../../../services/cars'
 import { GLOWS, GLOW_RAINBOW } from './underglow'
 
 export interface TunerUi { kind: string; name: string; color: string; glow: string; up: Up; /** Preis des Autos (für die Tuning-Preise), null = unbekannt */ price: number | null; /** eigenes Auto: Leistung kaufen und Farben merken */ mine: boolean; glowOk: boolean }
@@ -16,7 +17,7 @@ export function TunerPanel({ ui, coins, onPaint, onGlow, onUp, onClose }: { ui: 
   return (
     <section aria-label="Tuner-Werkstatt" className="absolute inset-x-0 bottom-0 z-40 mx-auto max-h-[58%] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-pink-400/50 bg-slate-950/90 p-3 text-white shadow-2xl">
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-base font-black">🔧 Tuner-Box · {ui.name}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-base font-black">Tuner-Box · {ui.name}</h2>
         {coins !== null && <span className="inline-flex items-center gap-1 text-sm font-bold tabular-nums text-amber-200"><CoinIcon size={14} /> {coins.toLocaleString('de-DE')}</span>}
         <button type="button" onClick={onClose} className="min-h-[44px] rounded-lg bg-pink-500 px-4 text-sm font-bold text-slate-950">Fertig</button>
       </div>
@@ -34,7 +35,7 @@ export function TunerPanel({ ui, coins, onPaint, onGlow, onUp, onClose }: { ui: 
         {UP_PARTS.map((p) => { const l = ui.up[p], cost = ui.price === null ? null : upPrice(ui.price, l); return (
           <li key={p} className="flex items-center gap-3 rounded-xl bg-white/5 p-2">
             <div className="min-w-0 flex-1"><p className="text-sm font-bold">{UP_LABEL[p].name} <span aria-label={`Stufe ${l} von ${UP_MAX}`} className="ml-1 tracking-tight text-pink-300">{'■'.repeat(l)}<span className="text-white/25">{'■'.repeat(UP_MAX - l)}</span></span></p><p className="text-xs text-slate-300">{UP_LABEL[p].text}</p></div>
-            <button type="button" disabled={busy || l >= UP_MAX || (cost !== null && coins !== null && coins < cost)} onClick={() => void buy(p)} className="min-h-[44px] shrink-0 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 disabled:opacity-40">{l >= UP_MAX ? 'Voll' : cost === null ? 'Einbauen' : `${cost.toLocaleString('de-DE')} Coins`}</button>
+            <button type="button" disabled={busy || l >= UP_MAX || (!(p === 'panzer' && panzerGratis()) && cost !== null && coins !== null && coins < cost)} onClick={() => void buy(p)} className="min-h-[44px] shrink-0 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 disabled:opacity-40">{l >= UP_MAX ? 'Voll' : p === 'panzer' && panzerGratis() ? 'Gratis einbauen' : cost === null ? 'Einbauen' : `${cost.toLocaleString('de-DE')} Coins`}</button>
           </li>) })}
       </ul>)}
       {err && <p className="mt-2 text-sm font-semibold text-rose-300" role="alert">{err}</p>}

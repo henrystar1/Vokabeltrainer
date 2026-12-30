@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 258 – Einlass, Tuner-Box im Autohaus, Karosserie-Tuning, Gold-Lichter
+- **Einlass:** `HofStand.d` (`alle`/`liste`/`zu`), Regel `darfRein` in `autohof.ts`. Der Besitzer sendet ihn mit der Nachricht `ah` und legt ihn über `autohof_rechte` (0142) ab; ohne die Migration speichert der Client eines Admins. Gesperrt heißt: Kästen `ZU`, Rollläden im Mesh, keine Theke, und wer drinsteht, wird vor die Tür gesetzt.
+- **Tuner-Box:** `TUNE_H`. In `RaceView` entscheidet `tuneHof`, ob Mia oder die Halle gemeint ist (`tuneStand`, `tuneDreh`, `tuneWer`).
+- **Haltbarkeit:** viertes Teil `panzer`. `schadenAnteil` wirkt an einer Stelle je Bild, bevor der Schaden ausgewertet wird. Ohne Migration 0142 ist es gratis und liegt nur im Gerät (`vt-panzer:`), erkannt an `car_panzer_ok`.
+- **200 Gold:** `Gold-Show` in `goldLicht.ts`, nur selbstleuchtende Flächen, keine echten Lichter.
+- Eigene Autos, die beim Start abgestellt werden, brauchen `meinPark`, sonst fehlt `cid`.
+
 ## Update 257 – Absturzberichte, Admin-Anruf, Besitzer des Fahrradladens
 - `features/absturz/`: `AbsturzKarte` schickt den Bericht von selbst (`submitFeedback('bug')`) und pingt über den Kanal `vt-telefon` (`cr`, ohne Inhalt). `AbsturzWache` (nur Admin, in `main.tsx`) holt neue Berichte, belohnt sie über `set_feedback_status` mit 50 Coins und zeigt sie. `BerichtListe` steht im Feedback-Reiter.
 - `features/telefon/ruf.ts`: Admin-Anruf = Nachricht in `user_messages` (löst über Migration 0025 den Push aus) plus Klingeln mit `nr` und `w`. Das angerufene Gerät prüft `nr` mit `get_unread_messages`, erst dann gilt `ok: true` (klingelt trotz „Anrufe aus“). `ok` aus dem Netz wird immer überschrieben. `public/sw.js` zeigt Nachrichten mit 📞 mehrmals als Anruf.

@@ -4,6 +4,14 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 258
+  'Wer darf rein und Autos holen?': 'Qui peut entrer et prendre des voitures ?',
+  'Nur Ausgewählte': 'Seulement les personnes choisies',
+  'Hier erscheinen alle, die gerade mitspielen.': 'Ici apparaissent tous ceux qui jouent en ce moment.',
+  'Gilt für das Autohaus, die Tuner-Box und den Fahrradladen. Du und die Admins kommen immer rein.': 'Valable pour le garage, le box de tuning et le magasin de vélos. Toi et les admins pouvez toujours entrer.',
+  'Karosserie': 'Carrosserie',
+  'Gratis einbauen': 'Monter gratuitement',
+  '+15 % Haltbarkeit je Stufe: weniger Schaden bei Unfällen, Schüssen und Explosionen': '+15 % de solidité par niveau : moins de dégâts lors des accidents, tirs et explosions',
   // Update 257
   'kostenlos': 'gratuit',
   'Das ist dein Laden: Alle Räder sind für dich kostenlos.': 'C’est ton magasin : tous les vélos sont gratuits pour toi.',

@@ -4,10 +4,10 @@ import { carKmh } from './stats'
 import { UP_LABEL, UP_MAX, UP_PARTS, upFactors, upPrice, type UpPart } from './tuning'
 import { useWallet } from '../koins/WalletProvider'
 import { errorMessage } from '../../lib/errors'
-import { carUpgrade, type CarRow } from '../../services/cars'
+import { carUpgrade, panzerGratis, type CarRow } from '../../services/cars'
 import type { RaceCarOption } from './race/useRaceCars'
 
-/** Tuning: Motor, Reifen und Bremsen je Auto in bis zu 5 Stufen kaufen. */
+/** Tuning: Motor, Reifen, Bremsen und Karosserie je Auto in bis zu 5 Stufen kaufen. */
 export default function TuneTab({ cars, shop, onChanged }: { cars: RaceCarOption[]; shop: CarRow[]; onChanged: () => Promise<void> }) {
   const wallet = useWallet()
   const mine = cars.filter((c) => c.id !== 'supercar')
@@ -38,7 +38,7 @@ export default function TuneTab({ cars, shop, onChanged }: { cars: RaceCarOption
                 <div className="mt-1 flex gap-1" aria-hidden="true">{Array.from({ length: UP_MAX }, (_, i) => <span key={i} className={`h-1.5 w-8 rounded-full ${i < lvl ? 'bg-accent-cyan' : 'bg-white/10'}`} />)}</div>
               </div>
               {max ? <span className="rounded-lg bg-emerald-500/20 px-3 py-2 text-sm text-emerald-300">Maximal</span>
-                : <button type="button" disabled={busy !== null} onClick={() => void buy(p)} className="min-h-[44px] rounded-lg bg-accent-cyan px-4 font-semibold text-slate-950 disabled:opacity-40">{busy === p ? '…' : `Verbessern · ${cost.toLocaleString('de-DE')} Coins`}</button>}
+                : <button type="button" disabled={busy !== null} onClick={() => void buy(p)} className="min-h-[44px] rounded-lg bg-accent-cyan px-4 font-semibold text-slate-950 disabled:opacity-40">{busy === p ? '…' : p === 'panzer' && panzerGratis() ? 'Verbessern · gratis' : `Verbessern · ${cost.toLocaleString('de-DE')} Coins`}</button>}
             </li>
           )
         })}

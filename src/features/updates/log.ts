@@ -3,6 +3,19 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 258,
+    title: 'Update 258: Einlass am Autohaus, zweite Tuner-Box und mehr Haltbarkeit',
+    items: [
+      'Wem das Autohaus an der Villa gehört, der bestimmt jetzt, wer hinein und dort Autos holen darf: alle, nur Ausgewählte oder niemand. Das stellst du an der Theke ganz oben ein, und es gilt sofort. Es zählt auch für den Fahrradladen.',
+      'Wer nicht hineindarf, steht vor geschlossenen Türen und Rollläden. Admins kommen immer rein.',
+      'Neu im Autohaus: eine Tuner-Box hinter dem ersten Tor. Fahr auf die runde Scheibe und halt an.',
+      'Neu beim Tunen: die Karosserie. Jede der fünf Stufen macht dein Auto 15 % haltbarer gegen Unfälle, Schüsse und Explosionen.',
+      'Die Autos des Autohaus-Besitzers halten von selbst anderthalbmal so viel aus.',
+      'Das 200 Gold leuchtet noch mehr: ein Lichtstreifen läuft vorne hin und her, Lauflichter an den Seiten, leuchtende Felgen, ein drehender Lichtkranz und eine goldene 200 auf der Straße. Das sehen alle, auch auf der Stufe „Flüssig“.',
+      'Fehler behoben: Das Auto, das beim Start schon für dich bereitstand, galt nicht als dein eigenes und ließ sich nicht tunen.',
+    ],
+  },
+  {
     nr: 257,
     title: 'Update 257: Absturzberichte mit Belohnung, wichtige Anrufe und der eigene Fahrradladen',
     items: [

@@ -41,7 +41,7 @@ export interface Platz { x: number; z: number; h: number; /** auf der Hebebühne
 /** Ausstellung: erst der Vorplatz (die schnellsten), dann die Halle */
 export const PLAETZE_H: ReadonlyArray<Platz> = [
   ...[-944.6, -949.1, -953.6].map((x): Platz => ({ x, z: 126.2, h: Math.PI })),
-  ...[137.4, 141.6, 145.8, 150, 154.2, 158.4].map((z): Platz => ({ x: -912, z, h: -Math.PI / 2 })), { x: -920.4, z: 137.4, h: -Math.PI / 2 }, { x: -920.4, z: 151.4, h: -Math.PI / 2 }, { x: -920.4, z: 141.8, h: -Math.PI / 2 }, { x: -920.4, z: 159.6, h: -Math.PI / 2, y: 1.55 },
+  ...[137.4, 141.6, 145.8, 150, 154.2, 158.4].map((z): Platz => ({ x: -912, z, h: -Math.PI / 2 })), { x: -920.4, z: 137.4, h: -Math.PI / 2 }, { x: -920.4, z: 151.4, h: -Math.PI / 2 }, { x: -920.4, z: 159.6, h: -Math.PI / 2, y: 1.55 },
 ]
 /** Servicewagen und Anhänger des Hauses, stehen immer da */
 export const SERVICE: Platz = { x: -940.1, z: 126.2, h: Math.PI }
@@ -51,10 +51,19 @@ export interface Ort { id: 'auto' | 'rad'; x: number; z: number; r: number; t: s
 export const ORTE: ReadonlyArray<Ort> = [{ id: 'auto', x: -922.9, z: 130.4, r: 1.9, t: 'Auto abholen (G)' }, { id: 'rad', x: -974.5, z: 136.4, r: 1.9, t: 'Fahrräder ansehen (G)' }]
 export const ortBei = (x: number, z: number, y: number): Ort | null => (y > 1.5 ? null : ORTE.find((o) => Math.hypot(o.x - x, o.z - z) < o.r) ?? null)
 
+/** Tuner-Platz in der Halle, gleich hinter dem ersten Tor: Auto anhalten, dann geht es los */
+export const TUNE_H = { x: -922.8, z: 145.2, r: 3 }
+/** geschlossen: Tür, Tore und Ladentür */
+export const ZU: ReadonlyArray<HitBox> = [b(W.x0 - 0.12, W.x0 + 0.12, TUER.z0, TUER.z1, 0, TUER.h), ...TORE.map(([p, q]) => b(W.x0 - 0.12, W.x0 + 0.12, p, q, 0, TOR_H)), b(LADENTUER[0], LADENTUER[1], L.z0 - 0.12, L.z0 + 0.12, 0, L.decke)]
+/** Wer darf hinein und Autos holen? Der Besitzer und Admins immer */
+export interface Einlass { m: 'alle' | 'liste' | 'zu'; l: Array<{ i: string; n: string }> }
+export const einlassLesen = (x: unknown): Einlass | undefined => { const q = x as Partial<Einlass> | null; if (!q || typeof q !== 'object' || (q.m !== 'alle' && q.m !== 'liste' && q.m !== 'zu')) return undefined; return { m: q.m, l: (Array.isArray(q.l) ? q.l : []).slice(0, 40).flatMap((p) => { const o = p as { i?: unknown; n?: unknown } | null; return o && typeof o.i === 'string' && o.i ? [{ i: o.i.slice(0, 60), n: typeof o.n === 'string' ? o.n.replace(/\s+/g, ' ').trim().slice(0, 24) : '' }] : [] }) } }
+export const darfRein = (s: HofStand, id: string, admin: boolean): boolean => !s.u || admin || s.u === id || !s.d || s.d.m === 'alle' || (s.d.m === 'liste' && s.d.l.some((p) => p.i === id))
+
 /** Ein Auto in der Ausstellung */
 export interface HofAuto { k: string; c: string; g?: string }
-export interface HofStand { /** Besitzer (leer = niemand) */ u: string; n: string; c: HofAuto[] }
+export interface HofStand { /** Besitzer (leer = niemand) */ u: string; n: string; c: HofAuto[]; d?: Einlass }
 export const autosLesen = (x: unknown): HofAuto[] => (Array.isArray(x) ? x.slice(0, PLAETZE_H.length).flatMap((q) => { const a = q as Partial<HofAuto> | null; return a && typeof a.k === 'string' && /^[a-z0-9_]{2,30}$/.test(a.k) && typeof a.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(a.c) ? [{ k: a.k, c: a.c, ...(typeof a.g === 'string' && a.g.length < 24 ? { g: a.g } : {}) }] : [] }) : [])
-export const standLesen = (x: unknown): HofStand | null => { const q = x as Partial<HofStand> | null; return q && typeof q === 'object' && typeof q.u === 'string' && typeof q.n === 'string' ? { u: q.u.slice(0, 60), n: q.n.replace(/\s+/g, ' ').trim().slice(0, 24), c: autosLesen(q.c) } : null }
+export const standLesen = (x: unknown): HofStand | null => { const q = x as Partial<HofStand> | null; return q && typeof q === 'object' && typeof q.u === 'string' && typeof q.n === 'string' ? { u: q.u.slice(0, 60), n: q.n.replace(/\s+/g, ' ').trim().slice(0, 24), c: autosLesen(q.c), ...(einlassLesen(q.d) ? { d: einlassLesen(q.d) } : {}) } : null }
 /** Solange es niemandem gehört, stehen ein paar Vorführwagen da */
 export const VORFUEHR: ReadonlyArray<HofAuto> = [{ k: 'gt', c: '#c0c5ca' }, { k: 'kombi', c: '#1f2933' }, { k: 'kleinwagen', c: '#e5e7eb' }, { k: 'oldtimer', c: '#9f1d20' }, { k: 'cabrio', c: '#1d4ed8' }, { k: 'suv', c: '#374151' }]

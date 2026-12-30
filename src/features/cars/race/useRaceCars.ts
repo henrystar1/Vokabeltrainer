@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { setNightEnabled } from './daynight'
-import { carList, carUpgrades, raceSuperInfo, type SuperInfo } from '../../../services/cars'
+import { carList, carUpgrades, panzerLokal, raceSuperInfo, type SuperInfo } from '../../../services/cars'
 import { SUPERCAR, setDmgConfig, setFlyConfig, setSeats } from '../stats'
 import { NO_UP, type Up } from '../tuning'
 import type { RaceCarInfo } from './RaceView'
@@ -26,7 +26,7 @@ export function useRaceCars(): State & { reload: () => Promise<void> } {
     setSeats(info.seats)
     setDmgConfig(info.dmg)
     setFootSpeeds(info.walk, info.run)
-    const upOf = (id: string): Up => { const u = ups.find((x) => x.car_id === id); return u ? { motor: u.motor, reifen: u.reifen, bremse: u.bremse } : NO_UP }
+    const upOf = (id: string): Up => { const u = ups.find((x) => x.car_id === id); return u ? { motor: u.motor, reifen: u.reifen, bremse: u.bremse, panzer: u.panzer } : { ...NO_UP, panzer: panzerLokal(id) } }
     const own: RaceCarOption[] = list.filter((c) => c.owned).map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: getColor(c.id) ?? c.color, top: c.top_kmh, up: upOf(c.id) }))
     // Wem das Autohaus mit dem Fahrradladen gehört, der darf alle Räder umsonst nehmen, solange es ihm gehört
     const besitzer = autohofBesitzer(); if (besitzer && ich === besitzer) { const da = new Set(own.map((c) => c.id)); own.push(...BICYCLE_OFFERS.filter((o) => !da.has(o.id)).map((o): RaceCarOption => ({ id: o.id, name: o.name, kind: o.kind, color: o.color, top: BICYCLE_INFO[o.kind].kmh, up: NO_UP }))) }

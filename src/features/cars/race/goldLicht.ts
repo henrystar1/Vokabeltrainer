@@ -6,8 +6,8 @@ export function aufBoden<M extends T.Material>(m: M, naeher = 0.9): M {
 }
 /** Nur das goldene 200er: durchgehendes Rücklicht mit rotem Schein, das hell pulst, und eine Lichthupe. */
 export const hatHupe = (kind: string): boolean => kind === 'zweigold'
-interface Gold { rot: T.MeshBasicMaterial; hof: T.MeshBasicMaterial; boden: T.MeshBasicMaterial; lauf: T.Mesh[]; vorn: T.Group; vM: T.MeshBasicMaterial[]; kraft: number }
-let rund: T.CanvasTexture | null = null, kegel: T.CanvasTexture | null = null
+interface Gold { rot: T.MeshBasicMaterial; hof: T.MeshBasicMaterial; boden: T.MeshBasicMaterial; lauf: T.Mesh[]; vorn: T.Group; vM: T.MeshBasicMaterial[]; kraft: number; show: { band: T.Texture; seite: T.Texture; rad: T.MeshBasicMaterial; kreis: T.Mesh; kreisM: T.MeshBasicMaterial; zahl: T.MeshBasicMaterial; auge: T.Mesh; schweif: T.Mesh } }
+let punkte: T.CanvasTexture | null = null, wirbel: T.CanvasTexture | null = null, zweih: T.CanvasTexture | null = null, rund: T.CanvasTexture | null = null, kegel: T.CanvasTexture | null = null
 const male = (THREE: typeof T, w: number, h: number, f: (x: CanvasRenderingContext2D) => void): T.CanvasTexture => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (x) f(x); return new THREE.CanvasTexture(c) }
 export function bauGold(THREE: typeof T, g: T.Object3D, L: number, W: number): void {
   if (typeof document === 'undefined') return
@@ -23,13 +23,23 @@ export function bauGold(THREE: typeof T, g: T.Object3D, L: number, W: number): v
   // Lichthupe: Blendflecken, Kegel in der Luft und Licht auf der Straße
   const vM = [add(0xfff6df, rund, 1), add(0xffe9b8, kegel, 0.5), aufBoden(add(0xffedc4, kegel, 0.95))]
   for (const s of [-1, 1]) { const x = s * W * 0.34; for (const r of [0, 0.7]) { const m = setz(vorn, new THREE.PlaneGeometry(2.6 - r, 2.6 - r), vM[0], x, 0.6, L / 2 + 0.1 + r * 0.1); m.rotation.z = r } for (const q of [0, 1]) { const m = setz(vorn, new THREE.PlaneGeometry(3.4, 17).translate(0, -8.5, 0).rotateX(-Math.PI / 2).scale(1, 1, 1).rotateZ(q * Math.PI / 2), vM[1], x, 0.62, L / 2); m.rotation.x = 0.01 } setz(vorn, new THREE.PlaneGeometry(6, 30).translate(0, -15, 0).rotateX(-Math.PI / 2), vM[2], x, 0.1, L / 2, 2) }
-  vorn.visible = false; g.add(heck, vorn); g.userData.goldL = { rot, hof, boden, lauf, vorn, vM, kraft: 0 } satisfies Gold
+  // Lichtshow (nur selbstleuchtende Flächen, deshalb auf jeder Grafikstufe gleich): Laufband vorn, Lauflicht an den Seiten, Felgenringe, drehender Lichtkranz und „200“ auf der Straße
+  punkte ??= male(THREE, 256, 16, (x) => { for (let i = 0; i < 4; i++) { const q = x.createLinearGradient(i * 64, 0, i * 64 + 64, 0); q.addColorStop(0, 'rgba(255,190,60,.12)'); q.addColorStop(0.72, 'rgba(255,200,80,.35)'); q.addColorStop(0.94, 'rgba(255,246,214,1)'); q.addColorStop(1, 'rgba(255,190,60,.12)'); x.fillStyle = q; x.fillRect(i * 64, 0, 62, 16) } })
+  wirbel ??= male(THREE, 256, 256, (x) => { for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, h = Math.pow((i % 60) / 60, 2.2); x.strokeStyle = `rgba(255,200,90,${0.05 + h * 0.95})`; x.lineWidth = 9; x.beginPath(); x.arc(128, 128, 112, a, a + 0.045); x.stroke(); x.strokeStyle = `rgba(255,190,70,${h * 0.22})`; x.lineWidth = 34; x.beginPath(); x.arc(128, 128, 98, a, a + 0.04); x.stroke() } })
+  zweih ??= male(THREE, 256, 128, (x) => { x.font = 'italic 900 108px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ffb52e'; x.shadowBlur = 16; x.fillStyle = '#ffe2a0'; x.fillText('200', 128, 68) })
+  const show = new THREE.Group(), band = punkte.clone(), seite = punkte.clone(); show.name = 'Gold-Show'; band.wrapS = seite.wrapS = THREE.RepeatWrapping; band.repeat.x = 0.75; seite.repeat.x = 1.5; band.needsUpdate = seite.needsUpdate = true
+  const bM = add(0xffffff, band), sM = add(0xffffff, seite), rad = add(0xffc24a, null, 0.9), kreisM = aufBoden(add(0xffc870, wirbel, 0.8)), zahl = aufBoden(add(0xffcf7a, zweih, 0.85)), augM = add(0xfff2cc, rund, 1)
+  setz(show, new THREE.PlaneGeometry(W * 0.86, 0.045), bM, 0, 0.44, L / 2 + 0.06); const auge = setz(show, new THREE.PlaneGeometry(0.62, 0.3), augM, 0, 0.44, L / 2 + 0.075, 4), schweif = setz(show, new THREE.PlaneGeometry(0.16, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 0, 0.44, L / 2 + 0.08, 4)
+  for (const s of [-1, 1]) { const q = setz(show, new THREE.PlaneGeometry(2.1, 0.05), sM, s * (W * 0.5 + 0.045), 0.235, 0.02); q.rotation.y = s * Math.PI / 2; q.scale.x = s; const d = setz(show, new THREE.PlaneGeometry(1.7, 0.85).rotateX(-Math.PI / 2).rotateY(s * Math.PI / 2), zahl, s * (W * 0.5 + 1.05), 0.1, 0.1, 2); void d; for (const z of [1.44, -1.4]) { const r = setz(show, new THREE.TorusGeometry(0.285, 0.013, 8, 36), rad, s * (W * 0.5 + 0.012), 0.35, z); r.rotation.y = Math.PI / 2 } }
+  const kreis = setz(show, new THREE.PlaneGeometry(8.2, 8.2).rotateX(-Math.PI / 2), kreisM, 0, 0.085, 0, 2)
+  vorn.visible = false; g.add(heck, vorn, show); g.userData.goldL = { rot, hof, boden, lauf, vorn, vM, kraft: 0, show: { band, seite, rad, kreis, kreisM, zahl, auge, schweif } } satisfies Gold
 }
 /** `an` = Lichthupe gedrückt, `nacht` 0 … 1 */
 export function tickGold(g: T.Object3D, an: boolean, brems: boolean, now: number, nacht = 0): void {
   const q = g.userData.goldL as Gold | undefined; if (!q) return
   const puls = 0.5 + 0.5 * Math.sin(now / 340), t = (now / 900) % 1, w = 0.86 * (g.userData.wid as number ?? 2) * 0.5; q.hof.opacity = brems ? 1.25 : 0.62 + puls * 0.4; q.boden.opacity = (brems ? 1.1 : 0.5 + puls * 0.35) * (0.65 + nacht * 0.35); q.rot.color.setRGB(1, brems ? 0.3 : 0.05 + puls * 0.12, brems ? 0.2 : 0.03)
   q.lauf.forEach((m, i) => { m.position.x = (i ? 1 : -1) * (0.1 + t * (w - 0.1)); m.visible = !brems })
+  { const h = q.show, a = Math.sin(now / 430) * w * 0.86; h.band.offset.x = (now / 1500) % 1; h.seite.offset.x = 1 - ((now / 900) % 1); h.auge.position.x = h.schweif.position.x = a; h.kreis.rotation.y = -now / 700; h.kreisM.opacity = (an ? 1.3 : 0.55 + puls * 0.3) * (0.6 + nacht * 0.4); h.zahl.opacity = (0.5 + puls * 0.4) * (0.65 + nacht * 0.35); h.rad.opacity = an ? 1.4 : 0.65 + puls * 0.35 }
   // Doppelblitz beim Antippen, dann dauerhaft
   const soll = an ? (now % 260 < 190 ? 1 : 0.35) : 0; q.kraft += (soll - q.kraft) * (soll > q.kraft ? 0.7 : 0.3); q.vorn.visible = q.kraft > 0.03; q.vM[0].opacity = q.kraft; q.vM[1].opacity = q.kraft * (0.22 + nacht * 0.3); q.vM[2].opacity = q.kraft * (0.5 + nacht * 0.5)
 }
