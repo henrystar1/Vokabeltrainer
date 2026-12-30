@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 248,
+    title: 'Update 248: Hochhaus, Schloss und Lkw im Hafen',
+    items: [
+      'Mitten in der Stadt steht jetzt ein 240 Meter hohes Hochhaus: das Himmelblick-Hotel. Unten sind Lobby und Hallenbad, weiter oben Zimmer mit Betten und eine Bar. Der gläserne Aufzug fährt bis aufs Dach.',
+      'Auf dem Dach hängt ein Wingsuit. Zieh ihn an, lauf über das Brett und spring. Vor heißt stürzen, zurück heißt abfangen, mit der Leertaste oder SPRINGEN öffnest du den Fallschirm. Kurz über dem Boden geht er von selbst auf.',
+      'Westlich der Stadt steht Schloss Falkenstein. Ritter und Bogenschützen verteidigen es. Der Schwarze Ritter im Thronsaal hat den Schlüssel zur Schatzkammer. Bring den Schatz aus dem Schloss, dann bekommst du Coins.',
+      'Im Frachthafen kannst du die Lkw übernehmen und wegfahren (X). Container lassen sich hinten aufbrechen, die Sachen nimmst du einzeln heraus. Kalle im Zollhof kauft sie dir ab.',
+      'Verbindung: Bisher war nur die eigene Position gebremst. Schüsse, Polizei und Züge kamen obendrauf, und bei zu vielen Nachrichten trennt der Server alle. Jetzt teilen sich alle Meldungen ein Limit und werden gebündelt.',
+    ],
+  },
+  {
     nr: 247,
     title: 'Update 247: Mit dem Fluganzug in die Erzgrube',
     items: [

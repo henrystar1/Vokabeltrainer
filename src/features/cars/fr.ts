@@ -4,6 +4,44 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 248
+  'Aufzug: Etage wählen (G)': 'Ascenseur : choisir l’étage (G)',
+  'Etage wählen': 'Choisir l’étage',
+  'Aufzug': 'Ascenseur',
+  'Lobby und Hallenbad': 'Hall et piscine',
+  'Hotelzimmer': 'Chambres',
+  'Himmelsbar': 'Bar du ciel',
+  'Dach: Wingsuit': 'Toit : wingsuit',
+  'Wingsuit anziehen (G)': 'Mettre la wingsuit (G)',
+  'Wingsuit ausziehen (G)': 'Enlever la wingsuit (G)',
+  'Wingsuit ausgezogen.': 'Wingsuit enlevée.',
+  'Wingsuit an! Lauf über das Brett und spring. Vor = stürzen, zurück = abfangen, Leertaste = Fallschirm.': 'Wingsuit mise ! Cours sur la planche et saute. Avant = plonger, arrière = redresser, espace = parachute.',
+  'Du fliegst! Vor = stürzen, zurück = abfangen, Leertaste = Fallschirm.': 'Tu voles ! Avant = plonger, arrière = redresser, espace = parachute.',
+  'Fallschirm offen! Lenk zum Landeplatz.': 'Parachute ouvert ! Dirige-toi vers un endroit pour atterrir.',
+  'Autsch! Du bist gegen ein Hindernis geflogen. Der Notschirm ist offen.': 'Aïe ! Tu as heurté un obstacle. Le parachute de secours est ouvert.',
+  'Mit dem Empfang reden (G)': 'Parler à la réception (G)',
+  'Etwas trinken (G)': 'Boire quelque chose (G)',
+  'Im Hotelbett schlafen (G)': 'Dormir dans le lit de l’hôtel (G)',
+  'Hier darfst du nicht bauen': 'Tu ne peux pas construire ici',
+  'Schlüssel aufheben (G)': 'Ramasser la clé (G)',
+  'Schatzkammer aufschließen (G)': 'Ouvrir la salle du trésor (G)',
+  'Verschlossen: Der Schwarze Ritter hat den Schlüssel': 'Fermé : le Chevalier noir a la clé',
+  'Die Schatzkammer ist offen!': 'La salle du trésor est ouverte !',
+  'Schloss Falkenstein: Ritter bewachen den Schatz. Der Schwarze Ritter im Thronsaal hat den Schlüssel.': 'Château Falkenstein : des chevaliers gardent le trésor. Le Chevalier noir, dans la salle du trône, a la clé.',
+  'Du hast deine Beute verloren.': 'Tu as perdu ton butin.',
+  'Geschafft! Der Schatz ist in Sicherheit.': 'Réussi ! Le trésor est en sécurité.',
+  'Alle Ritter sind besiegt. Das Schloss gehört euch!': 'Tous les chevaliers sont vaincus. Le château est à vous !',
+  'Besiege den Schwarzen Ritter': 'Bats le Chevalier noir',
+  'Schließ die Schatzkammer auf': 'Ouvre la salle du trésor',
+  'Bring den Schatz hinaus': 'Sors le trésor du château',
+  'Lkw übernehmen (G)': 'Prendre le camion (G)',
+  'Container aufbrechen (G)': 'Forcer le conteneur (G)',
+  'Container aufbrechen': 'Forcer le conteneur',
+  'Bleib an der Tür stehen.': 'Reste près de la porte.',
+  'Der Container ist offen! Nimm die Sachen einzeln heraus.': 'Le conteneur est ouvert ! Prends les objets un par un.',
+  'Mit Kalle reden (G)': 'Parler à Kalle (G)',
+  'Ware aus dem Hafen': 'Marchandise du port',
+  'Du hast den Lkw! Fahr ihn an eine ruhige Stelle und brich hinten den Container auf.': 'Tu as le camion ! Conduis-le dans un endroit calme et force le conteneur à l’arrière.',
   // Update 247
   'Glück auf! Mit dem Fluganzug fliegst du auch hier. Schießen sprengt den Fels weg.': 'Bonne chance ! Avec la combinaison volante, tu voles aussi ici. Tirer fait sauter la roche.',
   'Fels wegsprengen (G)': 'Faire sauter la roche (G)',
@@ -539,6 +577,7 @@ export const FR: Record<string, string> = {
 
 /** Sätze mit eingebauten Zahlen/Namen. */
 export const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
+  [/^Ware an Kalle verkaufen: (\d+) Coins \(G\)$/, (_, n) => `Vendre à Kalle : ${n} coins (G)`], [/^Ritter übrig: (\d+)$/, (_, n) => `Chevaliers restants : ${n}`], [/^(.+) herausnehmen \(G\)$/, (_, n) => `Prendre ${n} (G)`],
   [/^Alles bereit: (\d+) Teile an einer Zündschnur\. Zünde sie vorn an \(G\)\.$/, (_, n) => `Tout est prêt : ${n} pièces sur une mèche. Allume-la devant (G).`],
   [/^(\d+)× Erz herausgesprengt\. Im Rucksack: (\d+) von (\d+)\.$/, (_, a, b, c) => `${a}× minerai dégagé. Dans le sac : ${b} sur ${c}.`], [/^Rucksack voll: Berta sammelt (\d+)× Erz für dich ein, \+(\d+) Marken\.$/, (_, a, b) => `Sac plein : Berta ramasse ${a}× minerai pour toi, +${b} jetons.`],
   [/^(.+) in den Wagen legen \(G\)$/, (_, n) => `Mettre ${n} dans le chariot (G)`], [/^Erz eintauschen: (\d+) Marken$/, (_, n) => `Échanger le minerai : ${n} jetons`], [/^(\d+) Marken$/, (_, n) => `${n} jetons`], [/^Gekauft: (.+)\.$/, (_, n) => `Acheté : ${n}.`], [/^(.+) abbauen \(G\)$/, (_, n) => `Extraire : ${n} (G)`], [/^Erz verkaufen: (\d+) Coins \(G\)$/, (_, n) => `Vendre le minerai : ${n} Coins (G)`], [/^Es fehlen noch (\d+) Vokabeln$/, (_, n) => `Il manque encore ${n} mots`], [/^(\d+) Vokabeln bezahlen$/, (_, n) => `Payer ${n} mots`], [/^Tür aufspreizen (\d)\/3 \(G\)$/, (_, n) => `Écarter la porte ${n}/3 (G)`],

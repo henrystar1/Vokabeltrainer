@@ -60,6 +60,9 @@ import { withSurface } from './gfx/surfaces'
 import { imKanal } from './fluss'
 import { baueFluesse, type FlussFx } from './flussMesh'
 import { baueVilla, type VillaBau } from './villaMesh'
+import { baueLkw } from './sattel'
+import { baueTurm, type TurmBau } from './turmMesh'
+import { baueSchloss, type SchlossBau } from './schlossMesh'
 import { baueMine, type MineBau } from './mineMesh'
 import type { HausQuelle, HausTeil } from './ruineMesh'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
@@ -202,7 +205,7 @@ export interface RaceScene {
   stages: Stages
   /** Stadtflüsse mit Klappbrücken */
   fluss?: FlussFx
-  villa?: VillaBau
+  turm?: TurmBau; schloss?: SchlossBau; villa?: VillaBau
   mine?: MineBau
   /** Tablet: Schrifttafeln nach dem Bauen verkleinern (Safari begrenzt Zeichenflächen) */
   klein: boolean
@@ -490,7 +493,7 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
     }
   }
   const extra: Pick<RaceScene, 'headlights' | 'snow' | 'wetterFx' | 'farm' | 'airport'> = isCity ? { headlights: buildHeadlights(THREE, scene), snow: buildSnow(THREE, scene, follow), wetterFx: buildWetter(THREE, scene) } : {}
-  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) }, () => { out.mine = baueMine(THREE, scene) })
+  if (mode === 'city') stages.add(() => { buildSchool(THREE, scene, !!th.night) }, () => { out.farm = buildFarm(THREE, scene) }, () => { out.airport = buildAirport(THREE, scene) }, () => { const bau = schiffBau(THREE); out.marine = { fx: baueMarine(THREE, scene, bau), bau } }, () => { out.fluss = baueFluesse(THREE, scene) }, () => { out.villa = baueVilla(THREE, scene) }, () => { out.turm = baueTurm(THREE, scene) }, () => { out.schloss = baueSchloss(THREE, scene) }, () => { out.mine = baueMine(THREE, scene) })
   if (isCity) for (const o of scene.children) if (o !== follow) dress(THREE, o)
   // Fenster, Zäune, Balkone, Büsche: in Kacheln, damit nur das Sichtbare gezeichnet wird. Kleinteile verschwinden in der Ferne und werfen keinen Schatten.
   if (isCity) farCull = makeFarCull(THREE, scene.children.filter((o) => o !== follow && o !== sky.mesh))
@@ -574,6 +577,7 @@ const BODIES: Record<string, Body> = {
   rennwagen: { len: 5.0, wid: 0.9, hgt: 0.42, cabLen: 0.8, cabH: 0.35, cabZ: -0.2, wheelR: 0.42, formula: true, track: 1.85, wheelW: 0.55 },
   roadster: { len: 4.2, wid: 1.85, hgt: 0.5, cabLen: 1.0, cabH: 0.3, cabZ: -0.1, wheelR: 0.37, open: true, stripe: true },
   swat: { len: 6.4, wid: 2.5, hgt: 1.3, cabLen: 3.4, cabH: 0.8, cabZ: 0.5, wheelR: 0.62, tall: true, swat: true },
+  lkw: { len: 6.4, wid: 2.55, hgt: 2, cabLen: 2.2, cabH: 1, cabZ: 1.9, wheelR: 0.5, tall: true },
   firetruck: { len: 9.4, wid: 2.5, hgt: 1.75, cabLen: 2.6, cabH: 0.75, cabZ: 3.0, wheelR: 0.62, tall: true, fire: true },
   ambulance: { len: 6.2, wid: 2.3, hgt: 1.45, cabLen: 3.6, cabH: 0.5, cabZ: -0.5, wheelR: 0.5, tall: true, amb: true },
 }
@@ -785,6 +789,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     return g
   }
   if (kind === 'ski') return buildSkierNamed(THREE, color, name, isMe)
+  if (kind === 'lkw') { const g = baueLkw(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 5)); return g }
   if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
   if (kind === 'zweihundert' || kind === 'zweigold') return buildZwei(THREE, kind, color, name, isMe)

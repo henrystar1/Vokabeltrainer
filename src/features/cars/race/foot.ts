@@ -10,6 +10,7 @@ import { portPush, portTop } from './port'
 import { kanalPush } from './fluss'
 import { inselPush } from './insel'
 import { villaPush, villaTop } from './villa'
+import { bwPush, bwTop, treppenStoss } from './bauwerk'
 import { inSchnitt, mineClamp, minePush } from './mine'
 import { amFels, GR, gStand, grubeBoden, grubeDecke, grubeSchritt, imEinschnitt, imSchacht, passt } from './grube'
 import { KELLER, kellerClamp } from './keller'
@@ -84,7 +85,7 @@ export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   if (lvl === 0 && x > 240 && x < 268 && imEinschnitt(x, z)) return 0
   if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
   const g0 = lvl === 0 && inBad(x, z) ? -badDepth(x, z) : groundAt0(x, z, y, lvl)
-  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), z > 880 ? huetteTop(x, z, y) : -Infinity, spaceTop(x, z, y), carTop(x, z, y), bkTop(x, z, y)) : g0
+  return lvl === 0 && y > -50 ? Math.max(g0, stationTop(x, z, y), customTop(x, z, y), badTop(x, z, y), portTop(x, z, y), deckTop(x, z, y), x < -1000 ? villaTop(x, z, y) : -Infinity, transitTop(x, z, y), z > 880 ? huetteTop(x, z, y) : -Infinity, spaceTop(x, z, y), carTop(x, z, y), bkTop(x, z, y), bwTop(x, z, y)) : g0
 }
 function groundAt0(x: number, z: number, y: number, lvl: number): number {
   if (lvl === -2) return BUNKER.y
@@ -120,7 +121,7 @@ export function pushAt(x: number, z: number, px: number, pz: number, y: number, 
   if (bi && y > 3 && outside && !durchLoch(bi, x, y, z)) { const c = cityPush(x, z); if (c) return c }
   if (bi) return interiorPush(bi, x, z, y) ?? carPush(x, z, y)
   const c = cityPush(x, z)
-  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? (z > 880 ? huettePush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y) ?? bkPush(x, z, y)
+  return (c && !(c.lo !== undefined && y + 1.9 < c.lo) && !(c.top !== undefined && c.top > 1 && y >= c.top - 0.6) ? c : null) /* unter Garagentoren hindurch */ ?? badPush(x, z, y) ?? treePush(x, z) ?? stationPush(x, z, y) ?? customPush(x, z, y) ?? dockPush(x, z, y) ?? portPush(x, z, y) ?? deckPush(x, z, y) ?? (x > 1900 ? inselPush(x, z, y) : null) ?? (x < -990 ? villaPush(x, z, y) : null) ?? bwPush(x, z, y) ?? treppenStoss(x, z, y) ?? (z > 880 ? huettePush(x, z, y) : null) ?? (z > 1370 ? minePush(x, z, y) : null) ?? (y < 2 && y > -0.6 ? kanalPush(x, z) : null) ?? transitPush(x, z, y) ?? spacePush(x, z, y) ?? parkPush(x, z, y, px, pz) ?? carPush(x, z, y) ?? bkPush(x, z, y)
 }
 
 /** Ein Schritt zu Fuß (in Teilschritten ≤ 0,2 m, damit man auch bei Rucklern nicht durch Wände läuft). */

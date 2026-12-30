@@ -37,7 +37,7 @@ describe('Peer-Verbindung im Auto-Spiel', () => {
   it('hinter einer Firewall springt Supabase ein, nichts kommt doppelt an', async () => {
     const w = new World(); w.blocked.add('c'); const [a, b, c] = ['a', 'b', 'c'].map((i) => new Node(w, i)); await w.run(20000)
     expect(a.net.live).toBe(1); expect(a.net.need).toBe(true); expect(a.net.info()).toMatchObject({ all: 2, direct: 1 })
-    for (let i = 0; i < 20; i++) a.net.send('sd', { to: 'b', d: i }); await w.run(500); expect(b.count('sd')).toBe(20); expect(c.count('sd')).toBe(20)
+    for (let i = 0; i < 20; i++) a.net.send('sd', { to: 'b', d: i }); await w.run(6000); expect(b.count('sd')).toBe(20); expect(c.count('sd')).toBe(20)
   })
   it('Angehängtes (Polizei, Bots) geht im sparsamen Supabase-Takt nicht verloren', async () => {
     const w = new World(), a = new Node(w, 'a'), old = new Node(w, 'z', false); old.net.sendPos({ u: 'z' }, true); await w.run(500); expect(a.net.need).toBe(true)

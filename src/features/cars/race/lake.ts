@@ -4,6 +4,7 @@ import { JETSKIS } from './hafen'
 import { aufPier, meerTiefe } from './meer'
 import { inselH, inselLand } from './insel'
 import { V_POOLS } from './villa'
+import { T_POOL } from './bauwerk'
 
 /** Der See im Südosten der Stadt: vier Häuserblöcke samt Innenstraßen sind Wasser; die Randstraßen (x = 360 / 720, z = -360 / -720) begrenzen das Gelände, das Ufer selbst ist unregelmäßig (lakeR). Reine Daten und Formeln (ohne three). */
 export const LAKE = { x0: 372, x1: 708, z0: -708, z1: -372 }
@@ -167,7 +168,7 @@ export function onPier(x: number, z: number): boolean {
 /** Pools der Villen (Weltrechtecke), vom Haus-Modul gepflegt */
 let pools: Array<{ x0: number; x1: number; z0: number; z1: number }> = []
 export const setPools = (list: Array<{ x0: number; x1: number; z0: number; z1: number }>): void => { pools = list }
-export const inPool = (x: number, z: number): boolean => inBath(x, z) || (x < -1040 && V_POOLS.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
+export const inPool = (x: number, z: number): boolean => inBath(x, z) || (x > T_POOL.x0 && x < T_POOL.x1 && z > T_POOL.z0 && z < T_POOL.z1) || (x < -1040 && V_POOLS.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) || pools.some((p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)
 /** Schwimmt man hier? (im See, im Meer, nicht auf einem Steg, oder im Pool) */
 export const inWater = (x: number, z: number): boolean => (!frozen && inLake(x, z) && !onPier(x, z)) || (inSea(x, z) && !aufPier(x, z)) || imFluss(x, z) || inPool(x, z)
 

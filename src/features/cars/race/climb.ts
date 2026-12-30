@@ -2,7 +2,7 @@ import { hillH } from './mountains'
 /** Steigfähigkeit: Kraft plus Reifen und Antrieb. Werte sind Steigungen (0,3 = 30 %). Bergstraßen haben höchstens 13 %, die Felswände 60 % und mehr. */
 const GRIP: Record<string, number> = {
   monstertruck: 0.34, tank: 0.5, quad: 0.45, crossbike: 0.42, buggy: 0.2, armycar: 0.2, suv: 0.14, pickup: 0.13, swat: 0.12, rallye: 0.08, hardtail: 0.16, fully: 0.18, gravel: 0.08, rennrad: 0,
-  bus: -0.06, firetruck: -0.02, sportwagen: -0.04, gt: -0.05, hypercar: -0.08, rennwagen: -0.16, supercar: -0.06, roadster: -0.06, hyperbike: -0.1, sportbike: -0.04, ski: -0.15, heli: 9,
+  bus: -0.06, firetruck: -0.02, lkw: -0.04, sportwagen: -0.04, gt: -0.05, hypercar: -0.08, rennwagen: -0.16, supercar: -0.06, roadster: -0.06, hyperbike: -0.1, sportbike: -0.04, ski: -0.15, heli: 9,
 }
 export const climbOf = (kind: string, acc: number): number => Math.max(0.08, 0.2 + acc * 0.006 + (GRIP[kind] ?? 0))
 /** Gefälle des Geländes (Höhe je Meter in x und z) */

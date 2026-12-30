@@ -1,5 +1,5 @@
 import type { DataConnection, Peer } from 'peerjs'
-import { Outbox } from './netPace'
+import { Outbox, SbPace } from './netPace'
 import { PeerRoom } from './peerRoom'
 
 /** Verbindung im Auto-Spiel. Zwei Betriebsarten, umstellbar in der Verwaltung:
@@ -20,6 +20,7 @@ export interface NetDeps {
   makePeer: (id: string) => Promise<PeerLike>
   /** Name des Raums: Damit finden sich die Geräte auch ohne Supabase (peerRoom.ts) */
   room?: string
+  /** alle Geräte verstehen gebündelte Nachrichten (`bb`) */ bund?: boolean
   now?: () => number; rnd?: () => number; later?: (f: () => void, ms: number) => void
 }
 interface Link { u: string; conn: Conn; open: boolean; last: number; sent: number; at: number; parts: Map<string, string[]> }
@@ -53,6 +54,22 @@ export class RaceNet {
   /** Nachrichten über Supabase (gesendet und empfangen) seit dem letzten Ablesen */
   private count = 0; private countAt = -1; private rate = 0
   private room: PeerRoom | null = null
+  private pace = new SbPace<{ e: string; p: Msg }>(); private wartet = false; /** neueste eigene Position, die noch raus muss */ private pos: Msg | null = null
+  /** Der Server hat uns wegen zu vieler Nachrichten (oder kurz nach dem Verbinden) getrennt */
+  limit(): void { this.pace.limit() }
+  private leute(): number { const t = this.now(); let n = 1; for (const m of this.members.values()) if (t - m.sb < NET.sbGone) n++; return n }
+  /** Alles außer der eigenen Position: sofort, solange Guthaben da ist, sonst in die Warteschlange */
+  private sb(e: string, p: Msg): void { const q = this.pace.q; if (q.length > 150) q.shift(); q.push({ e, p }); this.flush() }
+  private flush(): void {
+    const q = this.pace.q; if (!this.d.sbUp()) return
+    const lage = () => { const s = { ...this.pos! }; this.pos = null; delete s.q; if (this.box.size) s.q = this.box.take(); return s }
+    while ((q.length || this.pos) && this.pace.take(this.now(), this.leute())) {
+      this.count++; if (!q.length) { this.d.sendSb('r', lage()); continue }
+      if ((q.length === 1 && !this.pos) || !this.d.bund) { const m = q.shift()!; this.d.sendSb(m.e, m.p); continue }
+      const b: typeof q = []; let g = 0; while (q.length && b.length < 30 && g < 90000) { const m = q.shift()!; g += m.e === 'sk' ? 40000 : 400; b.push(m) } if (this.pos) b.push({ e: 'r', p: lage() }); this.d.sendSb('bb', { b })
+    }
+    if ((q.length || this.pos) && !this.wartet && !this.gone) { this.wartet = true; this.later(() => { this.wartet = false; this.flush() }, 150) }
+  }
   private sbDown = 0; private sbBack = 0
   constructor(private d: NetDeps) { if (d.room) this.room = new PeerRoom({ room: d.room, me: d.me, myId: () => (this.peer?.open ? this.peerId : ''), makePeer: d.makePeer, onMember: (u, p) => this.onHi({ u, p }), now: () => this.now(), rnd: d.rnd ?? Math.random }) }
   /** Supabase weg: nach 4 s Treffpunkt über die Vermittlung; ist es 15 s stabil zurück, wieder abbauen */
@@ -106,14 +123,14 @@ export class RaceNet {
   send(event: string, payload: Msg): void {
     const m: Msg = { ...payload, _f: this.d.me, _n: ++this.n }
     this.direct(event, m, false)
-    if (this.need && this.d.sbUp()) { this.count++; this.d.sendSb(event, m) }
+    if (this.need && this.d.sbUp()) this.sb(event, m)
   }
   /** Nur für einen Menschen: Steht die Direktleitung, sieht niemand sonst die Nachricht. Ohne sie geht es als Rundruf über Supabase, und nur der Gemeinte zeigt sie an. */
   sendTo(u: string, event: string, payload: Msg): boolean {
     const m: Msg = { ...payload, _f: this.d.me, _n: ++this.n }, l = this.mode === 'peer' ? this.members.get(u)?.link : undefined
     if (this.alive(l)) { this.post(l, JSON.stringify({ e: event, p: m })); return true }
     if (!this.d.sbUp()) return false
-    this.count++; this.d.sendSb(event, m); return true
+    this.sb(event, m); return true
   }
   /** Eigene Position: direkt immer, über Supabase nur im sparsamen Takt (`sbDue`); Angehängtes (`q`) sammelt sich bis dahin */
   sendPos(payload: Msg, sbDue: boolean): void {
@@ -121,7 +138,7 @@ export class RaceNet {
     this.direct('r', m, true)
     if (!this.need) { if (this.box.size) this.box = new Outbox(); return }
     if (Array.isArray(payload.q)) for (const e of payload.q as Msg[]) this.box.put(e)
-    if (sbDue && this.d.sbUp()) { const s = { ...m }; delete s.q; if (this.box.size) s.q = this.box.take(); this.count++; this.d.sendSb('r', s) }
+    if (sbDue && this.d.sbUp()) { this.pos = m; this.flush() }
   }
   private direct(event: string, m: Msg, skippable: boolean): void {
     if (this.mode !== 'peer') return
@@ -144,6 +161,7 @@ export class RaceNet {
   fromSb(event: string, payload: unknown): void {
     if (!payload || typeof payload !== 'object' || this.gone) return
     const p = payload as Msg; this.count++
+    if (event === 'bb') { if (Array.isArray(p.b)) for (const q of p.b.slice(0, 40) as Array<{ e?: unknown; p?: unknown }>) if (typeof q?.e === 'string' && q.e !== 'bb') { this.count--; this.fromSb(q.e, q.p) } return }
     if (event === 'hi') { this.onHi(p); return }
     const f = typeof p._f === 'string' ? p._f : event === 'r' && typeof p.u === 'string' ? p.u : ''
     if (f === this.d.me) return

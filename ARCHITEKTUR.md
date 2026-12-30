@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 248 – Hochhaus, Schloss, Hafen-Lkw, Sendebremse
+- **Netz**: `SbPace` (`netPace.ts`) ist ein Guthaben für alles, was über Supabase geht (74 je Sekunde, geteilt durch n²). `RaceNet` stellt Meldungen an und schickt sie gebündelt als `bb` (nur mit `bund: true`), die Position fährt mit. Nach einer Trennung wegen des Limits oder kurz nach dem Verbinden halbiert `limit()`, zehn Minuten langsam zurück. Gesperrte Spiel-Datenbanken gelten erst nach drei guten Antworten wieder als frei.
+- **`bauwerk.ts`**: Wände (`Kasten`), Böden (`Flaeche`) und Einrichtung von Hochhaus und Schloss; `bwTop`, `bwPush`, `bwStrahl`, `bwIn`, `raumHoehe` hängen in `foot.ts`, `physics.ts`, `shoot.ts` und der Kamera. Neue Wand: nur ein Eintrag, die Meshes (`turmMesh.ts`, `schlossMesh.ts`) zeichnen aus denselben Daten.
+- **`turmSys.ts`**: Aufzug (`liftStand`), Wingsuit-Schrank. **`wingsuit.ts`**: Gleitflug und Stoff. Andere sehen ihn über `ws` in der Position.
+- **`burgSys.ts`**: Ritter, Schlüssel, Beute. Es rechnet, wer im Schloss die kleinste Kennung hat. **`lkwSys.ts`**, `sattel.ts`: Fahrzeug `lkw` mit Auflieger am Gelenk (`lkwZug`), Farbe = Kennung. Alles über das Ereignis `bw`.
+
 ## Update 247 – Dichte Erzgrube, Fluganzug und Bauen darin
 - `grubeFels.ts`: Vor `x0` ist das Feld Fels bis auf das Mundloch, `haut` zeichnet diese Seite mit. Die oberste Zellenschicht ist immer `FEST`. Der Test „die Felshaut ist dicht“ sucht offene Ränder im Netz, auch bei ganz leerer Grube.
 - `halteFest`/`halteKerben`: Alle Stücke eines Schwungs werden aus demselben festgehaltenen Stand gerechnet, neue Änderungen warten in `naechste`.

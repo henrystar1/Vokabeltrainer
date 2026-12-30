@@ -19,3 +19,19 @@ export class Outbox {
 }
 /** Wartezeit vor dem n-ten neuen Verbindungsversuch (ms), mit Zufall, damit nicht alle gleichzeitig anklopfen */
 export const retryWait = (n: number, rnd = Math.random()): number => Math.min(15000, 800 * 2 ** Math.min(n, 5)) * (0.7 + 0.6 * rnd)
+
+/** Bremse für alles, was über den Spiel-Server geht. Der trennt alle, sobald die Lobby zusammen über 100 Nachrichten je Sekunde kommt. Früher war nur die eigene Position gebremst,
+ *  Schüsse, Polizei, Züge oder Raub kamen obendrauf: getrennt, neu verbunden, wieder getrennt. Jetzt teilen sich alle Meldungen ein Guthaben; was nicht passt, wartet kurz und geht gebündelt raus. */
+export class SbPace<T> {
+  private tok = 4; private at = -1; private f = 1
+  readonly q: T[] = []
+  constructor(private budget = 74) {}
+  /** erlaubte Nachrichten je Sekunde für dieses Gerät bei n Leuten */
+  rate(n: number): number { return Math.max(0.7, (this.budget * this.f) / (n * n)) }
+  private fill(t: number, n: number): void { const dt = this.at < 0 ? 0 : Math.max(0, t - this.at) / 1000; this.at = t; this.f = Math.min(1, this.f + dt / 600); const r = this.rate(n); this.tok = Math.min(Math.max(1.5, Math.min(5, r * 0.5)), this.tok + dt * r) }
+  /** Darf jetzt eine Nachricht raus? Zieht sie dann auch ab */
+  take(t: number, n: number): boolean { this.fill(t, n); if (this.tok < 1) return false; this.tok--; return true }
+  /** Der Server hat getrennt: halb so viel senden, über zehn Minuten langsam wieder mehr */
+  limit(): void { this.f = Math.max(0.15, this.f * 0.5) }
+  get kraft(): number { return this.f }
+}

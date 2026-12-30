@@ -40,7 +40,10 @@ export function hafenStoss(x: number, z: number, r: number): { nx: number; nz: n
 }
 /** Liegeplätze der Jetskis und Kutter */
 export const JETSKIS: ReadonlyArray<{ x: number; z: number; h: number; color: string }> = [{ x: 847, color: '#facc15' }, { x: 851.5, color: '#ef4444' }, { x: 856, color: '#22d3ee' }, { x: 860.5, color: '#a3e635' }].map((q) => ({ ...q, z: 631.6, h: Math.PI }))
+/** Zollhof zwischen Hafenamt und Tanklager: Container zum Aufbrechen, zwei abgestellte Lkw, Kalle kauft die Ware */
+export const ZOLLHOF = { x: 751, z: 233, kisten: [742, 746.6, 751.2].map((x) => ({ x, z: 239 })), lkw: [{ x: 773, z: 222.5, h: Math.PI / 2 }, { x: 773, z: 228.5, h: Math.PI / 2 }], kalle: { x: 739.6, z: 226, h: 0.6 } }
 export const HAFEN_FEST: ReadonlyArray<HFest> = [
+  ...ZOLLHOF.kisten.map((q) => ({ x0: q.x - 1.4, x1: q.x + 1.4, z0: q.z - 6, z1: q.z + 6, h: 2.8 })),
   mitte(AMT.x, AMT.z, AMT.w, AMT.d, AMT.h), ...TANKS.map((t) => mitte(t.x, t.z, t.r * 1.8, t.r * 1.8, t.h)),
   // Schutzwall ums Tanklager, Durchgang zur Kaiseite
   { x0: TANKWALL.x0, x1: TANKWALL.x1, z0: TANKWALL.z0 - 0.3, z1: TANKWALL.z0 + 0.3, h: 1.3 }, { x0: TANKWALL.x0, x1: TANKWALL.x1, z0: TANKWALL.z1 - 0.3, z1: TANKWALL.z1 + 0.3, h: 1.3 }, { x0: TANKWALL.x0 - 0.3, x1: TANKWALL.x0 + 0.3, z0: TANKWALL.z0, z1: TANKWALL.z1, h: 1.3 }, { x0: TANKWALL.x1 - 0.3, x1: TANKWALL.x1 + 0.3, z0: TANKWALL.z0, z1: 270, h: 1.3 }, { x0: TANKWALL.x1 - 0.3, x1: TANKWALL.x1 + 0.3, z0: 277, z1: TANKWALL.z1, h: 1.3 },

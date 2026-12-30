@@ -85,6 +85,8 @@ export function forkPose(ship: Ship, sec: number): ForkPose {
   if (t < out) return { x, z: inZ, h: 0, carry: false, lift: 0.5, hidden: true }
   return { x, z: mix(inZ, at, ease((t - out) / (B - out - 0.5), 0.25)), h: 0, carry: false, lift: 0.5, hidden: false }
 }
+/** vom Spieler übernommene Lkw fahren nicht mehr mit (lkwSys.ts) */
+export const truckWeg: { f: (ship: Ship['id'], i: number) => boolean } = { f: () => false }
 /** Fährt oder steht hier gerade ein Lkw oder Stapler? Rückschub (Kreise entlang der Fahrzeuge) */
 let off: (ship: Ship['id']) => boolean = () => false
 export const setBotsOff = (f: (ship: Ship['id']) => boolean): void => { off = f }
@@ -93,7 +95,7 @@ export function portBotPush(x: number, z: number, r = 0.6, sec = Date.now() / 10
   for (const s of SHIPS) {
     if (Math.abs(z - s.z) > 230 || off(s.id)) continue
     const c: Array<[number, number, number]> = []
-    for (let i = 0; i < TRUCKS; i++) { const t = truckPose(s, i, sec); for (const q of [-1.2, 1.4]) c.push([t.x + Math.sin(t.h) * q, t.z + Math.cos(t.h) * q, 1.4]); for (const q of [-5, -2.5, 0, 2.5, 5]) c.push([t.tx + Math.sin(t.th) * q, t.tz + Math.cos(t.th) * q, 1.4]) }
+    for (let i = 0; i < TRUCKS; i++) { if (truckWeg.f(s.id, i)) continue; const t = truckPose(s, i, sec); for (const q of [-1.2, 1.4]) c.push([t.x + Math.sin(t.h) * q, t.z + Math.cos(t.h) * q, 1.4]); for (const q of [-5, -2.5, 0, 2.5, 5]) c.push([t.tx + Math.sin(t.th) * q, t.tz + Math.cos(t.th) * q, 1.4]) }
     const f = forkPose(s, sec); if (!f.hidden) for (const q of [-0.9, 0.9]) c.push([f.x, f.z + q * Math.cos(f.h), 1.2])
     for (const [cx, cz, cr] of c) { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), R2 = cr + Math.min(r, 0.6); if (d < R2 && d > 1e-3) return { nx: dx / d, nz: dz / d, depth: R2 - d } }
   }

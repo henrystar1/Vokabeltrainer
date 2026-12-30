@@ -1,3 +1,4 @@
+import { BURG, BURGWEG } from './bauwerk'
 import { AIRPORT } from './airport'
 import { BAD } from './freibad'
 import { FARM } from './farm'
@@ -31,6 +32,7 @@ function hillMask(x: number, z: number): number {
   m = Math.min(m, sm((Math.hypot(x - PAD.x, z - PAD.z) - PAD.r - 14) / 70))
   m = Math.min(m, sm((rectDist(x, z, BAD.cx - 90, BAD.cx + 90, BAD.cz - 70, BAD.cz + 70) - 21) / 70)) // Freibad
   m = Math.min(m, sm((rectDist(x, z, VILLA.x0, VILLA.x1, VILLA.z0, VILLA.z1) - 24) / 70), sm((rectDist(x, z, ZUFAHRT.x0, ZUFAHRT.x1, ZUFAHRT.z0, ZUFAHRT.z1) - 24) / 70)) // Admin-Villa
+  m = Math.min(m, sm((rectDist(x, z, BURG.x - 70, BURG.x + 70, BURG.z - 70, BURG.z + 70) - 24) / 70), sm((rectDist(x, z, BURGWEG.x0, BURGWEG.x1, BURGWEG.z0, BURGWEG.z1) - 24) / 70)) // Schloss
   m = Math.min(m, sm((Math.hypot(x - 90, z - 1400) - 45) / 60)) // Eingang des KSK-Bunkers
   // Fuß der drei großen Berge (mountains.ts): dort übernimmt deren eigenes Gelände
   for (const [mx, mz] of [[-480, 1250], [480, 1250], [0, 1750]]) m = Math.min(m, sm((Math.hypot(x - mx, z - mz) - 350) / 90))

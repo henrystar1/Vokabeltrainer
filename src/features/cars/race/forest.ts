@@ -13,6 +13,7 @@ import { lukeFrei } from './keller'
 import { huetteFrei } from './huette'
 import { noise2 } from './terrain'
 import { GR } from './grube'
+import { burgFrei } from './bauwerk'
 import { MOUNTAINS, OUT, RING, hillH, outRoads, type Pt } from './mountains'
 
 /** Wald an und um die Berge: feste (deterministische) Baumpositionen, abseits der Straßen. */
@@ -72,7 +73,7 @@ export function trees(): Tree[] {
     if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })
   }
-  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !durchDecke(t) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
+  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !durchDecke(t) && !burgFrei(t.x, t.z, 4) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
   return cache
 }
 

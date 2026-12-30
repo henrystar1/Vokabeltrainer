@@ -53,6 +53,8 @@ export const onGameDbsChange = (cb: () => void): (() => void) => { listeners.add
 
 /** Gesperrte Projekte (Supabase antwortet mit 402 = Kontingent voll oder 540 = pausiert). Das sehen alle Geräte gleich, darum weichen auch alle auf dieselbe nächste Datenbank aus. */
 const locked = new Map<string, number>()
+/** so oft hintereinander wieder erreichbar: erst nach dreimal gilt eine Sperre als aufgehoben, sonst springen alle hin und her */
+const wiederDa = new Map<string, number>()
 const keyOf = (d: GameDb) => `${d.url}|${d.key}`
 /** diese Datenbank oder, falls gesperrt, die nächste freie; sind alle gesperrt, bleibt es bei dieser */
 function free(slot: number): number { for (let i = 0; i < list.length; i++) { const k = (slot + i) % list.length; if (!locked.has(keyOf(list[k]))) return k } return slot }
@@ -68,7 +70,7 @@ export function checkGameDbs(now = false): Promise<void> {
   if (Date.now() - checkedAt < (now ? 5000 : 60000)) return Promise.resolve()
   checkedAt = Date.now(); const was = JSON.stringify([...locked.keys()].sort()), l = list
   return (checking = Promise.all(l.map((d) => gameDbStatus(d))).then((r) => {
-    r.forEach((s, i) => { if (s === 402 || s === 540) locked.set(keyOf(l[i]), s); else if (s > 0) locked.delete(keyOf(l[i])) })
+    r.forEach((s, i) => { const k = keyOf(l[i]); if (s === 402 || s === 540) { locked.set(k, s); wiederDa.delete(k) } else if (s >= 200 && s < 400 && locked.has(k)) { const n = (wiederDa.get(k) ?? 0) + 1; wiederDa.set(k, n); if (n >= 3) { locked.delete(k); wiederDa.delete(k) } } })
     if (JSON.stringify([...locked.keys()].sort()) !== was) for (const cb of [...listeners]) cb()
   }).catch(() => undefined).finally(() => { checking = null }))
 }
