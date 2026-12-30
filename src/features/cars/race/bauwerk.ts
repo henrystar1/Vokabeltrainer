@@ -61,53 +61,74 @@ export const T_FLAECHEN: ReadonlyArray<Flaeche> = [{ x0: X - 38, x1: X + 38, z0:
 export const T_BETTEN = T_MOEBEL.filter((m) => m.k === 'kingbed')
 
 /* ── Schloss ── */
-export const BURG = { name: 'Schloss Falkenstein', x: -1090, z: -400, /** halbe Kantenlänge der Mauer */ r: 60, mauer: 9, dick: 2.6, tor: 4 }
-const SX = BURG.x, SZ = BURG.z, SR = BURG.r, SH = BURG.mauer
-export const BURGWEG: R4 = { x0: SX + SR, x1: -905, z0: SZ - 4.5, z1: SZ + 4.5 }
+/** Gebaut nach dem Vorbild von Schloss Neuschwanstein: rotes Torhaus im Osten, unterer Hof, Viereckturm, oberer Hof zwischen Ritterhaus (Norden) und Kemenate (Süden), dahinter der Palas mit dem hohen Treppenturm. Es steht auf einem Felsen.
+ *  Alle Maße hier sind von der Mitte und vom unteren Hof aus gerechnet. */
+export const BURG = { name: 'Schloss Falkenstein', x: -1090, z: -400, /** Höhe des unteren Hofs */ y: 16, /** oberer Hof darüber */ o: 3.2, rx: 74, rz: 28 }
+const SX = BURG.x, SZ = BURG.z, SY = BURG.y, O = BURG.o
+export const BURGWEG: R4 = { x0: SX + 66, x1: -905, z0: SZ - 4.5, z1: SZ + 4.5 }
+/** Felsen unter dem Schloss und Rampe der Auffahrt (für das Gelände, Raster 20 m) */
+export function burgFels(x: number, z: number): number {
+  const u = Math.abs(x - SX), v = Math.abs(z - SZ), ab = (d: number, l: number) => { const t = Math.max(0, Math.min(1, 1 - d / l)); return t * t * (3 - 2 * t) }
+  const plateau = SY * ab(Math.hypot(Math.max(0, u - 91), Math.max(0, v - 41)), 30), t = Math.max(0, Math.min(1, (x - (SX + 91)) / (-908 - SX - 91)))
+  return Math.max(plateau, x > SX + 60 && x < -895 ? SY * (1 - t) * ab(Math.max(0, v - 21), 34) : 0)
+}
+const s = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, art: Art): Kasten => ({ x0: SX + x0, x1: SX + x1, z0: SZ + z0, z1: SZ + z1, y0: SY + y0, y1: SY + y1, art })
+const f = (x0: number, x1: number, z0: number, z1: number, y: number, y1?: number): Flaeche => ({ x0: SX + x0, x1: SX + x1, z0: SZ + z0, z1: SZ + z1, y: SY + y, ...(y1 === undefined ? {} : { y1: SY + y1 }) })
+export const TORBAU = { x0: SX + 52, x1: SX + 66, z0: SZ - 17, z1: SZ + 17, h: 17, gitter: SX + 64 }
+export const TORTUERME = [-1, 1].map((k) => ({ x: SX + 66, z: SZ + k * 17, r: 3.9, h: 22 }))
+export const VIERECK = { x0: SX + 8, x1: SX + 17, z0: SZ + 16, z1: SZ + 25, h: 41 }
 /** Palas: Thronsaal vorn (Osten), Schatzkammer hinten */
-export const PALAS = { x0: SX - 50, x1: SX - 8, z0: SZ - 25, z1: SZ + 25, h: 14, wand: SX - 34, tuer: [SZ + 13, SZ + 17] as const }
-export const THRON = { x: SX - 31, z: SZ }
-export const burgStand = { /** Tür der Schatzkammer 0 zu … 1 offen */ tuer: 0 }
-const s = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, art: Art): Kasten => ({ x0: SX + x0, x1: SX + x1, z0: SZ + z0, z1: SZ + z1, y0, y1, art })
-export const ECKTUERME = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: SX + a * SR, z: SZ + b * SR, r: 6.2 })))
-export const TORTUERME = [-1, 1].map((b) => ({ x: SX + SR, z: SZ + b * 8, r: 4 }))
-/** Treppen auf die Mauer */
-export const B_TREPPEN: ReadonlyArray<Flaeche> = [{ x0: SX - 34, x1: SX - 16, z0: SZ + 55.4, z1: SZ + 58.8, y: 0, y1: SH }, { x0: SX - 34, x1: SX - 16, z0: SZ - 58.8, z1: SZ - 55.4, y: 0, y1: SH }]
+export const PALAS = { x0: SX - 72, x1: SX - 26, z0: SZ - 19, z1: SZ + 19, h: 30, y: SY + O, saal: 14, wand: SX - 54.6, tuer: [SZ + 8, SZ + 12] as const }
+export const THRON = { x: SX - 50.5, z: SZ }
+export const TREPPENTURM = { x: SX - 30.5, z: SZ + 22.6, r: 4.5, h: 62 }, SUEDTURM = { x: SX - 70, z: SZ - 19, r: 3.4, h: 41 }
+export const burgStand = { /** Tür der Schatzkammer 0 zu … 1 offen */ tuer: 0, /** Fallgitter 0 unten … 1 oben */ tor: 0 }
+/** Treppen: zum oberen Hof und auf die Wehrterrasse */
+export const B_TREPPEN: ReadonlyArray<Flaeche> = [f(6, 14, -5, 5, O, 0), f(26, 46, 12.6, 16, 10, 0)]
+/** Winde für das Fallgitter auf der Terrasse */
+export const WINDE = { x: SX + 47, z: SZ + 20, y: SY + 10 }
 /** Truhen und Kostbarkeiten in der Schatzkammer */
 export type SchatzArt = 'truhe' | 'krone' | 'pokal' | 'zepter' | 'kelch' | 'schwert'
 export const SCHAETZE: ReadonlyArray<{ art: SchatzArt; name: string; x: number; z: number; wert: number }> = [
-  { art: 'truhe', name: 'Goldtruhe', x: SX - 47, z: SZ - 18, wert: 130 }, { art: 'truhe', name: 'Silbertruhe', x: SX - 47, z: SZ - 8, wert: 90 }, { art: 'truhe', name: 'Truhe mit Edelsteinen', x: SX - 47, z: SZ + 6, wert: 170 }, { art: 'krone', name: 'Königskrone', x: SX - 42, z: SZ - 1, wert: 260 },
-  { art: 'pokal', name: 'Goldpokal', x: SX - 37, z: SZ - 20, wert: 80 }, { art: 'zepter', name: 'Zepter', x: SX - 37, z: SZ - 11, wert: 120 }, { art: 'kelch', name: 'Rubinkelch', x: SX - 37, z: SZ + 4, wert: 110 }, { art: 'schwert', name: 'Prunkschwert', x: SX - 45, z: SZ + 20, wert: 140 },
+  { art: 'truhe', name: 'Goldtruhe', x: SX - 69, z: SZ - 14, wert: 130 }, { art: 'truhe', name: 'Silbertruhe', x: SX - 69, z: SZ - 6, wert: 90 }, { art: 'truhe', name: 'Truhe mit Edelsteinen', x: SX - 69, z: SZ + 6, wert: 170 }, { art: 'krone', name: 'Königskrone', x: SX - 63.5, z: SZ - 1, wert: 260 },
+  { art: 'pokal', name: 'Goldpokal', x: SX - 58, z: SZ - 15, wert: 80 }, { art: 'zepter', name: 'Zepter', x: SX - 58, z: SZ - 9, wert: 120 }, { art: 'kelch', name: 'Rubinkelch', x: SX - 58, z: SZ - 2, wert: 110 }, { art: 'schwert', name: 'Prunkschwert', x: SX - 66, z: SZ + 15, wert: 140 },
 ]
-const W2 = BURG.dick / 2
+/** Säulen im Thronsaal */
+export const SAEULEN = [-47, -40, -33].flatMap((u) => [-10, 10].map((v) => ({ x: SX + u, z: SZ + v })))
+const rund = (t: { x: number; z: number; r: number }, h: number): Kasten => ({ x0: t.x - t.r * 0.86, x1: t.x + t.r * 0.86, z0: t.z - t.r * 0.86, z1: t.z + t.r * 0.86, y0: SY, y1: SY + h, art: 'mauer' })
 export const B_WAENDE: ReadonlyArray<Kasten> = [
-  s(-SR - W2, -SR + W2, -SR, SR, 0, SH, 'mauer'), s(-SR, SR, -SR - W2, -SR + W2, 0, SH, 'mauer'), s(-SR, SR, SR - W2, SR + W2, 0, SH, 'mauer'), s(SR - W2, SR + W2, -SR, -4, 0, SH, 'mauer'), s(SR - W2, SR + W2, 4, SR, 0, SH, 'mauer'), s(SR - W2, SR + W2, -4, 4, 6, SH, 'mauer'),
-  // Zinnen außen
-  s(-SR - W2 - 0.3, -SR - W2 + 0.2, -SR, SR, SH, SH + 1.3, 'gelaender'), s(-SR, SR, -SR - W2 - 0.3, -SR - W2 + 0.2, SH, SH + 1.3, 'gelaender'), s(-SR, SR, SR + W2 - 0.2, SR + W2 + 0.3, SH, SH + 1.3, 'gelaender'), s(SR + W2 - 0.2, SR + W2 + 0.3, -SR, SR, SH, SH + 1.3, 'gelaender'),
-  ...[...ECKTUERME, ...TORTUERME].map((t): Kasten => ({ x0: t.x - t.r * 0.86, x1: t.x + t.r * 0.86, z0: t.z - t.r * 0.86, z1: t.z + t.r * 0.86, y0: 0, y1: SH, art: 'mauer' })),
-  // Palas
-  s(-50, -48.8, -25, 25, 0, 14, 'mauer'), s(-50, -8, -25, -23.8, 0, 14, 'mauer'), s(-50, -8, 23.8, 25, 0, 14, 'mauer'), s(-9.2, -8, -25, -3, 0, 14, 'mauer'), s(-9.2, -8, 3, 25, 0, 14, 'mauer'), s(-9.2, -8, -3, 3, 5.4, 14, 'mauer'),
-  s(-34.6, -33.4, -25, 13, 0, 13.6, 'mauer'), s(-34.6, -33.4, 17, 25, 0, 13.6, 'mauer'), s(-34.6, -33.4, 13, 17, 4, 13.6, 'mauer'),
-  // Absatz oben an den Treppen, Bergfried auf dem Dach
-  s(-16, -12, 55.4, 58.8, 0, SH, 'mauer'), s(-16, -12, -58.8, -55.4, 0, SH, 'mauer'), s(-34.4, -23.6, -5.4, 5.4, 14, 40, 'mauer'),
-  // Säulen, Thron, Tafeln
-  ...[-26, -16].flatMap((x) => [-15, -5.5, 5.5, 15].map((z) => s(x - 0.7, x + 0.7, z - 0.7, z + 0.7, 0, 13.6, 'mauer'))), s(-32.4, -30, -1.3, 1.3, 0, 3, 'moebel'), s(-23.2, -18.8, -20.7, -19.3, 0, 0.9, 'moebel'), s(-23.2, -18.8, 19.3, 20.7, 0, 0.9, 'moebel'),
-  ...SCHAETZE.map((q): Kasten => { const a = q.art === 'truhe' ? 0.9 : 0.45; return { x0: q.x - a, x1: q.x + a, z0: q.z - a, z1: q.z + a, y0: 0, y1: 1, art: 'moebel' } }),
-  // Hof: Brunnen, Schmiede, Stall, Heuwagen, Übungspuppen
-  s(16, 19.6, 9.2, 12.8, 0, 1.1, 'moebel'), s(12, 30, 30, 44, 0, 5, 'wand'), s(10, 34, -46, -34, 0, 5, 'wand'), s(36, 40, 22, 24.4, 0, 1.8, 'moebel'), ...[-20, -15, -10].map((z) => s(37.6, 38.4, z - 0.4, z + 0.4, 0, 1.9, 'moebel')),
+  // Torbau mit Durchfahrt, zwei Rundtürme
+  s(52, 66, 3, 17, 0, 24, 'mauer'), s(52, 66, -17, -3, 0, 24, 'mauer'), s(52, 66, -3, 3, 5.6, 24, 'mauer'), ...TORTUERME.map((t) => rund(t, t.h)),
+  // Südmauer und Anschlüsse
+  s(4, 66, -21.8, -20.2, 0, 7, 'mauer'), s(64, 66, -21, -16, 0, 7, 'mauer'), s(4, 6, -21, -14.5, 0, 12, 'mauer'), s(-26.5, -24, -21, -14.5, 0, 12, 'mauer'),
+  // Verbindungsbau mit Wehrterrasse, Treppenabsatz, Viereckturm
+  s(17, 58, 16, 24, 0, 10, 'mauer'), s(21, 26, 12.6, 16, 0, 10, 'mauer'), s(17, 52, 23.6, 24.2, 10, 11.4, 'gelaender'), s(17, 21, 15.8, 16.3, 10, 11.4, 'gelaender'), s(26, 52, 15.8, 16.3, 10, 11.4, 'gelaender'), s(21, 26, 12.4, 12.8, 10, 11.4, 'gelaender'), s(20.8, 21.2, 12.6, 16, 10, 11.4, 'gelaender'), s(8, 17, 16, 25, 0, 41, 'mauer'),
+  // oberer Hof (steht höher), Ritterhaus, Kemenate
+  s(-26, 6, -15, 14, 0, O, 'mauer'), s(-26, 8, 14, 26, 0, 24, 'mauer'), s(-24, 4, -27, -15, 0, 22, 'mauer'), ...[-17, -11, -5, 1].map((u) => s(u - 0.25, u + 0.25, 11.7, 12.2, O, O + 6.5, 'mauer')), s(-19, 3, 11.4, 11.7, O + 6.5, O + 7.7, 'gelaender'), s(-15, -5, -13.1, -12.8, O + 6.5, O + 7.7, 'gelaender'),
+  // Palas: Boden, Außenwände mit Portal, Trennwand, Obergeschosse
+  s(-72, -26, -19, 19, 0, O, 'mauer'), s(-72, -70.8, -19, 19, O, 30, 'mauer'), s(-72, -26, -19, -17.8, O, 30, 'mauer'), s(-72, -26, 17.8, 19, O, 30, 'mauer'), s(-27.2, -26, -19, -2.5, O, 30, 'mauer'), s(-27.2, -26, 2.5, 19, O, 30, 'mauer'), s(-27.2, -26, -2.5, 2.5, O + 5.4, 30, 'mauer'),
+  s(-55.2, -54, -19, 8, O, O + 14, 'mauer'), s(-55.2, -54, 12, 19, O, O + 14, 'mauer'), s(-55.2, -54, 8, 12, O + 4.2, O + 14, 'mauer'), s(-72, -26, -19, 19, O + 14.3, 42, 'mauer'),
+  rund(TREPPENTURM, TREPPENTURM.h), rund(SUEDTURM, SUEDTURM.h),
+  // Thronsaal
+  ...SAEULEN.map((q): Kasten => ({ x0: q.x - 0.6, x1: q.x + 0.6, z0: q.z - 0.6, z1: q.z + 0.6, y0: SY + O, y1: SY + O + 14, art: 'mauer' })), s(-52, -49.6, -1.3, 1.3, O, O + 3.4, 'moebel'),
+  ...SCHAETZE.map((q): Kasten => { const a = q.art === 'truhe' ? 0.9 : 0.45; return { x0: q.x - a, x1: q.x + a, z0: q.z - a, z1: q.z + a, y0: SY + O, y1: SY + O + 1, art: 'moebel' } }),
+  // Höfe: Kutsche, Fässer, Winde
+  s(28, 34, -18.4, -15.6, 0, 2.6, 'moebel'), s(44, 47, -19, -16.6, 0, 1.3, 'moebel'), s(46.4, 47.6, 19.4, 20.6, 10, 11.2, 'moebel'),
 ]
 export const B_FLAECHEN: ReadonlyArray<Flaeche> = [
-  s(-SR - W2, -SR + W2, -SR, SR, SH, SH, 'mauer'), s(SR - W2, SR + W2, -SR, SR, SH, SH, 'mauer'), s(-SR, SR, -SR - W2, -SR + W2, SH, SH, 'mauer'), s(-SR, SR, SR - W2, SR + W2, SH, SH, 'mauer'), s(12, 30, 30, 44, 5, 5, 'wand'), s(10, 34, -46, -34, 5, 5, 'wand'), s(-50, -8, -25, 25, 14, 14, 'mauer'), s(-16, -12, 55.4, 58.8, SH, SH, 'mauer'), s(-16, -12, -58.8, -55.4, SH, SH, 'mauer'), s(-35, -23, -6, 6, 40, 40, 'mauer'),
-].map((q): Flaeche => ({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, y: q.y0 })).concat([...ECKTUERME, ...TORTUERME].map((t) => ({ x0: t.x - t.r * 0.9, x1: t.x + t.r * 0.9, z0: t.z - t.r * 0.9, z1: t.z + t.r * 0.9, y: SH })), [...B_TREPPEN])
+  f(-72, 6, -21, 14, O), f(-72, -26, 14, 19, O), f(17, 58, 16, 24, 10), f(21, 26, 12.6, 16, 10), ...TORTUERME.map((t): Flaeche => ({ x0: t.x - t.r * 0.9, x1: t.x + t.r * 0.9, z0: t.z - t.r * 0.9, z1: t.z + t.r * 0.9, y: SY + t.h })), f(8, 17, 16, 25, 41), f(-19, 3, 11.4, 14, O + 6.5), f(-15, -5, -15, -12.8, O + 6.5),
+  // Dächer, damit man nicht hindurchfällt
+  f(52, 66, -17, 17, 24), f(-26, 8, 14, 26, 24), f(-24, 4, -27, -15, 22), f(-72, -26, -19, 19, 42), ...B_TREPPEN,
+]
 
 /* ── gemeinsame Regeln ── */
 export const amTurm = (x: number, z: number, m = 0): boolean => Math.abs(x - X) < TURM.bx + m && Math.abs(z - Z) < TURM.bz + m
-export const anBurg = (x: number, z: number, m = 0): boolean => Math.abs(x - SX) < SR + 6.5 + m && Math.abs(z - SZ) < SR + 6.5 + m
+export const anBurg = (x: number, z: number, m = 0): boolean => Math.abs(x - SX) < BURG.rx + m && Math.abs(z - SZ) < BURG.rz + m
 /** Gelände eben, keine Bäume */
-export const burgFrei = (x: number, z: number, m = 0): boolean => anBurg(x, z, 4 + m) || (x > BURGWEG.x0 - m && x < BURGWEG.x1 + m && Math.abs(z - SZ) < 9 + m)
-const T_ALLE = T_WAENDE, tuerK: Kasten = { x0: PALAS.wand - 0.3, x1: PALAS.wand + 0.3, z0: PALAS.tuer[0], z1: PALAS.tuer[1], y0: 0, y1: 4, art: 'wand' }
-const liste = (x: number, z: number, m: number): ReadonlyArray<Kasten> | null => (amTurm(x, z, m) ? T_ALLE : anBurg(x, z, m) ? (burgStand.tuer < 0.7 ? B_MIT : B_WAENDE) : null)
-const B_MIT: ReadonlyArray<Kasten> = [...B_WAENDE, tuerK]
+export const burgFrei = (x: number, z: number, m = 0): boolean => anBurg(x, z, 6 + m) || (x > BURGWEG.x0 - m && x < BURGWEG.x1 + m && Math.abs(z - SZ) < 9 + m)
+const T_ALLE = T_WAENDE, tuerK: Kasten = { x0: PALAS.wand - 0.3, x1: PALAS.wand + 0.3, z0: PALAS.tuer[0], z1: PALAS.tuer[1], y0: PALAS.y, y1: PALAS.y + 4.2, art: 'wand' }, gitterK: Kasten = s(63.7, 64.3, -3, 3, 0, 5.6, 'mauer')
+const liste = (x: number, z: number, m: number): ReadonlyArray<Kasten> | null => (amTurm(x, z, m) ? T_ALLE : anBurg(x, z, m) ? burgL() : null)
+/** Mauern mit Schatzkammertür und Fallgitter, je nachdem was gerade zu ist */
+const B_L: ReadonlyArray<ReadonlyArray<Kasten>> = [B_WAENDE, [...B_WAENDE, tuerK], [...B_WAENDE, gitterK], [...B_WAENDE, tuerK, gitterK]], burgL = () => B_L[(burgStand.tuer < 0.7 ? 1 : 0) + (burgStand.tor < 0.7 ? 2 : 0)]
 const flaechen = (x: number, z: number): ReadonlyArray<Flaeche> | null => (amTurm(x, z, 1) ? T_FLAECHEN : anBurg(x, z, 1) ? B_FLAECHEN : null)
 const hoch = (f: Flaeche, x: number): number => (f.y1 === undefined ? f.y : f.y + (f.y1 - f.y) * ((x - f.x0) / (f.x1 - f.x0)))
 const inR = (q: R4, x: number, z: number): boolean => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1
@@ -123,7 +144,7 @@ export function bwTop(x: number, z: number, y: number): number {
 export function bwHoch(x: number, z: number): number { const l = flaechen(x, z); let g = 0; if (l) for (const f of l) if (inR(f, x, z)) g = Math.max(g, hoch(f, x)); if (l === T_FLAECHEN && Math.hypot(x - X, z - Z) < 2) g = TURM.spitze; return g }
 /** Wände. y ≤ −90: Auto */
 export function bwPush(x: number, z: number, y: number, r = 0.35): { nx: number; nz: number; depth: number } | null {
-  const l = liste(x, z, r + 1); if (!l) return null; const fy = y <= -90 ? 0 : y; let best: { nx: number; nz: number; depth: number } | null = null
+  const l = liste(x, z, r + 1); if (!l) return null; const fy = y <= -90 ? (x < -900 ? SY : 0) : y; let best: { nx: number; nz: number; depth: number } | null = null
   for (const q of l) {
     if (fy >= q.y1 - 0.4 || fy <= q.y0 - 1.75) continue
     const a = x - q.x0 + r, b = q.x1 + r - x, c = z - q.z0 + r, d = q.z1 + r - z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) continue
@@ -133,12 +154,12 @@ export function bwPush(x: number, z: number, y: number, r = 0.35): { nx: number;
   return best
 }
 /** Seitlich an der Treppe vorbei: Wer unten steht, läuft nicht durch die Stufen */
-export function treppenStoss(x: number, z: number, y: number): { nx: number; nz: number; depth: number } | null { if (!anBurg(x, z)) return null; for (const f of B_TREPPEN) if (inR(f, x, z)) { const h = hoch(f, x); if (h > y + 0.75) return z > SZ ? { nx: 0, nz: -1, depth: z - f.z0 + 0.02 } : { nx: 0, nz: 1, depth: f.z1 - z + 0.02 } } return null }
+export function treppenStoss(x: number, z: number, y: number): { nx: number; nz: number; depth: number } | null { if (!anBurg(x, z)) return null; for (const f of B_TREPPEN) if (inR(f, x, z)) { const h = hoch(f, x); if (h > y + 0.75) return z > SZ ? { nx: 0, nz: -1, depth: z - f.z0 + 0.02 } : { nx: 0, nz: -1, depth: z - f.z0 + 0.02 } } return null }
 /** Erste Wand oder Decke auf der Strecke, t = 0…1. Glas hält Kugeln nicht auf (`glas` = zählt trotzdem, z. B. für die Kamera) */
 export function bwStrahl(ax: number, ay: number, az: number, bx: number, by: number, bz: number, glas = false): { t: number } | null {
   const mx = (ax + bx) / 2, mz = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az) / 2; if (!amTurm(mx, mz, L + 1) && !anBurg(mx, mz, L + 1)) return null
   const dx = bx - ax, dy = by - ay, dz = bz - az; let best = 2
-  for (const l of [amTurm(mx, mz, L + 1) ? T_ALLE : null, anBurg(mx, mz, L + 1) ? (burgStand.tuer < 0.7 ? B_MIT : B_WAENDE) : null]) if (l) for (const q of l) {
+  for (const l of [amTurm(mx, mz, L + 1) ? T_ALLE : null, anBurg(mx, mz, L + 1) ? burgL() : null]) if (l) for (const q of l) {
     if (!glas && (q.art === 'glas' || q.art === 'schacht')) continue
     let t0 = 0, t1 = best; const O = [ax, ay, az], V = [dx, dy, dz], lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1]
     for (let i = 0; i < 3 && t0 <= t1; i++) { if (Math.abs(V[i]) < 1e-9) { if (O[i] < lo[i] || O[i] > hi[i]) t0 = 9; continue } const p = (lo[i] - O[i]) / V[i], e = (hi[i] - O[i]) / V[i]; t0 = Math.max(t0, Math.min(p, e)); t1 = Math.min(t1, Math.max(p, e)) }
@@ -149,11 +170,12 @@ export function bwStrahl(ax: number, ay: number, az: number, bx: number, by: num
 }
 const T_DECKEN: ReadonlyArray<Flaeche> = [...T_FLAECHEN, ...[R + 3.6, B + 5.4].map((y) => ({ x0: X - 20, x1: X + 20, z0: Z - 18, z1: Z + 18, y }))]
 /** steckt der Punkt in einer Wand? */
-export function bwIn(x: number, y: number, z: number, r = 0.15): boolean { const l = liste(x, z, r + 1); if (!l) return false; for (const q of l) if (x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r && y > q.y0 - r && y < q.y1 + r) return true; return y > 1 && raumHoehe(x, y - 1.2, z) < y + r }
+export function bwIn(x: number, y: number, z: number, r = 0.15): boolean { const l = liste(x, z, r + 1); if (!l) return false; for (const q of l) if (x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r && y > q.y0 - r && y < q.y1 + r) return true; return y > (x < -900 ? SY : 0) + 1 && raumHoehe(x, y - 1.2, z) < y + r }
 /** Decke über einem Punkt (∞ = im Freien) */
 export function raumHoehe(x: number, y: number, z: number): number {
   if (amTurm(x, z)) { if (y < 9) return 9.6; if (Math.abs(x - X) < 20 && Math.abs(z - Z) < 18) return y > R - 1 && y < R + 3 ? R + 3.4 : y > B - 1 && y < B + 5 ? B + 5.2 : Infinity; return Infinity }
-  if (inR(PALAS, x, z) && y < 13) return 13.6
+  if (inR(PALAS, x, z) && y > PALAS.y - 1 && y < PALAS.y + 13) return PALAS.y + 13.9
+  if (x > TORBAU.x0 && x < TORBAU.x1 && Math.abs(z - SZ) < 3 && y < SY + 4) return SY + 5.6
   return Infinity
 }
 export const drinnenBw = (x: number, y: number, z: number): boolean => raumHoehe(x, y, z) < Infinity

@@ -4,6 +4,24 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 249
+  'Fallgitter hochstemmen (G)': 'Soulever la herse (G)',
+  'Fallgitter hochstemmen': 'Soulever la herse',
+  'Fallgitter hochwinden (G)': 'Actionner le treuil de la herse (G)',
+  'Bleib am Gitter stehen und halte durch!': 'Reste près de la herse et tiens bon !',
+  'Das Fallgitter ist oben!': 'La herse est levée !',
+  'Das Fallgitter ist oben. Hinein!': 'La herse est levée. Entre !',
+  'Das Fallgitter ist aufgesprengt!': 'La herse a explosé !',
+  'Schloss Falkenstein: Das Fallgitter ist unten. Stemm es hoch, spreng es auf, oder such einen anderen Weg hinein.': 'Château Falkenstein : la herse est baissée. Soulève-la, fais-la sauter ou trouve un autre chemin.',
+  'Die Alarmglocke läutet! Aus dem Ritterhaus kommt Nachschub, bis der Burgvogt im oberen Hof besiegt ist.': 'La cloche d’alarme sonne ! Des renforts arrivent jusqu’à ce que le bailli, dans la cour haute, soit vaincu.',
+  'Er holt zum Erdstoß aus: Spring oder lauf weg!': 'Il va frapper le sol : saute ou éloigne-toi !',
+  'Der Schwarze Ritter ruft seine Garde zurück!': 'Le Chevalier noir rappelle sa garde !',
+  'Diebe im Schloss! Das Fallgitter fällt, und neue Wachen sind da. Kämpf dich hinaus!': 'Des voleurs au château ! La herse tombe et de nouveaux gardes arrivent. Bats-toi pour sortir !',
+  'Komm am Fallgitter vorbei': 'Passe la herse',
+  'Burgvogt im oberen Hof: erster Schlüssel': 'Bailli dans la cour haute : première clé',
+  'Schwarzer Ritter im Thronsaal: zweiter Schlüssel': 'Chevalier noir dans la salle du trône : deuxième clé',
+  'Zwei Schlösser: Ein Schlüssel fehlt noch': 'Deux serrures : il manque une clé',
+  'Zwei Schlösser: Burgvogt und Schwarzer Ritter haben die Schlüssel': 'Deux serrures : le bailli et le Chevalier noir ont les clés',
   // Update 248
   'Aufzug: Etage wählen (G)': 'Ascenseur : choisir l’étage (G)',
   'Etage wählen': 'Choisir l’étage',

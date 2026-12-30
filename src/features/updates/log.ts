@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 249,
+    title: 'Update 249: Schloss Falkenstein neu gebaut',
+    items: [
+      'Das Schloss sieht jetzt aus wie ein echtes: Vorbild ist Schloss Neuschwanstein. Es steht auf einem Felsen und hat ein rotes Torhaus, zwei Höfe, einen Viereckturm, einen 62 Meter hohen Treppenturm und einen Thronsaal mit blauen Säulen und Sternenhimmel.',
+      'Das Fallgitter am Tor ist zu. Stemm es hoch, spreng es auf oder such einen anderen Weg. Drinnen gibt es oben auf der Terrasse eine Winde.',
+      'Statt 16 bewachen es jetzt 27 Leute. Schilde halten Treffer von vorn ab, darum greif von hinten an oder während sie zuschlagen. Armbrustschützen auf den Türmen treffen auch Flieger.',
+      'Wirst du entdeckt, läutet die Alarmglocke. Dann kommt Nachschub, bis der Burgvogt im oberen Hof besiegt ist.',
+      'Die Schatzkammer hat zwei Schlösser. Einen Schlüssel hat der Burgvogt, den anderen der Schwarze Ritter. Der ruft seine Garde und macht Erdstöße: Spring rechtzeitig!',
+      'Nimmst du den ersten Schatz, fällt das Gitter wieder und neue Wachen kommen. Dafür kannst du jetzt fünf Stücke tragen.',
+    ],
+  },
+  {
     nr: 248,
     title: 'Update 248: Hochhaus, Schloss und Lkw im Hafen',
     items: [

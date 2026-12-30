@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 249 – Schloss nach dem Vorbild von Neuschwanstein
+- **Gelände**: `burgFels` (`bauwerk.ts`) hebt Plateau und Auffahrt in `terrain.ts` an (Raster 20 m). `BURG.y` = unterer Hof, `BURG.o` = oberer Hof darüber. `schlossMesh.ts` zeichnet in Koordinaten von der Schlossmitte aus; Wände und Böden stehen weiter in `B_WAENDE`/`B_FLAECHEN`.
+- **`burgSys.ts`**: Bereiche `zone` 0 bis 4 mit Durchgängen `TORE`, Weg über `wegZiel`. `durch` = Schildregel. Alarm (`laeute`), Nachschub (`ruf`), Schlüssel als Bits `hab`, Fallgitter `burgStand.tor`, Diebesalarm. Schaden wird bei mehreren Leuten geteilt.
+
 ## Update 248 – Hochhaus, Schloss, Hafen-Lkw, Sendebremse
 - **Netz**: `SbPace` (`netPace.ts`) ist ein Guthaben für alles, was über Supabase geht (74 je Sekunde, geteilt durch n²). `RaceNet` stellt Meldungen an und schickt sie gebündelt als `bb` (nur mit `bund: true`), die Position fährt mit. Nach einer Trennung wegen des Limits oder kurz nach dem Verbinden halbiert `limit()`, zehn Minuten langsam zurück. Gesperrte Spiel-Datenbanken gelten erst nach drei guten Antworten wieder als frei.
 - **`bauwerk.ts`**: Wände (`Kasten`), Böden (`Flaeche`) und Einrichtung von Hochhaus und Schloss; `bwTop`, `bwPush`, `bwStrahl`, `bwIn`, `raumHoehe` hängen in `foot.ts`, `physics.ts`, `shoot.ts` und der Kamera. Neue Wand: nur ein Eintrag, die Meshes (`turmMesh.ts`, `schlossMesh.ts`) zeichnen aus denselben Daten.
