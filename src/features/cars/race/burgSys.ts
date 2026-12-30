@@ -184,6 +184,7 @@ export function makeBurg(d: BurgDeps) {
       const S: Array<[string, boolean]> = [['Komm am Fallgitter vorbei', rein || diebe], ['Burgvogt im oberen Hof: erster Schlüssel', !!(hab & 1)], ['Schwarzer Ritter im Thronsaal: zweiter Schlüssel', !!(hab & 2)], ['Schließ die Schatzkammer auf', offen], ['Bring den Schatz hinaus', false]], j = S.findIndex((s) => !s[1])
       return { titel: BURG.name, frage: false, rest: 0, funk: beute.length ? `Beute: ${beute.length} von ${MAX}, ${wert()} Coins. Bring sie aus dem Schloss!` : b >= 0 ? `${b === VOGT ? 'Burgvogt' : 'Schwarzer Ritter'}: ${Math.ceil((ritter[b].hp / RITTER[POSTEN[b].typ].hp) * 100)} % Leben` : `Ritter übrig: ${n}`, schritte: S.map(([t, ok], i) => ({ t, ok, jetzt: i === j })), stand: b >= 0 ? Math.round((1 - ritter[b].hp / RITTER[POSTEN[b].typ].hp) * 100) : Math.round((1 - n / ritter.length) * 100) }
     },
+    /** Tasche nach dem Tod: die Schätze bleiben aus der Kammer weg */ geben: () => beute.splice(0), nehmen: (l: number[]) => { beute.push(...l.filter((i) => SCHAETZE[i] && !beute.includes(i))) },
     dev: () => ({ ritter, runde, taken, beute, liegt, hab, host, trifft, alarm, nach, diebe, start }), dispose: () => { ritter.forEach(weg); for (const s of schluesselG) scene.remove(s); scene.remove(welle); for (const f of pfeile) scene.remove(f.m); burgStand.tuer = 0; burgStand.tor = 0 },
   }
 }

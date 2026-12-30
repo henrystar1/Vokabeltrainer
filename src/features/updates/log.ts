@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 253,
+    title: 'Update 253: Kofferraum und liegen gebliebene Sachen',
+    items: [
+      'Autos haben jetzt einen Kofferraum. Stell dich hinten ans Auto und drück G. Dann kannst du Waffen und Feuerwerk einladen, mitnehmen und woanders wieder herausnehmen.',
+      'Der Inhalt gehört zu diesem einen Auto. Mitspieler können an deinem Auto auch etwas einladen oder herausnehmen. Wer dein Auto nimmt, bekommt den Kofferraum dazu.',
+      'Feuerwerk kommt aus der Jackentasche, aus der Kiste oder direkt aus dem Einkaufswagen ins Auto. Am Ziel kannst du es einstecken oder als Kiste neben das Auto stellen.',
+      'Explodiert das Auto, geht das Feuerwerk hoch und die Waffen liegen daneben. Verschwindet es nur, liegt alles im nächsten Auto, das du fährst.',
+      'Wenn du stirbst, bleiben deine Waffen, dein Feuerwerk und deine Beute aus Schloss und Hafen als Tasche am Boden liegen. Du hast 10 Minuten Zeit, sie zu holen. Mitspieler können sie auch aufheben.',
+      'Nimmt dich die Polizei fest, bleibt nichts liegen. Gekaufte Waffen verlierst du nie: Nach 10 Minuten liegen sie wieder unter deinem Bett.',
+    ],
+  },
+  {
     nr: 252,
     title: 'Update 252: Flugzeuge starten wieder',
     items: [

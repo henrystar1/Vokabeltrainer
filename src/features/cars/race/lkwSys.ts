@@ -69,6 +69,7 @@ export function makeLkw(d: LkwDeps) {
     push: (x: number, z: number, r: number) => { for (const q of stand) if (!isWeg(q.key)) for (let k = 3; k > -13; k -= 2) { const dx = x - q.x - Math.sin(q.h) * k, dz = z - q.z - Math.cos(q.h) * k, e = Math.hypot(dx, dz); if (e < 1.4 + r && e > 1e-3) return { nx: dx / e, nz: dz / e, depth: 1.4 + r - e } } return null },
     empfang: (m: Record<string, unknown>) => { if (typeof m.q === 'string' && m.q.length < 12) weg.set(m.q, Date.now() + WEG); if (typeof m.o === 'string' && m.o.length < 12 && offen.size < 60) { const n = Math.max(0, Math.min(9, Number(m.n) || 0)), o = st(m.o); if (o) o.weg = Math.max(o.weg, n); else offen.set(m.o, { am: Date.now(), weg: n }) } },
     ui: (): EinsatzUi | null => (bricht ? { titel: 'Container aufbrechen', frage: false, rest: 0, funk: 'Bleib an der Tür stehen.', schritte: [], stand: Math.round((bricht.t / 3) * 100) } : sack.length ? { titel: 'Ware aus dem Hafen', frage: false, rest: 0, funk: `${sack.length} von ${TRAGEN} Teilen, ${wert()} Coins. Kalle im Zollhof kauft sie.`, schritte: [], stand: Math.round((sack.length / TRAGEN) * 100) } : null),
+    /** Tasche nach dem Tod */ geben: () => sack.splice(0), nehmen: (l: number[]) => { sack.push(...l.filter((i) => WARE[i]).slice(0, Math.max(0, TRAGEN - sack.length))) },
     verlier: () => { sack.length = 0; bricht = null }, dev: () => ({ sack, offen, weg, uhr }), dispose: () => { truckWeg.f = () => false; d.scene.remove(root) },
   }
 }

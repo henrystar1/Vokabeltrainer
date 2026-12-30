@@ -4,6 +4,19 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 253
+  'Kofferraum öffnen (G)': 'Ouvrir le coffre (G)',
+  'Deine Sachen aufheben (G)': 'Ramasser tes affaires (G)',
+  'Tasche aufheben (G)': 'Ramasser le sac (G)',
+  'Du hast deine Sachen wieder.': 'Tu as récupéré tes affaires.',
+  'Du hast die Sachen aufgehoben.': 'Tu as ramassé les affaires.',
+  'Der Kofferraum ist voll.': 'Le coffre est plein.',
+  'Alles einladen': 'Tout charger',
+  'Alles nehmen': 'Tout prendre',
+  'Im Auto': 'Dans la voiture',
+  'Feuerwerk als Kiste neben das Auto stellen': 'Poser les feux d’artifice en caisse à côté de la voiture',
+  'Im Kofferraum liegt noch etwas!': 'Il y a encore quelque chose dans le coffre !',
+  'Deine Sachen liegen jetzt hier im Kofferraum.': 'Tes affaires sont maintenant dans ce coffre.',
   // Update 250
   'Tür von innen öffnen (G)': 'Ouvrir la porte de l’intérieur (G)',
   'In 30 Sekunden kommen neue Ritter ins Schloss, und die Schatzkammer wird wieder gefüllt.': 'Dans 30 secondes, de nouveaux chevaliers arrivent au château et la salle du trésor est de nouveau remplie.',

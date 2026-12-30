@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 253 – Kofferraum, Tasche nach dem Tod
+- **`kofferraum.ts`**: ein Inhalt je geparktem Auto (`parked.id`) oder `FAHR` für das gerade gefahrene. Beim Ein- und Aussteigen `um(alt, neu)` rufen, beim Sprengen `knall`. Autos ohne Nachfolger geben ihren Inhalt an `rest`, der ins nächste eigene Auto kommt. Gespeichert wird alles zusammen unter `vt-koffer-<id>`.
+- Der Besitzer des Autos entscheidet: andere fragen über `bw` mit `ka`/`kr`/`kt` (ansehen, hineinlegen, nehmen), Antwort `ki`/`kg`. `ku`/`kn` = Auto übernommen. Bleibt die Antwort aus, kommt Hineingelegtes nach 6 s zurück. Taschen am Boden: `ta` (Stand mit Zähler `n`), `tw` (weg).
+- `carry.ts`: `weg` merkt sich gekaufte Waffen, die unterwegs sind (0 = eigener Kofferraum, sonst Rückgabezeit). `startRescue` ruft `tod`, die Festnahme (`bust`) nicht.
+
 ## Update 252 – Flugzeuge starten wieder
 - `bwHoch` und `villaHoch` liefern 0, wo nichts steht. Wer daraus ein Hindernis ableitet, nimmt `ragtAuf` (`bauwerk.ts`), sonst gilt am Boden (y = 0) überall „Hindernis“. `update252.test.ts` startet und landet mit den echten Bauten.
 
