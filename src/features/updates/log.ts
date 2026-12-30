@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 252,
+    title: 'Update 252: Flugzeuge starten wieder',
+    items: [
+      'Jets und andere Flugzeuge starten wieder normal von der Startbahn. Seit Update 248 wurden sie am Boden ständig abgebremst, als stünde dort ein Hindernis.',
+      'Auch das Landen auf der Bahn klappt wieder, ohne dass das Flugzeug dabei explodiert.',
+    ],
+  },
+  {
     nr: 251,
     title: 'Update 251: Echtes Cockpit im Kampfjet',
     items: [

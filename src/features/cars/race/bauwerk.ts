@@ -142,6 +142,8 @@ export function bwTop(x: number, z: number, y: number): number {
 }
 /** höchste Stelle (Flugzeuge, Hubschrauber) */
 export function bwHoch(x: number, z: number): number { const l = flaechen(x, z); let g = 0; if (l) for (const f of l) if (inR(f, x, z)) g = Math.max(g, hoch(f, x)); if (l === T_FLAECHEN && Math.hypot(x - X, z - Z) < 2) g = TURM.spitze; return g }
+/** Ragt etwas mit dieser Oberkante in die Flugbahn auf Höhe y? 0 = hier steht nichts, auch am Boden kein Hindernis */
+export const ragtAuf = (oben: number, y: number): boolean => oben > 0.5 && oben > y - 1
 /** Wände. y ≤ −90: Auto */
 export function bwPush(x: number, z: number, y: number, r = 0.35): { nx: number; nz: number; depth: number } | null {
   const l = liste(x, z, r + 1); if (!l) return null; const fy = y <= -90 ? (x < -900 ? SY : 0) : y; let best: { nx: number; nz: number; depth: number } | null = null

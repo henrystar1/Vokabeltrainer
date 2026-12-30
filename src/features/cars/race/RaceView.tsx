@@ -302,7 +302,7 @@ import { makeBurg } from './burgSys'
 import { makeLkw } from './lkwSys'
 import { ruestung } from './ritterForm'
 import { WING, newWing, wingAn, wingPose, wingStep, type Wing } from './wingsuit'
-import { T_BETTEN, amTurm, anBurg, bwHoch, bwIn, bwPush, bwStrahl, drinnenBw, raumHoehe } from './bauwerk'
+import { T_BETTEN, amTurm, anBurg, bwHoch, ragtAuf, bwIn, bwPush, bwStrahl, drinnenBw, raumHoehe } from './bauwerk'
 import { HAUS, HELIPAD, V_AUTOS, V_MOEBEL, VILLA, inVilla, villaHoch, villaPush, villaRaum } from './villa'
 import { KRAFT, makeKern } from './kernSys'
 import { KELLER, inKeller, kellerClamp, kellerHoehe } from './keller'
@@ -3165,7 +3165,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       const planeKind = (): FlyKind | null => (planeOn ? planeKindOf(planeOn) : null)
       const airWorld: AirWorld = {
         ground: (x, z) => (aufTraeger(x, z) ? TB.deck : inWater(x, z) ? waterLevel(x, z) : hillH(x, z)), water: (x, z) => !aufTraeger(x, z) && inWater(x, z), roof: roofH,
-        solid: (x, z, y) => (y < 300 && bwHoch(x, z) > y - 1) || (x < -1000 && y < 14 && villaHoch(x, z) > y - 1) || (x > 830 && y < 60 && deckHoch(x, z) > Math.max(0.5, y + (aufTraeger(x, z) ? 1 : -1.5))) || (y < hillH(x, z) + 9 && !!(treePush(x, z) ?? stationPush(x, z, y))) || (y < 32 && !!portPush(x, z, Math.max(0, y))),
+        solid: (x, z, y) => (y < 300 && ragtAuf(bwHoch(x, z), y)) || (x < -1000 && y < 14 && ragtAuf(villaHoch(x, z), y)) || (x > 830 && y < 60 && deckHoch(x, z) > Math.max(0.5, y + (aufTraeger(x, z) ? 1 : -1.5))) || (y < hillH(x, z) + 9 && !!(treePush(x, z) ?? stationPush(x, z, y))) || (y < 32 && !!portPush(x, z, Math.max(0, y))),
       }
       /** Flugzeug verlassen, ohne es abzustellen (Absturz, Tod, Fahrzeugwechsel) */
       let flyH = 0, flyP = 0, camB: { f: [number, number, number]; u: [number, number, number] } | null = null
