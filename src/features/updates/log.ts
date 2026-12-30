@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 251,
+    title: 'Update 251: Echtes Cockpit im Kampfjet',
+    items: [
+      'In der Ego-Ansicht (C oder der Knopf „Ego“) sitzt du im Kampfjet jetzt in einem richtigen Cockpit mit Kanzel, Schaltern, deinen Beinen und deinen Händen an Steuerknüppel und Schubhebel. Die Hände bewegen sich beim Fliegen mit.',
+      'Auf der Glasscheibe vor dir leuchten Tempo, Höhe, Kurs, Schub und Waffen. Die Gradleiter liegt genau auf dem echten Horizont, auch im Looping.',
+      'Drei Bildschirme zeigen Radar mit Gegnern, künstlichen Horizont mit Weg zum Flughafen und deine Raketen. Darüber sind Warnleuchten.',
+      'Du kannst den Kopf drehen und bis zu den Tragflächen nach hinten schauen: am iPad rechts wischen, am PC mit der Maus.',
+      'In engen Kurven drückt es dich in den Sitz, und bei sehr viel Last wird das Bild am Rand dunkel. Bist du zu schnell zu tief, warnt der Jet mit „HOCHZIEHEN“.',
+      'Der Jet merkt sich, ob du zuletzt innen oder außen geflogen bist.',
+    ],
+  },
+  {
     nr: 250,
     title: 'Update 250: Schloss setzt sich zurück',
     items: [

@@ -22,6 +22,7 @@ import { hausFlug, lochVoraus, ruineBei } from './hausflug'
 import { leuteVorrat, makeHuman } from './humanMesh'
 import { dressFit } from './outfitMesh'
 import { makeCockpit } from './cockpitMesh'
+import { hochziehen, makeJetCockpit } from './jetCockpit'
 import { makeMates, seating } from './cabinMates'
 import { cabinOf as cabSpec, placesOf, rearPlace, type Place } from './cabinSpec'
 import { duckUnder, easeBack, enclosed, freeBack } from './chaseCam'
@@ -406,7 +407,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
   }
   useEffect(() => { if (!footUi.on) { joyRef.current = { x: 0, y: 0 }; setKnob({ x: 0, y: 0 }) } }, [footUi.on])
   /** Schubhebel im Flugzeug: gewünschte Stellung 0–1 (null = Tasten bestimmen) */
-  const hebelRef = useRef<number | null>(null), rollKey = useRef(0), rueckRef = useRef(false), kreuzRef = useRef<HTMLDivElement>(null), horRef = useRef<HTMLDivElement>(null)
+  const hebelRef = useRef<number | null>(null), rollKey = useRef(0), rueckRef = useRef(false), kreuzRef = useRef<HTMLDivElement>(null), horRef = useRef<HTMLDivElement>(null), /** Tunnelblick im Jet */ tunnelRef = useRef<HTMLDivElement>(null)
   /** Steuerknüppel wie im echten Jet: ziehen = Nase hoch */
   const [stickEcht, setStickEcht] = useState(() => { try { return localStorage.getItem('vt-race-stick') !== 'um' } catch { return true } })
   const stickRef = useRef(stickEcht); stickRef.current = stickEcht
@@ -1267,7 +1268,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let lastLap = 0, lapStart = 0, bestLap = Number(localStorage.getItem(lapKey(trackKey(def)))) || 0
       let raceBest = 0, usedAssist = false
       let camH = car.h, /** wie weit die Kamera hinten hängt (1 = ganz) */ camPull = 1, cockOn = false
-      const cock = makeCockpit(THREE, scene), cockBase = new THREE.Quaternion(); cleanups.push(() => { scene.remove(cock.root) })
+      const cock = makeCockpit(THREE, scene), cockBase = new THREE.Quaternion(), jetC = makeJetCockpit(THREE, scene); let jetWarn = 0, jetKon: import('./jetCockpit').Kontakt[] = [], jetKonT = 0; cleanups.push(() => { scene.remove(cock.root, jetC.root) })
       /** Fahrzeug, in dem ich sitze (auch als Mitfahrer), und wer darin auf welchem Platz sitzt */
       const vehKind = (): string => (ride ? remotes.get(ride)?.kind ?? 'kleinwagen' : eff.kind)
       /** Mein gewählter Platz im Fahrzeug (0 = Steuer). Im eigenen Auto heißt mehr als 0: Ich sitze drin, aber keiner fährt. */
@@ -3187,10 +3188,10 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         shed()
         planeOn = PLANE_BIT[kind]; hover = newHover(); air = kind === 'ship' ? null : parkAir(at.x, at.y, at.z, at.h)
         foot = { ...foot, ...at, vx: 0, vy: 0, vz: 0, sp: 0, stun: 0, lvl: 0, sw: false }
-        egoOn = kind === 'ship'; setEgoUi(egoOn); camResetRef.current(); flyH = at.h; flyP = 0
+        egoOn = kind === 'ship' || (kind === 'jet' && (() => { try { return localStorage.getItem('vt-jet-ego') === '1' } catch { return false } })()); setEgoUi(egoOn); camResetRef.current(); flyH = at.h; flyP = 0
         setPlaneUi(true); setJetUi(kind === 'jet'); mgHold.current = false; makeFootMesh()
         hebelRef.current = null; rollKey.current = 0; camB = null
-        if (kind !== 'ship') say(finePointer ? `W/S: Schub · Pfeile hoch/runter: Nase · Pfeile links/rechts: Rollen · A/D: Kurve${kind === 'jet' ? ' · Q: MG · F: Rakete' : ''}` : 'Rechts der Schubhebel, links der Steuerknüppel. Ziehen = Nase hoch.')
+        if (kind !== 'ship') say(finePointer ? `W/S: Schub · Pfeile hoch/runter: Nase · Pfeile links/rechts: Rollen · A/D: Kurve${kind === 'jet' ? ' · Q: MG · F: Rakete · C: Cockpit' : ''}` : 'Rechts der Schubhebel, links der Steuerknüppel. Ziehen = Nase hoch.')
       }
       let farmCd = 0
       /** Raumschiff wieder aufs Dach stellen (nach Tod im Schiff), setzt die Hausverwaltung unten */
@@ -6234,7 +6235,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       let loadWas = 0
       const tickLoad = (now: number) => { const k = gunNow(), p = k ? mag.loading(k, now) : null; if (p === null || !k) { loadWas = 0; return } for (const q of reloadSounds(k, loadWas, p)) sfx(q); loadWas = p }
       const egoNow = () => ((egoOn || slide?.id === 'roehre' || trn?.mode === 'in') && !drv) || (zoomOn && isSniper(gunNow()))
-      egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn) }
+      egoRef.current = () => { egoOn = !egoOn; setEgoUi(egoOn); if (jetOn()) try { localStorage.setItem('vt-jet-ego', egoOn ? '1' : '0') } catch { /* egal */ } }
       /** Waffe in der Hand: gewählt über die Leiste (1–9) – ohne Wahl die Pistole, sonst Schlagstock, sonst Fäuste. `borrowed` = aus der Kaserne genommen (bis zum nächsten Tod) */
       type Weapon = 'fist' | 'baton' | GunKind
       let sel0: Weapon | 'auto' = 'auto'
@@ -7030,6 +7031,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // Einstellung „Rechts wischen dreht die Figur“: Figur und Blick drehen gemeinsam, der Joystick läuft dann auch seitwärts
           if ((swipeRef.current || egoNow()) && e.pointerType === 'touch' && f && !planeOn && !(meer?.lenkt() && meer.modus() !== 'geschuetz') && !drv && !mount && !seat && !gond && !jack && !board && footKo <= 0 && !rescue && !table) { foot = { ...f, h: wrapA(f.h - dx * 0.0062 * slow) }; footOrbit *= 0.8; if (Math.abs(footOrbit) < 0.02) footOrbit = 0 }
           else if (!egoNow()) footOrbit = (footOrbit - dx * 0.006) % (Math.PI * 2)
+          else if (jetOn()) footOrbit = Math.max(-2.6, Math.min(2.6, footOrbit - dx * 0.005))
         }
       }
       let bauRad = 0
@@ -7075,7 +7077,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       gezeigt.ziel = { blick: (dx, dy) => onMouseLook({ movementX: dx, movementY: dy }, true), knopf: (b, an) => onMouseBtn({ type: an ? 'mousedown' : 'mouseup', button: b }, true) }
       /** Im Fahrzeug schwenkt die Kamera nach kurzer Zeit von selbst wieder nach vorn */
       const tickLook = (dt: number) => {
-        if (!locked && (!touchMode || ptrs.size > 0)) return
+        if (!locked && (!touchMode || ptrs.size > 0) && !(egoOn && planeOn && !touchMode)) return
         // zu Fuß per Finger: Sobald man losläuft, schwenkt die Kamera wieder hinter die Figur
         if (!locked && foot && swipeRef.current && !zoomOn && footOrbit !== 0 && foot.sp > 1 && performance.now() - lookT > 600) { footOrbit *= Math.exp(-dt * 3.5); if (Math.abs(footOrbit) < 0.01) footOrbit = 0 }
         const k = Math.exp(-dt * 2.6), idle = performance.now() - lookT > 1300
@@ -8242,7 +8244,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         rs.tickLake(now, camera.position)
         for (const p of [...parked]) if (p.car.dmg > 85 && hasFeel(p.kind)) { p.fire = (p.fire ?? 0) + dt; if (p.fire > 8) blowParked(p) }
         for (const p of parked) { p.mesh.userData.wl = p.car.wl ?? 0; place(p.mesh, p.car.x, p.car.z, p.car.h, p.car.v, 0, p.car.dmg, p.car.slip, 0, p.car.lvl ?? 0, p.car.y ?? 0, pitchOf(p.car)); if (p.siren) rs.tickSiren(p.mesh, now) }
-        if (foot && footMesh) { footMesh.visible = !(egoOn || (zoomOn && isSniper(gunNow()))); footMesh.position.set(foot.x, isCity ? feetY(foot.x, foot.z, foot.y) : foot.y, foot.z); footMesh.rotation.y = foot.h
+        if (foot && footMesh) { footMesh.visible = jetOn() || !(egoOn || (zoomOn && isSniper(gunNow()))); footMesh.position.set(foot.x, isCity ? feetY(foot.x, foot.z, foot.y) : foot.y, foot.z); footMesh.rotation.y = foot.h
           { const u = footMesh.userData, busy = now - aimT < 2200 || (aimHold && !!gunNow()) || (gunNow() && (shootKey.current || fireHold)), a = (u.aim as number | undefined) ?? 0, k = Math.min(1, dt * (busy ? 14 : 5)); u.aim = a + ((busy ? 1 : 0) - a) * k; u.aimP = locked && aimHold ? lookPitch : aimUp; u.load = gunNow() ? mag.loading(gunNow()!, now) : null
             if (now - aimT < 2200 && gunNow()) { let da = aimH - foot.h; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; footMesh.rotation.y = foot.h + da * Math.min(1, u.aim as number) } }
           weaponUi()
@@ -8455,7 +8457,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           // Raumschiff: immer Blick aus dem Cockpit (Figur und Rumpf ausblenden), Blick bis gerade nach oben
           if (planeOn !== SHIP_KIND && lookPitch > LOOK_MAX) lookPitch = LOOK_MAX
           const ego = egoNow() || (zoomOn && isSniper(gunNow()))
-          if (ego && planeOn) {
+          if (ego && air && jetOn()) jetC.kamera(camera, { x: foot.x, y: foot.y + PLANE_LEG.jet, z: foot.z }, air, footOrbit, lookPitch, dt, Math.min(1.6, (air.ground ? air.v / 90 : Math.max(0, air.thr - 0.85) * 3 + (air.stall ? 1 : 0)) + (mgHold.current || (locked && fireHold) ? 0.9 : 0)))
+          else if (ego && planeOn) {
             // Cockpit: der Blick kippt mit dem Flugzeug
             const kd = planeKind()!, at = air ?? hover, hh = foot.h, pp = at.pitch + lookPitch, cp = Math.cos(pp), ey = foot.y + PLANE_LEG[kd] + (kd === 'airliner' ? 2.2 : 1.3), fw = kd === 'airliner' ? 19 : kd === 'ship' ? 3 : 4.5
             camera.position.set(foot.x + Math.sin(hh) * fw, ey + Math.sin(at.pitch) * fw, foot.z + Math.cos(hh) * fw)
@@ -8496,7 +8499,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (!locked && !ego && !air) { const q = bkStrahl(foot.x, foot.y + 1.5, foot.z, camera.position.x, camera.position.y, camera.position.z) ?? huetteStrahl(foot.x, foot.y + 1.5, foot.z, camera.position.x, camera.position.y, camera.position.z) ?? bwStrahl(foot.x, foot.y + 1.5, foot.z, camera.position.x, camera.position.y, camera.position.z, true); if (q) { const k = Math.max(0.12, q.t * 0.94), c = camera.position; c.set(foot.x + (c.x - foot.x) * k, foot.y + 1.5 + (c.y - foot.y - 1.5) * k, foot.z + (c.z - foot.z) * k) } }
           if (crawl && vent) { const L = ventLen(vent), a = ventAt(vent, Math.max(0, Math.min(L, crawl.s))), b = ventAt(vent, Math.max(0, Math.min(L, crawl.s + crawl.dir * 1.6))); camera.position.set(a[0], a[1], a[2]); if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.05) camera.up.set(0, 0, 1); camera.lookAt(b[0], b[1] + (b[1] === a[1] ? 0 : 0.01), b[2] + 0.001); if (footMesh) footMesh.visible = false }
           // Eigener Wert: die Autokamera zieht camera.fov in jedem Bild Richtung 62, dadurch kam der Zoom nie ganz an
-          { const z = zoomOn && isSniper(gunNow()), t = z ? scopeF : aimHold && gunNow() ? 44 : 66; if (now - fussFovAt > 200) fussFov = camera.fov; fussFovAt = now; fussFov = Math.exp(Math.log(fussFov) + (Math.log(t) - Math.log(fussFov)) * Math.min(1, dt * (z ? 18 : 8))); camera.fov = fussFov }
+          { const z = zoomOn && isSniper(gunNow()), t = z ? scopeF : aimHold && gunNow() ? 44 : air && egoOn && jetOn() ? (aimHold ? 46 : 70 + 9 * Math.min(1, air.v / 170) * air.thr) : 66; if (now - fussFovAt > 200) fussFov = camera.fov; fussFovAt = now; fussFov = Math.exp(Math.log(fussFov) + (Math.log(t) - Math.log(fussFov)) * Math.min(1, dt * (z ? 18 : 8))); camera.fov = fussFov }
         }
         const crn = activeCrane()
         if (crn) {
@@ -8591,6 +8594,18 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
           if (two) mates.clear(); else mates.tick(crewSeats(), placesOf(kd), online?.userId ?? '', car.steer, now / 1000, rearIds())
           cock.set(kd, dr?.color ?? eff.color, two, wcRef.current || '#dc2626'); cock.tick(camera, cockBase, car.steer, Math.round(Math.abs(car.v) * 3.6), rearGun ? rearPlace(rearSlot()) : myPlace(), !ride && !nurSitz(), rearDoor)
         } else { cock.hide(); mates.clear() }
+        { // Ich-Ansicht im Kampfjet: eigenes Cockpit, vom Jet selbst bleiben Rumpf und Flächen zu sehen
+          const an = !!foot && !!air && jetOn() && egoOn && footKo <= 0 && !replay && !camS && !hubOn.current, pg = planeOn ? jetGroup() : undefined, haube = pg?.userData.hood as import('three').Object3D | undefined
+          if (haube) haube.visible = !an; if (an && pg?.userData.pilot) (pg.userData.pilot as import('three').Object3D).visible = false
+          if (an && foot && air) {
+            const f0 = foot, a0 = air, grund = f0.y - airWorld.ground(f0.x, f0.z), z0 = kreuzZ?.get() ?? null, sh = Math.sin(f0.h), ch = Math.cos(f0.h), nr = (x: number, z: number) => ({ v: (x - f0.x) * sh + (z - f0.z) * ch, r: (z - f0.z) * sh - (x - f0.x) * ch }), H = AIRPORT.runway, hm = nr((H.x0 + H.x1) / 2, H.z)
+            if (now - jetKonT > 200) { jetKonT = now; jetKon = jetZiele().flatMap((q) => { const t = q.get(); if (!t || Math.hypot(t.x - f0.x, t.z - f0.z) > 1500) return []; return [{ ...nr(t.x, t.z), feind: true, ziel: !!z0 && Math.hypot(z0.x - t.x, z0.z - t.z) < 3 }] }).slice(0, 24) }
+            const rak = rockets.some((r) => !r.mine && !!r.home && Math.hypot(r.x - f0.x, r.y - f0.y, r.z - f0.z) < 700), runter = hochziehen(a0, grund)
+            jetC.tick({ a: a0, grund, raketen: jetSlots.map((t) => Math.max(0, Math.min(1, 1 - (t - performance.now()) / 9000))), mg: mgHold.current || (locked && fireHold), ziel: z0 ? Math.hypot(z0.x - f0.x, z0.y - f0.y, z0.z - f0.z) : null, kontakte: jetKon, rakete: rak, hp: f0.hp, heim: { d: Math.hypot(hm.v, hm.r), p: Math.atan2(-hm.r, hm.v) }, auto: !!auto }, now, dt)
+            if (runter && now - jetWarn > 650) { jetWarn = now; sfx('alarm', 14) }
+          } else jetC.hide()
+          const el = tunnelRef.current, tk = jetC.tunnel(); if (el) el.style.opacity = tk < 0.02 ? '0' : (tk * 0.85).toFixed(2)
+        }
         // Unter Wasser: blaugrün, trüb in der Ferne
         const cp0 = camera.position, wetCam = isCity && cp0.y < 1 && inWater(cp0.x, cp0.z) && cp0.y < waterLevel(cp0.x, cp0.z) + waveHere(cp0.x, cp0.z), fog0 = scene.fog as import('three').Fog | null, bath = wetCam && inBad(cp0.x, cp0.z), keep = wetCam && fog0 ? { n: fog0.near, f: fog0.far, c: fog0.color.getHex(), b: scene.background, s: rs.sky.visible } : null
         if (keep && fog0) { const weit = meer?.sicht() || (cp0.x > 832 ? (meer?.tauchzeug() ? 44 : 27) : 0); fog0.color.set(bath ? 0x2b93b8 : weit > 100 ? 0x0f4152 : weit > 40 ? 0x0a2f3c : 0x124a55); fog0.near = weit > 45 ? 4 : 0.4; fog0.far = bath ? 42 : weit || 17; scene.background = fog0.color.clone(); rs.sky.visible = false }
@@ -9044,7 +9059,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       {dutyUi && <div className="pointer-events-none  rounded-full px-3 py-0.5 text-xs font-bold text-white" style={{ background: dutyUi === 'p' ? '#2563eb' : dutyUi === 'f' ? '#ea580c' : '#dc2626' }} role="status">{dutyUi === 'p' ? '👮 Im Dienst: Polizei' : dutyUi === 'f' ? '🚒 Im Dienst: Feuerwehr' : '🚑 Im Dienst: Sanitäter'}</div>}
       {starsUi > 0 && <div className="pointer-events-none  rounded-full bg-black/60 px-3 py-0.5 text-lg font-black tracking-widest text-amber-300" role="status" aria-label={`Fahndungsstufe ${starsUi} von ${Math.max(5, starsUi)}`}>{starsUi > 7 ? `★ ${starsUi}` : '★'.repeat(starsUi)}<span className="text-white/30">{'★'.repeat(Math.max(0, 5 - starsUi))}</span></div>}
       {missionTxt && !camUi && <div className="pointer-events-none  max-w-[80%] rounded-lg bg-red-700/80 px-3 py-1 text-center text-xs font-bold text-white">🎯 {missionTxt}</div>}
-        {airUi && <AirPanel a={airUi} hor={horRef} />}
+        {airUi && !(jetUi && egoUi) && <AirPanel a={airUi} hor={horRef} />}
       {planeUi && def.mode === 'city' && <div className="flex w-full flex-col items-center gap-2">
         <div className="pointer-events-auto flex gap-2">
           <button type="button" onClick={() => autoRef.current('land')} className={`rounded-lg border border-white/30 px-3 py-2 text-xs font-bold text-white ${airUi?.auto && !autoUi.on?.startsWith('Flug') ? 'bg-amber-600' : 'bg-slate-800/80'}`}>{autoUi.ship ? '🛬 LANDEN (L)' : '🛬 AUTOPILOT-LANDUNG (L)'}</button>
@@ -9132,6 +9147,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
       </div>
       {/* Wer kommt und wer geht */}
       {def.mode === 'city' && <div role="log" aria-live="polite" className="pointer-events-none absolute bottom-60 left-3 z-20 flex max-w-[60vw] flex-col items-start gap-1">{beitritte.map((b) => <p key={b.id} className={`rounded bg-black/55 px-2 py-0.5 text-sm font-semibold [text-shadow:0_1px_2px_#000] ${b.da ? 'text-yellow-300' : 'text-yellow-100/70'}`}>{b.t}</p>)}</div>}
+      <div ref={tunnelRef} aria-hidden className="pointer-events-none absolute inset-0 z-[5]" style={{ opacity: 0, background: 'radial-gradient(ellipse at center, transparent 22%, rgba(0,0,0,.72) 58%, #000 88%)' }} />
       <div ref={blendeRef} aria-hidden className="pointer-events-none absolute inset-0 z-40 bg-black" style={{ opacity: 0 }} />
       {seeUi === 'geschuetz' && <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-lime-300/80"><i className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-lime-300" /><i className="absolute left-1/2 top-0 h-3 w-px bg-lime-300" /><i className="absolute bottom-0 left-1/2 h-3 w-px bg-lime-300" /><i className="absolute left-0 top-1/2 h-px w-3 bg-lime-300" /><i className="absolute right-0 top-1/2 h-px w-3 bg-lime-300" /></div>}
       {swimUi.drown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-3xl font-black text-sky-200 [text-shadow:0_3px_12px_#000]">Du gehst unter – Seewache kommt!</p>}

@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 251 – Cockpit im Kampfjet
+- **`jetCockpit.ts`**: `kamera` setzt Auge und Cockpit aus `achsen(air)`, `tick` bewegt Hände und malt die Anzeigen. Maße vom Auge aus, gebaut wird erst beim ersten Einsteigen. Draußen ist der echte Jet zu sehen, deshalb bleibt `footMesh` in der Ich-Ansicht sichtbar, nur Haube und Pilot sind aus.
+- Die Gradleiter wird nur einmal gemalt, `leiterMatrix` verschiebt und dreht sie je Bild. Die Schrift der Scheibe wird 15-mal, die Schirme werden 9-mal je Sekunde neu gemalt.
+- Gilt nur für `jet`. X-Flügler, TIE-Jäger und Passagierflugzeug haben noch die alte Kamera vor der Nase.
+
 ## Update 250 – Schloss setzt sich zurück
 - **`burgSys.ts`**: `LEINE` begrenzt die Verfolgung, Burgvogt und Schwarzer Ritter verfolgen nur, wer im Schloss ist (`drin`). Zurückgesetzt wird nach `LEER` (niemand in der Nähe) oder `VORBEI` (ausgeraubt oder alle besiegt), immer über `start(runde + 1)`.
 - Wer neu dazukommt, fragt mit `bh` nach dem Stand und rechnet erst danach mit (`warte`, höchstens 3 s). `bw` = Warnung vor dem Zurücksetzen.
