@@ -10,7 +10,7 @@ export const RITTER: Record<RitterTyp, { hp: number; v: number; reich: number; s
   wache: { hp: 130, v: 5, reich: 2, schaden: 13, takt: 1.1 }, axt: { hp: 165, v: 4.6, reich: 2.4, schaden: 20, takt: 1.5 }, garde: { hp: 210, v: 5.4, reich: 2.1, schaden: 18, takt: 1 },
   bogen: { hp: 90, v: 0, reich: 70, schaden: 11, takt: 2.2 }, armbrust: { hp: 110, v: 0, reich: 125, schaden: 20, takt: 3.4 }, vogt: { hp: 600, v: 5.2, reich: 2.4, schaden: 24, takt: 1.05 }, schwarz: { hp: 1000, v: 5.3, reich: 2.8, schaden: 28, takt: 1.15 },
 }
-const X = BURG.x, Z = BURG.z, Y = BURG.y, O = Y + BURG.o, MAX = 5, RUHE = 10 * 60000, WEIT = 125
+const X = BURG.x, Z = BURG.z, Y = BURG.y, O = Y + BURG.o, MAX = 5, WEIT = 125, /** so weit verfolgen Ritter jemanden (von der Schlossmitte aus) */ LEINE = 118
 const fern = (t: RitterTyp) => t === 'bogen' || t === 'armbrust', schild = (t: RitterTyp) => t === 'wache' || t === 'garde' || t === 'vogt'
 interface Posten { typ: RitterTyp; x: number; z: number; y: number; nx?: number; nz?: number }
 const p = (typ: RitterTyp, u: number, v: number, y = Y, nu?: number, nv?: number): Posten => ({ typ, x: X + u, z: Z + v, y, ...(nu === undefined ? {} : { nx: X + nu, nz: Z + nv! }) })
@@ -52,18 +52,19 @@ interface Pfeil { m: T.Mesh; x: number; y: number; z: number; dx: number; dy: nu
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v: number) => Math.round(v * 10) / 10
 /** Schaden, der durchkommt: Schilde halten von vorn das meiste ab, Explosionen nicht */
 export const durch = (typ: RitterTyp, vorn: boolean, schlaegt: boolean, art: 'waffe' | 'knall'): number => (art === 'knall' ? (typ === 'schwarz' || typ === 'vogt' ? 0.6 : 1) : schild(typ) && vorn && !schlaegt ? 0.35 : typ === 'schwarz' ? 0.6 : 1)
-export const NACHSCHUB = 12, STEMMEN = 9
+export const NACHSCHUB = 12, STEMMEN = 9, /** niemand mehr da: nach dieser Zeit steht alles neu */ LEER = 90000, /** ausgeraubt oder alle besiegt: auch wenn noch jemand herumläuft */ VORBEI = 4 * 60000
 
 export function makeBurg(d: BurgDeps) {
-  const { THREE, scene } = d; let ritter: Ritter[] = [], host = '', netT = 0, gemeldet = false, /** Nummer der Runde: alles steht neu da */ runde = 0, /** seit wann leer oder besiegt */ fertig = 0, taken = 0, /** gefundene Schlüssel: 1 = Burgvogt, 2 = Schwarzer Ritter */ hab = 0, liegt: Array<{ n: number; x: number; y: number; z: number }> = [], da = false, alarm = false, nach = NACHSCHUB, nachT = 0, diebe = false, stemmt = 0, stemmtAn = false, phase = 0
+  const { THREE, scene } = d; let ritter: Ritter[] = [], host = '', netT = 0, gemeldet = false, /** Nummer der Runde: alles steht neu da */ runde = 0, /** seit wann ausgeraubt oder alle besiegt */ fertig = 0, /** zuletzt war hier jemand */ zuletzt = 0, gewarnt = false, /** neu dazugekommen: so viele Sekunden noch auf den Stand der anderen warten */ warte = 0, taken = 0, /** gefundene Schlüssel: 1 = Burgvogt, 2 = Schwarzer Ritter */ hab = 0, liegt: Array<{ n: number; x: number; y: number; z: number }> = [], da = false, alarm = false, nach = NACHSCHUB, nachT = 0, diebe = false, stemmt = 0, stemmtAn = false, phase = 0
   const beute: number[] = [], pfeile: Pfeil[] = [], tempo = new Map<string, { x: number; y: number; z: number; vx: number; vy: number; vz: number }>(), pg = new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6).rotateX(Math.PI / 2), pm = new THREE.MeshStandardMaterial({ color: 0xc9b28a, emissive: 0x2a2418 })
   const schluesselG = [0xe05a4a, 0xf2c14a].map((c) => { const q = new THREE.Group(), g = new THREE.MeshStandardMaterial({ color: c, metalness: 0.9, roughness: 0.25, emissive: c, emissiveIntensity: 0.35 }), a = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 20), g), b = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), g), e = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.05), g); a.position.y = 0.3; e.position.set(0.08, -0.2, 0); q.add(a, b, e); q.visible = false; scene.add(q); return q })
   const welleM = new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }), welle = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), welleM); welle.visible = false; scene.add(welle); let welleT = 9, warnt = 0
   const frisch = (i: number, x = POSTEN[i].x, z = POSTEN[i].z, y = POSTEN[i].y): Ritter => ({ i, typ: POSTEN[i].typ, w: { ...newWalker(x, z, Math.PI / 2, y), hp: 100 }, hp: RITTER[POSTEN[i].typ].hp, wach: 0, ziel: '', cd: 1, schlag: 0, stoss: 0, sCd: 5, tot: 0, hin: false, warte: 2 + (i % 5), hak: 0, ox: x, oz: z, seite: i % 2 ? 1 : -1, tx: x, ty: y, tz: z, th: Math.PI / 2, tsp: 0 })
   const neu = (): Ritter[] => POSTEN.map((_, i) => frisch(i)), weg = (r: Ritter) => { if (r.m) scene.remove(r.m); r.m = undefined }
-  const start = (n: number) => { ritter.forEach(weg); ritter = neu(); runde = n; fertig = 0; taken = 0; hab = 0; liegt = []; burgStand.tuer = 0; burgStand.tor = 0; beute.length = 0; alarm = false; nach = NACHSCHUB; diebe = false; stemmt = 0; phase = 0 }
+  const start = (n: number) => { ritter.forEach(weg); ritter = neu(); runde = n; fertig = 0; taken = 0; hab = 0; liegt = []; burgStand.tuer = 0; burgStand.tor = 0; alarm = false; nach = NACHSCHUB; diebe = false; stemmt = 0; phase = 0; gewarnt = false; zuletzt = Date.now() }
+  const benutzt = () => alarm || diebe || taken > 0 || hab > 0 || burgStand.tor > 0 || ritter.some((r) => r.tot > 0)
   const leben = () => ritter.filter((r) => r.tot <= 0).length, wert = () => beute.reduce((s, i) => s + SCHAETZE[i].wert, 0), nah = (q: { x: number; z: number }, r: number) => Math.hypot(q.x - X, q.z - Z) < r, drin = (q: { x: number; z: number }) => zone(q.x, q.z) > 0
-  const bits = (): Record<string, unknown> => ({ k: 'b', r: runde, t: taken, d: burgStand.tuer, g: burgStand.tor, h: hab, s: liegt.map((q) => [q.n, r1(q.x), r1(q.y), r1(q.z)]), n: nach, a: (alarm ? 1 : 0) | (diebe ? 2 : 0) }), melde = () => d.senden(bits()), weit = (q: { x: number; z: number }) => Math.hypot(d.ich().x - q.x, d.ich().z - q.z)
+  const bits = (): Record<string, unknown> => ({ k: 'b', r: runde, t: taken, d: burgStand.tuer, g: burgStand.tor, h: hab, s: liegt.map((q) => [q.n, r1(q.x), r1(q.y), r1(q.z)]), n: nach, a: (alarm ? 1 : 0) | (diebe ? 2 : 0) }), melde = () => d.senden(bits()), lage = () => ({ ...bits(), e: ritter.map((r) => [r.i, r1(r.w.x), r1(r.w.y), r1(r.w.z), Math.round(r.w.h * 100) / 100, r1(r.w.sp), r.tot > 0 ? 0 : Math.max(1, Math.round(r.hp)), r.stoss > 0 ? 2 : r.schlag > 0.25 ? 1 : 0]) }), weit = (q: { x: number; z: number }) => Math.hypot(d.ich().x - q.x, d.ich().z - q.z)
   const laeute = () => { if (alarm) return; alarm = true; nachT = 14; for (const r of ritter) if (weit(r.w) < 45) r.wach = 15; d.ton('alarm', 0); d.say('Die Alarmglocke läutet! Aus dem Ritterhaus kommt Nachschub, bis der Burgvogt im oberen Hof besiegt ist.') }
   const fall = (r: Ritter) => { r.tot = 0.01; r.stoss = 0; d.ton('bruch', weit(r.w)); if (r.i === VOGT || r.i === SCHWARZ) { const n = r.i === VOGT ? 1 : 2; if (!(hab & n)) liegt.push({ n, x: r.w.x, y: r.w.y, z: r.w.z }); d.say(n === 1 ? 'Der Burgvogt ist besiegt! Der Nachschub hört auf. Nimm seinen Schlüssel.' : 'Der Schwarze Ritter ist besiegt! Nimm seinen Schlüssel.'); if (n === 1) nach = 0; melde() } if (!leben()) d.say('Alle Ritter sind besiegt. Das Schloss gehört euch!') }
   /** bis zu n besiegte Ritter kommen wieder, mit Gardisten zuerst */
@@ -85,7 +86,8 @@ export function makeBurg(d: BurgDeps) {
     for (const r of ritter) {
       if (r.tot > 0) continue; const T0 = RITTER[r.typ], o = r.w, P = POSTEN[r.i], f = fern(r.typ); r.cd -= dt; r.sCd -= dt; r.wach = Math.max(0, r.wach - dt)
       if (r.stoss > 0) { r.stoss -= dt; if (r.stoss <= 0) { erdstoss(o.x, o.y, o.z); d.senden({ k: 'bs', a: [r1(o.x), r1(o.y), r1(o.z)] }); r.cd = 0.8 } continue }
-      let best: Ziel | null = null, bd = 1e9, bs = false; for (const q of Zi) { const e = Math.hypot(q.x - o.x, q.z - o.z), h = Math.abs(q.y - o.y); if (e > (f ? T0.reich : r.wach > 0 ? 75 : 24)) continue; if (!f && h > 7 && q.y > o.y + 12) continue; const s = d.sicht(o.x, o.y + 1.5, o.z, q.x, q.y + 1.1, q.z); if (!s && (f || (r.wach <= 0 && !(e < 6 && h < 2)))) continue; const k = e + (q.id === r.ziel ? -4 : 0) + (s ? 0 : 6); if (k < bd) { bd = k; best = q; bs = s } }
+      let best: Ziel | null = null, bd = 1e9, bs = false; for (const q of Zi) { const e = Math.hypot(q.x - o.x, q.z - o.z), h = Math.abs(q.y - o.y); if (e > (f ? T0.reich : r.wach > 0 ? 75 : 24)) continue; if (!f && (!nah(q, LEINE) || (h > 7 && q.y > o.y + 12))) continue; if ((r.i === VOGT || r.i === SCHWARZ) && !drin(q)) continue; // die Anführer bleiben im Schloss
+         const s = d.sicht(o.x, o.y + 1.5, o.z, q.x, q.y + 1.1, q.z); if (!s && (f || (r.wach <= 0 && !(e < 6 && h < 2)))) continue; const k = e + (q.id === r.ziel ? -4 : 0) + (s ? 0 : 6); if (k < bd) { bd = k; best = q; bs = s } }
       if (best && r.wach <= 0) { d.ton('alarm', Math.max(12, bd)); for (const q of ritter) if (Math.hypot(q.w.x - o.x, q.w.z - o.z) < 26) q.wach = Math.max(q.wach, 12); if (drin(best) || best.y > Y + 4) laeute() }
       let gx = P.x, gz = P.z, geh = false, blick = o.h
       if (best) {
@@ -101,7 +103,8 @@ export function makeBurg(d: BurgDeps) {
           if ((r.i === SCHWARZ || (r.typ === 'garde' && P.x < X - 26)) && zone(best.x, best.z) < 2 && zone(o.x, o.z) <= 3 && !diebe) { gx = X - 29; gz = Z + (P.z - Z) * 0.6; geh = Math.hypot(gx - o.x, gz - o.z) > 1 && zone(o.x, o.z) === 3 }
         }
       } else if (!f) {
-        // Streife zwischen zwei Punkten, danach zurück auf den Posten
+        // Streife zwischen zwei Punkten, danach zurück auf den Posten; Anführer erholen sich dabei
+        if (r.i === VOGT || r.i === SCHWARZ) r.hp = Math.min(T0.hp, r.hp + T0.hp * 0.05 * dt)
         r.warte -= dt; if (r.warte <= 0 && P.nx !== undefined) { r.hin = !r.hin; r.warte = 8 + Math.random() * 6 } const q = r.hin && P.nx !== undefined ? { x: P.nx, y: P.y, z: P.nz! } : { x: P.x, y: P.y, z: P.z }; if (Math.hypot(q.x - o.x, q.z - o.z) > 0.8) { const g = wegZiel(o, q); gx = g.x; gz = g.z; geh = true } else blick = Math.PI / 2
       }
       let a = geh ? Math.atan2(gx - o.x, gz - o.z) : blick; r.hak += dt; if (r.hak > 0.8) { if (geh && Math.hypot(o.x - r.ox, o.z - r.oz) < 0.5) { r.seite = -r.seite; r.hak = -0.6 } else r.hak = 0; r.ox = o.x; r.oz = o.z } if (r.hak < 0 && geh) a += r.seite * 1.3
@@ -113,8 +116,10 @@ export function makeBurg(d: BurgDeps) {
   const stueck = (): number => { const q = d.ich(); return SCHAETZE.findIndex((s, i) => !(taken & (1 << i)) && Math.hypot(s.x - q.x, s.z - q.z) < 1.9 && Math.abs(q.y - O) < 2) }
   const oeffne = (t: string) => { burgStand.tor = 1; stemmt = 0; stemmtAn = false; d.ton('open', 0); d.say(t); melde() }
   const aktion = (): { t: string; tu: () => void } | null => {
-    const q = d.ich(); if (!q.fuss || !q.ok || !nah(q, 95) || !ritter.length) return null
+    const q = d.ich(); if (!q.fuss || !q.ok || !da || !ritter.length) return null
     const s = liegt.find((k) => Math.hypot(k.x - q.x, k.z - q.z) < 2.2 && Math.abs(k.y - q.y) < 2); if (s) return { t: 'Schlüssel aufheben (G)', tu: () => { hab |= s.n; liegt = liegt.filter((k) => k !== s); d.ton('pick', 0); d.say(hab === 3 ? 'Du hast beide Schlüssel! Die Schatzkammer liegt hinter dem Thronsaal, rechts vom Thron.' : s.n === 1 ? 'Das ist der erste Schlüssel. Den zweiten hat der Schwarze Ritter im Thronsaal.' : 'Das ist der zweite Schlüssel. Den ersten hat der Burgvogt im oberen Hof.'); melde() } }
+    if (!nah(q, 95)) return null
+    if (burgStand.tuer < 0.7 && beiTuer() && zone(q.x, q.z) === 4) return { t: 'Tür von innen öffnen (G)', tu: () => { burgStand.tuer = 1; d.ton('open', 0); melde() } }
     if (burgStand.tor < 0.7 && Math.hypot(q.x - WINDE.x, q.z - WINDE.z) < 2.6 && Math.abs(q.y - WINDE.y) < 2) return { t: 'Fallgitter hochwinden (G)', tu: () => oeffne('Das Fallgitter ist oben!') }
     if (amGitter()) return stemmtAn ? null : { t: 'Fallgitter hochstemmen (G)', tu: () => { stemmtAn = true; d.ton('jam', 0); laeute() } }
     if (burgStand.tuer < 0.7 && beiTuer()) return hab === 3 ? { t: 'Schatzkammer aufschließen (G)', tu: () => { burgStand.tuer = 1; d.ton('open', 0); d.say('Die Schatzkammer ist offen!'); melde() } } : { t: hab ? 'Zwei Schlösser: Ein Schlüssel fehlt noch' : 'Zwei Schlösser: Burgvogt und Schwarzer Ritter haben die Schlüssel', tu: () => d.ton('jam', 0) }
@@ -130,15 +135,22 @@ export function makeBurg(d: BurgDeps) {
       // Beute in Sicherheit oder verloren
       if (beute.length && q.ko) { for (const i of beute) taken &= ~(1 << i); beute.length = 0; d.say('Du hast deine Beute verloren.'); melde() }
       if (beute.length && !nah(q, WEIT)) { const c = Math.min(600, Math.max(100, wert())); beute.length = 0; d.say('Geschafft! Der Schatz ist in Sicherheit.'); d.lohn(c) }
-      if (!dran) { if (da && !nah(q, 230)) { da = false; ritter.forEach(weg); ritter = []; for (const s of schluesselG) s.visible = false; for (const f of pfeile) scene.remove(f.m); pfeile.length = 0; welle.visible = false } else if (!da) return } else if (!da) { da = true; const frei = !d.leute().some((k) => nah(k, 190)); if (!runde || (frei && fertig && Date.now() - fertig > RUHE) || (frei && !fertig)) start(runde + 1); else if (frei) { const t = taken, f = fertig, a = burgStand.tuer, b = burgStand.tor, h = hab; start(runde); taken = t; fertig = f; burgStand.tuer = a; burgStand.tor = b; hab = h; nach = 0; for (const r of ritter) r.tot = 9 } else ritter = neu() }
+      if (!dran) { if (da && !nah(q, 230)) { da = false; ritter.forEach(weg); for (const s of schluesselG) s.visible = false; for (const f of pfeile) scene.remove(f.m); pfeile.length = 0; welle.visible = false } else if (!da) return } else if (!da) {
+        da = true; warte = 0
+        if (d.leute().some((k) => nah(k, 190))) { runde = 0; ritter = neu(); warte = 3; d.senden({ k: 'bh' }) } else if (!ritter.length || Date.now() - zuletzt > LEER) start(runde + 1)
+      }
       if (!ritter.length) return
-      const L = d.leute().filter((k) => nah(k, 190)), h = [d.id, ...L.map((k) => k.id)].sort()[0]; host = h; const chef = host === d.id
+      if (warte > 0) { warte = Math.max(0, warte - dt); if (!warte && !runde) start(1) }
+      const L = d.leute().filter((k) => nah(k, 190)), h = warte ? '' : [d.id, ...L.map((k) => k.id)].sort()[0]; host = h; const chef = host === d.id
       if (!gemeldet && nah(q, 125) && q.fuss) { gemeldet = true; if (leben()) d.say('Schloss Falkenstein: Das Fallgitter ist unten. Stemm es hoch, spreng es auf, oder such einen anderen Weg hinein.') } if (!nah(q, 180)) gemeldet = false
       if (stemmtAn) { if (!amGitter() || q.ko || !q.fuss) { stemmtAn = false; stemmt = 0 } else { const a = Math.floor(stemmt * 2); stemmt += dt; if (Math.floor(stemmt * 2) !== a) d.ton('jam', 0); if (stemmt > STEMMEN) oeffne('Das Fallgitter ist oben. Hinein!') } }
       if (chef) {
         rechne(dt, [...(q.ok && !q.ko ? [{ id: d.id, x: q.x, y: q.y, z: q.z, sp: q.sp }] : []), ...L].filter((k) => nah(k, 170)))
-        if (!leben() && !fertig) fertig = Date.now(); if (fertig && Date.now() - fertig > RUHE && !nah(q, 95) && !L.some((k) => nah(k, 95))) start(runde + 1)
-        netT -= dt; if (netT <= 0 && L.length) { netT = 0.24; d.senden({ ...bits(), e: ritter.map((r) => [r.i, r1(r.w.x), r1(r.w.y), r1(r.w.z), Math.round(r.w.h * 100) / 100, r1(r.w.sp), Math.max(0, Math.round(r.hp)), r.stoss > 0 ? 2 : r.schlag > 0.25 ? 1 : 0]) }) }
+        // Zurücksetzen: wenn niemand mehr da ist, und einige Zeit nachdem alles geholt oder besiegt wurde
+        const jetzt = Date.now(); if (nah(q, 130) || L.some((k) => nah(k, 130))) zuletzt = jetzt; if (!fertig && (!leben() || taken === 255 || (diebe && burgStand.tuer > 0.7))) fertig = jetzt
+        if (fertig && !gewarnt && jetzt - fertig > VORBEI - 30000) { gewarnt = true; d.say('In 30 Sekunden kommen neue Ritter ins Schloss, und die Schatzkammer wird wieder gefüllt.'); d.senden({ k: 'bw' }) }
+        if ((jetzt - zuletzt > LEER && benutzt()) || (fertig && jetzt - fertig > VORBEI)) { start(runde + 1); melde(); if (nah(q, 130)) d.say('Das Schloss ist wieder voll bewacht.') }
+        netT -= dt; if (netT <= 0 && L.length) { netT = 0.24; d.senden(lage()) }
       }
       for (const r of ritter) {
         const o = r.w; r.schlag = Math.max(0, r.schlag - dt); if (r.tot > 0) r.tot += dt
@@ -156,11 +168,14 @@ export function makeBurg(d: BurgDeps) {
       else if (m.k === 'bd' && m.to === d.id) { const k = n(m.d); if (k > 0 && k <= 40 && d.leute().some((q) => q.id === u && nah(q, 190))) d.hieb(k) }
       else if (m.k === 'bp' && z(m.a, 6) && da && pfeile.length < 60) { const a = m.a; schiess({ x: a[0], y: a[1], z: a[2] }, { x: a[3], y: a[4], z: a[5] }, Math.max(1, Math.min(25, n(m.d)))) }
       else if (m.k === 'bs' && z(m.a, 3) && da && u === host) erdstoss(m.a[0], m.a[1], m.a[2])
+      else if (m.k === 'bh') { if (da && !warte && runde) d.senden(lage()) }
+      else if (m.k === 'bw') { if (da && u === host) d.say('In 30 Sekunden kommen neue Ritter ins Schloss, und die Schatzkammer wird wieder gefüllt.') }
       else if (m.k === 'b') {
         const r = n(m.r), vomChef = !!m.e; if (r > runde && r < 1e6) { if (da) start(r); else runde = r } if (r < runde) return
         const t = n(m.t) & 255; taken = vomChef ? t : beute.length ? taken | t : t; if (n(m.d) > burgStand.tuer) burgStand.tuer = Math.min(1, n(m.d)); burgStand.tor = n(m.g) > 0.7 ? 1 : 0; hab = (hab | n(m.h)) & 3; nach = Math.max(0, Math.min(NACHSCHUB, n(m.n))); liegt = Array.isArray(m.s) ? (m.s as unknown[]).slice(0, 2).filter((q): q is number[] => z(q, 4)).map((q) => ({ n: q[0], x: q[1], y: q[2], z: q[3] })).filter((q) => (q.n === 1 || q.n === 2) && !(hab & q.n)) : []
         const a = n(m.a); if (a & 1 && !alarm) { alarm = true; if (da) { d.ton('alarm', 0); d.say('Die Alarmglocke läutet! Aus dem Ritterhaus kommt Nachschub, bis der Burgvogt im oberen Hof besiegt ist.') } } if (a & 2 && !diebe) { diebe = true; if (da) d.say('Diebe im Schloss! Das Fallgitter fällt, und neue Wachen sind da. Kämpft euch hinaus!') } if (m.v === 1 && host === d.id && da) ruf(8, X + 2, Z, O)
-        if (Array.isArray(m.e) && u === host && da) for (const e of (m.e as unknown[]).slice(0, POSTEN.length)) { if (!z(e, 8)) continue; const [i, x, y, zz, h, sp, hp, sl] = e; let q = ritter[i]; if (!q) continue; if (hp > 0 && q.tot > 0) { weg(q); q = ritter[i] = frisch(i, x, zz, y) } Object.assign(q, { tx: x, ty: y, tz: zz, th: h, tsp: sp, hp }); if (hp <= 0 && q.tot <= 0) q.tot = 0.01; if (sl === 1 && q.schlag <= 0) q.schlag = 0.45; q.stoss = sl === 2 ? 0.3 : 0 }
+        const erst = warte > 0; if (Array.isArray(m.e) && (u === host || erst) && da) for (const e of (m.e as unknown[]).slice(0, POSTEN.length)) { if (!z(e, 8)) continue; const [i, x, y, zz, h, sp, hp, sl] = e; let q = ritter[i]; if (!q) continue; if (hp > 0 && q.tot > 0) { weg(q); q = ritter[i] = frisch(i, x, zz, y) } Object.assign(q, { tx: x, ty: y, tz: zz, th: h, tsp: sp, hp }); if (hp <= 0 && q.tot <= 0) q.tot = 0.01; if (sl === 1 && q.schlag <= 0) q.schlag = 0.45; q.stoss = sl === 2 ? 0.3 : 0; if (erst) { Object.assign(q.w, { x, y, z: zz, h }); if (hp <= 0) q.tot = 9 } }
+        if (erst && vomChef) { warte = 0; const a0 = ritter[SCHWARZ].hp / RITTER.schwarz.hp; phase = a0 < 0.33 ? 2 : a0 < 0.66 ? 1 : 0 }
       }
     },
     ui: (): EinsatzUi | null => {

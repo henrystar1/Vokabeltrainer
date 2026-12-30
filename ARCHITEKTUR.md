@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 250 – Schloss setzt sich zurück
+- **`burgSys.ts`**: `LEINE` begrenzt die Verfolgung, Burgvogt und Schwarzer Ritter verfolgen nur, wer im Schloss ist (`drin`). Zurückgesetzt wird nach `LEER` (niemand in der Nähe) oder `VORBEI` (ausgeraubt oder alle besiegt), immer über `start(runde + 1)`.
+- Wer neu dazukommt, fragt mit `bh` nach dem Stand und rechnet erst danach mit (`warte`, höchstens 3 s). `bw` = Warnung vor dem Zurücksetzen.
+
 ## Update 249 – Schloss nach dem Vorbild von Neuschwanstein
 - **Gelände**: `burgFels` (`bauwerk.ts`) hebt Plateau und Auffahrt in `terrain.ts` an (Raster 20 m). `BURG.y` = unterer Hof, `BURG.o` = oberer Hof darüber. `schlossMesh.ts` zeichnet in Koordinaten von der Schlossmitte aus; Wände und Böden stehen weiter in `B_WAENDE`/`B_FLAECHEN`.
 - **`burgSys.ts`**: Bereiche `zone` 0 bis 4 mit Durchgängen `TORE`, Weg über `wegZiel`. `durch` = Schildregel. Alarm (`laeute`), Nachschub (`ruf`), Schlüssel als Bits `hab`, Fallgitter `burgStand.tor`, Diebesalarm. Schaden wird bei mehreren Leuten geteilt.

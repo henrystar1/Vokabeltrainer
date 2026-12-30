@@ -4,6 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 250
+  'Tür von innen öffnen (G)': 'Ouvrir la porte de l’intérieur (G)',
+  'In 30 Sekunden kommen neue Ritter ins Schloss, und die Schatzkammer wird wieder gefüllt.': 'Dans 30 secondes, de nouveaux chevaliers arrivent au château et la salle du trésor est de nouveau remplie.',
+  'Das Schloss ist wieder voll bewacht.': 'Le château est de nouveau bien gardé.',
   // Update 249
   'Fallgitter hochstemmen (G)': 'Soulever la herse (G)',
   'Fallgitter hochstemmen': 'Soulever la herse',

@@ -3,6 +3,17 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 250,
+    title: 'Update 250: Schloss setzt sich zurück',
+    items: [
+      'Der Burgvogt und der Schwarze Ritter bleiben jetzt im Schloss. Auch die anderen Ritter laufen dir nicht mehr endlos hinterher.',
+      'Schlüssel kannst du jetzt auch aufheben, wenn sie weiter weg vom Schloss liegen.',
+      'Das Schloss setzt sich immer wieder zurück: 90 Sekunden, nachdem alle weg sind, und spätestens 4 Minuten nach einem Raub. Dann sind Ritter, Schlüssel und Schätze wieder da. Was du schon trägst, behältst du.',
+      'Läuft noch jemand im Schloss herum, kommt 30 Sekunden vorher eine Warnung.',
+      'Die Schatzkammer geht von innen auch ohne Schlüssel auf, falls du beim Zurücksetzen gerade drin bist.',
+    ],
+  },
+  {
     nr: 249,
     title: 'Update 249: Schloss Falkenstein neu gebaut',
     items: [
