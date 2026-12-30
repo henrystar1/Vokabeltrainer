@@ -1,3 +1,4 @@
+import { stadtWeiter } from '../../lib/stadtLauf'
 import { findCars } from './carSearch'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../lib/errors'
@@ -216,7 +217,7 @@ export default function Showroom({ shop, cars, superOk, assistOk, onChanged }: {
   const [msg, setMsg] = useState<string | null>(null)
   const [sellArm, setSellArm] = useState<string | null>(null)
   const [pop, setPop] = useState<{ key: number; text: string } | null>(null)
-  const [view, setView] = useState<null | 'race' | 'lobby'>(null)
+  const [view, setView] = useState<null | 'race' | 'lobby'>(() => (stadtWeiter() ? 'lobby' : null))
   // gemerktes Lieblingsauto beim ersten Anzeigen auswählen
   const started = useRef(false)
   useEffect(() => {

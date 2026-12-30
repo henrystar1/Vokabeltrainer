@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 256,
+    title: 'Update 256: Autohaus mit Fahrradladen und Speicherleck behoben',
+    items: [
+      'Fehler behoben: Das Spiel hat jede Minute etwa 50 MB Speicher gesammelt und nie wieder freigegeben. Vor allem am iPad kann der Browser die Seite deshalb beendet haben.',
+      'Schließt der Browser die Seite trotzdem mitten im Spiel, startet die Stadt von selbst neu, und du spielst an derselben Stelle weiter. Du landest nicht mehr in der Autoauswahl.',
+      'Am iPad und auf der Stufe „Flüssig“ brauchen Häuser und Figuren weniger Speicher.',
+      'Neu neben der Admin-Villa: ein Autohaus mit Werkstatt und daneben der Fahrradladen in einer alten Tankstelle, mit rundem Vordach und Glasbau. In beide kannst du hineingehen.',
+      'Das neue Autohaus kann einer Person gehören. Ihr Name steht auf dem Schild, und ihre Autos sind dort ausgestellt.',
+      'An der Annahme im Autohaus holst du deine eigenen Autos ab, genau wie im alten Autohaus. Das alte gibt es weiterhin.',
+      'Für Admins: Das Autohaus verschenkst du an der Annahme oder im Adminbereich bei der Person.',
+      'Die Landstraße „Hirschkurven“ beginnt jetzt ein Stück weiter östlich, damit Platz für das Autohaus ist.',
+    ],
+  },
+  {
     nr: 255,
     title: 'Update 255: U-Boot mit Crew, Miniaturwelt und begehbare Schiffe',
     items: [

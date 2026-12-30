@@ -1,4 +1,5 @@
 /** Wegelinie auf dem Straßenraster: kürzester Weg (Dijkstra) zwischen zwei Punkten, immer auf Straßen, nie in mehrere Richtungen. */
+import { rund } from './winkel'
 import { LAKE } from './lake'
 export type Pt = [number, number]
 
@@ -69,7 +70,7 @@ export function streetRoute(sx: number, sz: number, tx: number, tz: number, P = 
 
 /** Wegweiser: Was kommt als Nächstes? `ang` = Richtung des Pfeils (rad, 0 = geradeaus, + = rechts), `turn` = nächste Abbiegung in `at` Metern, `total` = ganzer Weg */
 export interface Guide { ang: number; turn: 'links' | 'rechts' | 'gerade' | 'wenden' | 'ziel'; at: number; total: number }
-const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+const wrap = (a: number) => { a = rund(a); return a }
 export function guide(pts: ReadonlyArray<Pt>, h: number): Guide | null {
   if (pts.length < 2) return null
   // die paar Meter bis zur Straßenmitte zählen nicht als eigene Strecke

@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Casino-Raub für 1 bis 4 Spieler: planen beim Hehler, hinein durch die Lüftung (leise) oder die Personaltür (laut), vorbei an Wachen und Lasern, dem Sicherheitschef die Schlüsselkarte abnehmen, Tresorschloss knacken,
  *  das Zeitschloss abwarten, einpacken, auf dem Hof den Hubschrauber abwarten und zum Hehler fliegen.
  *  Der gemeinsame Stand wächst nur (merge), darum ist die Reihenfolge der Meldungen egal. */
@@ -100,6 +101,6 @@ export const lookOf = (i: number, now: number): number => { const g = GUARDS[i];
 /** Bemerkt die Wache jemanden? Vor ihr weit, hinter ihr nur ganz nah */
 export function notices(g: { u: number; v: number; h: number }, u: number, v: number): boolean {
   const d = Math.hypot(u - g.u, v - g.v); if (d < 1.6) return true
-  let a = Math.atan2(u - g.u, v - g.v) - g.h; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI
+  let a = Math.atan2(u - g.u, v - g.v) - g.h; a = rund(a)
   return d < SIGHT && Math.abs(a) < 1.05
 }

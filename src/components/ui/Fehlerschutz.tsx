@@ -1,12 +1,13 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { darfNeuLaden, istLadefehler } from '../../lib/absturz'
+import { neuLadenGeplant } from '../../lib/stadtLauf'
 import { forceUpdate } from '../../lib/serviceWorker'
 
 /** Fängt Fehler der ganzen Seite ab: statt einer weißen Seite gibt es eine Meldung mit Knopf zum Neuladen */
 export default class Fehlerschutz extends Component<{ children: ReactNode }, { fehler: string; laden: boolean }> {
   state = { fehler: '', laden: false }
   static getDerivedStateFromError(e: unknown) { return { fehler: String((e as { message?: unknown } | null)?.message ?? e).slice(0, 300) || 'Unbekannter Fehler', laden: istLadefehler(e) } }
-  componentDidCatch(e: unknown, i: ErrorInfo) { console.error(e, i.componentStack); if (istLadefehler(e) && darfNeuLaden()) window.location.reload() }
+  componentDidCatch(e: unknown, i: ErrorInfo) { console.error(e, i.componentStack); if (istLadefehler(e) && darfNeuLaden()) { neuLadenGeplant(); window.location.reload() } }
   render() {
     const { fehler, laden } = this.state; if (!fehler) return this.props.children
     return (

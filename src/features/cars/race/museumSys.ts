@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import type * as T from 'three'
 import { HEHLER, type Bld } from './city'
 import { INFOS, MU, MU_LASER, MU_MAX, MU_TRAGEN, MU_WALLS, RUNDE, RUNDEN, SICHT, STIFTE, STROM_AUS, STUECKE, WINKEL, laserTreffer, laserV, leseStand, muMerge, neuStand, raumVon, sieht, wertVon, type MuStand } from './museum'
@@ -17,7 +18,7 @@ export interface MuseumDeps {
   /** Fahndung auslösen */ fahndung: () => void; /** Coins vom Hehler */ lohn: (v: number) => void; sende: (s: MuStand) => void
 }
 interface Mann { m: G; kegel: T.Mesh; u: number; v: number; h: number; ph: number; ziel: number; warte: number; sieht: number; heiss: number; hp: number; aus: boolean }
-const wrap = (a: number): number => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
+const wrap = (a: number): number => { a = rund(a); return a }
 type Tat = { a: 'kasten' } | { a: 'stueck'; i: number } | { a: 'info'; i: number }
 
 export function makeMuseum(d: MuseumDeps) {

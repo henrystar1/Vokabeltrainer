@@ -1,11 +1,14 @@
 import { surfaceHeight, type Piece, type Surface } from './bau'
 /** Eigene Welt-Teile (aus public/welt/*.glb): Hitboxen (`hit_*`), Boden-Netze (`boden_*`) und Lernplätze (`lern_*`). Reine Daten und Abfragen – das Laden steht in customWorld.ts. */
-export interface HitBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
+export interface HitBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; /** Decke oder Wandstück über Kopf: schiebt niemanden weg, der darunter springt */ oben?: boolean }
 interface Ground { x0: number; z0: number; cell: number; nx: number; nz: number; h: Float32Array }
 export interface LernSpot { x: number; z: number; y: number; name: string }
 
 const CELL = 32
 let hits: HitBox[] = []
+/** fest eingebaute Kästen (Autohaus an der Villa), bleiben auch ohne eigene Welt-Teile */
+let statisch: HitBox[] = [], geladen: HitBox[] = []
+export const setStatisch = (l: HitBox[]): void => { statisch = l; setHits(geladen) }
 let hitGrid = new Map<string, number[]>()
 let grounds: Ground[] = []
 let lern: LernSpot[] = []
@@ -19,10 +22,10 @@ export const codeOff = { school: false, airport: false, farm: false }
 export let customOn = false
 
 const key = (gx: number, gz: number) => `${gx},${gz}`
-export function setHits(list: HitBox[]): void {
-  hits = list; hitGrid = new Map()
+export function setHits(neu: HitBox[]): void {
+  geladen = neu; const list = statisch.length ? [...statisch, ...neu] : neu; hits = list; hitGrid = new Map()
   list.forEach((b, i) => { for (let gx = Math.floor((b.x0 - 3) / CELL); gx <= Math.floor((b.x1 + 3) / CELL); gx++) for (let gz = Math.floor((b.z0 - 3) / CELL); gz <= Math.floor((b.z1 + 3) / CELL); gz++) { const k = key(gx, gz); const a = hitGrid.get(k); if (a) a.push(i); else hitGrid.set(k, [i]) } })
-  customOn = hits.length > 0 || grounds.length > 0
+  customOn = hits.length > 0 || grounds.length > 0 || obbs.length > 0 || surfs.length > 0
 }
 function indexInto(grid: Map<string, number[]>, i: number, x0: number, x1: number, z0: number, z1: number): void {
   for (let gx = Math.floor((x0 - 3) / CELL); gx <= Math.floor((x1 + 3) / CELL); gx++) for (let gz = Math.floor((z0 - 3) / CELL); gz <= Math.floor((z1 + 3) / CELL); gz++) { const k = key(gx, gz); const a = grid.get(k); if (a) a.push(i); else grid.set(k, [i]) }
@@ -40,7 +43,7 @@ export function setSurfaces(list: Surface[]): void {
   customOn = hits.length > 0 || grounds.length > 0 || obbs.length > 0 || surfs.length > 0
 }
 export function setLern(list: LernSpot[]): void { lern = list }
-export function resetCustom(): void { hits = []; hitGrid = new Map(); grounds = []; lern = []; obbs = []; obbGrid = new Map(); surfs = []; surfGrid = new Map(); codeOff.school = codeOff.airport = codeOff.farm = false; customOn = false }
+export function resetCustom(): void { grounds = []; lern = []; obbs = []; obbGrid = new Map(); surfs = []; surfGrid = new Map(); codeOff.school = codeOff.airport = codeOff.farm = false; customOn = false; setHits([]) }
 
 /** Dreiecke (Weltkoordinaten, flach: x,y,z,…) in ein Höhenraster legen (höchster Punkt je Zelle). */
 export function addGround(tris: ArrayLike<number>, cell = 1.5): void {
@@ -108,7 +111,7 @@ export function customPush(x: number, z: number, y: number, r = 0.6): { nx: numb
   if (!ids) return null
   for (const i of ids) {
     const b = hits[i]
-    if (!car && (y >= b.y1 - 0.35 || y + 1.8 <= b.y0)) continue
+    if (car ? b.oben && b.y0 > 1.5 : y >= b.y1 - 0.35 || y + 1.8 <= b.y0 || (b.oben && y < b.y0 - 0.2)) continue
     const d = [x - (b.x0 - r), b.x1 + r - x, z - (b.z0 - r), b.z1 + r - z]
     if (d.some((v) => v <= 0)) continue
     let k = 0; for (let q = 1; q < 4; q++) if (d[q] < d[k]) k = q

@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import { noise2 } from './terrain'
 import { AREA_CFG, AREA_PISTE, AREA_TRAIL, distSeg, type Pt } from './skislope'
 
@@ -84,7 +85,7 @@ export function peakGrid(): Float32Array {
     const road = mountainRoad(i), pi = dense(AREA_PISTE[i], 5), tr = dense(AREA_TRAIL[i], 5)
     const roadTop = naturalPeak(i, ...road[road.length - 1]) * 0.35 + m.H * [0.62, 0.56, 0.48][i] * 0.65
     // Höhe entlang der Straße: gleichmäßig bergauf, in den Kehren fast eben (sonst kippt die Fahrbahn zur Seite)
-    const turn = road.map((_, k) => { const a = road[Math.max(0, k - 2)], b = road[k], c = road[Math.min(road.length - 1, k + 2)]; let d = Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) })
+    const turn = road.map((_, k) => { const a = road[Math.max(0, k - 2)], b = road[k], c = road[Math.min(road.length - 1, k + 2)]; let d = Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]); d = rund(d); return Math.abs(d) })
     const wt = road.map((p, k) => { if (!k) return 0; let t = 0; for (let q = Math.max(0, k - 3); q <= Math.min(road.length - 1, k + 3); q++) t = Math.max(t, turn[q]); return Math.hypot(p[0] - road[k - 1][0], p[1] - road[k - 1][1]) * (k < 3 ? 0 : 1 - 0.92 * sm((t - 0.25) / 0.35)) })
     const sumW = wt.reduce((a, b) => a + b, 0); let acc = 0; const ry = wt.map((w) => (acc += w) * (roadTop / sumW))
     const lines: Carve[] = [

@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import { inLakeArea } from './lake'
 import type { Pt } from './route'
 import { layoutOf, interiorPush } from './interior'
@@ -49,7 +50,7 @@ export interface BotCtx {
 }
 
 const P = 120, K = 6
-const wrap = (a: number) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
+const wrap = (a: number) => { a = rund(a); return a }
 export const skillOf = (id: number): SkillDef => SKILLS[Math.max(0, Math.min(SKILLS.length - 1, id - 1))]
 
 /** Folgt der Wegeliste: dreht zum nächsten Punkt, bremst in Kurven. true, wenn das Ende erreicht ist. */

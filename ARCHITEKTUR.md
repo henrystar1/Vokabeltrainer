@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 256 – Speicherleck, Weiterspielen, Autohaus an der Villa
+- **Speicherleck:** `units` in `gfx/visible.ts` hielt jedes je gesehene Objekt fest (Passanten, Autos), etwa 50 MB je Minute. `vergiss()` wirft beim Neuzählen alles hinaus, was nicht mehr in der Szene hängt. Solche Listen immer als `WeakMap` oder mit Aufräumen bauen.
+- `schlankGeo` (`gfx/speicher.ts`): Senkrechte als vier Bytes (`itemSize` 4, normalisiert) auf Geräten mit wenig Speicher (`knapp.an`). Wer `attributes.normal.array` direkt liest, muss `dreier()` aus `gfx/merge.ts` nehmen.
+- **`lib/stadtLauf.ts`**: merkt alle 2,5 s den Platz; nach einem Abbruch startet `Showroom` die Stadt wieder (höchstens dreimal in zehn Minuten), `startDort` setzt die Figur hin.
+- `winkel.ts` `rund()` statt `while`-Schleifen: ein unendlicher Winkel konnte das Spiel einfrieren.
+- **`autohof.ts`** (Daten), `autohofMesh.ts`, `autohofSys.ts`: Autohaus und Fahrradladen (x −992…−905, z 120…169). Wände über `setStatisch` in `customData.ts`, damit gelten sie für Figur, Auto, Fluganzug und Schüsse. Besitzer und Autoliste liegen ohne neue Tabelle als Eintrag `autohof_besitz` in der Autoliste (`services/cars.ts`), dort ausgefiltert. Netz: `bw` mit `k: 'ah'`.
+
 ## Update 255 – Innenräume, U-Boot-Crew, 200-Gold
 - **`raum.ts`** (Daten, ohne three): 17 Räume auf Ebene `lvl === -5` (`R_LVL`), jeder an `ORT[id]` auf y = −120 − 30·i. `raumBoden`/`raumClamp`/`raumDecke` nutzt `foot.ts`, `raumSicht` die Kamera. `tueren()` rechnet die Eingänge jedes Mal neu, weil Träger und Frachter fahren.
 - `raumMesh.ts` baut einen Raum erst beim ersten Betreten, `raumSys.ts` macht Türen, Luken, G-Aktionen und den Rundgang (Lohn einmal je Raum, gemerkt in `vt-raum-rundgang`). Nur der aktuelle Raum ist sichtbar.

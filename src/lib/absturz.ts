@@ -1,3 +1,4 @@
+import { neuLadenGeplant } from './stadtLauf'
 /** Schutz vor weißen Seiten (Update 236): veraltete oder abgebrochene Dateien neu laden und fremde Eingriffe in die Seite aushalten. */
 const KEY = 'vt-neu-geladen', PAUSE = 60_000
 /** Konnte ein Teil der Seite nicht geladen werden? (Seite war noch von vor einem Update offen, oder das Netz war kurz weg) */
@@ -13,5 +14,5 @@ export function schuetzeDom(P: typeof Node.prototype = Node.prototype): void {
 }
 export function schutzAn(): void {
   schuetzeDom()
-  window.addEventListener('vite:preloadError', (e) => { if (darfNeuLaden()) { e.preventDefault(); window.location.reload() } })
+  window.addEventListener('vite:preloadError', (e) => { if (darfNeuLaden()) { e.preventDefault(); neuLadenGeplant(); window.location.reload() } })
 }

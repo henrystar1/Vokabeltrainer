@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import { PARK, PARK_LANES, PARK_TOP, inParkXZ } from './parkhaus'
 import { CITY, GARAGES, TUNNELS, bridgeAt, cityPush, type TunnelSeg } from './city'
 import { flyHeight } from '../stats'
@@ -30,7 +31,7 @@ export function caught(cop: Pos, bandit: Pos): boolean {
   return Math.abs(alt(cop) - alt(bandit)) < 3
 }
 
-const wrap = (d: number) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d }
+const wrap = (d: number) => { d = rund(d); return d }
 /** Freie Sicht zwischen zwei Punkten (keine Häuser dazwischen). */
 export function clearLine(ax: number, az: number, bx: number, bz: number): boolean {
   const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 4))

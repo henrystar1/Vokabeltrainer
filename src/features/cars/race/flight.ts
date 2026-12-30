@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Flugphysik der Flugzeuge: Schub, Auftrieb, Strömungsabriss, Querlage in Kurven, Rollen am Boden, Landen und Abstürzen. Reine Rechnung (ohne three). */
 export interface Air {
   x: number; y: number; z: number
@@ -151,7 +152,7 @@ export function stepAir(a: Air, inp: AirIn, s: AirSpec, dt: number, w: AirWorld)
 /** Automatische Landung: Anflug von der Seeseite auf die Bahn (West-Ost, Mittellinie z), Gleitpfad, Abfangen, Bremsen. */
 export interface Runway { x0: number; x1: number; z: number; y: number }
 export type Approach = { leg: 0 | 1 | 2 }
-const norm = (d: number) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d }
+const norm = (d: number) => { d = rund(d); return d }
 export function autoLand(a: Air, s: AirSpec, r: Runway, ap: Approach): { inp: AirIn; ap: Approach; done: boolean; text: string } {
   const vApp = s.rot * 1.18
   if (a.ground) return { inp: { auto: true, up: false, down: true, turn: clamp(norm(-Math.PI / 2 + clamp((a.z - r.z) * 0.02, -0.3, 0.3) - a.h) * 3, -1, 1), pull: 0 }, ap, done: a.v < 1, text: 'Ausrollen' }

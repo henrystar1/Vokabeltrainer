@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ErrorBox, Notice } from '../ui/States'
 import { errorMessage } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
-import { adminRaceNostarSet, adminRaceRolesGet, adminRaceRolesSet } from '../../services/cars'
+import { adminRaceNostarSet, autohofLaden, autohofSpeichern, adminRaceRolesGet, adminRaceRolesSet } from '../../services/cars'
 
 /** Stadtspiel: KSK, Iron Man und „keine Sterne“ dauerhaft für eine Person vergeben (gilt für immer, bis du es wieder nimmst). Admins haben KSK und Iron Man immer. */
 export default function RaceRolesSection({ userId, name, isAdmin }: { userId: string; name: string; isAdmin: boolean }) {
@@ -19,6 +19,11 @@ export default function RaceRolesSection({ userId, name, isAdmin }: { userId: st
     setBusy(true); setError(null); setMsg(null)
     try { await adminRaceNostarSet(userId, on); setMsg(on ? `${name} bekommt keine Sterne mehr und wird nicht verfolgt.` : `${name} kann wieder Sterne bekommen.`); roles.reload() } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
   }
+  const hof = useAsync(autohofLaden, [])
+  async function schenken(on: boolean) {
+    setBusy(true); setError(null); setMsg(null)
+    try { await autohofSpeichern({ u: on ? userId : '', n: on ? name : '', c: [] }); setMsg(on ? `${name} gehört jetzt das Autohaus neben der Villa.` : 'Das Autohaus gehört jetzt niemandem.'); hof.reload() } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+  }
   const ready = cur.nostar !== undefined
   return (
     <section className="space-y-2 rounded-xl border border-white/10 p-3">
@@ -33,6 +38,7 @@ export default function RaceRolesSection({ userId, name, isAdmin }: { userId: st
         </>
       )}
       <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy || roles.loading || !ready} checked={!!cur.nostar} onChange={(e) => void setNostar(e.target.checked)} />Keine Sterne: Die Polizei verfolgt diese Person nicht</label>
+      <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy || hof.loading} checked={hof.data?.u === userId} onChange={(e) => void schenken(e.target.checked)} />Autohaus neben der Villa{hof.data?.u && hof.data.u !== userId ? ` (gehört gerade ${hof.data.n})` : ''}</label>
       <p className="text-sm text-slate-400">Sie kann trotzdem bei jedem Raub mitmachen und bekommt die normale Beute. Gilt im laufenden Spiel nach spätestens einer Minute.</p>
       {roles.data && !ready && <p className="text-sm text-amber-300">Dafür fehlt noch die SQL-Datei 0139_race_nostar.sql in Supabase.</p>}
       {msg && <Notice>{msg}</Notice>}

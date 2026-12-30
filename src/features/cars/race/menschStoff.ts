@@ -53,6 +53,8 @@ export const haarMat = (THREE: THREE, c: string, flach: number, dichte = 4): T.M
   (s) => s.replace('#include <common>', '#include <common>\nuniform sampler2D tStr; uniform float uRep; varying float vSh, vDn; varying vec2 vHu;').replace('#include <color_fragment>', '#include <color_fragment>\nvec4 st = texture2D(tStr, vHu * uRep); vec4 cl = texture2D(tStr, vHu * uRep * 0.31); float hh = (0.45 + 0.55 * st.r) * (0.55 + 0.45 * cl.b) * smoothstep(0.05, 0.95, vDn * 1.25 + (st.g - 0.75) * 0.9); if (vSh > hh) discard; diffuseColor.rgb *= (0.45 + 0.85 * vSh) * (0.5 + 0.95 * st.g) * (0.88 + 0.2 * cl.b);'),
   { uFlat: { value: flach }, tStr: { value: stoffe(THREE).straehnen }, uRep: { value: dichte } })
 
+/** Wenig Speicher (Tablet, Stufe „Flüssig“): Gesichter der Passanten halb so breit und hoch */
+export const gesichtSpar = { an: false }
 const gesichter = new Map<string, T.DataTexture>(), augen = new Map<string, T.CanvasTexture>()
 /** Gesichtsbild: gemalt wird im Hintergrund (menschLager.ts), `fertig` kommt sofort, wenn es das Bild schon gibt */
 export function gesichtTex(THREE: THREE, L: Gesicht, fertig: (t: T.Texture) => void): void {

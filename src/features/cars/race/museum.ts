@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Stadtmuseum (Update 218): Grundriss, Ausstellung, Beute, Laser und Wachen als reine Daten (kanonisch: u quer −32…32, v Tiefe −22…22, Tür bei u = −22). Modell in museumMesh.ts, Ablauf in museumSys.ts. */
 export const MU = {
   W: 32, D: 22, H: 11, /** Trennwand zu den hinteren Räumen */ wand: 6,
@@ -59,6 +60,6 @@ export const SICHT = 9, WINKEL = 0.52
 /** Sieht eine Wache bei (u, v) mit Blick h die Stelle (x, z)? Wände prüft der Aufrufer */
 export function sieht(q: { u: number; v: number; h: number }, u: number, v: number): boolean {
   const du = u - q.u, dv = v - q.v, d = Math.hypot(du, dv); if (d < 1.3) return true; if (d > SICHT) return false
-  let a = Math.atan2(du, dv) - q.h; while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return Math.abs(a) < WINKEL
+  let a = Math.atan2(du, dv) - q.h; a = rund(a); return Math.abs(a) < WINKEL
 }
 export const wertVon = (l: readonly number[]): number => Math.min(MU_MAX, l.reduce((s, i) => s + STUECKE[i].wert, 0))

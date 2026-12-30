@@ -1,3 +1,4 @@
+import { HOF } from './autohof'
 import { BURG, TURM } from './bauwerk'
 import { HUETTEN } from './huette'
 /** Gelände-Zeichnung für Minimap und große Karte: Stadt, See- und Küstenform, Bahnlinien, Berge, Schule, Flughafen, Hof, Startrampe. */
@@ -68,7 +69,7 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: FARM_NAME, x: FARM.x, z: FARM.area.z1 },
   { name: 'Raketenrampe', x: PAD.x, z: PAD.z + PAD.r },
   { name: 'Militärhafen', x: 790, z: -640 },
-  { name: 'Admin-Villa', x: -1090, z: 115 },
+  { name: 'Admin-Villa', x: -1090, z: 115 }, { name: HOF.name, x: -948, z: 146 },
   { name: BURG.name, x: BURG.x, z: BURG.z }, { name: TURM.name, x: TURM.x, z: TURM.z },
   { name: 'Mine Maulwurf', x: 235, z: 1400 }, { name: 'Erzgrube', x: 250, z: 1432 },
   { name: 'Palmeninsel', x: 2050, z: -330 },

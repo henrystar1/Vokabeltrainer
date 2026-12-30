@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import { advance, inPolygon, pointAt, project, type Track } from './track'
 import { canFly, carKmh, flyConfig, flyHeight, isBike, kindDims, kindStats, toughOf } from '../stats'
 import { hillH, hillSlope } from './mountains'
@@ -96,7 +97,7 @@ export function startCar(t: Track, slot: number): Car {
 export const DMG_MAX = 100
 /** Größte Seitenbeschleunigung beim Auto-Drift (m/s²) */
 export const AUTO_LAT = 110
-const wrap = (d: number) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d }
+const wrap = (d: number) => { d = rund(d); return d }
 
 /** Hitbox eines Autos. */
 export const boxOf = (c: { x: number; z: number; h: number }, st: { len: number; wid: number }): Box => ({ x: c.x, z: c.z, h: c.h, l: st.len, w: st.wid })
@@ -336,7 +337,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
     const L = STUNT.loop
     if (y < 0.3) {
       const f = (x - L.x) * Math.sin(L.h) + (z - L.z) * Math.cos(L.h), lat = (x - L.x) * Math.cos(L.h) - (z - L.z) * Math.sin(L.h)
-      let dh = h - L.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2
+      let dh = h - L.h; dh = rund(dh)
       if (f >= 0 && f < 2.5 && Math.abs(lat) < 3 && Math.abs(dh) < 0.35 && v >= STUNT.vmin) {
         loop = 0.001; lp = { x: L.x, z: L.z, h: L.h, lat, v0: v }
       }

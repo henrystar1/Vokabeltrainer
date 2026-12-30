@@ -20,12 +20,15 @@ function weld(p: ArrayLike<number>, n: ArrayLike<number>, uv: ArrayLike<number> 
   return { idx, keep: keep.subarray(0, made) }
 }
 
+/** Senkrechte als drei Kommazahlen je Ecke (schlanke Formen speichern sie als Bytes, siehe speicher.ts) */
+export const dreier = (a: T.BufferAttribute): ArrayLike<number> => { if (a.itemSize === 3 && !a.normalized) return a.array; const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i) } return o }
+
 export function mergeLean(THREE: THREE, list: ReadonlyArray<T.BufferGeometry>, uv = true, /** Anzahl Ecken je Form im Ergebnis */ teile?: number[]): T.BufferGeometry | null {
   const parts: Array<{ p: ArrayLike<number>; n: ArrayLike<number>; t: ArrayLike<number> | null; idx: ArrayLike<number>; keep: Uint32Array | null; count: number }> = []; let V = 0, I = 0
   for (const g of list) {
     const pa = g.attributes.position as T.BufferAttribute | undefined; if (!pa || !pa.count) continue
     if (!g.attributes.normal) g.computeVertexNormals()
-    const p = pa.array, n = (g.attributes.normal as T.BufferAttribute).array, t = uv ? (g.attributes.uv as T.BufferAttribute | undefined)?.array ?? null : null
+    const p = pa.array, n = dreier(g.attributes.normal as T.BufferAttribute), t = uv ? (g.attributes.uv as T.BufferAttribute | undefined)?.array ?? null : null
     if (g.index) { parts.push({ p, n, t, idx: g.index.array, keep: null, count: pa.count }); V += pa.count; I += g.index.count } else { const w = weld(p, n, t, pa.count); parts.push({ p, n, t, idx: w.idx, keep: w.keep, count: w.keep.length }); V += w.keep.length; I += pa.count }
   }
   if (!V) return null

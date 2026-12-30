@@ -59,7 +59,7 @@ export class Rechner {
   }
 }
 
-export interface Gesicht { haut: string; haar: string; /** 0–2 */ braue: number; /** Bartschatten 0–1 */ bart: number; mann: number; /** Haaransatz abgedunkelt (0 = Glatze) */ ansatz: number; n: 512 | 1024 }
+export interface Gesicht { haut: string; haar: string; /** 0–2 */ braue: number; /** Bartschatten 0–1 */ bart: number; mann: number; /** Haaransatz abgedunkelt (0 = Glatze) */ ansatz: number; n: number }
 const rgb = (h: string): [number, number, number] => { const v = parseInt(h.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255] }, lerp = (a: number, b: number, t: number) => a + (b - a) * t
 /** Gesicht malen: liefert die Bildpunkte (n × n RGBA) */
 export function malGesicht(M: Uint8ClampedArray, L: Gesicht): Uint8ClampedArray {

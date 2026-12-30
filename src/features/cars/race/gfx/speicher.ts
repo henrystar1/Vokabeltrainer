@@ -49,6 +49,22 @@ export function makeSpeicher(scene: T.Scene, renderer: T.WebGLRenderer): Speiche
   }
 }
 
+/** Gerät mit wenig Speicher: auch unterwegs gebaute Formen (Bündel, Fernbilder) gleich schlank anlegen */
+export const knapp = { an: false }
+/** Senkrechte (normal) als vier Bytes statt drei Kommazahlen: ein Drittel des Platzes, im Arbeitsspeicher und auf der Grafikkarte. Zu sehen ist davon nichts. */
+export function schlankGeo(THREE: { BufferAttribute: typeof T.BufferAttribute }, g: T.BufferGeometry): boolean {
+  const a = g.attributes.normal as T.BufferAttribute | undefined; if (!a || !(a as { isBufferAttribute?: boolean }).isBufferAttribute || a.itemSize !== 3 || !(a.array instanceof Float32Array) || a.usage !== 35044 || g.userData.live) return false
+  const s = a.array, n = a.count, o = new Int8Array(n * 4)
+  for (let i = 0; i < n; i++) { const x = s[i * 3], y = s[i * 3 + 1], z = s[i * 3 + 2], l = Math.hypot(x, y, z) || 1; o[i * 4] = Math.round((x / l) * 127); o[i * 4 + 1] = Math.round((y / l) * 127); o[i * 4 + 2] = Math.round((z / l) * 127) }
+  g.dispose(); g.setAttribute('normal', new THREE.BufferAttribute(o, 4, true)); return true
+}
+/** Ganze Weltteile schlank machen. Fahrzeuge und Figuren bleiben, wie sie sind (sie werden verbeult und umgebaut). */
+export function schlankWelt(THREE: { BufferAttribute: typeof T.BufferAttribute }, objs: ReadonlyArray<T.Object3D>, fertig: WeakSet<object>): number {
+  let n = 0
+  const geh = (o: T.Object3D) => { const u = o.userData, m = o as T.Mesh; if (u.wheels || u.body || u.legs || (m as unknown as T.SkinnedMesh).isSkinnedMesh) return; if (m.isMesh && !fertig.has(m.geometry)) { fertig.add(m.geometry); if (schlankGeo(THREE, m.geometry)) n++ } for (const c of o.children) geh(c) }
+  for (const o of objs) geh(o); return n
+}
+
 /** Zielgröße einer Schrift- oder Bildtafel auf dem Tablet: große Tafeln halb so breit und hoch (ein Viertel des Speichers) */
 export const tafelMass = (w: number, h: number): [number, number] => { const k = Math.max(w, h) >= 1024 ? 0.5 : w * h >= 256 * 192 ? 0.6 : 1; return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))] }
 /** Zeichenflächen zählen in Safari extra (Obergrenze für die ganze Seite!). Fertige Tafeln werden verkleinert und die großen Vorlagen freigegeben.

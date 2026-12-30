@@ -70,7 +70,7 @@ import type { HausQuelle, HausTeil } from './ruineMesh'
 import { crownGeometry, leafMaterial } from './gfx/foliage'
 import { QUALITY, type Quality } from './gfx/quality'
 import { sparLicht } from './gfx/spar'
-import { schrumpfTafeln } from './gfx/speicher'
+import { schlankWelt, schrumpfTafeln } from './gfx/speicher'
 import { buildFarm, type FarmView } from './farmMesh'
 import { baueMarine, type MarineFx } from './marineMesh'
 import { schiffBau } from './schiffe'
@@ -510,11 +510,11 @@ export function buildScene(THREE: THREE, t: Track): RaceScene {
   /** Neue Teile aus einem Aufbauschritt genauso behandeln wie die ersten */
   const fertig = new WeakSet<object>(); let kleinDa = false
   const grow = (ms: number): boolean => {
-    if (out.klein && !kleinDa) { kleinDa = true; schrumpfTafeln(scene.children, fertig) }
+    if (out.klein && !kleinDa) { kleinDa = true; schrumpfTafeln(scene.children, fertig); schlankWelt(THREE, scene.children, fertig) }
     const before = new Set(scene.children); if (!stages.step(ms)) return false
     const add = scene.children.filter((o) => !before.has(o)); for (const o of add) dress(THREE, o)
     if (add.length) { farCull?.add(add.filter((o) => !(o as T.Light).isLight)); tileUp(add); flatNoCast(add); vis?.rebuild() }
-    if (out.klein) schrumpfTafeln(add, fertig)
+    if (out.klein) { schrumpfTafeln(add, fertig); schlankWelt(THREE, add, fertig) }
     if (stages.done) cityNight(nightN)
     return true
   }

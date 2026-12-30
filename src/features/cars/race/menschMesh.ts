@@ -3,7 +3,7 @@ import { menschDaten, type P3 } from './menschDaten'
 import { Bau, type Netz, type Stoff, type Wahl } from './menschForm'
 import { formSofort, holeForm } from './menschLager'
 import { STOFFE, bartKey, blickKey, haarKey, kleidKey, kopfKey, type Blick, type Ergebnis, type Fakten, type Stufe } from './menschRechner'
-import { augenTex, farbMat, flicken, gesichtMat, gesichtTex, haarMat, hautMat, schuhMat, stoffMat } from './menschStoff'
+import { augenTex, farbMat, flicken, gesichtMat, gesichtSpar, gesichtTex, haarMat, hautMat, schuhMat, stoffMat } from './menschStoff'
 import type { Koerper } from './outfit'
 type THREE = typeof T
 /** Baut aus den Körpermodellen eine Spielfigur mit Skelett. Die Gelenkgruppen (armL, elbowL, legL, kneeL …) heißen wie bei der einfachen Figur, die Knochen hängen daran:
@@ -70,7 +70,7 @@ export function bauMensch(THREE: THREE, a: Aussehen, pivot?: T.Group): T.Group {
   const tk = tarn ? '#5a5c40' : null, kasten = [tk ?? a.top, innenC, besatzC, '#c5ccd4', '#15171b', tk ?? a.pants, '#f0f0f0', k.haut, a.shoes, k.haut, haarF], farben = M(`k${kasten.join('')}`, () => { const c = kasten.map((x) => new THREE.Color(x)); c[9].multiplyScalar(0.94); c[10].multiplyScalar(0.8); return farbMat(THREE, c) })
   if (a.arme) Object.assign(mats, a.arme); else u.aussehen = a
   u.mats = mats; u.human = true; u.neu = true; let gemalt = false
-  const malen = () => { if (gemalt || !D.maske) return; gemalt = true; if (mats.face.map) return; gesichtTex(THREE, { haut: k.haut, haar: haarF, braue: (k.kopf + k.gesicht) % 3, bart: k.bart === 0 ? (k.form === 1 ? 0 : 0.08) : k.bart === 1 ? 0.44 : 0.34, mann: [1, 0, 0.45][k.form], ansatz: k.haar === 0 ? 0.06 : 0.5, n: fein ? 1024 : 512 }, (t) => { mats.face.map = t; mats.face.color.set(0xffffff); mats.face.needsUpdate = true }) }
+  const malen = () => { if (gemalt || !D.maske) return; gemalt = true; if (mats.face.map) return; gesichtTex(THREE, { haut: k.haut, haar: haarF, braue: (k.kopf + k.gesicht) % 3, bart: k.bart === 0 ? (k.form === 1 ? 0 : 0.08) : k.bart === 1 ? 0.44 : 0.34, mann: [1, 0, 0.45][k.form], ansatz: k.haar === 0 ? 0.06 : 0.5, n: (fein ? 1024 : 512) / (gesichtSpar.an ? 2 : 1) }, (t) => { mats.face.map = t; mats.face.color.set(0xffffff); mats.face.needsUpdate = true }) }
   const HM: Record<Stoff, T.Material> = { top: mats.top, innen: mats.innen, besatz: mats.besatz, metall: mats.metall, dunkel: mats.dunkel, pants: mats.pants, sock: mats.sock, haut: mats.skin, schuh: mats.shoe }, start: Stufe = fein ? 0 : 1, I4 = new THREE.Matrix4(), kugel = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5)
   for (const o of altTeile) if ((o as T.SkinnedMesh).isSkinnedMesh) (o as T.SkinnedMesh).bind(skel, I4)
   /** Teile einer Feinheit anlegen (die Formen sind da) */

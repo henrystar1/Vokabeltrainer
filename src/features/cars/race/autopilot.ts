@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Autopilot des Privatjets/Raumschiffs: automatisch landen (auf dem nächsten Boden) oder zu einem Planeten/zur Erde/zum eigenen Dach fliegen. Reine Rechnung: liefert nur die „Tasten“ für stepIron. */
 export interface AutoTarget { id: string; name: string; x: number; y: number; z: number }
 export type Auto = { t: 'land' } | { t: 'goto'; to: AutoTarget }
@@ -8,7 +9,7 @@ export interface AutoResult { cmd: AutoCmd; done: boolean }
 export const AUTO_CRUISE = 170
 /** Ab dieser Entfernung zum Ziel (waagerecht) beginnt der Sinkflug / die Landung */
 export const AUTO_ARRIVE = 15
-const norm = (a: number): number => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
+const norm = (a: number): number => { a = rund(a); return a }
 
 /** Ein Schritt. p: Position und Blickrichtung (h = 0 zeigt nach +z), groundY: Höhe des Bodens/Dachs unter dem Flugzeug. */
 export function autoStep(a: Auto, p: { x: number; y: number; z: number; h: number }, groundY: number): AutoResult {

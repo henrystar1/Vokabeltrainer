@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Aufzeichnung der letzten Sekunden und Ablauf der Wiederholung nach einer Festnahme oder dem Tod (rein rechnerisch, gezeichnet in replayMesh.ts). */
 export interface Actor { id: string; k: 'cop' | 'swat' | 'soldat' | 'spieler' | 'auto' | 'heli'; kind: string; color: string; x: number; y: number; z: number; h: number; v: number }
 export interface Shot { /** wer schoss */ by: string; sniper: boolean; x: number; y: number; z: number; tx: number; ty: number; tz: number; t: number; /** getroffen, also Kamera folgen */ hit: boolean }
@@ -5,7 +6,7 @@ export interface Shot { /** wer schoss */ by: string; sniper: boolean; x: number
 export interface Kill { how: 'schuss' | 'auto' | 'sonst'; by: string; name: string; t: number }
 export interface Snap { t: number; me: { x: number; y: number; z: number; h: number; v: number; foot: boolean; ph: number; gun: string }; acts: Actor[] }
 export const REC_S = 7, REC_STEP = 0.05
-const lerpA = (a: number, b: number, k: number): number => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k }
+const lerpA = (a: number, b: number, k: number): number => { let d = b - a; d = rund(d); return a + d * k }
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k
 export class Recorder {
   private buf: Snap[] = []; private last = -1e9; shots: Shot[] = []; kill: Kill | null = null

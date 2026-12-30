@@ -1,3 +1,4 @@
+import { knapp, schlankGeo } from './speicher'
 import type * as T from 'three'
 import { FERNBILD, GEBUENDELT, aus, ebene } from './ebene'
 import { mergeLean, needsUv } from './merge'
@@ -116,7 +117,7 @@ export function makeBuendler(THREE: typeof T): Buendler {
       let q = mats.get(so); if (!q) { const s0 = m0 as T.MeshStandardMaterial; if (so.startsWith('b')) q = new THREE.MeshBasicMaterial({ vertexColors: true, side: s0.side }); else { const p = so.split('|'), st = new THREE.MeshStandardMaterial({ vertexColors: true, side: s0.side, roughness: Number(p[2]) / 8, metalness: Number(p[3]) / 5 }); q = p[4] === 'sf' ? withSurface(THREE, st, p[5] as Surface, JSON.parse(p.slice(6).join('|')) as SurfaceOpts) : st } q.userData.shared = q.userData.dressed = true; mats.set(so, q) } mat = q
       for (const m of new Set(l.map((o) => o.material as T.MeshStandardMaterial))) merkM.push({ m, s: wert(m) })
     }
-    for (const q of geos) q.dispose(); g.computeBoundingSphere()
+    for (const q of geos) q.dispose(); g.computeBoundingSphere(); if (knapp.an) schlankGeo(THREE, g)
     const o = new THREE.Mesh(g, mat); o.name = 'Bündel'; o.userData.buendel = true; o.castShadow = l[0].castShadow; o.receiveShadow = l[0].receiveShadow; w.add(o); o.updateMatrix(); o.matrixWorld.multiplyMatrices(w.matrixWorld, o.matrix)
     for (const q of l) { aus(q, GEBUENDELT, true); q.userData.gb = true } s.buendel.push({ o: o as Mesh, von, mats: merkM }); nB++; nT += l.length
   }
@@ -138,7 +139,7 @@ export function makeBuendler(THREE: typeof T): Buendler {
       else if (m.isMesh && m.geometry.attributes.position && !(mt.transparent && mt.opacity < 0.12)) { const g = m.geometry.clone(); for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a); if (!g.attributes.normal) g.computeVertexNormals(); mm.multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(mm); geos.push(g); farbe.push(mt.transparent ? new THREE.Color(0x11161c) : mt.map ? new THREE.Color(0x6b7075) : mt.color) }
       for (const k of c.children) geh(k)
     }; for (const c of o.children) geh(c); const zahl: number[] = [], g = geos.length ? mergeLean(THREE, geos, false, zahl) : null; for (const q of geos) q.dispose(); if (!g) return
-    const n = g.attributes.position.count, c = new Float32Array(n * 3); let v = 0; zahl.forEach((z, i) => { for (let k = 0; k < z; k++) { c[v * 3] = farbe[i].r; c[v * 3 + 1] = farbe[i].g; c[v * 3 + 2] = farbe[i].b; v++ } }); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeBoundingSphere()
+    const n = g.attributes.position.count, c = new Float32Array(n * 3); let v = 0; zahl.forEach((z, i) => { for (let k = 0; k < z; k++) { c[v * 3] = farbe[i].r; c[v * 3 + 1] = farbe[i].g; c[v * 3 + 2] = farbe[i].b; v++ } }); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeBoundingSphere(); if (knapp.an) schlankGeo(THREE, g)
     fernMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }); const q = new THREE.Mesh(g, fernMat); q.userData.buendel = q.userData.fernbild = true; q.castShadow = q.receiveShadow = true; q.visible = false; { const a = fernM.get(o); if (a) { fernSchalt(o, a, false); a.o.removeFromParent(); a.o.geometry.dispose() } } o.add(q); fernM.set(o, { o: q, key: fernKey(o), an: false, rest, figuren: [...new Set(rest.filter((r) => (r as T.SkinnedMesh).isSkinnedMesh && r.parent).map((r) => r.parent!))], weg: [] })
   }
   let lauf0 = 0

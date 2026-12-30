@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** NPC-Verkehr: Autos fahren im Rechtsverkehr auf dem Straßengitter der Stadt (nur Daten und Wegplanung, testbar).
  *  Die Straßen liegen bei x = i·pitch bzw. z = j·pitch; jede Fahrtrichtung hat ihre Spur rechts von der Straßenmitte. */
 
@@ -65,8 +66,7 @@ export function driveToward(c: { x: number; z: number; h: number }, tx: number, 
   if (dist <= Math.max(move, 0.6)) return { x: tx, z: tz, h: c.h, reached: true }
   const want = Math.atan2(dx, dz)
   let dh = want - c.h
-  while (dh > Math.PI) dh -= Math.PI * 2
-  while (dh < -Math.PI) dh += Math.PI * 2
+  dh = rund(dh)
   const h = c.h + Math.max(-4 * dt, Math.min(4 * dt, dh))
   return { x: c.x + Math.sin(h) * move, z: c.z + Math.cos(h) * move, h, reached: false }
 }

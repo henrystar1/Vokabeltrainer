@@ -1,3 +1,4 @@
+import { knapp, schlankGeo } from './speicher'
 import type * as T from 'three'
 import { sorte } from './buendel'
 type Mesh = T.Mesh<T.BufferGeometry, T.Material>
@@ -19,11 +20,11 @@ export function makeFernbund(THREE: typeof T, scene: T.Object3D): Fernbund {
   const form = (key: string, l: Glied[], erst = 2): { o: Mesh; jetzt: Glied[]; V: number } | null => {
     const jetzt = l.filter((q) => q.o.parent && q.o.geometry === q.g && q.o.material === q.m && stand(q.g) === q.v); if (jetzt.length < erst) return null; const einfarbig = key.includes('|bunt'), namen = einfarbig ? ['position', 'normal'] : Object.keys(jetzt[0].g.attributes)
     let V = 0, I = 0; for (const q of jetzt) { V += q.g.attributes.position.count; I += q.g.index?.count ?? q.g.attributes.position.count } if (ecken + V > max) return null; const g = new THREE.BufferGeometry(), X = V > 65535 ? new Uint32Array(I) : new Uint16Array(I), nm = new THREE.Matrix3(), v = new THREE.Vector3()
-    for (const n of namen) { const a0 = jetzt[0].g.attributes[n] as T.BufferAttribute, k = a0.itemSize, ziel = new (n === 'position' || n === 'normal' ? Float32Array : (a0.array.constructor as Float32ArrayConstructor))(V * k); let p = 0
+    for (const n of namen) { const a0 = jetzt[0].g.attributes[n] as T.BufferAttribute, k = n === 'normal' ? 3 : a0.itemSize, ziel = new (n === 'position' || n === 'normal' ? Float32Array : (a0.array.constructor as Float32ArrayConstructor))(V * k); let p = 0
       for (const q of jetzt) { const a = q.g.attributes[n] as T.BufferAttribute; if (n === 'position' || n === 'normal') { if (n === 'normal') nm.getNormalMatrix(q.o.matrixWorld); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (n === 'position') v.applyMatrix4(q.o.matrixWorld); else v.applyMatrix3(nm).normalize(); ziel[p++] = v.x; ziel[p++] = v.y; ziel[p++] = v.z } } else { ziel.set(a.array as Float32Array, p); p += a.count * k } }
       g.setAttribute(n, new THREE.BufferAttribute(ziel, k, a0.normalized && n !== 'position' && n !== 'normal')) }
     if (einfarbig) { const c = new Uint8Array(V * 3); let p = 0; for (const q of jetzt) { const f = q.m.transparent ? scheibe : (q.m as T.MeshStandardMaterial).color; for (let i = 0; i < q.g.attributes.position.count; i++) { c[p++] = f.r * 255; c[p++] = f.g * 255; c[p++] = f.b * 255 } } g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)) }
-    let e = 0, i = 0; for (const q of jetzt) { const n = q.g.attributes.position.count, x = q.g.index; if (x) for (let k = 0; k < x.count; k++) X[i++] = x.getX(k) + e; else for (let k = 0; k < n; k++) X[i++] = k + e; e += n } g.setIndex(new THREE.BufferAttribute(X, 1)); g.computeBoundingSphere()
+    let e = 0, i = 0; for (const q of jetzt) { const n = q.g.attributes.position.count, x = q.g.index; if (x) for (let k = 0; k < x.count; k++) X[i++] = x.getX(k) + e; else for (let k = 0; k < n; k++) X[i++] = k + e; e += n } g.setIndex(new THREE.BufferAttribute(X, 1)); g.computeBoundingSphere(); if (knapp.an) schlankGeo(THREE, g)
     const o = new THREE.Mesh(g, key === '|buntglas' ? (glasM ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3, side: THREE.DoubleSide })) : einfarbig ? bunt(jetzt[0].m) : jetzt[0].m) as unknown as Mesh; o.receiveShadow = false; o.castShadow = false; o.matrixAutoUpdate = false; o.visible = false; o.userData.buendel = o.userData.ferne = true; ecken += V; return { o, jetzt, V }
   }
   const bau = (p: (typeof plan)[number]) => {

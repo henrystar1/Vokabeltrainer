@@ -1,4 +1,5 @@
 /** Verkehrsmodell (Update 221): Autos fahren auf festen Linien aus Geraden und Kreisbögen, halten Abstand nach Bremsweg, reservieren Kreuzungen (Vorfahrt nach Ankunft) und fahren an stehenden Hindernissen in einem weichen Bogen vorbei. Reine Rechnung, ohne three. */
+import { rund } from './winkel'
 import { chooseDir, chooseToward, fwd, headingOf, right, step, type TDir, type TNode } from './traffic'
 
 /** Hier beginnt/endet die Kreuzung (Abstand von der Mitte) */
@@ -13,7 +14,7 @@ export interface Fahrt {
   wartet: number; /** wartet an der Kreuzung seit */ seit: number; res: string; /** wie lange stört ein festes Hindernis schon */ blockT: number; lenk: number; frei: number
 }
 type Ok = (a: TNode, b: TNode) => boolean
-const PI = Math.PI, wrap = (a: number) => { while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; return a }
+const PI = Math.PI, wrap = (a: number) => { a = rund(a); return a }
 export const punkt = (q: Stueck, a: number): { x: number; z: number; h: number } => {
   if (!q.k) return { x: q.x + Math.sin(q.h) * a, z: q.z + Math.cos(q.h) * a, h: q.h }
   const h = q.h + q.k * a, r = 1 / q.k // Mittelpunkt links (+x bei h = 0) im Abstand r

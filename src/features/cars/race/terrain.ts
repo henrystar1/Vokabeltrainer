@@ -6,6 +6,7 @@ import { PAD } from './space'
 import { SEA, coastX } from './lake'
 import { SCHOOL_AREA } from './school'
 import { VILLA, ZUFAHRT } from './villa'
+import { HOF } from './autohof'
 import { strassenHoehe } from './landstrassen'
 
 /** Sanfte Hügel rund um die Stadt. Reine Daten: ein Höhenraster (20 m), das Physik und Zeichnung gemeinsam benutzen –
@@ -32,7 +33,7 @@ function hillMask(x: number, z: number): number {
   m = Math.min(m, sm(rectDist(x, z, a.x0 - 25, a.x1 + 25, a.z0 - 25, a.z1 + 25) / 90), sm(rectDist(x, z, f.x0 - 30, f.x1 + 30, f.z0 - 30, f.z1 + 30) / 70), sm(rectDist(x, z, s.x0 - 15, s.x1 + 15, s.z0 - 15, s.z1 + 15) / 80))
   m = Math.min(m, sm((Math.hypot(x - PAD.x, z - PAD.z) - PAD.r - 14) / 70))
   m = Math.min(m, sm((rectDist(x, z, BAD.cx - 90, BAD.cx + 90, BAD.cz - 70, BAD.cz + 70) - 21) / 70)) // Freibad
-  m = Math.min(m, sm((rectDist(x, z, VILLA.x0, VILLA.x1, VILLA.z0, VILLA.z1) - 24) / 70), sm((rectDist(x, z, ZUFAHRT.x0, ZUFAHRT.x1, ZUFAHRT.z0, ZUFAHRT.z1) - 24) / 70)) // Admin-Villa
+  m = Math.min(m, sm((rectDist(x, z, VILLA.x0, VILLA.x1, VILLA.z0, VILLA.z1) - 24) / 70), sm((rectDist(x, z, ZUFAHRT.x0, ZUFAHRT.x1, ZUFAHRT.z0, ZUFAHRT.z1) - 24) / 70), sm((rectDist(x, z, HOF.x0, HOF.x1, HOF.z0, HOF.z1) - 24) / 70)) // Admin-Villa und Autohaus daneben
   m = Math.min(m, sm((rectDist(x, z, BURG.x - 110, BURG.x + 100, BURG.z - 70, BURG.z + 70) - 24) / 70), sm((rectDist(x, z, BURGWEG.x0, BURGWEG.x1, BURGWEG.z0, BURGWEG.z1) - 24) / 70)) // Schloss
   m = Math.min(m, sm((Math.hypot(x - 90, z - 1400) - 45) / 60)) // Eingang des KSK-Bunkers
   // Fuß der drei großen Berge (mountains.ts): dort übernimmt deren eigenes Gelände

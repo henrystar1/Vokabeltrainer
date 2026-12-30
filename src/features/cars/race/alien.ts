@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 /** Aliens: greifen auf den Planeten an und besuchen per UFO zufällig dein Haus (kommen, kämpfen, verschwinden).
  *  Reine Daten und Abfragen (testbar). Das Aussehen steht in alienMesh.ts. */
 
@@ -20,7 +21,7 @@ export interface AlienWorld { others?: ReadonlyArray<{ x: number; z: number }>; 
 export function alienStep(a: Alien, tx: number, ty: number, tz: number, dt: number, w: AlienWorld = {}): { a: Alien; hit: number } {
   const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), cd = Math.max(0, a.cd - dt), life = a.life - dt, stun = Math.max(0, (a.stun ?? 0) - dt)
   const face = Math.atan2(dx, dz)
-  let turn = face - a.h; while (turn > Math.PI) turn -= Math.PI * 2; while (turn < -Math.PI) turn += Math.PI * 2
+  let turn = face - a.h; turn = rund(turn)
   const h = a.h + turn * Math.min(1, dt * 7), y = w.ground ? w.ground(a.x, a.z, a.y) : ty
   if (d < ALIEN.reach && Math.abs(ty - a.y) < 2.2) return cd <= 0 && stun <= 0 ? { a: { ...a, h, y, cd: ALIEN.cooldown, life, stun, sp: 0, atk: 0.45 }, hit: ALIEN.dmg } : { a: { ...a, h, y, cd, life, stun, sp: 0, atk: Math.max(0, (a.atk ?? 0) - dt) }, hit: 0 }
   // Wunschrichtung: zum Ziel, mit seitlichem Bogen (jeder in seine Richtung), weg von den anderen
@@ -41,8 +42,7 @@ export function alienHitBy(a: Alien, px: number, py: number, pz: number, h: numb
   const dx = a.x - px, dz = a.z - pz
   if (Math.hypot(dx, dz) > 2.6 || Math.abs(a.y - py) > 2.2) return false
   let da = Math.atan2(dx, dz) - h
-  while (da > Math.PI) da -= Math.PI * 2
-  while (da < -Math.PI) da += Math.PI * 2
+  da = rund(da)
   return Math.abs(da) <= 1.2
 }
 

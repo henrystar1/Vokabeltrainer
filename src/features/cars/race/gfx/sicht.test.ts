@@ -8,6 +8,13 @@ const cam = (x: number) => { const c = new THREE.PerspectiveCamera(60, 1.6, 0.3,
 /** alle Einzelteile zu sehen – einzeln oder in einem gezeichneten Bündel? */
 const zuSehen = (g: THREE.Object3D) => { let n = 0; g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && o.visible && o.layers.mask & 1) { const x = m.geometry.index!; for (let i = 0; i < x.count; i += 3) if (x.getX(i) !== x.getX(i + 1)) n++ } }); return n / 12 }
 
+describe('Speicher', () => {
+  it('abgeräumte Autos und Passanten werden vergessen, sonst läuft der Speicher voll', () => {
+    const s = new THREE.Scene(), v = makeVisibility(THREE, s, [], new Set()), zahl: number[] = []
+    for (let i = 0; i < 6; i++) { const l = Array.from({ length: 10 }, () => auto()); for (const g of l) s.add(g); v.rebuild(); for (const g of l) s.remove(g); v.rebuild(); zahl.push(v.stats.gemerkt ?? -1) }
+    expect(new Set(zahl).size).toBe(1); expect(zahl[0]).toBeGreaterThanOrEqual(0)
+  })
+})
 describe('Nichts darf verschwinden', () => {
   it('Auto fährt weg, während es noch gebündelt wird: aus der Nähe ist jedes Teil wieder da', () => {
     const b = makeBuendler(THREE), s = new THREE.Scene(), g = auto(); s.add(g); const e = b.neu(g); for (let f = 1; f < 40; f++) b.pflege(e, f, true)

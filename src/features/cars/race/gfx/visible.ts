@@ -44,7 +44,7 @@ export class Occlusion {
 interface Unit { o: T.Object3D; /** Umkreis; feste Teile mit Mittelpunkt, bewegliche um ihre Position */ r: number; x: number; y: number; z: number; fixed: boolean; /** flach am Boden (Gehweg, Markierung) */ flach?: boolean; /** große Teile (> 95 m) werden einzeln geprüft */ seen: boolean; slot: number }
 /** Sichtbarkeit eines Blocks für niedrige, mittlere und hohe Teile */
 interface Cell { i: number; j: number; top: number; low: boolean; mid: boolean; high: boolean; slot: number }
-export interface VisStats { units: number; hidden: number }
+export interface VisStats { units: number; hidden: number; /** so viele Teile sind gerade vermessen (darf nicht ewig wachsen) */ gemerkt?: number }
 export interface Visibility { /** fasst Unbewegtes zusammen */ buendler: Buendler; /** ferne Viertel als eine Form */ ferne: Fernbund; /** Bündeln erlaubt? (am Anfang erst, wenn die Welt steht) */ buendeln: boolean; /** größte Zeichenentfernung (m); wächst nach dem Start */ far: number; /** größer = Kleinteile verschwinden früher */ fein: number; begin: (cam: T.PerspectiveCamera) => void; end: () => void; rebuild: () => void; stats: VisStats }
 
 export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: ReadonlyArray<Occluder>, skip: ReadonlySet<T.Object3D>): Visibility {
@@ -93,7 +93,9 @@ export function makeVisibility(THREE: typeof T, scene: T.Scene, occluders: Reado
   const loseSuchen = () => { const l: T.Object3D[] = []; for (const u of list) { const o = u.o as T.Mesh & { isInstancedMesh?: boolean }; if (u.r < 60 && o.isMesh && !o.isInstancedMesh && o.parent === scene && !o.children.length && !o.userData.buendel && !o.userData.lod && !o.userData.fern && !o.userData.wenn && !o.userData.einzeln && !loseDa.has(o)) { loseDa.add(o); l.push(o) } } if (l.length) { if (lose) buendler.dazu(lose, l); else lose = buendler.neuListe(scene, l) } }
   /** was gerade angemeldet ist: Wiederverwendetes (Autos aus der Garage) muss nach dem Abmelden neu hinein */
   let drin = new Set<T.Object3D>()
-  const rebuild = () => { list = []; loose = []; groups = []; ferne = []; drin = new Set(scene.children); for (const o of scene.children) collect(o, 0); age = 0; if (fertig) loseSuchen(); stats.units = list.length }
+  /** Abgeräumtes (Passanten, Autos, Trümmer) vergessen: Sonst hielte diese Liste es für immer im Speicher fest */
+  const haengt = (o: T.Object3D): boolean => { let q: T.Object3D | null = o; while (q && q !== scene) q = q.parent; return q === scene }, vergiss = () => { for (const o of units.keys()) if (!haengt(o)) units.delete(o) }
+  const rebuild = () => { vergiss(); stats.gemerkt = units.size; list = []; loose = []; groups = []; ferne = []; drin = new Set(scene.children); for (const o of scene.children) collect(o, 0); age = 0; if (fertig) loseSuchen(); stats.units = list.length }
   const cellOf = (x: number, z: number): Cell => {
     const i = Math.floor(x / P), j = Math.floor(z / P), k = Occlusion.key(i, j); let c = cells.get(k)
     if (!c) { c = { i, j, top: LOW, low: true, mid: true, high: true, slot: nextSlot++ % SLOTS }; cells.set(k, c) }

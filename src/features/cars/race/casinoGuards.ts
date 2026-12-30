@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import type * as T from 'three'
 import { CHIEF, CS, GUARDS, guardOn, guardOut, lookOf, notices, zoneOf, type CasinoJob } from './casino'
 
@@ -76,4 +77,4 @@ export class CasinoGuards {
     return null
   }
 }
-const wrap = (d: number): number => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d }
+const wrap = (d: number): number => { d = rund(d); return d }

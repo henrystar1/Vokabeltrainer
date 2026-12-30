@@ -1,3 +1,4 @@
+import { rund } from './winkel'
 import type { Car, CarStats, Input } from './physics'
 import type { Track } from './track'
 
@@ -14,7 +15,7 @@ export interface RaceLine {
   cache: Map<string, Float32Array>
 }
 
-const wrap = (d: number) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d }
+const wrap = (d: number) => { d = rund(d); return d }
 
 export function buildRaceLine(t: Track, margin = 3.2, iterations = 140): RaceLine {
   const n = t.n, half = t.def.width / 2
