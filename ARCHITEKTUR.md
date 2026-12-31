@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 260 – Kristalle, Kristall 300, Verstecke für alle, Fahrradträger, ruhigere Verbindung
+- **Verbindung**: `RaceNet.haelt(u)` fragt die WebRTC-Leitung selbst (`connectionState`). Steht sie, bleibt sie bis `NET.haengt` liegen, auch wenn drüben nichts sendet. `haengt.ts` + `bleibt()` in RaceView: Mitspieler bleiben 20 s sichtbar, mit stehender Leitung 50 s, mit Hinweis über dem Kopf. Nach eigenem Hänger (`rawDt > 0.8`) wird `seen` aller verschoben.
+- **Kristalle**: `kristall.ts` (Fundorte, `vt-kristalle` nur auf dem Gerät), `kristallSys.ts` (Aufheben, Podeste). Alle fünf → RPC `kristall_auto` (0143); ohne das SQL gilt das Auto nur auf dem Gerät (`useRaceCars`, versucht es bei jedem Laden erneut).
+- **Kristall 300** (`kind 'kristall'`): `kristallAuto.ts` (Aussehen, Flügel), Flug über `CarStats.schweb`. **`kristallPilot.ts`** ist reine Logik: `plane` wählt Straße, Bahn oder Luft nach Zeit, `steuere`/`bahnPilot` geben nur Tasten aus. Auf der Bahn höchstens `BAHN_MAX` und nie schneller, als der Bremsweg zum Vordermann erlaubt.
+- **Verstecke**: `VERSTECK` für jeden, `KELLER` (zweite Halle ohne Tor) nur über die Luke im Autohaus für den Besitzer. Regale: `REGALE` in `kofferraum.ts`.
+- **Tore**: `ANSCHLUSS.weg` = Länge der Zufahrt bis zur Straße; `update260.test.ts` prüft, dass sie gerade auf einer Straße endet.
+- **Fahrradträger**: `traeger.ts` (`vt-traeger`, nur auf dem Gerät), andere sehen ihn über `tr` im Positionspaket.
+
 ## Update 259 – Autobahn-Ring, Blinker
 - **`autobahn.ts`** (Daten, ohne three): Ring auf Ebene `BAHN = −6` weit draußen (−7000/−7000, y ≈ −320). Orte als `s` (Strecke) und `q` (Versatz, + = links); `ort`, `lage`, `rechts` (Wand, breiter an Ausfahrten), `halte` (Wände, Versteck). `physics.stepCar` leitet auf dieser Ebene an `bahnFolge` weiter, deshalb funktionieren eigenes Auto, geparkte Autos und Polizei ohne Sonderfall. `foot.ts` nutzt `bahnY`/`bahnClamp`.
 - **Verkehr** (`VERKEHR`, `planS`): fährt nach der Uhr, darum für alle gleich und ohne Netz. Nur Abweichungen (Bremsen, Unfall) sind lokal.

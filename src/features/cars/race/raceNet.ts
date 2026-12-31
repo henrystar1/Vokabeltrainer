@@ -9,9 +9,10 @@ import { PeerRoom } from './peerRoom'
 export type NetMode = 'supabase' | 'peer'
 type Msg = Record<string, unknown>
 export type PeerLike = Pick<Peer, 'connect' | 'destroy' | 'reconnect' | 'disconnected' | 'destroyed' | 'open'> & { on: (e: string, f: (a: never) => void) => unknown }
-type Conn = Pick<DataConnection, 'send' | 'close' | 'peer' | 'metadata'> & { dataChannel?: { bufferedAmount: number } | null; on: (e: string, f: (a: never) => void) => unknown }
+type Conn = Pick<DataConnection, 'send' | 'close' | 'peer' | 'metadata'> & { dataChannel?: { bufferedAmount: number } | null; peerConnection?: { connectionState?: string } | null; on: (e: string, f: (a: never) => void) => unknown }
 export interface NetDeps {
   me: string
+  /** jemand hat sich abgemeldet */ bye?: (u: string) => void
   /** über den Supabase-Kanal senden bzw. ob er gerade verbunden ist */
   sendSb: (event: string, payload: Msg) => void; sbUp: () => boolean
   deliver: (event: string, payload: Msg) => void
@@ -25,7 +26,7 @@ export interface NetDeps {
 }
 interface Link { u: string; conn: Conn; open: boolean; last: number; sent: number; at: number; parts: Map<string, string[]> }
 interface Member { /** PeerJS-Kennung aus dem letzten `hi` */ p: string; hi: number; /** zuletzt über Supabase gehört */ sb: number; link?: Link; next: number; tries: number }
-export const NET = { hiEvery: 20000, hiGone: 52000, sbGone: 9000, alive: 7000, dead: 15000, dial: 14000, ping: 2000, chunk: 14000, full: 160000 }
+export const NET = { hiEvery: 20000, hiGone: 52000, sbGone: 9000, alive: 7000, dead: 15000, /** hängt nur das Spiel der anderen, bleibt die Leitung so lange liegen */ haengt: 50000, dial: 14000, ping: 2000, chunk: 14000, full: 160000 }
 /** Wahl auf diesem Gerät: `auto` erkennt Netze, die Direktverbindungen sperren (Schule), und nimmt dort nur Supabase */
 export type NetWahl = 'auto' | NetMode
 const WKEY = 'vt-netz', SPERRE_MS = 8 * 3600e3
@@ -83,6 +84,10 @@ export class RaceNet {
   private alive(l: Link | undefined): l is Link { return !!l && l.open && this.now() - l.last < NET.alive }
   /** Zahl der Leute, mit denen gerade eine Direktverbindung steht */
   get live(): number { let k = 0; for (const m of this.members.values()) if (this.alive(m.link)) k++; return k }
+  /** Steht die Leitung selbst noch? Das beantwortet der Browser, auch wenn drüben das Spiel gerade hängt und nichts sendet. */
+  private steht(l: Link): boolean { return l.open && l.conn.peerConnection?.connectionState === 'connected' && this.now() - l.last < NET.haengt }
+  /** Ist diese Person noch verbunden, auch wenn gerade nichts von ihr kommt? */
+  haelt(u: string): boolean { const l = this.members.get(u)?.link; return !!l && (this.alive(l) || this.steht(l)) }
   private present(m: Member): boolean { const t = this.now(); return t - m.hi < NET.hiGone || t - m.sb < NET.sbGone }
   /** Muss Supabase mitsenden? (jemand ist da, aber nicht direkt verbunden) */
   get need(): boolean { if (this.mode === 'supabase') return true; for (const m of this.members.values()) if (this.present(m) && !this.alive(m.link)) return true; return false }
@@ -170,7 +175,7 @@ export class RaceNet {
   }
   private onHi(p: Msg): void {
     const u = p.u; if (typeof u !== 'string' || !u || u === this.d.me || this.mode !== 'peer') return
-    if (p.bye) { const m = this.members.get(u); if (m) { this.members.delete(u); this.kill(m) } return }
+    if (p.bye) { this.d.bye?.(u); const m = this.members.get(u); if (m) { this.members.delete(u); this.kill(m) } return }
     const m = this.member(u), fresh = this.now() - m.hi > NET.hiGone, id = typeof p.p === 'string' ? p.p.slice(0, 60) : ''
     m.hi = this.now()
     if (id && id !== m.p) { m.p = id; m.next = 0; m.tries = 0; if (m.link && m.link.conn.peer !== id) this.kill(m) }
@@ -233,7 +238,7 @@ export class RaceNet {
       if (l?.open) {
         // nach einer Pause des Browsers erst nachfragen, statt gute Leitungen wegzuwerfen
         if (slept) { l.last = Math.max(l.last, t - NET.alive + 2500); this.raw(l, 'i') }
-        else if (t - l.last > NET.dead) this.drop(l)
+        else if (t - l.last > NET.dead && !this.steht(l)) this.drop(l)
         else if (t - l.sent > NET.ping || t - l.last > NET.ping) this.raw(l, 'i')
       } else if (l && t - l.at > NET.dial) this.drop(l)
       else if (!l) { if (!this.present(m)) { this.members.delete(u); continue } this.dialDue(u, m) }

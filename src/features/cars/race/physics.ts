@@ -29,7 +29,7 @@ import { boxHit, corners, impactDamage, type Box } from './collide'
 import { botSteer, type RaceLine } from './line'
 
 /** Fahrwerte eines Autos: Höchstgeschwindigkeit (m/s), Beschleunigung, Lenkung, Bremse. */
-export interface CarStats { /** Fahrgefühl nach Gewicht (nur eigene Autos in der Stadt, feel.ts) */ feel?: Feel; top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number; /** größte Steigung, die das Fahrzeug schafft (climb.ts) */ climb?: number; /** Fahrrad und Ski: rollen leicht, springen über Schanzen und mit E */ light?: boolean }
+export interface CarStats { /** Fahrgefühl nach Gewicht (nur eigene Autos in der Stadt, feel.ts) */ feel?: Feel; /** Flugmodus des Kristall 300: hält die Höhe, steigt und sinkt auf Knopfdruck */ schweb?: boolean; top: number; acc: number; turn: number; brake: number; len: number; wid: number; fly: boolean; bike: boolean; /** Schadensfaktor bei Aufprall (SWAT 0,24) */ tough?: number; /** größte Steigung, die das Fahrzeug schafft (climb.ts) */ climb?: number; /** Fahrrad und Ski: rollen leicht, springen über Schanzen und mit E */ light?: boolean }
 /** Werte je Art; mit `kmh` (eigener Höchstwert des Autos) wird Tempo und Beschleunigung entsprechend skaliert. */
 export const statsFor = (kind: string, kmh?: number | null, up?: Up | null): CarStats => {
   const k = kindStats(kind)
@@ -40,7 +40,7 @@ export const statsFor = (kind: string, kmh?: number | null, up?: Up | null): Car
 }
 export const STATS: Record<string, CarStats> = Object.fromEntries(['kleinwagen', 'limousine', 'kombi', 'suv', 'pickup', 'cabrio', 'sportwagen', 'bus', 'oldtimer', 'buggy', 'monstertruck', 'muscle', 'rallye', 'gt', 'hypercar', 'rennwagen'].map((k) => [k, statsFor(k)]))
 
-export interface Input { gas: boolean; brake: boolean; left: boolean; right: boolean; /** stufenloser Lenkeinschlag −1…1 (+ = links), statt left/right */ lenk?: number; /** Flug starten (nur Roadster) */ fly?: boolean; /** Polizeijagd läuft: Häuser sind solide Wände (nicht auf Dächer landen), niedrigere Flughöhengrenze */ chase?: boolean; /** Auto-Drift des Fahrassistenten: driftet ohne Bremsen und ohne Tempoverlust */ drift?: boolean; /** Gewünschte Drehrate der Fahrtrichtung (rad/s) beim Auto-Drift */ turn?: number }
+export interface Input { gas: boolean; brake: boolean; left: boolean; right: boolean; /** stufenloser Lenkeinschlag −1…1 (+ = links), statt left/right */ lenk?: number; /** Flug starten (nur Roadster) */ fly?: boolean; /** im Flugmodus sinken */ sink?: boolean; /** Polizeijagd läuft: Häuser sind solide Wände (nicht auf Dächer landen), niedrigere Flughöhengrenze */ chase?: boolean; /** Auto-Drift des Fahrassistenten: driftet ohne Bremsen und ohne Tempoverlust */ drift?: boolean; /** Gewünschte Drehrate der Fahrtrichtung (rad/s) beim Auto-Drift */ turn?: number }
 export interface Car {
   /** Pause bis zum nächsten Sprung (Fahrrad, Ski) */ hop?: number
   x: number; z: number
@@ -289,7 +289,9 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
       // Fahrrad und Ski: über die Schanzenkante abheben, mit E ein kleiner Sprung aus dem Stand
       const b0 = st.light && wasOn && v > 5 ? bumpH(c.x, c.z) : 0, kick = b0 > 0.4 && bumpH(x, z) < b0 - 0.25, hop = !!st.light && wasOn && !!inp.fly && can && gPrev >= gh - 0.3 && (c.hop ?? 0) <= 0
       const climb = st.fly && inp.fly && canDrive && !wrecked && !waiting && !inGarage
-      if (climb) {
+      if (st.schweb && canDrive && !wrecked && !waiting && !inGarage) {
+        const w = inp.fly ? 19 : inp.sink ? -15 : 0; if (wasOn && w <= 0 && vy <= 0) { y = gh; vy = 0 } else { vy += Math.max(-34 * dt, Math.min(34 * dt, w - vy)); y += vy * dt; if (y > gh + 260) { y = gh + 260; vy = Math.min(vy, 0) } if (y <= gh) { y = gh; vy = 0 } }
+      } else if (climb) {
         vy = Math.min(17, Math.max(vy, 0) + 30 * dt)
         y += vy * dt
         // Höhengrenze über dem Untergrund (in der Polizeijagd niedriger)

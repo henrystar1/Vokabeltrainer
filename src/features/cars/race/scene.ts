@@ -11,6 +11,7 @@ import { makeJetski } from './jetskiMesh'
 import { baueHafen } from './hafenMesh'
 import { baueHafenstadt } from './hafenstadtMesh'
 import { aufBoden, bauGold } from './goldLicht'
+import { bauKristall } from './kristallAuto'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildWetter, type WetterFx } from './wetterMesh'
 import { nassAmount, nassHimmel } from './gfx/surfaces'
@@ -795,7 +796,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
   if (kind === 'lkw') { const g = baueLkw(THREE, color); if (!isMe) g.add(nameSprite(THREE, name, 5)); return g }
   if (isBicycle(kind)) { const bc = buildBicycle(THREE, kind, color); if (!isMe) bc.add(nameSprite(THREE, name, 2.2)); return bc }
   if (isBike(kind)) return buildBike(THREE, kind, color, name, isMe)
-  if (kind === 'zweihundert' || kind === 'zweigold') return buildZwei(THREE, kind, color, name, isMe)
+  if (kind === 'zweihundert' || kind === 'zweigold' || kind === 'kristall') return buildZwei(THREE, kind, color, name, isMe)
   if (kind === 'supercar') { const sc = buildSupercar(THREE, color, name, isMe); sc.userData.win = { x: 0.88, y: 0.76, z: -0.05 }; return sc }
   const b = BODIES[kind] ?? BODIES.kleinwagen
   const g = new THREE.Group()
@@ -932,10 +933,11 @@ function buildSupercar(THREE: THREE, color: string, name: string, isMe: boolean)
 
 /** Jubiläums-Auto „Zweihundert“ (eigener Entwurf): flacher Keil mit Goldlinien, Flügeltüren, Leuchtkante unten und einer 200 auf den Türen */
 function buildZwei(THREE: THREE, kind: string, color: string, name: string, isMe: boolean): T.Group {
-  const L = 4.7, W = 2.0, au = kind === 'zweigold', g = new THREE.Group(), col = au ? '#d9a520' : color
+  const L = 4.7, W = 2.0, au = kind === 'zweigold', kr = kind === 'kristall', g = new THREE.Group(), col = au ? '#d9a520' : color
   const sh: CarShape = { len: L, wid: W, floor: 0.17, belt: 0.77, cabLen: 2.7, cabH: 0.42, cabZ: -0.12, rakeF: 1.2, rakeR: 1.3, nose: 0.6, tail: 1.05, wheelR: 0.35, wheelW: 0.32, axF: 1.44, axR: -1.4 }, p = buildCarParts(THREE, kind, sh, col), top = (z: number) => section(sh, z).top, side = (z: number) => section(sh, z).w
   g.add(...p.group.children)
-  const acc = new THREE.MeshStandardMaterial(au ? { color: 0x101012, roughness: 0.3, metalness: 0.6 } : { color: 0xe0ac34, roughness: 0.22, metalness: 0.95, emissive: 0x6b4a08, emissiveIntensity: 0.35 }), glow = new THREE.MeshBasicMaterial({ color: au ? 0xfff1b8 : 0xffc53a }), b = new Batch(THREE)
+  const acc = new THREE.MeshStandardMaterial(au ? { color: 0x101012, roughness: 0.3, metalness: 0.6 } : { color: 0xe0ac34, roughness: 0.22, metalness: 0.95, emissive: 0x6b4a08, emissiveIntensity: 0.35 }), glow = new THREE.MeshBasicMaterial({ color: au ? 0xfff1b8 : kr ? 0xd7ccff : 0xffc53a }); if (kr) { acc.color.setHex(0xdfe6ff); acc.emissive.setHex(0x2a1a80); const m = p.paint as T.MeshPhysicalMaterial; m.metalness = 0.85; m.roughness = 0.12; m.emissive?.set(0x1c0f5a) }
+  const b = new Batch(THREE)
   if (au) { const m = p.paint as T.MeshPhysicalMaterial; m.metalness = 0.95; m.roughness = 0.16; m.emissive?.set(0x4a3004) }
   // Doppelter Heckflügel, Diffusor, Splitter, Schweller
   b.geo(new RoundedBoxGeometry(W * 0.98, 0.04, 0.34, 3, 0.018), p.dark, 0, 1.12, -L / 2 + 0.2, 0, 0.14); b.geo(new RoundedBoxGeometry(W * 0.98, 0.03, 0.12, 3, 0.012), acc, 0, 1.19, -L / 2 + 0.02, 0, 0.3)
@@ -954,7 +956,7 @@ function buildZwei(THREE: THREE, kind: string, color: string, name: string, isMe
   // 200 auf den Türen und am Heck
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d')
-    if (x) { x.font = 'italic 900 112px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = au ? '#141210' : '#e9b93c'; x.fillText('200', 128, 68) }
+    if (x) { x.font = 'italic 900 112px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = au ? '#141210' : kr ? '#eef0ff' : '#e9b93c'; x.fillText(kr ? '300' : '200', 128, 68) }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.3, metalness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 })
     for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), m); q.position.set(s * (W / 2 + 0.012), 0.47, 0.14); q.rotation.y = s * Math.PI / 2; q.userData.badge = s; g.add(q) }
   }
@@ -962,6 +964,7 @@ function buildZwei(THREE: THREE, kind: string, color: string, name: string, isMe
   const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (cv) { cv.width = 64; cv.height = 128; const x = cv.getContext('2d'); if (x) { x.setTransform(1, 0, 0, 2, 0, 0); const q = x.createRadialGradient(32, 32, 4, 32, 32, 31); q.addColorStop(0, 'rgba(255,196,80,.8)'); q.addColorStop(0.55, 'rgba(255,170,40,.28)'); q.addColorStop(1, 'rgba(255,170,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64) } const u = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, L * 1.35).rotateX(-Math.PI / 2), aufBoden(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }))); u.position.y = 0.06; u.userData.noCast = true; g.add(u) }
   groundShade(THREE, g, W * 1.25, L * 1.12)
   if (au) bauGold(THREE, g, L, W)
+  if (kr) bauKristall(THREE, g, L, W)
   if (!isMe) g.add(nameSprite(THREE, name, 2.6))
   Object.assign(g.userData, { wheels: p.wheels, wheelR: 0.375, paint: p.paint, paint0: new THREE.Color(col), body: p.body, len: L, wid: W, door: p.door, wingDoor: true, win: { x: 0.9, y: 0.72, z: 0 } })
   return g

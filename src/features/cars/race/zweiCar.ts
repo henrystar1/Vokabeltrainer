@@ -1,5 +1,5 @@
 /** Extras der Jubiläums-Autos „Zweihundert“: Münz-Kompass, Gold-Turbo, Sprung und Münz-Magnet. Reine Logik. */
-export const isZwei = (kind: string): boolean => kind === 'zweihundert' || kind === 'zweigold'
+export const isZwei = (kind: string): boolean => kind === 'zweihundert' || kind === 'zweigold' || kind === 'kristall'
 /** Turbo: so lange reicht die volle Ladung (s), so lange lädt sie (s) */
 export const TURBO_S = 3.5
 export const TURBO_LOAD = 11

@@ -119,3 +119,5 @@ export async function raceNetGet(): Promise<'peer' | 'supabase' | null> {
   return data ? (Number((data as { value: number }).value) === 1 ? 'peer' : 'supabase') : null
 }
 export const raceNetSet = (m: 'peer' | 'supabase') => rpc<void>('admin_set_setting', { p_key: 'race_net', p_value: m === 'peer' ? 1 : 0 })
+/** Der Kristall 300 kommt auch in die Datenbank (Migration 0143); ohne sie gilt er nur auf diesem Gerät */
+export const kristallAuto = () => rpc<void>('kristall_auto')

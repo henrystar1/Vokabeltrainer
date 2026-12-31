@@ -26,16 +26,17 @@ export const voraus = (a: number, b: number): number => { const d = mod(b - a); 
 
 /* ---- Anschlüsse: Tor in der Stadt ↔ Ausfahrt und Auffahrt auf der Bahn ---- */
 /** Mündung (x, z), h = Blick aus dem Tor hinaus */
-export interface Anschluss { name: string; x: number; z: number; h: number; farbe: string }
+export interface Anschluss { name: string; x: number; z: number; h: number; farbe: string; /** eigene Zufahrt vom Tor bis zur Straße (m), 0 = Tor steht direkt am Straßenende */ weg: number; bild: string }
+/** Jedes Tor liegt in der Verlängerung einer Straße: Wer herauskommt, fährt einfach geradeaus weiter. */
 export const ANSCHLUSS: readonly Anschluss[] = [
-  { name: 'Autohaus und Villa', x: -930, z: 96, h: 0, farbe: '#ff4fa3' },
-  { name: 'Schloss Falkenstein', x: -955, z: -295, h: Math.PI / 2, farbe: '#38bdf8' },
-  { name: 'Schule', x: 48, z: -900, h: -Math.PI / 2, farbe: '#a78bfa' },
-  { name: 'Innenstadt und Bank', x: 173, z: -196, h: Math.PI, farbe: '#ffc83d' },
-  { name: 'Hafen und Hafenstadt', x: 764, z: 644, h: -Math.PI / 2, farbe: '#ff7a3d' },
-  { name: 'Flughafen', x: 905, z: 2040, h: -Math.PI / 2, farbe: '#9fb4ff' },
-  { name: 'Krankenhaus', x: 293, z: 284, h: Math.PI, farbe: '#ff5a5a' },
-  { name: 'Raketenrampe', x: -728, z: 770, h: Math.PI, farbe: '#5eead4' },
+  { name: 'Autohaus und Villa', x: -888, z: 103, h: 0, farbe: '#ff4fa3', weg: 14, bild: 'auto' },
+  { name: 'Schloss Falkenstein', x: -950, z: -462, h: 0, farbe: '#38bdf8', weg: 18, bild: 'schloss' },
+  { name: 'Schule', x: -120, z: -734, h: 0, farbe: '#a78bfa', weg: 16, bild: 'schule' },
+  { name: 'Innenstadt und Bank', x: 120, z: -734, h: 0, farbe: '#ffc83d', weg: 16, bild: 'bank' },
+  { name: 'Hafen und Hafenstadt', x: 734, z: 720, h: -Math.PI / 2, farbe: '#ff7a3d', weg: 16, bild: 'schiff' },
+  { name: 'Flughafen', x: 905, z: 2056, h: -Math.PI / 2, farbe: '#9fb4ff', weg: 62, bild: 'flug' },
+  { name: 'Polizei und Krankenhaus', x: -734, z: 360, h: Math.PI / 2, farbe: '#ff5a5a', weg: 16, bild: 'kreuz' },
+  { name: 'Raketenrampe', x: -720, z: 734, h: Math.PI, farbe: '#5eead4', weg: 16, bild: 'rakete' },
 ]
 export const ANZ = ANSCHLUSS.length
 /** Hier endet die Ausfahrspur im Tor */
@@ -53,17 +54,27 @@ export function ausfahrt(s: number, q: number): number { if (q > -RECHTS - 0.4) 
 /** Die nächste Ausfahrt voraus */
 export function naechste(s: number): { i: number; d: number } { let b = { i: 0, d: Infinity }; for (let i = 0; i < ANZ; i++) { const d = mod(ausS(i) - s); if (d < b.d) b = { i, d } } return b }
 
-/* ---- Geheimes Versteck des Autohaus-Besitzers hinter der rechten Wand ---- */
+/* ---- Geheimes Versteck hinter der rechten Wand: jeder findet darin nur seine eigenen Sachen ---- */
 export const VERSTECK = { s: mod(ausS(0) + 445), /** halbe Länge entlang der Bahn */ a: 15, /** Tiefe */ t: 20, /** halbe Torbreite */ tor: 4.2, h: 5.6 } as const
+/** Zweites Versteck: der Tresorkeller unter dem Autohaus. Er hat kein Tor zur Bahn, nur der Besitzer kommt über die Treppe hinein. */
+export const KELLER = { ...VERSTECK, s: mod(ausS(6) + 445) } as const
+const HALLEN = [VERSTECK, KELLER] as const
 const HQ = RECHTS + 0.7
 /** Regal mit den versteckten Sachen und die Treppe hinauf ins Autohaus (s-Abstand zur Mitte, q) */
 export const REGAL = { u: 11.2, q: -HQ - 17.6 }, TREPPE = { u: -13, q: -HQ - 17 }
 export const STELLPLATZ: ReadonlyArray<{ u: number; q: number }> = [{ u: -9.5, q: -HQ - 9 }, { u: -5.2, q: -HQ - 15 }, { u: 0.4, q: -HQ - 15 }, { u: 5.8, q: -HQ - 15 }]
+/** Fünf Podeste für die Kristalle, an der Stirnwand neben dem Regal */
+export const PODEST: ReadonlyArray<{ u: number; q: number }> = [0, 1, 2, 3, 4].map((i) => ({ u: 13.4, q: -HQ - 3 - i * 2.5 }))
+/** Im Keller: Gang hinüber zum Versteck an der Autobahn */
+export const GANG = { u: 0, q: -HQ - 1.6 }
 /** Oben im Autohaus: hier geht es zu Fuß hinunter */
 export const LUKE_A = { x: -909.6, z: 135.4 }
 /** ist das Geheimtor bei mir gerade offen? (nur Besitzer und Admins, wird von autobahnSys gesetzt) */
 export const torStand = { auf: false }
-export const imVersteck = (s: number, q: number): boolean => q < -HQ + 0.2 && Math.abs(voraus(VERSTECK.s, s)) < VERSTECK.a + 0.6
+/** In welcher Halle liegt der Ort? */
+export const halleBei = (s: number, q: number): (typeof HALLEN)[number] | null => (q > -HQ + 0.2 ? null : HALLEN.find((H) => Math.abs(voraus(H.s, s)) < H.a + 0.6) ?? null)
+export const imVersteck = (s: number, q: number): boolean => !!halleBei(s, q)
+export const imKeller = (s: number, q: number): boolean => halleBei(s, q) === KELLER
 
 /* ---- Lage ---- */
 export const hoehe = (s: number): number => { const t = ((s - VERSTECK.s) / LANG) * PI2; return YB + 9 * Math.cos(4 * t) + 5 * Math.cos(7 * t) }
@@ -84,17 +95,17 @@ export function lage(x: number, z: number): Lage {
   return b
 }
 export const nahBahn = (x: number, z: number): boolean => Math.hypot(x - CX, z - CZ) < 1300
-export const bahnY = (x: number, z: number): number => { const l = lage(x, z); return imVersteck(l.s, l.q) ? hoehe(VERSTECK.s) : hoehe(l.s) }
+export const bahnY = (x: number, z: number): number => { const l = lage(x, z), H = halleBei(l.s, l.q); return hoehe(H ? H.s : l.s) }
 /** Neigung der Fahrbahn in Blickrichtung h (rad, + = bergauf) */
 export const bahnNick = (x: number, z: number, h: number): number => { const l = lage(x, z); return imVersteck(l.s, l.q) ? 0 : Math.atan(steig(l.s) * Math.cos(h - l.h)) }
 
 /** Grenzen für etwas, das `e` Platz zur Seite und `f` nach vorn braucht. Liefert den erlaubten Ort und ob es an eine Wand stieß. */
 export function halte(s: number, q: number, war: { s: number; q: number }, e: number, f = e): { s: number; q: number; wand: number } {
-  let u = voraus(VERSTECK.s, s), wand = 0; const tief = -HQ - VERSTECK.t, warDrin = war.q < -HQ + 0.3 && Math.abs(voraus(VERSTECK.s, war.s)) < VERSTECK.a + 1, durch = torStand.auf && Math.abs(u) < VERSTECK.tor - Math.min(e, 1.1)
+  const H = HALLEN.find((o) => war.q < -HQ + 0.3 && Math.abs(voraus(o.s, war.s)) < o.a + 1) ?? VERSTECK; let u = voraus(H.s, s), wand = 0; const tief = -HQ - H.t, warDrin = war.q < -HQ + 0.3 && Math.abs(voraus(H.s, war.s)) < H.a + 1, durch = H === VERSTECK && torStand.auf && Math.abs(u) < VERSTECK.tor - Math.min(e, 1.1)
   if (warDrin && !(durch && q > -HQ - 1)) {
-    if (Math.abs(u) > VERSTECK.a - f) { const n = Math.sign(u) * (VERSTECK.a - f); wand = Math.abs(u - n); u = n }
+    if (Math.abs(u) > H.a - f) { const n = Math.sign(u) * (H.a - f); wand = Math.abs(u - n); u = n }
     const hi = -HQ - e, lo = tief + e; if (q > hi && !durch) { wand = Math.max(wand, q - hi); q = hi } if (q < lo) { wand = Math.max(wand, lo - q); q = lo }
-    return { s: mod(VERSTECK.s + u), q, wand }
+    return { s: mod(H.s + u), q, wand }
   }
   if (durch && q < -RECHTS + e) return { s, q: Math.max(q, tief + e), wand: 0 }
   const lo = -rechts(s) + e, hi = LINKS - e; if (q < lo) { wand = lo - q; q = lo } else if (q > hi) { wand = q - hi; q = hi }
@@ -103,7 +114,7 @@ export function halte(s: number, q: number, war: { s: number; q: number }, e: nu
 /** Figur zu Fuß: bleibt zwischen den Wänden */
 export function bahnClamp(x: number, z: number, wx: number, wz: number): { x: number; z: number } {
   const l = lage(x, z), w = lage(wx, wz); let { s, q } = l
-  { const u = voraus(VERSTECK.s, s), dq = q - REGAL.q, du = u - REGAL.u; if (Math.abs(du) < 2.5 && dq < 0.75 && q < -HQ) q = REGAL.q + 0.75 } // Regal
+  { const u = voraus((halleBei(s, q) ?? VERSTECK).s, s), dq = q - REGAL.q, du = u - REGAL.u; if (Math.abs(du) < 2.5 && dq < 0.75 && q < -HQ) q = REGAL.q + 0.75 } // Regal
   const c = halte(s, q, w, 0.45); s = c.s; q = c.q; if (Math.abs(q - l.q) < 1e-6 && Math.abs(voraus(l.s, s)) < 1e-6) return { x, z }
   const o = ort(s, q); return { x: o.x, z: o.z }
 }

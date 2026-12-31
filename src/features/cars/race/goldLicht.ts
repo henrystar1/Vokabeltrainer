@@ -5,7 +5,7 @@ export function aufBoden<M extends T.Material>(m: M, naeher = 0.9): M {
   m.customProgramCacheKey = () => `boden${naeher}`; return m
 }
 /** Nur das goldene 200er: durchgehendes Rücklicht mit rotem Schein, das hell pulst, und eine Lichthupe. */
-export const hatHupe = (kind: string): boolean => kind === 'zweigold'
+export const hatHupe = (kind: string): boolean => kind === 'zweigold' || kind === 'kristall'
 interface Gold { rot: T.MeshBasicMaterial; hof: T.MeshBasicMaterial; boden: T.MeshBasicMaterial; lauf: T.Mesh[]; vorn: T.Group; vM: T.MeshBasicMaterial[]; kraft: number; show: { band: T.Texture; seite: T.Texture; rad: T.MeshBasicMaterial; kreis: T.Mesh; kreisM: T.MeshBasicMaterial; zahl: T.MeshBasicMaterial; auge: T.Mesh; schweif: T.Mesh }; blink: { l: T.Group; r: T.Group; hof: T.MeshBasicMaterial; h: number; t: number; rate: number; seite: number; bis: number } }
 let punkte: T.CanvasTexture | null = null, wirbel: T.CanvasTexture | null = null, zweih: T.CanvasTexture | null = null, rund: T.CanvasTexture | null = null, kegel: T.CanvasTexture | null = null
 const male = (THREE: typeof T, w: number, h: number, f: (x: CanvasRenderingContext2D) => void): T.CanvasTexture => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (x) f(x); return new THREE.CanvasTexture(c) }

@@ -5,7 +5,7 @@ export interface Feel { mass: number; grip: number; roll: number; tail: number }
 const F: Record<string, [number, number, number, number]> = {
   kleinwagen: [1.0, 0.95, 1.2, 0.15], limousine: [1.6, 1, 1.1, 0.35], kombi: [1.7, 0.98, 1.2, 0.3], suv: [2.2, 0.92, 1.8, 0.25], pickup: [2.3, 0.85, 1.7, 0.65], cabrio: [1.4, 1.05, 0.9, 0.4], sportwagen: [1.4, 1.2, 0.55, 0.5],
   bus: [8.5, 0.78, 2.3, 0.05], oldtimer: [1.3, 0.72, 1.9, 0.6], buggy: [0.7, 0.95, 1.5, 0.75], monstertruck: [4.5, 0.85, 2.4, 0.35], muscle: [1.8, 0.88, 1.3, 1], rallye: [1.25, 1.08, 1.1, 0.8], gt: [1.6, 1.22, 0.55, 0.4], hypercar: [1.45, 1.38, 0.35, 0.3], rennwagen: [0.8, 1.6, 0.15, 0.2],
-  roadster: [1.3, 1.15, 0.6, 0.5], supercar: [1.5, 1.35, 0.35, 0.3], zweihundert: [1.5, 1.3, 0.4, 0.4], zweigold: [1.8, 1.3, 0.4, 0.4], swat: [9, 0.82, 1.7, 0.05], ambulance: [4.2, 0.85, 1.9, 0.15], firetruck: [14, 0.75, 1.9, 0], lkw: [20, 0.78, 1.8, 0], armycar: [3.2, 0.95, 1.2, 0.2], quad: [0.4, 1, 0.8, 0.6],
+  roadster: [1.3, 1.15, 0.6, 0.5], supercar: [1.5, 1.35, 0.35, 0.3], zweihundert: [1.5, 1.3, 0.4, 0.4], zweigold: [1.8, 1.3, 0.4, 0.4], kristall: [1.8, 1.4, 0.35, 0.4], swat: [9, 0.82, 1.7, 0.05], ambulance: [4.2, 0.85, 1.9, 0.15], firetruck: [14, 0.75, 1.9, 0], lkw: [20, 0.78, 1.8, 0], armycar: [3.2, 0.95, 1.2, 0.2], quad: [0.4, 1, 0.8, 0.6],
 }
 /** Unbekannte und selbst gebaute Autos: aus Größe und Höchsttempo geschätzt */
 export function feelOf(kind: string, top = 0): Feel {

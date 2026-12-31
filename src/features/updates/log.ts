@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 260,
+    title: 'Update 260: Kristalle, Kristall 300 und Verstecke für alle',
+    items: [
+      'Fünf seltene Kristalle liegen in der Welt: Rubin, Saphir, Smaragd, Topas und Amethyst. Heb sie auf und leg sie in deinem Versteck an der Autobahn auf die Podeste.',
+      'Liegen alle fünf im Versteck, bekommst du den Kristall 300. Er hat Lichteffekte wie der 200 Gold, ist aber schneller.',
+      'Der Kristall 300 kann richtig fliegen: P oder „FLUG“ schaltet um, E steigt, R sinkt, P landet.',
+      'Er hat auch einen Autopiloten: Ziel auf der Karte antippen, dann L oder „AUTOPILOT“. Er nimmt die schnellste Strecke, auch über die Autobahn oder durch die Luft. Lenken oder Bremsen schaltet ihn aus.',
+      'Jetzt hat jeder ein eigenes Versteck an der Autobahn. Der Besitzer des Autohauses hat zusätzlich einen Tresorkeller unter der Werkstatt.',
+      'Ausfahrten erkennt man viel besser: eigene Farbe, größere Schilder, Schrift auf der Straße, Baken und eine Ansage auf dem Bildschirm.',
+      'Die Tore zur Autobahn liegen jetzt gerade an einer Straße. Wer herauskommt, kann einfach geradeaus weiterfahren.',
+      'Neu in der Tuner-Box: ein Fahrradträger für den 200 Gold. Fahrrad hinter dem Auto abstellen, mit G aufladen und mitnehmen.',
+      'Verbindung: Wenn bei jemandem das Spiel kurz hängt, verschwindet er nicht mehr sofort. Er bleibt stehen, und über ihm steht „Spiel hängt kurz …“.',
+    ],
+  },
+  {
     nr: 259,
     title: 'Update 259: Der Autobahn-Ring',
     items: [

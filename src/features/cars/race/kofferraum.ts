@@ -10,6 +10,9 @@ export interface Stueck { k: Sache; /** gekaufte Waffe von diesem Spieler ('' = 
 export interface Inhalt { w: Stueck[]; f: Vorrat; /** Schätze aus dem Schloss, Ware aus Containern (nur in Taschen) */ s?: number[]; c?: number[] }
 /** geheimes Regal des Autohaus-Besitzers: bleibt dort liegen, egal welches Auto man fährt */
 export const VERSTECK_K = 'versteck'
+/** Regal im Tresorkeller unter dem Autohaus */
+export const KELLER_K = 'keller'
+export const REGALE: readonly string[] = [VERSTECK_K, KELLER_K]
 export const W_MAX = 12, FRIST = 10 * 60000, FAHR = 'fahr'
 export const leer = (): Inhalt => ({ w: [], f: {} })
 export const istLeer = (i: Inhalt): boolean => !i.w.length && !zahl(i.f) && !i.s?.length && !i.c?.length
@@ -57,10 +60,10 @@ export function makeKoffer(d: KofferDeps) {
   /** Kofferraum von Autos, die es nicht mehr gibt: kommt ins nächste eigene Auto */
   let rest = leer(), offen: KofferAuto | null = null, fremd: Inhalt | null = null, nr = Math.floor(Math.random() * 1e6), t1 = 0, tSend = 0, uhr = 0, geprueft = false
   const jetzt = () => Date.now(), ring = new THREE.RingGeometry(0.62, 0.72, 32).rotateX(-Math.PI / 2), ringM = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }), stoff = new THREE.MeshStandardMaterial({ color: 0x3d4a3a, roughness: 0.95 }), gurt = new THREE.MeshStandardMaterial({ color: 0x1b1f1c, roughness: 0.9 }), sackG = new THREE.CapsuleGeometry(0.17, 0.42, 6, 14).rotateZ(Math.PI / 2), gurtG = new THREE.TorusGeometry(0.176, 0.014, 6, 20).rotateY(Math.PI / 2)
-  const holt = (k: string) => mein.get(k) ?? leer(), merk = () => { try { let a = rest; for (const [k, i] of mein) if (k !== VERSTECK_K) a = zusammen(a, i); if (istLeer(a)) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(flach(a))); const v = mein.get(VERSTECK_K); if (v) localStorage.setItem(`${KEY}-regal`, JSON.stringify(flach(v))); else localStorage.removeItem(`${KEY}-regal`) } catch { /* egal */ } }
+  const holt = (k: string) => mein.get(k) ?? leer(), merk = () => { try { let a = rest; for (const [k, i] of mein) if (!REGALE.includes(k)) a = zusammen(a, i); if (istLeer(a)) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify(flach(a))); for (const r of REGALE) { const v = mein.get(r), n = `${KEY}-regal${r === VERSTECK_K ? '' : `-${r}`}`; if (v) localStorage.setItem(n, JSON.stringify(flach(v))); else localStorage.removeItem(n) } } catch { /* egal */ } }
   const setz = (k: string, i: Inhalt) => { if (istLeer(i)) mein.delete(k); else mein.set(k, i); merk() }
   try { rest = liesInhalt(JSON.parse(localStorage.getItem(KEY) ?? '{}')) } catch { /* neu */ }
-  try { const v = liesInhalt(JSON.parse(localStorage.getItem(`${KEY}-regal`) ?? '{}')); if (!istLeer(v)) mein.set(VERSTECK_K, v) } catch { /* neu */ }
+  for (const r of REGALE) try { const v = liesInhalt(JSON.parse(localStorage.getItem(`${KEY}-regal${r === VERSTECK_K ? '' : `-${r}`}`) ?? '{}')); if (!istLeer(v)) mein.set(r, v) } catch { /* neu */ }
 
   /* ---- Tasche am Boden ---- */
   const bauTasche = (i: Inhalt): T.Group => { const g = new THREE.Group(), s = new THREE.Mesh(sackG, stoff); s.position.y = 0.15; s.scale.set(1, 0.86, 1); s.castShadow = true; g.add(s); for (const x of [-0.16, 0.16]) { const q = new THREE.Mesh(gurtG, gurt); q.position.set(x, 0.15, 0); q.scale.set(1, 0.88, 1.02); g.add(q) } const r = new THREE.Mesh(ring, ringM); r.position.y = 0.03; g.add(r, d.modell(i)); return g }
@@ -84,14 +87,14 @@ export function makeKoffer(d: KofferDeps) {
   }
 
   /* ---- Kofferraum ---- */
-  const zeig = () => { if (!offen) { d.zeig(null); return } const i = offen.von ? fremd : holt(offen.key); d.zeig({ hier: { w: d.waffen().map((q) => q.k), f: d.feuer.da() }, drin: i ? { w: i.w, f: i.f } : null, fremd: !!offen.von, ich: d.id, regal: offen.key === VERSTECK_K }, offen, i); d.senden({ k: 'kx', i: offen.key, b: offen.von || d.id, o: 1, v: flach(i ?? leer()) }) }
+  const zeig = () => { if (!offen) { d.zeig(null); return } const i = offen.von ? fremd : holt(offen.key); d.zeig({ hier: { w: d.waffen().map((q) => q.k), f: d.feuer.da() }, drin: i ? { w: i.w, f: i.f } : null, fremd: !!offen.von, ich: d.id, regal: REGALE.includes(offen.key) }, offen, i); d.senden({ k: 'kx', i: offen.key, b: offen.von || d.id, o: 1, v: flach(i ?? leer()) }) }
   const zu = () => { if (!offen) return; d.senden({ k: 'kx', i: offen.key, b: offen.von || d.id, o: 0 }); offen = null; fremd = null; d.ton('punch'); zeig() }
   const melde = (key: string) => d.senden({ k: 'ki', i: key, v: flach(holt(key)) })
   const zurueck = (i: Inhalt) => { if (istLeer(i)) return; const r = anMich(i).rest; if (istLeer(r)) return; const p = d.ich(); hinlegen(p.x + Math.sin(p.h) * 0.8, p.y, p.z + Math.cos(p.h) * 0.8, p.lvl, r); d.say('Dafür war kein Platz mehr. Es liegt neben dir.') }
   const rein = (v: Inhalt) => {
     if (!offen || istLeer(v)) return; d.flug?.(v, true, offen)
     if (offen.von) { const n = nr++; wartet.set(n, { am: uhr, zurueck: v }); if (fremd) fremd = einpacken(fremd, v).drin; d.senden({ k: 'kr', an: offen.von, i: offen.key, n, v: flach(v) }) }
-    else { const r = einpacken(holt(offen.key), v); for (const q of v.w) if (q.o === d.id && !r.rest.w.includes(q)) d.frist(q.k, 0); setz(offen.key, r.drin); if (!istLeer(r.rest)) { zurueck(r.rest); d.say(offen.key === VERSTECK_K ? 'Das Regal ist voll.' : 'Der Kofferraum ist voll.') } }
+    else { const r = einpacken(holt(offen.key), v); for (const q of v.w) if (q.o === d.id && !r.rest.w.includes(q)) d.frist(q.k, 0); setz(offen.key, r.drin); if (!istLeer(r.rest)) { zurueck(r.rest); d.say(REGALE.includes(offen.key) ? 'Das Regal ist voll.' : 'Der Kofferraum ist voll.') } }
     d.ton('punch'); zeig()
   }
   const raus = (was: Inhalt) => {
@@ -101,7 +104,7 @@ export function makeKoffer(d: KofferDeps) {
   }
   const aktion = (): { t: string; tu: () => void } | null => {
     const p = d.ich(); if (!p.fuss || !p.ok || offen) return null; const q = nahTasche(); if (q) return { t: `${q.u === d.id ? 'Deine Sachen' : 'Tasche'} aufheben (G)`, tu: () => aufheben(q) }
-    const a = d.auto(); return a ? { t: a.key === VERSTECK_K ? 'Geheimes Regal öffnen (G)' : 'Kofferraum öffnen (G)', tu: () => { offen = a; fremd = null; d.ton('open'); if (a.von) d.senden({ k: 'ka', an: a.von, i: a.key }); zeig() } } : null
+    const a = d.auto(); return a ? { t: REGALE.includes(a.key) ? 'Geheimes Regal öffnen (G)' : 'Kofferraum öffnen (G)', tu: () => { offen = a; fremd = null; d.ton('open'); if (a.von) d.senden({ k: 'ka', an: a.von, i: a.key }); zeig() } } : null
   }
   const verschwunden = (k: string) => { const i = mein.get(k); if (!i) return; mein.delete(k); rest = zusammen(rest, i); merk() }
   return {
@@ -123,8 +126,8 @@ export function makeKoffer(d: KofferDeps) {
     /** Tod: alles, was man bei sich hatte, bleibt liegen */
     tod: (x: number, y: number, z: number, lvl: number, waffen: boolean): boolean => { zu(); const w = waffen ? d.waffen() : []; for (const q of w) d.ablegen(q.k, jetzt() + FRIST); const i: Inhalt = { w, f: d.feuer.alles(), ...d.beute.geben() }; if (istLeer(i)) return false; hinlegen(x, y, z, lvl, i); return true },
     /** Feuerwerk aus allen eigenen Kofferräumen holen (die Kiste wird gerufen) */
-    feuerwerk: (): Vorrat => { let f: Vorrat = {}; for (const [k, i] of [...mein]) if (k !== VERSTECK_K && zahl(i.f)) { f = zusammen({ w: [], f }, { w: [], f: i.f }).f; setz(k, { w: i.w, f: {} }) } if (zahl(rest.f)) { f = zusammen({ w: [], f }, { w: [], f: rest.f }).f; rest = { w: rest.w, f: {} } } merk(); return f },
-    voll: () => { let a = rest; for (const [k, i] of mein) if (k !== VERSTECK_K) a = zusammen(a, i); return zahl(a.f) > 0 },
+    feuerwerk: (): Vorrat => { let f: Vorrat = {}; for (const [k, i] of [...mein]) if (!REGALE.includes(k) && zahl(i.f)) { f = zusammen({ w: [], f }, { w: [], f: i.f }).f; setz(k, { w: i.w, f: {} }) } if (zahl(rest.f)) { f = zusammen({ w: [], f }, { w: [], f: rest.f }).f; rest = { w: rest.w, f: {} } } merk(); return f },
+    voll: () => { let a = rest; for (const [k, i] of mein) if (!REGALE.includes(k)) a = zusammen(a, i); return zahl(a.f) > 0 },
     meine: () => [...taschen.values()].filter((q) => q.u === d.id).map((q) => ({ x: q.x, z: q.z })),
     tick: (dt: number) => {
       uhr += dt; const p = d.ich(); ringM.opacity = 0.4 + 0.25 * Math.sin(uhr * 3); for (const q of taschen.values()) { q.m.visible = Math.hypot(q.x - p.x, q.z - p.z) < 220; if (q.nass) q.m.position.y = q.y - 0.08 + Math.sin(uhr * 1.6) * 0.05 }

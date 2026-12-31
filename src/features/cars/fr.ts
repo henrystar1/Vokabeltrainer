@@ -4,6 +4,15 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 260
+  'Fahrrad aufladen (G)': 'Charger le vélo (G)',
+  'Fahrrad abladen (G)': 'Décharger le vélo (G)',
+  'Fahrradträger ist leer (G)': 'Le porte-vélo est vide (G)',
+  'Fahrradträger': 'Porte-vélo',
+  'Ziel erreicht.': 'Destination atteinte.',
+  'Autopilot aus.': 'Pilote automatique désactivé.',
+  'Flugmodus an: E steigt, R sinkt, P landet.': 'Mode vol : E monte, R descend, P atterrit.',
+  'Spiel hängt kurz …': 'Le jeu rame un instant …',
   // Update 259
   'In dein Versteck (G)': 'Aller dans ta cachette (G)',
   'Nach oben ins Autohaus (G)': 'Remonter au garage (G)',
