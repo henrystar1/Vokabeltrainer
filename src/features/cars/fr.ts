@@ -4,6 +4,15 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 259
+  'In dein Versteck (G)': 'Aller dans ta cachette (G)',
+  'Nach oben ins Autohaus (G)': 'Remonter au garage (G)',
+  'Nottreppe nach oben (G)': 'Escalier de secours (G)',
+  'Geheimes Regal öffnen (G)': 'Ouvrir l’étagère secrète (G)',
+  'Geheimes Regal': 'Étagère secrète',
+  'Im Regal': 'Dans l’étagère',
+  'Das Regal ist leer. Tippe links auf etwas, um es zu verstecken.': 'L’étagère est vide. Touche quelque chose à gauche pour le cacher.',
+  'Autobahn-Ring! Links überholen, rechts geht es raus.': 'Anneau d’autoroute ! Double à gauche, sors à droite.',
   // Update 258
   'Wer darf rein und Autos holen?': 'Qui peut entrer et prendre des voitures ?',
   'Nur Ausgewählte': 'Seulement les personnes choisies',

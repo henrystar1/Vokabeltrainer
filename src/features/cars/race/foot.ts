@@ -17,6 +17,7 @@ import { KELLER, kellerClamp } from './keller'
 import { durchLoch, offen } from './schaden'
 import { deckPush, deckTop } from './meer'
 import { raumBoden, raumClamp, raumDecke } from './raum'
+import { BAHN, bahnClamp, bahnY, halte, lage } from './autobahn'
 import { huettePush, huetteTop } from './huette'
 import { transitPush, transitTop } from './transit'
 import { parkPush, parkSurfaces } from './parkhaus'
@@ -83,6 +84,7 @@ export const newWalker = (x: number, z: number, h: number, y?: number): Walker =
 export function groundAt(x: number, z: number, y: number, lvl = 0): number {
   if (lvl === -3) return x < -900 ? KELLER.y : 0 // Bunker der Villa bzw. Stollen der Mine
   if (lvl === -5) return raumBoden(x, z, y) // Innenräume (raum.ts)
+  if (lvl === BAHN) return bahnY(x, z)
   if (lvl === -4) return Math.max(grubeBoden(x, z, y), x > GR.x0 ? bkTop(x, z, y) : -Infinity)
   if (lvl === 0 && x > 240 && x < 268 && imEinschnitt(x, z)) return 0
   if (lvl === 0 && x > 230 && x < 710 && inSchnitt(x, z)) return 0
@@ -179,6 +181,7 @@ function stepOnce(w: Walker, inp: WalkInput, dt: number): Walker {
     // Am Fels klettern: Springen halten = hoch, runter = Umschalt, loslassen = festhalten. An der Kante zieht man sich von selbst hinauf. Ein kurzer Sprung bleibt ein Sprung.
     if (a && (kl > 0 || will < 0 || (will > 0 && w.vy < 2.5))) { steigt = true; kl = 1; klettert = will > 0 ? (a.oben ? 0 : 1) : will; if (will > 0 && a.oben) { const q = grubeSchritt(x, z, x + a.dx * 2 * dt, z + a.dz * 2 * dt, w.y); x = q.x; z = q.z } } else if (!a) kl = 0
   } else if (lvl === -5) { const c = raumClamp(x, z, w.y); x = c.x; z = c.z
+  } else if (lvl === BAHN) { const c = bahnClamp(x, z, w.x, w.z); x = c.x; z = c.z
   } else if (lvl === -3) { const c = x < -900 ? kellerClamp(x, z) : mineClamp(x, z); x = c.x; z = c.z; if (c.raus) lvl = 0
   } else if (lvl === -2) { const c = bunkerClamp(x, z); x = c.x; z = c.z
   } else if (lvl === -1) { if (!tunnelAt(x, z)) lvl = 0 } else if (lvl === 1 && !onDeck(x, z)) lvl = 0
@@ -260,7 +263,7 @@ export function exitFromCar(c: { x: number; z: number; h: number; v: number; wid
   let found = false
   for (const [sd, k] of [[side, 1], [-side, 1], [side, 1.7], [-side, 1.7], [side, 2.6], [-side, 2.6]] as const) {
     const tx = c.x + rx * sd * off * k, tz = c.z + rz * sd * off * k
-    const ok = lvl === 0 ? !pushAt(tx, tz, c.x, c.z, cy) && groundAt(tx, tz, cy) >= cy - 0.7 : lvl === -1 ? tunnelAt(tx, tz) !== null : onDeck(tx, tz)
+    const ok = lvl === 0 ? !pushAt(tx, tz, c.x, c.z, cy) && groundAt(tx, tz, cy) >= cy - 0.7 : lvl === -1 ? tunnelAt(tx, tz) !== null : lvl === BAHN ? ((l) => halte(l.s, l.q, lage(c.x, c.z), 0.5).wand === 0)(lage(tx, tz)) : onDeck(tx, tz)
     if (ok) { x = tx; z = tz; found = true; break }
   }
   const w = newWalker(x, z, c.h, cy)

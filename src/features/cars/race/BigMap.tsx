@@ -89,7 +89,7 @@ export default function BigMap({ data, done, online, onPick, onQuest, onFolge, o
       // Orte
       const name: Array<() => void> = []
       if (z.ort) {
-        for (const q of PLACES) { const x = sx(q.x), y = sy(q.z); if (!drin(x, y)) continue; const D: Ding = { art: 'ort', key: `o${q.name}`, name: q.name, text: 'Ort außerhalb der Stadt', bild: ORT[q.name] ?? '📍', farbe: '#475569', x: q.x, z: q.z, rx: q.x, rz: q.z }; knopf(x, y, 11, D.bild, '#475569', aktiv === D.key); P.sperr(x, y, 13 * S); merk(x, y, 18, D); name.push(() => schrift(q.name, x, y + 23 * S, { px: 13.5, dick: 800, col: '#334155' })) }
+        for (const q of PLACES) { const x = sx(q.x), y = sy(q.z); if (!drin(x, y)) continue; const D: Ding = { art: 'ort', key: `o${q.name}`, name: q.name, text: q.name.startsWith('Autobahn: ') ? 'Mit dem Auto ins Tor fahren' : 'Ort außerhalb der Stadt', bild: ORT[q.name] ?? (q.name.startsWith('Autobahn: ') ? '🛣️' : '📍'), farbe: '#475569', x: q.x, z: q.z, rx: q.x, rz: q.z }; knopf(x, y, 11, D.bild, '#475569', aktiv === D.key); P.sperr(x, y, 13 * S); merk(x, y, 18, D); name.push(() => schrift(q.name, x, y + 23 * S, { px: 13.5, dick: 800, col: '#334155' })) }
         for (const p of pois()) { const x = sx(p.x), y = sy(p.z); if (!drin(x, y)) continue; const D = poiDing(p), an = aktiv === p.id, r = fern && !an ? 7.5 : 11; knopf(x, y, r, D.bild, D.farbe, an); P.sperr(x, y, (r + 2) * S); merk(x, y, fern ? 14 : 18, D); if (!fern || an) name.push(() => schrift(p.name, x, y + 22 * S, { px: 12, pflicht: an })) }
         MOUNTAINS.forEach((m, i) => { const x = sx(m.x), y = sy(m.z); if (drin(x, y)) name.push(() => schrift(`▲ Berg ${i + 1}`, x, y, { px: 13, dick: 700, col: '#6b5b3e' })) })
       }

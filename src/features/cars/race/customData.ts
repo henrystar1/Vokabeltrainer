@@ -8,7 +8,8 @@ const CELL = 32
 let hits: HitBox[] = []
 /** fest eingebaute Kästen (Autohaus an der Villa), bleiben auch ohne eigene Welt-Teile */
 let statisch: HitBox[] = [], geladen: HitBox[] = []
-export const setStatisch = (l: HitBox[]): void => { statisch = l; setHits(geladen) }
+const quellen = new Map<string, HitBox[]>()
+export const setStatisch = (l: HitBox[], wer = 'hof'): void => { quellen.set(wer, l); statisch = [...quellen.values()].flat(); setHits(geladen) }
 let hitGrid = new Map<string, number[]>()
 let grounds: Ground[] = []
 let lern: LernSpot[] = []

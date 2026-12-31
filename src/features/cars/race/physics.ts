@@ -1,4 +1,5 @@
 import { rund } from './winkel'
+import { BAHN, bahnFolge, bahnStats } from './autobahn'
 import { advance, inPolygon, pointAt, project, type Track } from './track'
 import { canFly, carKmh, flyConfig, flyHeight, isBike, kindDims, kindStats, toughOf } from '../stats'
 import { hillH, hillSlope } from './mountains'
@@ -124,7 +125,10 @@ function surfAt(x: number, z: number, y: number, chase: boolean): number {
   return g === -Infinity ? hillH(x, z) : g
 }
 
+/** freie Fläche ohne Strecke (Autobahn-Ring): die Wände macht autobahn.ts */
+const FREI = { def: { mode: 'free', width: 1e9, pts: [] }, length: 1e9, x: [0], z: [0], tx: [0], tz: [1], s: [0], k: [0], hw: [1e9], gr: [0], gs: [0] } as unknown as Track
 export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, canDrive = true, drift = true): Car {
+  if (c.lvl === BAHN) { const b = bahnStats(st); return bahnFolge(c, stepCar({ ...c, lvl: 0, y: 0, vy: 0, fly: 0 }, { ...inp, fly: false }, dt, FREI, b, canDrive, drift), inp, st, dt, impactDamage) }
   if (t.def.mode === 'stunt' && (c.loop ?? 0) > 0 && c.lp) return loopStep(c, dt)
   const d = c.dmg / DMG_MAX
   const wrecked = c.dmg >= DMG_MAX

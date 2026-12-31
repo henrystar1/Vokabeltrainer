@@ -1,3 +1,4 @@
+import { ANSCHLUSS } from './autobahn'
 import { HOF } from './autohof'
 import { BURG, TURM } from './bauwerk'
 import { HUETTEN } from './huette'
@@ -80,6 +81,7 @@ export const PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: 'Hehler', x: HEHLER.cx, z: HEHLER.cz + 30 },
   { name: 'Freibad', x: BAD.cx, z: BAD.cz },
   { name: 'Tuner', x: TUNER.cx, z: TUNER.cz },
+  ...ANSCHLUSS.map((a) => ({ name: `Autobahn: ${a.name}`, x: a.x, z: a.z })),
 ]
 
 /** Farben des gedruckten Stadtplans (große Karte): heller Grund, weiße Straßen, blasse Häuser */

@@ -3,6 +3,20 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 259,
+    title: 'Update 259: Der Autobahn-Ring',
+    items: [
+      'Neu: eine Autobahn, die immer im Kreis geht, etwa sechs Kilometer lang. Von der Stadt aus sieht man nur die Tore. Fahr mit dem Auto in ein Tor hinein, und du bist auf der Bahn.',
+      'Tore gibt es an acht Orten: Autohaus und Villa, Schloss Falkenstein, Schule, Bank, Hafen, Flughafen, Krankenhaus und Raketenrampe. Jede Ausfahrt führt zum passenden Tor. Auf der großen Karte sind sie eingezeichnet.',
+      'Auf der Bahn fährt jedes Auto deutlich schneller, bis über 400 km/h. Lässt du das Lenkrad los, folgt das Auto der Kurve.',
+      'Jeder Abschnitt sieht anders aus: Neon, Ozean, Kristalle, Hochhäuser bei Nacht, Lava, Weltall, Regenbogen und Polarlicht.',
+      'Andere Autos sind unterwegs, die du überholen kannst. Alle Spieler sehen dieselben. Für jede volle Runde wird deine Zeit gestoppt.',
+      'Bei einer Verfolgung fährt die Polizei durch das Tor hinterher und kommt auch wieder mit hinaus.',
+      'Dem Besitzer des Autohauses gehört ein geheimes Versteck hinter der Wand der Autobahn. Dort kann er bis zu vier Autos abstellen und in einem Regal Waffen und Feuerwerk verstecken. Vom Autohaus führt eine Treppe hinunter.',
+      'Das 200 Gold blinkt beim Abbiegen jetzt von selbst. Das sehen alle.',
+    ],
+  },
+  {
     nr: 258,
     title: 'Update 258: Einlass am Autohaus, zweite Tuner-Box und mehr Haltbarkeit',
     items: [

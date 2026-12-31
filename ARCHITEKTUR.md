@@ -1267,6 +1267,14 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 259 – Autobahn-Ring, Blinker
+- **`autobahn.ts`** (Daten, ohne three): Ring auf Ebene `BAHN = −6` weit draußen (−7000/−7000, y ≈ −320). Orte als `s` (Strecke) und `q` (Versatz, + = links); `ort`, `lage`, `rechts` (Wand, breiter an Ausfahrten), `halte` (Wände, Versteck). `physics.stepCar` leitet auf dieser Ebene an `bahnFolge` weiter, deshalb funktionieren eigenes Auto, geparkte Autos und Polizei ohne Sonderfall. `foot.ts` nutzt `bahnY`/`bahnClamp`.
+- **Verkehr** (`VERKEHR`, `planS`): fährt nach der Uhr, darum für alle gleich und ohne Netz. Nur Abweichungen (Bremsen, Unfall) sind lokal.
+- **`autobahnMesh.ts`**: 48 Stücke, gebaut wird nur die Nähe; alles `MeshBasicMaterial`, keine Lampen. **`autobahnSys.ts`**: Tore, Runden, Versteck, `polizei()` (hinein, hinterher, hinaus), Kamera, Karte.
+- **Tore**: `ANSCHLUSS` (Mündung und Blickrichtung); Kästen über `setStatisch(…, 'autobahn')` (mehrere Quellen möglich).
+- **Versteck**: Stelle `VERSTECK`, Tor nur für Besitzer und Admin (`torStand`). Autos in `vt-versteck-autos`, Regal = Kofferraum mit Schlüssel `VERSTECK_K`; beides nur auf dem Gerät.
+- **Blinker**: `blinkSeite` in `goldLicht.ts`; bei anderen aus der Drehung des Autos, kein Netz nötig.
+
 ## Update 258 – Einlass, Tuner-Box im Autohaus, Karosserie-Tuning, Gold-Lichter
 - **Einlass:** `HofStand.d` (`alle`/`liste`/`zu`), Regel `darfRein` in `autohof.ts`. Der Besitzer sendet ihn mit der Nachricht `ah` und legt ihn über `autohof_rechte` (0142) ab; ohne die Migration speichert der Client eines Admins. Gesperrt heißt: Kästen `ZU`, Rollläden im Mesh, keine Theke, und wer drinsteht, wird vor die Tür gesetzt.
 - **Tuner-Box:** `TUNE_H`. In `RaceView` entscheidet `tuneHof`, ob Mia oder die Halle gemeint ist (`tuneStand`, `tuneDreh`, `tuneWer`).
