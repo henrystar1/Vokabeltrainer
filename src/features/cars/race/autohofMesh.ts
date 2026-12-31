@@ -1,12 +1,13 @@
 import type * as T from 'three'
 import { buildBicycle } from './bicycleMesh'
+import { SERVICE_ART, SERVICE_FARBE } from './serviceWagen'
 import { ABHOLEN, BETT, CONTAINER, GLASBAU, TUNE_H, ZU, HOF, LADEN, LADENTUER, SERVICE, STUETZEN, THEKE_A, THEKE_R, TORE, TOR_H, TUER, VORDACH, WERK, ZELT } from './autohof'
 import { Batch } from './gfx/meshKit'
 import { withSurface } from './gfx/surfaces'
 type THREE = typeof T
 type G = T.Group
 /** Baut Werkstatt, Hof und Fahrradladen. Gebaut wird erst, wenn jemand in die Nähe kommt (autohofSys.ts). */
-export interface HofBau { root: G; /** Name über der Werkstatt */ schild: (besitzer: string) => void; /** Rollläden und Türen zu */ zu: (an: boolean) => void; tick: (sec: number) => void; weg: () => void }
+export interface HofBau { root: G; /** Servicewagen mit Anhänger */ wagen: G; /** Name über der Werkstatt */ schild: (besitzer: string) => void; /** Rollläden und Türen zu */ zu: (an: boolean) => void; tick: (sec: number) => void; weg: () => void }
 export function baueHof(THREE: THREE, makeCar: (kind: string, color: string) => G): HofBau {
   const root = new THREE.Group(), innen = new THREE.Group(), tafeln: T.Texture[] = []; root.name = 'Autohaus Villa'; innen.userData.lod = [0, 90, -950, 140]; root.add(innen)
   const S = (c: number, r = 0.7, m = 0, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e }), L = (c: number) => new THREE.MeshBasicMaterial({ color: c })
@@ -95,7 +96,7 @@ export function baueHof(THREE: THREE, makeCar: (kind: string, color: string) => 
   const raeder = new THREE.Group(); raeder.userData.lod = [0, 110, -972, 130]; root.add(raeder); const farb = ['#c2352b', '#2f6db3', '#79ab1f', '#e0a020', '#e5e7eb', '#24282c']
   ;([[-976.4, 127.9, 1.2, 0.1], [-972, 128, 1.9, 0.1], [-985.6, 133.6, 0.3, 0.1], [-983.9, 133.6, 0.3, 0.1], [-970, 134, 2.7, 0.1], [-969.2, 137.4, 2.7, 0.1], [-962.4, 127.6, 1.4, 0.07], [-962.2, 129.4, 1.6, 0.07], [-959.4, 128.4, 0.3, 0.07], [-966.2, 124.4, 2.2, 0.07]] as const).forEach(([x, z, h, y], k) => { const m = buildBicycle(THREE, ['hardtail', 'rennrad', 'gravel', 'fully'][k % 4], farb[k % 6]), r = m.userData.rider as T.Object3D | undefined; if (r) r.visible = false; m.position.set(x, y, z); m.rotation.y = h; m.scale.setScalar(1.1); raeder.add(m) })
   // Servicewagen mit gelben Rundumleuchten und Anhänger
-  { const w = makeCar('pickup', '#f2c10f'); w.position.set(SERVICE.x, 0.07, SERVICE.z); w.rotation.y = SERVICE.h; root.add(w); const q = new Batch(THREE), g = new THREE.Group(); q.box(dunkel, 1.3, 0.1, 0.3, 0, 0, 0).box(L(0xff8a1c), 0.4, 0.16, 0.26, -0.42, 0.12, 0).box(L(0xff8a1c), 0.4, 0.16, 0.26, 0.42, 0.12, 0); q.build(g); const box = new THREE.Box3().setFromObject(w); g.position.set(SERVICE.x, box.max.y + 0.04, SERVICE.z - 0.35); root.add(g); const a = new Batch(THREE), h = new THREE.Group(); a.box(S(0xc4662a, 0.8), 1.7, 0.95, 2.3, 0, 0.95, 0).box(stahl, 1.8, 0.1, 2.4, 0, 0.46, 0).box(stahl, 0.08, 0.08, 1.3, 0, 0.45, -1.7).box(planeM, 1.74, 0.05, 2.34, 0, 1.45, 0); for (const s of [-1, 1]) a.geo(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 18).rotateZ(Math.PI / 2), dunkel, s * 0.98, 0.32, 0.1); a.build(h); h.position.set(SERVICE.x, 0.05, SERVICE.z + 5); root.add(h) }
+  const wagen = makeCar(SERVICE_ART, SERVICE_FARBE); wagen.position.set(SERVICE.x, 0.07, SERVICE.z); wagen.rotation.y = SERVICE.h; root.add(wagen)
   void ABHOLEN
   // Tuner-Platz: Drehscheibe mit Leuchtring, Werkzeug und Schild
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.05, 8, 48).rotateX(Math.PI / 2), L(0xff4fa3)); ring.position.set(TUNE_H.x, 0.12, TUNE_H.z); innen.add(ring)
@@ -103,7 +104,7 @@ export function baueHof(THREE: THREE, makeCar: (kind: string, color: string) => 
   // Geschlossen: Rollläden vor Tür, Toren und Ladentür
   const laden = new THREE.Group(); laden.visible = false; root.add(laden); { const q = new Batch(THREE), r = S(0xaab1b6, 0.5, 0.4), n = S(0x7f878d, 0.6, 0.4); for (const z of ZU) { const w = z.x1 - z.x0, d = z.z1 - z.z0, X = (z.x0 + z.x1) / 2, Z = (z.z0 + z.z1) / 2; q.box(r, w, z.y1, d, X, z.y1 / 2, Z); for (let y = 0.2; y < z.y1; y += 0.24) q.box(n, w + (w < d ? 0.03 : -0.02), 0.03, d + (w < d ? -0.02 : 0.03), X, y, Z) } q.build(laden) }
   return {
-    root, schild, zu: (an) => { laden.visible = an }, tick: (sec) => { (ring.material as T.MeshBasicMaterial).color.setHSL(0.92, 1, 0.55 + 0.15 * Math.sin(sec * 3)); for (const f of fahnen) { const p = f.m.geometry.attributes.position as T.BufferAttribute; for (let k = 0; k < p.count; k++) { const x = f.b[k * 3], u = 0.675 - x, y = f.b[k * 3 + 1]; void u; p.setZ(k, Math.sin(sec * 2.6 + f.ph + x * 2.4 + y * 0.9) * 0.16 * (0.4 + (1.8 - y) / 3)) } p.needsUpdate = true } },
+    root, wagen, schild, zu: (an) => { laden.visible = an }, tick: (sec) => { (ring.material as T.MeshBasicMaterial).color.setHSL(0.92, 1, 0.55 + 0.15 * Math.sin(sec * 3)); for (const f of fahnen) { const p = f.m.geometry.attributes.position as T.BufferAttribute; for (let k = 0; k < p.count; k++) { const x = f.b[k * 3], u = 0.675 - x, y = f.b[k * 3 + 1]; void u; p.setZ(k, Math.sin(sec * 2.6 + f.ph + x * 2.4 + y * 0.9) * 0.16 * (0.4 + (1.8 - y) / 3)) } p.needsUpdate = true } },
     weg: () => { root.traverse((q) => { const m = q as T.Mesh; if (m.isMesh) m.geometry.dispose() }); for (const t of tafeln) t.dispose() },
   }
 }

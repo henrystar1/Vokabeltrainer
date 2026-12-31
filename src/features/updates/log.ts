@@ -3,6 +3,15 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 261,
+    title: 'Update 261: Servicewagen mit Anhänger',
+    items: [
+      'Mit dem gelben Servicewagen vor der Autowerkstatt kannst du jetzt fahren. Stell dich daneben und drück G oder X.',
+      'Der Anhänger hängt wirklich dran und schwenkt in Kurven und beim Rückwärtsfahren mit. Auf dem Dach blinken die gelben Lichter.',
+      'Jeder darf ihn nehmen. Danach steht frühestens nach zehn Minuten wieder einer vor der Werkstatt.',
+    ],
+  },
+  {
     nr: 260,
     title: 'Update 260: Kristalle, Kristall 300 und Verstecke für alle',
     items: [

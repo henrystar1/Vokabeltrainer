@@ -1267,6 +1267,10 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 261 – Servicewagen mit Anhänger
+- **`serviceWagen.ts`**: Art `servicewagen` = Pick-up aus `buildCar` plus Lichtbalken und Anhänger am Gelenk (`swGelenk`). `tickServicewagen` zieht ihn mit `lkwZug` nach (gleiche Rechnung wie beim Lkw, eigene Maße `SW`), für eigenes, geparkte und fremde Autos. Der Anhänger hat keine eigene Hitbox während der Fahrt.
+- **`autohofSys.ts`**: Der stehende Wagen ist `HofBau.wagen`. `einstieg` blendet ihn aus, meldet es (`bw`, `k: 'ah'`, `sw: 1`) und erzeugt über `d.wagen` ein geparktes Auto, in das man gleich einsteigt. Nach `WAGEN_WEG` ist er wieder da, wenn der Platz frei ist.
+
 ## Update 260 – Kristalle, Kristall 300, Verstecke für alle, Fahrradträger, ruhigere Verbindung
 - **Verbindung**: `RaceNet.haelt(u)` fragt die WebRTC-Leitung selbst (`connectionState`). Steht sie, bleibt sie bis `NET.haengt` liegen, auch wenn drüben nichts sendet. `haengt.ts` + `bleibt()` in RaceView: Mitspieler bleiben 20 s sichtbar, mit stehender Leitung 50 s, mit Hinweis über dem Kopf. Nach eigenem Hänger (`rawDt > 0.8`) wird `seen` aller verschoben.
 - **Kristalle**: `kristall.ts` (Fundorte, `vt-kristalle` nur auf dem Gerät), `kristallSys.ts` (Aufheben, Podeste). Alle fünf → RPC `kristall_auto` (0143); ohne das SQL gilt das Auto nur auf dem Gerät (`useRaceCars`, versucht es bei jedem Laden erneut).

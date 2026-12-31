@@ -42,9 +42,9 @@ export function baueLkw(THREE: THREE, farbe: string): T.Group {
   Object.assign(g.userData, { wheels: q.wh, paint: q.paint, paint0: new THREE.Color(farbe), body: q.cab.children.find((o) => (o as T.Mesh).isMesh), kind0: 'lkw', len: LKW.len, wid: LKW.wid, wheelR: 0.5, win: { x: 1.27, y: 2.4, z: 2 }, gelenk: gel, kiste, lkwFarbe: farbe }); return g
 }
 /** Auflieger nachziehen: Seine Achse folgt dem Gelenk, vorwärts und rückwärts */
-export function lkwZug(u: { zx?: number; zz?: number }, x: number, z: number, h: number): number {
-  const hx = x + Math.sin(h) * LKW.hitch, hz = z + Math.cos(h) * LKW.hitch; let dx = hx - (u.zx ?? 1e9), dz = hz - (u.zz ?? 1e9), d = Math.hypot(dx, dz)
-  if (d > 40 || d < 0.1) { dx = Math.sin(h); dz = Math.cos(h); d = 1 } let a = Math.atan2(dx, dz) - h; a = Math.atan2(Math.sin(a), Math.cos(a)); a = Math.max(-1.35, Math.min(1.35, a)); u.zx = hx - Math.sin(h + a) * LKW.achse; u.zz = hz - Math.cos(h + a) * LKW.achse; return a
+export function lkwZug(u: { zx?: number; zz?: number }, x: number, z: number, h: number, hitch = LKW.hitch, achse = LKW.achse, knick = 1.35): number {
+  const hx = x + Math.sin(h) * hitch, hz = z + Math.cos(h) * hitch; let dx = hx - (u.zx ?? 1e9), dz = hz - (u.zz ?? 1e9), d = Math.hypot(dx, dz)
+  if (d > 40 || d < 0.1) { dx = Math.sin(h); dz = Math.cos(h); d = 1 } let a = Math.atan2(dx, dz) - h; a = Math.atan2(Math.sin(a), Math.cos(a)); a = Math.max(-knick, Math.min(knick, a)); u.zx = hx - Math.sin(h + a) * achse; u.zz = hz - Math.cos(h + a) * achse; return a
 }
 /** Mitte der Türen hinten am Container und Richtung nach hinten */
 export function lkwTuer(x: number, z: number, h: number, a: number): { x: number; z: number; h: number } { const t = h + a, hx = x + Math.sin(h) * LKW.hitch, hz = z + Math.cos(h) * LKW.hitch, l = 5.05 + CT.len / 2; return { x: hx - Math.sin(t) * l, z: hz - Math.cos(t) * l, h: t + Math.PI } }

@@ -201,7 +201,7 @@ import { KRISTALL_AUTO, KRISTALL_ID } from './kristall'
 import { makeKristalle } from './kristallSys'
 import { TRAEGER_AUTOS, tLaden, tSichern, trLesen, trText, traegerAn } from './traeger'
 import { haengtMarke } from './haengt'
-import { ABHOLEN, AUFWACHEN, TUNE_H, type Einlass, hofFest, hofRaum, inHof, type HofStand } from './autohof'
+import { ABHOLEN, AUFWACHEN, SERVICE, TUNE_H, type Einlass, hofFest, hofRaum, inHof, type HofStand } from './autohof'
 import { kristallAuto, autohofLaden, autohofRechte, autohofSpeichern } from '../../../services/cars'
 import { raumSicht } from './raum'
 import { MUSEUM_SUB } from './hafenstadt'
@@ -254,6 +254,7 @@ import { buildTuner } from './tunerMesh'
 import { TunerPanel, type TunerUi } from './TunerPanel'
 import { hatHupe, tickGold as goldLicht } from './goldLicht'
 import { tickKristall } from './kristallAuto'
+import { SERVICE_ART, SERVICE_FARBE, tickServicewagen } from './serviceWagen'
 import { applyGlow, canGlow, getGlow, setGlow, tickGlow, validGlow } from './underglow'
 import { JUMP_CD, JUMP_V, MAGNET, isZwei, newZwei, nextCoin, stepZwei } from './zweiCar'
 import { setColor } from '../carPrefs'
@@ -4605,7 +4606,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         { const tj = tJetNear(f); if (tj) { tJetKlau(tj); return } }
         { const asp = airSpotNear(f.x, f.z, f.y); if (asp && /^(jet|xwing|tie)/.test(asp.id)) { airTheft(asp); return } }
         if (jack || board || rear || jail) return
-        const pk0 = parked.filter(pkNah(f)); if (!pk0.length && lkw?.einstieg()) return
+        const pk0 = parked.filter(pkNah(f)); if (!pk0.length && (lkw?.einstieg() || hofS?.einstieg())) return
         { const ai = armyNear(f); if (ai >= 0) { stealArmy(ARMY.vehicles[ai]); return } const tk = tankNear(f); if (tk) { captureTank(tk); return } }
         { const q = copNear(f); if (q && !pk0.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(q.x - f.x, q.z - f.z))) { jackCop(q); return } }
         { const nn = npcNear(f); if (nn && !pk0.some((p) => Math.hypot(p.car.x - f.x, p.car.z - f.z) < Math.hypot(nn.car.x - f.x, nn.car.z - f.z))) { jackNpc(nn); return } }
@@ -5081,7 +5082,8 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (turm) turm.tick(dt, s); else if (rs.turm && rs.stages.done && villa) turm = makeTurm({ scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, h: q.h, fuss: !!foot, ok: gesund() && !seat } }, setFuss: fussSetzen, figur: (i) => figurN(i ? '#111827' : '#7f1d2d', '#111827', i ? 'Barkeeper Milo' : 'Empfang: Clara', 71 + i * 6), pose: pose0, say, ton: (k, dd) => sfx(k, dd), tafel: (o) => { if (o && document.pointerLockElement) document.exitPointerLock(); inp.current = { gas: false, brake: false, left: false, right: false, fly: false, jump: false }; setLiftUi(o) }, anzug: () => wingTrag, setAnzug: (an) => { wingTrag = an; if (!an && footMesh) wingAn(THREE, footMesh, false, false) } })
         if (hofS) hofS.tick(dt, s); else if (rs.stages.done && villa) hofS = makeAutohof({ THREE, scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, fuss: !!foot && !planeOn && (foot.lvl ?? 0) === 0, ok: footKo <= 0 && !rescue && !jail } }, id: online?.userId ?? 'ich', admin: () => adminRef.current,
           makeCar: (k, c) => rs.makeCar(k, c, '', true), masse: (k) => { const m = kindDims(k); return { len: m.len, wid: m.wid } }, meine: () => bestFirst(garageRef.current).filter((c) => !isBicycle(c.kind)).map((c) => ({ k: c.kind, c: c.color, g: getGlow(c.id) || undefined })), max: () => (rs.klein ? 8 : 13),
-          say, ton: (k) => sfx(k), senden: (p) => sendBw(p), laden: autohofLaden, speichern: autohofSpeichern, rechte: autohofRechte, versetze: (x, z, h) => fussSetzen({ x, z, y: 0.1, h, lvl: 0, sw: false }), geaendert: (q) => { if (dead) return; setHofUi(q); if (hofWer !== q.u) { hofWer = q.u; void rcarsRef.current() } }, oeffne: (w) => { if (w === 'rad') setShopUi('bikes'); else setPick(true) } })
+          say, ton: (k) => sfx(k), senden: (p) => sendBw(p), laden: autohofLaden, speichern: autohofSpeichern, rechte: autohofRechte, versetze: (x, z, h) => fussSetzen({ x, z, y: 0.1, h, lvl: 0, sw: false }), wagen: (p) => { mkParked({ ...startCar(track, 0), x: p.x, z: p.z, h: p.h, v: 0 }, SERVICE_ART, SERVICE_FARBE, statsFor(SERVICE_ART), null, undefined, false); window.setTimeout(() => { if (!dead && foot) enterCar() }, 60) },
+          belegt: () => { const q0 = foot ?? car; return [q0, ...parked.map((q) => q.car), ...[...remotes.values()].filter(fresh)].some((q) => Math.abs(q.x - SERVICE.x) < 4 && q.z > SERVICE.z - 6 && q.z < SERVICE.z + 10) }, geaendert: (q) => { if (dead) return; setHofUi(q); if (hofWer !== q.u) { hofWer = q.u; void rcarsRef.current() } }, oeffne: (w) => { if (w === 'rad') setShopUi('bikes'); else setPick(true) } })
         if (kristS) kristS.tick(dt, s); else if (rs.stages.done && villa) kristS = makeKristalle({ THREE, scene, ich: () => { const q = foot ?? car; return { x: q.x, y: q.y ?? 0, z: q.z, lvl: q.lvl ?? 0, fuss: !!foot, ok: footKo <= 0 && !rescue && !jail && !planeOn && !ride, v: foot ? foot.sp : car.v } }, boden: (x, z) => (nahBahn(x, z) ? bahnY(x, z) : hillH(x, z)), say, ton: (k) => sfx(k), hud: (h) => setKriUi((o) => (o?.name === h?.name && o?.d === h?.d ? o : h)),
           blitz: (x, y, z) => { for (let i = 0; i < 40; i++) { const a = i * 0.157; fx.emit('gold', x, y, z, Math.cos(a) * (3 + (i % 5)), 2 + (i % 4), Math.sin(a) * (3 + (i % 5)), 0.6) } },
           fertig: () => { sfx('open'); say('Alle fünf Kristalle liegen im Versteck: Der Kristall 300 gehört dir! P schaltet den Flugmodus, L den Autopiloten.'); void kristallAuto().catch(() => undefined).finally(() => { void rcarsRef.current() }); const p = bahnOrt(VERSTECK.s + STELLPLATZ[0].u + 3, STELLPLATZ[0].q); if (!parked.some((q) => q.cid === KRISTALL_ID)) { const q = mkParked({ ...startCar(track, 0), x: p.x, z: p.z, h: p.h + Math.PI / 2, v: 0, lvl: BAHN, y: hoehe(VERSTECK.s) }, KRISTALL_AUTO.kind, KRISTALL_AUTO.color, statsFor(KRISTALL_AUTO.kind, KRISTALL_AUTO.top), KRISTALL_AUTO.top, undefined, false); q.cid = KRISTALL_ID } } })
@@ -7846,7 +7848,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         if (leaveHint()) { leaveNow(); return }
         if (planeOn || rkSeat >= 0) { planeOffRef.current(); return }
         const f = foot as Walker | null, v = vehHint(f), p = spotHint(f)
-        if (v && (first === 'veh' || !p)) enterCar(); else if (p) spotAct(); else if (first === 'veh' && !lkw?.einstieg()) say('Hier ist nichts zum Einsteigen.')
+        if (v && (first === 'veh' || !p)) enterCar(); else if (p) spotAct(); else if (first === 'veh' && !lkw?.einstieg() && !hofS?.einstieg()) say('Hier ist nichts zum Einsteigen.')
       }
       platzApi.current = (t) => { if (t === 1) ansSteuer(); else { wunsch = t; exitRef.current(); wunsch = 0 } }
       exitRef.current = () => act('veh')
@@ -8542,7 +8544,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         } else {
           myMesh.visible = true
           camH = wrapA(camH + Math.max(-3.6 * dt, Math.min(3.6 * dt, wrapA(car.h - camH) * Math.min(1, dt * 4.5)))) // höchstens gut 200° je Sekunde: ein Abpraller reißt das Bild nicht herum
-          const zug = (ride ? remotes.get(ride)?.kind : eff.kind) === 'lkw' ? 9 : 0, back = Math.min(40, 9.5 + zug + sp * 0.06), up = Math.min(12, 4.3 + zug * 0.4 + sp * 0.018)
+          const zug = (ride ? remotes.get(ride)?.kind : eff.kind) === 'lkw' ? 9 : (ride ? remotes.get(ride)?.kind : eff.kind) === SERVICE_ART ? 3 : 0, back = Math.min(40, 9.5 + zug + sp * 0.06), up = Math.min(12, 4.3 + zug * 0.4 + sp * 0.018)
           // Kamera hängt hinten oben über dem Auto und folgt Berg, Dach und Flughöhe; nie unter dem Gelände
           const cxx = car.x - Math.sin(camH) * back, czz = car.z - Math.cos(camH) * back
           if (isCity) {
@@ -8800,6 +8802,7 @@ export default function RaceView({ trackId, custom, laps, me, assistOk = false, 
         myMesh.userData.fliegt = flugAn && (car.y ?? 0) > camGround(car.x, car.z) + 0.8; tickKristall(myMesh, hupeRef.current && !ride && !foot, inp.current.brake, now, dayN, ride ? undefined : Math.abs(car.v) > 1 ? car.steer : 0); traegerAn(THREE, myMesh, trVon(eff.id, eff.kind))
         applyGlow(THREE, myMesh, eff.kind, eff.ug); tickGlow(myMesh, now); if (hatHupe(eff.kind) && !foot) goldLicht(myMesh, hupeRef.current && !ride, inp.current.brake, now, dayN, ride ? undefined : Math.abs(car.v) > 1 ? car.steer : 0); if (hupeRef.current && (foot || ride)) hupeRef.current = false
         { const h = !foot && !ride && hatHupe(eff.kind); if (h !== hupeWar) { hupeWar = h; setHupeUi(h) } }
+        tickServicewagen(myMesh, car.x, car.z, car.h, now, !foot && !ride); for (const q of parked) tickServicewagen(q.mesh, q.car.x, q.car.z, q.car.h, now, false); for (const q of remotes.values()) if (q.mesh && q.kind === SERVICE_ART && !q.wk) tickServicewagen(q.mesh, q.x, q.z, q.h, now, !q.id.startsWith('pk-') && fresh(q))
         for (const q of parked) { if (q.kind === 'kristall') tickKristall(q.mesh, false, false, now, dayN); if (q.cid) traegerAn(THREE, q.mesh, trVon(q.cid, q.kind)); applyGlow(THREE, q.mesh, q.kind, q.ug ?? ''); tickGlow(q.mesh, now); if (hatHupe(q.kind)) goldLicht(q.mesh, false, false, now, dayN) }
         for (const q of remotes.values()) if (q.mesh && !q.wk) { if (q.kind === 'kristall') { q.mesh.userData.fliegt = (q.lv ?? 0) === 0 && (q.yy ?? 0) > camGround(q.x, q.z) + 1.2; tickKristall(q.mesh, !!q.lh && fresh(q), false, now, dayN) } if (TRAEGER_AUTOS.includes(q.kind)) traegerAn(THREE, q.mesh, q.tr ?? ''); applyGlow(THREE, q.mesh, q.kind, q.ug ?? ''); tickGlow(q.mesh, now); if (hatHupe(q.kind)) goldLicht(q.mesh, !!q.lh && fresh(q), false, now, dayN) }
         if (safe.garage) { myMesh.visible = false; if (footMesh) footMesh.visible = false }

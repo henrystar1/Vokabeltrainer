@@ -4,6 +4,8 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 261
+  'Servicewagen fahren (G)': 'Conduire la dépanneuse (G)',
   // Update 260
   'Fahrrad aufladen (G)': 'Charger le vélo (G)',
   'Fahrrad abladen (G)': 'Décharger le vélo (G)',
