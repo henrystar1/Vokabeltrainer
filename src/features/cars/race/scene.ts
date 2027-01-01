@@ -13,6 +13,7 @@ import { baueHafen } from './hafenMesh'
 import { baueHafenstadt } from './hafenstadtMesh'
 import { bauGold } from './goldLicht'
 import { SERVICE_ART, baueServicewagen } from './serviceWagen'
+import { bauBohrfix } from './bohrfixAuto'
 import { bauKristall } from './kristallAuto'
 import { buildSnow, type Snow } from './snowMesh'
 import { buildWetter, type WetterFx } from './wetterMesh'
@@ -566,6 +567,7 @@ function dress(THREE: THREE, root: T.Object3D): void {
 interface Body { swat?: boolean; amb?: boolean; fire?: boolean; len: number; wid: number; hgt: number; cabLen: number; cabH: number; cabZ: number; wheelR: number; spoiler?: boolean; bed?: boolean; open?: boolean; tall?: boolean; cage?: boolean; scoop?: boolean; formula?: boolean; track?: number; wheelW?: number; stripe?: boolean }
 const BODIES: Record<string, Body> = {
   kleinwagen: { len: 3.9, wid: 1.8, hgt: 0.75, cabLen: 2.1, cabH: 0.7, cabZ: -0.1, wheelR: 0.36 },
+  bohrfix: { len: 4.8, wid: 1.9, hgt: 0.78, cabLen: 3.2, cabH: 0.7, cabZ: -0.45, wheelR: 0.38 },
   limousine: { len: 4.8, wid: 1.9, hgt: 0.72, cabLen: 2.5, cabH: 0.62, cabZ: -0.2, wheelR: 0.38 },
   kombi: { len: 4.8, wid: 1.9, hgt: 0.78, cabLen: 3.2, cabH: 0.7, cabZ: -0.45, wheelR: 0.38 },
   suv: { len: 4.7, wid: 2.0, hgt: 0.95, cabLen: 3.0, cabH: 0.78, cabZ: -0.35, wheelR: 0.5, tall: true },
@@ -834,6 +836,7 @@ function buildCar(THREE: THREE, kind: string, color: string, name: string, isMe:
     for (const sx of [-1, 1]) { an.geo(new RoundedBoxGeometry(0.018, 0.12, 0.38, 2, 0.008), FL, sx * w / 2, y + 0.02, z); const f = deck(z + 0.05) - 0.03; an.box(FL, 0.022, y - f, 0.12, sx * w * 0.3, (y + f) / 2, z + 0.04, 0, -0.18) }
   }
   an.build(g)
+  if (kind === 'bohrfix') bauBohrfix(THREE, g, sh, body.geometry)
   if (b.scoop) { const q = new Batch(THREE), z = sh.axF - 0.12; q.geo(new RoundedBoxGeometry(0.52, 0.1, 0.62, 4, 0.045), paint, 0, deck(z) + 0.02, z, 0, 0.1); q.box(FL, 0.44, 0.05, 0.02, 0, deck(z + 0.3) + 0.035, z + 0.305); q.build(g) }
   if (b.swat) addSwatParts(THREE, g, b, clearance)
   if (b.amb) { const q = dressAmbulance(THREE, g, wheels, b.len, b.wid); paint = q.paint; body = q.body; color = '#f6f7f4'; g.userData[SIREN] = q.siren as Siren }
@@ -883,6 +886,7 @@ function groundShade(THREE: THREE, g: T.Object3D, w: number, l: number): void {
 const FORM: Record<string, Partial<CarShape>> = {
   kleinwagen: { floor: 0.19, belt: 0.92, cabH: 0.57, cabLen: 2.8, cabZ: -0.48, rakeF: 0.9, rakeR: 0.42, nose: 0.78, tail: 0.98, wheelR: 0.325, wheelW: 0.215, axF: 1.2, axR: -1.26, front: 'klein', heck: 'block', neig: 0.22 },
   limousine: { floor: 0.19, belt: 0.91, cabH: 0.52, cabLen: 3.1, cabZ: -0.22, rakeF: 1.02, rakeR: 1.0, nose: 0.75, tail: 0.99, wheelR: 0.345, wheelW: 0.235, axF: 1.45, axR: -1.42, front: 'limo', heck: 'block' },
+  bohrfix: { floor: 0.16, belt: 0.89, cabH: 0.54, cabLen: 3.6, cabZ: -0.5, rakeF: 1.0, rakeR: 0.5, nose: 0.76, tail: 0.98, wheelR: 0.35, wheelW: 0.25, axF: 1.45, axR: -1.4, rim: 'sport', front: 'limo', heck: 'block' },
   kombi: { floor: 0.19, belt: 0.92, cabH: 0.54, cabLen: 3.6, cabZ: -0.5, rakeF: 1.0, rakeR: 0.5, nose: 0.76, tail: 0.98, wheelR: 0.345, wheelW: 0.235, axF: 1.45, axR: -1.4, front: 'limo', heck: 'block' },
   suv: { floor: 0.31, belt: 1.08, cabH: 0.62, cabLen: 3.4, cabZ: -0.48, rakeF: 0.9, rakeR: 0.55, nose: 0.85, tail: 0.98, wheelR: 0.41, wheelW: 0.285, axF: 1.4, axR: -1.38, front: 'suv', heck: 'band', neig: 0.1, bowF: 0.17, kotF: 0.025, kotR: 0.025 },
   pickup: { floor: 0.37, belt: 1.13, cabH: 0.62, cabLen: 2.25, cabZ: 0.36, rakeF: 0.85, rakeR: 0.18, nose: 0.89, tail: 0.98, wheelR: 0.425, wheelW: 0.29, axF: 1.66, axR: -1.55, rim: 'truck', front: 'suv', heck: 'hoch', bett: [-2.46, -0.86], neig: 0.08, bowF: 0.15, bowR: 0.05, kotF: 0.03, kotR: 0.02 },

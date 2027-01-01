@@ -6,25 +6,34 @@ export function aufBoden<M extends T.Material>(m: M, naeher = 0.9): M {
   m.customProgramCacheKey = () => `boden${naeher}`; return m
 }
 /** Nur das goldene 200er: durchgehendes Rücklicht mit rotem Schein, das hell pulst, und eine Lichthupe. */
-export const hatHupe = (kind: string): boolean => kind === 'zweigold' || kind === 'kristall'
+export const hatHupe = (kind: string): boolean => kind === 'zweigold' || kind === 'kristall' || kind === 'bohrfix'
 interface Gold { rot: T.MeshBasicMaterial; hof: T.MeshBasicMaterial; boden: T.MeshBasicMaterial; lauf: T.Mesh[]; vorn: T.Group; vM: T.MeshBasicMaterial[]; kraft: number; show: { band: T.Texture; seite: T.Texture; rad: T.MeshBasicMaterial; kreis: T.Mesh; kreisM: T.MeshBasicMaterial; zahl: T.MeshBasicMaterial; auge: T.Mesh; schweif: T.Mesh }; blink: { l: T.Group; r: T.Group; hof: T.MeshBasicMaterial; h: number; t: number; rate: number; seite: number; bis: number } }
 let punkte: T.CanvasTexture | null = null, wirbel: T.CanvasTexture | null = null, zweih: T.CanvasTexture | null = null, rund: T.CanvasTexture | null = null, kegel: T.CanvasTexture | null = null
 const male = (THREE: typeof T, w: number, h: number, f: (x: CanvasRenderingContext2D) => void): T.CanvasTexture => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (x) f(x); return new THREE.CanvasTexture(c) }
-export function bauGold(THREE: typeof T, g: T.Object3D, L: number, W: number, sh: CarShape, rumpf: T.BufferGeometry): void {
-  if (typeof document === 'undefined') return
+const licht = (THREE: typeof T, c: number, map: T.Texture | null, o = 1) => new THREE.MeshBasicMaterial({ color: c, map, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })
+const setze = (THREE: typeof T, p: T.Object3D, geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, ro = 3) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.renderOrder = ro; o.userData.noCast = true; p.add(o); return o }
+/** Lichthupe: Blendflecken, Kegel in der Luft und Licht auf der Straße */
+function bauHupe(THREE: typeof T, L: number, W: number, y = 0.6): { vorn: T.Group; vM: T.MeshBasicMaterial[] } {
   rund ??= male(THREE, 128, 128, (x) => { const q = x.createRadialGradient(64, 64, 2, 64, 64, 63); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.22, 'rgba(255,255,255,.55)'); q.addColorStop(0.55, 'rgba(255,255,255,.14)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128) })
   kegel ??= male(THREE, 128, 256, (x) => { for (let y = 0; y < 256; y++) { const t = y / 255, b = 10 + t * 54, a = Math.pow(1 - t, 1.4) * Math.min(1, t * 14); const q = x.createLinearGradient(64 - b, 0, 64 + b, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, `rgba(255,255,255,${a})`); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(64 - b, y, 2 * b, 1) } })
-  const add = (c: number, map: T.Texture | null, o = 1) => new THREE.MeshBasicMaterial({ color: c, map, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })
-  const setz = (p: T.Object3D, geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, ro = 3) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.renderOrder = ro; o.userData.noCast = true; p.add(o); return o }
-  const heck = new THREE.Group(), vorn = new THREE.Group(), rot = new THREE.MeshBasicMaterial({ color: 0xff1a10, toneMapped: false }), hof = add(0xff2010, rund, 0.9), boden = aufBoden(add(0xff1808, rund, 0.75)); heck.name = 'Gold-Rücklicht'
+  const vorn = new THREE.Group(), vM = [licht(THREE, 0xfff6df, rund, 1), licht(THREE, 0xffe9b8, kegel, 0.5), aufBoden(licht(THREE, 0xffedc4, kegel, 0.95))], setz = (geo: T.BufferGeometry, m: T.Material, x: number, yy: number, z: number, ro = 3) => setze(THREE, vorn, geo, m, x, yy, z, ro)
+  for (const s of [-1, 1]) { const x = s * W * 0.34; for (const r of [0, 0.7]) { const m = setz(new THREE.PlaneGeometry(2.6 - r, 2.6 - r), vM[0], x, y, L / 2 + 0.1 + r * 0.1); m.rotation.z = r } for (const q of [0, 1]) { const m = setz(new THREE.PlaneGeometry(3.4, 17).translate(0, -8.5, 0).rotateX(-Math.PI / 2).rotateZ(q * Math.PI / 2), vM[1], x, y + 0.02, L / 2); m.rotation.x = 0.01 } setz(new THREE.PlaneGeometry(6, 30).translate(0, -15, 0).rotateX(-Math.PI / 2), vM[2], x, 0.1, L / 2, 2) }
+  vorn.visible = false; return { vorn, vM }
+}
+interface Hupe { vorn: T.Group; vM: T.MeshBasicMaterial[]; kraft: number }
+/** Nur die Lichthupe, ohne die Lichtshow (Bohrfix-Kombi) */
+export function nurHupe(THREE: typeof T, g: T.Object3D, L: number, W: number, y: number): void { if (typeof document === 'undefined') return; const q = bauHupe(THREE, L, W, y); g.add(q.vorn); g.userData.hupeL = { ...q, kraft: 0 } satisfies Hupe }
+/** Doppelblitz beim Antippen, dann dauerhaft */
+const tickHupe = (q: Hupe, an: boolean, now: number, nacht: number): void => { const soll = an ? (now % 260 < 190 ? 1 : 0.35) : 0; q.kraft += (soll - q.kraft) * (soll > q.kraft ? 0.7 : 0.3); q.vorn.visible = q.kraft > 0.03; q.vM[0].opacity = q.kraft; q.vM[1].opacity = q.kraft * (0.22 + nacht * 0.3); q.vM[2].opacity = q.kraft * (0.5 + nacht * 0.5) }
+export function bauGold(THREE: typeof T, g: T.Object3D, L: number, W: number, sh: CarShape, rumpf: T.BufferGeometry): void {
+  if (typeof document === 'undefined') return
+  const { vorn, vM } = bauHupe(THREE, L, W), add = (c: number, map: T.Texture | null, o = 1) => licht(THREE, c, map, o), setz = (p: T.Object3D, geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, ro = 3) => setze(THREE, p, geo, m, x, y, z, ro)
+  const heck = new THREE.Group(), rot = new THREE.MeshBasicMaterial({ color: 0xff1a10, toneMapped: false }), hof = add(0xff2010, rund, 0.9), boden = aufBoden(add(0xff1808, rund, 0.75)); heck.name = 'Gold-Rücklicht'
   // Leuchtband über die ganze Breite, zwei Haken nach unten, Band am Flügel
   // Leuchtband folgt genau der Karosserie, dazu eine feine Linie an der Flügelkante
   const hin = taster(rumpf, 'hinten'), vor = taster(rumpf, 'vorn'), q0 = section(sh, -L / 2 * 0.95), f0 = section(sh, L / 2 * 0.95), yr = q0.bot + (q0.top - q0.bot) * 0.805, yv = f0.bot + (f0.top - f0.bot) * 0.6; setz(heck, auflage(THREE, hin, 30, 1, (u, v) => [(u - 0.5) * 2 * q0.w * 0.93, yr + (v - 0.5) * 0.026], 0.018), rot, 0, 0, 0); setz(heck, new THREE.BoxGeometry(W * 0.84, 0.012, 0.01), rot, 0, section(sh, -L / 2 + 0.2).top + 0.318, -L / 2 - 0.008)
   setz(heck, new THREE.PlaneGeometry(W * 2.1, 0.9), hof, 0, 0.75, -L / 2 - 0.1); setz(heck, new THREE.PlaneGeometry(W * 2.3, 4.6).rotateX(-Math.PI / 2), boden, 0, 0.09, -L / 2 - 1.1, 2)
   const hell = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }), lauf = [-1, 1].map((s) => setz(heck, new THREE.BoxGeometry(0.16, 0.028, 0.02), hell, s * 0.2, yr, -L / 2 - 0.014, 4))
-  // Lichthupe: Blendflecken, Kegel in der Luft und Licht auf der Straße
-  const vM = [add(0xfff6df, rund, 1), add(0xffe9b8, kegel, 0.5), aufBoden(add(0xffedc4, kegel, 0.95))]
-  for (const s of [-1, 1]) { const x = s * W * 0.34; for (const r of [0, 0.7]) { const m = setz(vorn, new THREE.PlaneGeometry(2.6 - r, 2.6 - r), vM[0], x, 0.6, L / 2 + 0.1 + r * 0.1); m.rotation.z = r } for (const q of [0, 1]) { const m = setz(vorn, new THREE.PlaneGeometry(3.4, 17).translate(0, -8.5, 0).rotateX(-Math.PI / 2).scale(1, 1, 1).rotateZ(q * Math.PI / 2), vM[1], x, 0.62, L / 2); m.rotation.x = 0.01 } setz(vorn, new THREE.PlaneGeometry(6, 30).translate(0, -15, 0).rotateX(-Math.PI / 2), vM[2], x, 0.1, L / 2, 2) }
   // Lichtshow (nur selbstleuchtende Flächen, deshalb auf jeder Grafikstufe gleich): Laufband vorn, Lauflicht an den Seiten, Felgenringe, drehender Lichtkranz und „200“ auf der Straße
   punkte ??= male(THREE, 256, 16, (x) => { for (let i = 0; i < 4; i++) { const q = x.createLinearGradient(i * 64, 0, i * 64 + 64, 0); q.addColorStop(0, 'rgba(255,190,60,.12)'); q.addColorStop(0.72, 'rgba(255,200,80,.35)'); q.addColorStop(0.94, 'rgba(255,246,214,1)'); q.addColorStop(1, 'rgba(255,190,60,.12)'); x.fillStyle = q; x.fillRect(i * 64, 0, 62, 16) } })
   wirbel ??= male(THREE, 256, 256, (x) => { for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, h = Math.pow((i % 60) / 60, 2.2); x.strokeStyle = `rgba(255,200,90,${0.05 + h * 0.95})`; x.lineWidth = 9; x.beginPath(); x.arc(128, 128, 112, a, a + 0.045); x.stroke(); x.strokeStyle = `rgba(255,190,70,${h * 0.22})`; x.lineWidth = 34; x.beginPath(); x.arc(128, 128, 98, a, a + 0.04); x.stroke() } })
@@ -43,11 +52,11 @@ export function bauGold(THREE: typeof T, g: T.Object3D, L: number, W: number, sh
 export function blinkSeite(b: { seite: number; bis: number }, dreh: number, now: number): number { const s = dreh > 0.24 ? 1 : dreh < -0.24 ? -1 : 0; if (s) { if (s !== b.seite) b.seite = s; b.bis = now + 1300 } else if (now > b.bis) b.seite = 0; return b.seite }
 /** `an` = Lichthupe gedrückt, `nacht` 0 … 1, `lenk` = eigener Lenkeinschlag (+ = links), sonst zählt die Drehung */
 export function tickGold(g: T.Object3D, an: boolean, brems: boolean, now: number, nacht = 0, lenk?: number): void {
+  const nur = g.userData.hupeL as Hupe | undefined; if (nur) { tickHupe(nur, an, now, nacht); return }
   const q = g.userData.goldL as Gold | undefined; if (!q) return
   const puls = 0.5 + 0.5 * Math.sin(now / 340), t = (now / 900) % 1, w = 0.86 * (g.userData.wid as number ?? 2) * 0.5; q.hof.opacity = brems ? 1.25 : 0.62 + puls * 0.4; q.boden.opacity = (brems ? 1.1 : 0.5 + puls * 0.35) * (0.65 + nacht * 0.35); q.rot.color.setRGB(1, brems ? 0.3 : 0.05 + puls * 0.12, brems ? 0.2 : 0.03)
   q.lauf.forEach((m, i) => { m.position.x = (i ? 1 : -1) * (0.1 + t * (w * 0.72 - 0.1)); m.visible = !brems })
   { const h = q.show, a = Math.sin(now / 430) * 0.4; h.band.offset.x = (now / 1500) % 1; h.seite.offset.x = 1 - ((now / 900) % 1); h.auge.position.x = h.schweif.position.x = a; h.kreis.rotation.y = -now / 700; h.kreisM.opacity = (an ? 1.3 : 0.55 + puls * 0.3) * (0.6 + nacht * 0.4); h.zahl.opacity = (0.5 + puls * 0.4) * (0.65 + nacht * 0.35); h.rad.opacity = an ? 1.4 : 0.65 + puls * 0.35 }
   { const b = q.blink, dt = Math.max(1, now - b.t); if (dt < 400) { let d = g.rotation.y - b.h; d = Math.atan2(Math.sin(d), Math.cos(d)); b.rate += ((d / dt) * 1000 - b.rate) * Math.min(1, dt / 180) } else b.rate = 0; b.h = g.rotation.y; b.t = now; const s = blinkSeite(b, lenk ?? b.rate, now), hell = (now % 760) < 420; b.l.visible = s > 0 && hell; b.r.visible = s < 0 && hell; b.hof.opacity = 0.75 + nacht * 0.25 }
-  // Doppelblitz beim Antippen, dann dauerhaft
-  const soll = an ? (now % 260 < 190 ? 1 : 0.35) : 0; q.kraft += (soll - q.kraft) * (soll > q.kraft ? 0.7 : 0.3); q.vorn.visible = q.kraft > 0.03; q.vM[0].opacity = q.kraft; q.vM[1].opacity = q.kraft * (0.22 + nacht * 0.3); q.vM[2].opacity = q.kraft * (0.5 + nacht * 0.5)
+  tickHupe(q, an, now, nacht)
 }

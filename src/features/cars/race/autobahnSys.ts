@@ -1,5 +1,7 @@
 import type * as T from 'three'
-import { ANSCHLUSS, ANZ, BAHN, DECKE, GANG, KELLER, LANG, LINKS, LUKE_A, REGAL, STELLPLATZ, TREPPE, VERKEHR, VERSTECK, ausS, ausfahrt, aufBahn, bahnJagd, bahnNick, bahnY, bremsWeg, einS, einfahrt, halte, hoehe, imVersteck, lage, mod, nahBahn, naechste, ort, planS, rechts, torKaesten, torOrt, torStand, voraus, halleBei, imKeller } from './autobahn'
+import { ANSCHLUSS, ANZ, BAHN, DECKE, GANG, KELLER, LANG, LINKS, LUKE_A, REGAL, STELLPLATZ, TREPPE, VERKEHR, VERSTECK, ausS, ausfahrt, aufBahn, DRAENGLER, bahnJagd, bahnNick, bahnY, bremsWeg, einS, einfahrt, halte, hoehe, imVersteck, lage, mod, nahBahn, naechste, platzWeg, ort, planS, rechts, torKaesten, torOrt, torStand, voraus, halleBei, imKeller } from './autobahn'
+import { UEBERHOL_ZIEL, uFertig, uLaden, uSichern } from './bohrfix'
+import { tickGold } from './goldLicht'
 import { STUECKE, makeBahnMesh, stueckVon, type BahnMesh } from './autobahnMesh'
 import { setStatisch } from './customData'
 import { crash, type Car, type CarStats, type Input } from './physics'
@@ -10,16 +12,17 @@ export interface BahnDeps {
   THREE: THREE; scene: T.Scene; makeCar: (kind: string, color: string) => T.Group; statsFor: (kind: string) => CarStats; boden: (x: number, z: number) => number
   /** eigenes Auto (null = zu Fuß oder Mitfahrer) und Ort */ auto: () => { car: Car; st: CarStats; flug: boolean } | null; ich: () => { x: number; z: number; y: number; h: number; lvl: number; fuss: boolean; ok: boolean; v: number }
   setAuto: (p: Partial<Car>) => void; setFuss: (p: { x: number; z: number; y: number; h: number; lvl: number }) => void; blende: () => void; say: (s: string) => void; ton: (k: 'open' | 'pick') => void
-  /** gehört mir das Autohaus (oder Admin)? Nur dann gibt es den Tresorkeller */ chef: () => boolean; /** Anzeige der nächsten Ausfahrt */ hud: (h: { name: string; farbe: string; d: number } | null) => void; /** Podest im Versteck: was kann man dort tun? */ podest: (u: number, q: number) => { t: string; tu: () => void } | null; sparsam: () => boolean; /** andere Autos auf der Bahn, vor denen der Verkehr bremst */ andere: () => ReadonlyArray<{ x: number; y: number; z: number; h: number; v: number; len: number; wid: number }>
+  /** gehört mir das Autohaus (oder Admin)? Nur dann gibt es den Tresorkeller */ chef: () => boolean; /** Anzeige der nächsten Ausfahrt */ hud: (h: { name: string; farbe: string; d: number } | null) => void; /** Podest im Versteck: was kann man dort tun? */ podest: (u: number, q: number) => { t: string; tu: () => void } | null; sparsam: () => boolean; /** andere Autos auf der Bahn, vor denen der Verkehr bremst */ andere: () => ReadonlyArray<{ x: number; y: number; z: number; h: number; v: number; len: number; wid: number ; /** Bohrfix-Kombi: andere machen Platz */ dr?: boolean; /** das eigene Auto */ ich?: boolean }>; /** überholte Autos (null = nichts anzeigen) */ ueberholt: (n: number | null) => void; /** 100 geschafft */ gewonnen: () => void
   parkAutos: () => GeparktV[]; parke: (g: GeparktV, x: number, z: number, h: number, y: number) => void
 }
 /** Polizeiauto, wie es RaceView führt */
 export interface BahnPolizei { car: Car; st: CarStats; kind: string; w?: unknown; men?: unknown[]; carGone?: boolean; sn?: unknown }
+const ALLE = [...VERKEHR, ...DRAENGLER]
 interface Fz { n: number; m: T.Group; st: CarStats; car: Car; s: number; q: number; /** Spur, auf die es wechselt */ zu: number; wt: number; v: number; lag: number; /** nach einem Unfall: fährt nicht mehr nach Plan */ los: number; sch: T.Mesh; war: number }
 const KEY_V = 'vt-versteck-autos', KEY_R = 'vt-bahn-runde'
 export function makeAutobahn(d: BahnDeps) {
   let mesh: BahnMesh | null = null; const teile = new Map<number, T.Group>(), tore = new Map<number, T.Group>(), autos = new Map<number, Fz>(), vorrat = new Map<string, T.Group[]>(), schatten: T.Mesh[] = [], fremd: T.Mesh[] = [], timer = new WeakMap<object, { t: number; fern: number }>()
-  let sperre = 0, tor = 0, letzte = -1, runde0 = 0, strecke = 0, sWar = 0, ueber = 0, best = 0, torT = 0, geholt = false, sichT = 0, abgelegt = '', an = false, hinT = -1, laenge = 0, frisch = 1.2
+  let sperre = 0, tor = 0, letzte = -1, runde0 = 0, strecke = 0, sWar = 0, ueber = uLaden(), hupt = false, gesagt = 0, best = 0, torT = 0, geholt = false, sichT = 0, abgelegt = '', an = false, hinT = -1, laenge = 0, frisch = 1.2
   try { best = Number(localStorage.getItem(KEY_R)) || 0 } catch { /* egal */ }
   setStatisch(torKaesten(d.boden), 'autobahn')
   const M = () => (mesh ??= makeBahnMesh(d.THREE)), uhr = () => Date.now() / 1000
@@ -39,10 +42,12 @@ export function makeAutobahn(d: BahnDeps) {
     return l.q < -8 ? { t: 'Nottreppe nach oben (G)', tu: () => rausFuss(naechste(l.s).i) } : null
   }
   const nimmMesh = (k: string, c: string): T.Group => vorrat.get(`${k}${c}`)?.pop() ?? d.makeCar(k, c)
-  const legWeg = (f: Fz) => { d.scene.remove(f.m); autos.delete(f.n); f.sch.visible = false; schatten.push(f.sch); if (f.car.dmg < 5) { const a = VERKEHR.find((q) => q.n === f.n)!, k = `${a.kind}${a.color}`, l = vorrat.get(k); if (l) l.push(f.m); else vorrat.set(k, [f.m]) } }
+  const legWeg = (f: Fz) => { d.scene.remove(f.m); autos.delete(f.n); f.sch.visible = false; schatten.push(f.sch); if (f.car.dmg < 5) { const a = ALLE.find((q) => q.n === f.n)!, k = `${a.kind}${a.color}`, l = vorrat.get(k); if (l) l.push(f.m); else vorrat.set(k, [f.m]) } }
   const verkehr = (dt: number) => {
-    const me = d.ich(), l = lage(me.x, me.z), t = uhr(), weit = d.sparsam() ? 260 : 380, hind = d.andere().map((o) => ({ ...lage(o.x, o.z), v: o.v })); let neu = 0
-    for (const a of VERKEHR) {
+    const me = d.ich(), l = lage(me.x, me.z), t = uhr(), weit = d.sparsam() ? 260 : 380, hind = d.andere().map((o) => ({ ...lage(o.x, o.z), v: o.v, dr: !!o.dr, ich: !!o.ich })); let neu = 0
+    const jaeger = [...hind.filter((o) => o.dr), ...[...autos.values()].filter((o) => o.n >= 900 && o.los <= 0)]; hupt = false
+    for (const o of hind) if (o.dr && o.ich && o.v > 15) for (const g of autos.values()) { const x = voraus(o.s, g.s); if (x > 3 && x < platzWeg(o.v - g.v) + 75 && Math.abs(g.q - o.q) < 2.6 && g.los <= 0) hupt = true }
+    for (const a of ALLE) {
       let f = autos.get(a.n); const plan = planS(a, t), s = f ? f.s : plan, e = Math.abs(voraus(l.s, s)); if (e > weit + (f ? 60 : 0)) { if (f) legWeg(f); continue }
       if (!f) { if ((e < 150 && frisch <= 0) || neu++) continue; const m = nimmMesh(a.kind, a.color), st = d.statsFor(a.kind), sch = schatten.pop() ?? M().schatten(); m.visible = true; d.scene.add(m, sch); const p = ort(plan, SPUR(a.spur)); f = { n: a.n, m, st, s: plan, q: SPUR(a.spur), zu: SPUR(a.spur), wt: 0, v: a.v, lag: 0, los: 0, sch, war: voraus(l.s, plan), car: { x: p.x, z: p.z, h: p.h, v: a.v, y: p.y, lvl: BAHN, dmg: 0, steer: 0, slip: 0, fly: 0, total: 0, idx: 0, lap: 0, offroad: false, bump: 0, pull: 1, hold: 0, hit: 0, cool: 0 } as Car }; autos.set(a.n, f) }
       if (f.los > 0) { // Unfall: rollt aus, bleibt stehen und reiht sich erst wieder ein, wenn niemand hinsieht
@@ -52,13 +57,16 @@ export function makeAutobahn(d: BahnDeps) {
         for (const o of hind) sehe(o.s, o.q, o.v, 4.8); for (const o of autos.values()) if (o !== f) sehe(o.s, o.q, o.v, (o.st.len + f.st.len) / 2 + 0.6)
         
         // Langsames Auto voraus: auf die Spur daneben, wenn dort Platz ist; später zurück auf die eigene
-        const platz = (q: number) => { const z = (S: number, Q: number, v: number) => { const x = voraus(f!.s, S); return Math.abs(Q - q) < 2.3 && x > -14 - Math.max(0, v - f!.v) * 2.5 && x < 24 + Math.max(0, f!.v - v) * 1.8 }; for (const o of hind) if (z(o.s, o.q, o.v)) return false; for (const o of autos.values()) if (o !== f && (z(o.s, o.q, o.v) || z(o.s, o.zu, o.v))) return false; return true }
-        if ((f.wt -= dt) <= 0 && Math.abs(f.q - f.zu) < 0.1) { f.wt = 0.35; if (vor < bremsWeg(a.v - vv) + 45 && vv < a.v - 4) { const n = [f.zu + 4, f.zu - 4].find((q) => Math.abs(q) < 6.5 && platz(q)); if (n !== undefined) { f.zu = n; f.wt = 1.2 } } else if (f.zu !== SPUR(a.spur)) { const n = f.zu + 4 * Math.sign(SPUR(a.spur) - f.zu); if (platz(n)) { f.zu = n; f.wt = 1.2 } } }
-        const q0 = f.q; f.q += Math.max(-3.2 * dt, Math.min(3.2 * dt, f.zu - f.q))
+        // Kommt von hinten ein Bohrfix-Kombi, machen alle die Spur frei und kommen erst danach zurück
+        const eilig = a.n >= 900, kommt = (q: number) => !eilig && jaeger.some((o) => { const x = voraus(o.s, f!.s); return x > -6 && x < platzWeg(o.v - f!.v) + 25 && o.v > f!.v - 3 && Math.abs(o.q - q) < 2.3 }), weich = kommt(f.zu)
+        const platz = (q: number) => { if (!weich && kommt(q)) return false; const z = (S: number, Q: number, v: number) => { const x = voraus(f!.s, S); return Math.abs(Q - q) < 2.3 && x > -14 - Math.max(0, v - f!.v) * 2.5 && x < 24 + Math.max(0, f!.v - v) * 1.8 }; for (const o of hind) if (z(o.s, o.q, o.v)) return false; for (const o of autos.values()) if (o !== f && (z(o.s, o.q, o.v) || z(o.s, o.zu, o.v))) return false; return true }
+        if ((f.wt -= dt) <= 0 && Math.abs(f.q - f.zu) < 0.1) { f.wt = weich ? 0.1 : 0.35; if (weich) { const n = [f.zu - 4, f.zu + 4].find((q) => Math.abs(q) < 6.5 && !kommt(q) && platz(q)); if (n !== undefined) { f.zu = n; f.wt = 1 } } else if (vor < bremsWeg(a.v - vv) + (eilig ? 14 : 45) && vv < a.v - 4) { const n = [f.zu + 4, f.zu - 4].find((q) => Math.abs(q) < 6.5 && platz(q)); if (n !== undefined) { f.zu = n; f.wt = 1.2 } } else if (f.zu !== SPUR(a.spur)) { const n = f.zu + 4 * Math.sign(SPUR(a.spur) - f.zu); if (platz(n)) { f.zu = n; f.wt = 1.2 } } }
+        const q0 = f.q, qv = (weich || eilig ? 4.6 : 3.2) * dt; f.q += Math.max(-qv, Math.min(qv, f.zu - f.q))
+        if (eilig) { const an1 = vor < platzWeg(f.v - vv) + 30 || [...autos.values()].some((o) => o !== f && o.n < 900 && Math.abs(o.q - f!.q) < 3 && ((x) => x > 2 && x < 230)(voraus(f!.s, o.s))); tickGold(f.m, an1, false, performance.now(), 0.6); const x = voraus(f.s, l.s); if (!me.fuss && x > 8 && x < 235 && Math.abs(l.q - f.q) < 2.3 && f.v > me.v && performance.now() > gesagt) { gesagt = performance.now() + 45000; d.say('Lichthupe von hinten! Der Bohrfix-Kombi will vorbei.') } }
         const soll = vor < bremsWeg(f.v - vv) ? Math.max(0, Math.min(a.v, vor < 3 ? vv - 4 : vv)) : Math.min(a.v * 1.12, a.v + Math.max(0, f.lag) * 0.1); f.v += Math.max(-14 * dt, Math.min(4 * dt, soll - f.v)); f.s = mod(f.s + f.v * dt); f.lag = voraus(f.s, plan); if (Math.abs(f.lag) > 900) { legWeg(f); continue } if (f.lag < 0) f.s = plan
         const o = ort(f.s, f.q); f.car = { ...f.car, x: o.x, z: o.z, h: o.h + Math.atan2((f.q - q0) / Math.max(1e-3, dt), Math.max(6, f.v)), y: o.y, v: f.v, steer: 0 }
       }
-      const w = voraus(l.s, f.s); if (!me.fuss && f.war > 0 && w <= 0 && f.war < 60 && me.v > f.v + 4) { ueber++; if (ueber % 25 === 0) d.say(`${ueber} Autos überholt!`) } f.war = w
+      const w = voraus(l.s, f.s); if (!me.fuss && f.war > 0 && w <= 0 && f.war < 60 && me.v > f.v + 4) { const war = uFertig(ueber); uSichern(++ueber); if (!war && uFertig(ueber)) d.gewonnen(); else if (ueber % 25 === 0) d.say(uFertig(ueber) ? `${ueber} Autos überholt!` : `${ueber} von ${UEBERHOL_ZIEL} Autos überholt!`) } f.war = w
     }
   }
   const SPUR = (n: number) => [-6, -2, 2, 6][n]
@@ -72,6 +80,7 @@ export function makeAutobahn(d: BahnDeps) {
     imVersteck: (x: number, z: number) => { const l = lage(x, z); return imVersteck(l.s, l.q) }, /** Unfall auf der Bahn: Der Rettungswagen holt einen oben am Tor ab */ notfall: () => { const p = d.ich(); if (!aufBahn(p.lvl)) return; const i = naechste(lage(p.x, p.z).s).i, a = ANSCHLUSS[i], o = torOrt(a, 3, 9); if (p.fuss) d.setFuss({ x: o.x, z: o.z, y: d.boden(o.x, o.z), h: a.h, lvl: 0 }); else d.setAuto({ x: o.x, z: o.z, y: d.boden(o.x, o.z), h: a.h, v: 0, lvl: 0, vy: 0 }) }, befreie: () => { const p = d.ich(); rausFuss(naechste(lage(p.x, p.z).s).i) },
     /** Zusammenstoß mit dem Verkehr (in jedem kleinen Fahrschritt) */
     stoss: (car: Car, st: CarStats): Car | null => { let c = car, ja = false; for (const f of autos.values()) { if (Math.abs(f.car.x - c.x) > 9 || Math.abs(f.car.z - c.z) > 9) continue; const vor = c, r = crash(vor, st, { x: f.car.x, z: f.car.z, h: f.car.h, v: f.v }, f.st, 0.5, 100, f.los > 5.7 ? 0 : 0.8); if (!r) continue; c = r; ja = true; const e = crash(f.car, f.st, { x: vor.x, z: vor.z, h: vor.h, v: vor.v, slip: vor.slip }, st, 0.5, 85, 0.6); if (e) { const l = lage(e.x, e.z), g = halte(l.s, l.q, { s: f.s, q: f.q }, 1.3), o = ort(g.s, g.q); f.car = { ...e, x: o.x, z: o.z, y: o.y, lvl: BAHN, steer: Math.max(-0.9, Math.min(0.9, (vor.v - f.v) * 0.04)) * (f.n % 2 ? 1 : -1) }; f.s = g.s; f.q = g.q } f.los = 6 } return ja ? c : null },
+    /** Der eigene Bohrfix-Kombi gibt gerade von selbst Lichthupe */ hupt: () => an && hupt,
     verkehr: () => [...[...autos.values()].map((f) => ({ s: f.s, q: f.q, v: f.v })), ...d.andere().filter((o) => { const p = d.ich(); return Math.hypot(o.x - p.x, o.z - p.z) > 3 }).map((o) => { const l = lage(o.x, o.z); return { s: l.s, q: l.q, v: o.v } })],
     /** Verkehr in der Nähe, der jemanden zu Fuß umfahren kann */ nahe: (x: number, z: number) => [...autos.values()].filter((f) => Math.abs(f.car.x - x) < 9 && Math.abs(f.car.z - z) < 9).map((f) => ({ x: f.car.x, z: f.car.z, h: f.car.h, v: f.v, len: f.st.len, wid: f.st.wid, y: f.car.y })),
     /** Polizei fährt hinterher: durch dasselbe Tor hinein und wieder hinaus. false = normales Verhalten in der Stadt */
@@ -108,7 +117,7 @@ export function makeAutobahn(d: BahnDeps) {
       if (aufBahn(me.lvl) && !an) { const y = d.boden(me.x, me.z); if (me.fuss) d.setFuss({ x: me.x, z: me.z, y, h: me.h, lvl: 0 }); else d.setAuto({ lvl: 0, y }) } // Rettung, Gefängnis: wieder an der Oberfläche
       if (!an && a && !a.flug && sperre <= 0 && aufStrasse(a.car, d.boden)) { const i = einfahrt(a.car.x, a.car.z); if (i >= 0) { rauf(i, a.car.v); return } }
       if (!an) frisch = 1.2; else frisch -= dt
-      if (!an) { if (teile.size) { for (const g of teile.values()) M().weg(g); teile.clear() } for (const f of [...autos.values()]) legWeg(f); for (const m of fremd) m.visible = false; d.hud(null); torStand.auf = false; hinT = -1; return }
+      if (!an) { if (teile.size) { for (const g of teile.values()) M().weg(g); teile.clear() } for (const f of [...autos.values()]) legWeg(f); for (const m of fremd) m.visible = false; d.hud(null); d.ueberholt(null); torStand.auf = false; hinT = -1; return }
       const l = lage(me.x, me.z)
       if (a && sperre <= 0) { const i = ausfahrt(l.s, l.q); if (i >= 0) { raus(i, a.car.v); return } }
       // Strecke: drei Stücke voraus und zurück, je Bild höchstens eines neu
@@ -116,6 +125,7 @@ export function makeAutobahn(d: BahnDeps) {
       M().tick(sec); verkehr(dt); if (a) runde(dt, l.s, a.car.v)
       // Geheimtor: geht für den Besitzer von selbst auf, wenn er langsam davor ist
       const u = voraus(VERSTECK.s, l.s), nah = Math.abs(u) < 42 && (imVersteck(l.s, l.q) ? l.q > -24 : l.q < 1); tor += ((nah ? 1 : 0) - tor) * Math.min(1, dt * 3.2); if (Math.abs(tor - (nah ? 1 : 0)) < 0.004) tor = nah ? 1 : 0; torStand.auf = tor > 0.8; M().geheim(tor)
+      d.ueberholt(me.fuss || uFertig(ueber) ? null : ueber)
       { const n = naechste(l.s); d.hud(!me.fuss && n.d < 700 ? { name: ANSCHLUSS[n.i].name, farbe: ANSCHLUSS[n.i].farbe, d: Math.max(0, Math.round(n.d / 20) * 20) } : null) }
       if (Math.abs(u) < 420) { holen(); if (u < 0 && u > -330 && hinT !== letzte && !me.fuss) { hinT = letzte; d.say('In 300 Metern ist rechts dein Versteck. Halte vor dem Schild „Betriebsraum“, dann geht die Wand auf.') } } if ((sichT += dt) > 3) { sichT = 0; ablegen() }
       // Schatten unter allen Autos

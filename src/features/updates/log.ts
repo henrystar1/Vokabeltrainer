@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 269,
+    title: 'Update 269: Bohrfix-Kombi und offene Motorhauben',
+    items: [
+      'Autobahn: Der rote Bohrfix-Kombi überholt mit über 350 km/h alle, gibt von selbst Lichthupe, und die anderen Autos wechseln vor ihm die Spur.',
+      'Überhol 100 Autos auf der Autobahn, dann gehört der Bohrfix-Kombi dir. Der Stand steht beim Fahren oben und bleibt gespeichert. Auch vor dir machen dann alle Platz.',
+      'Stell dich vor ein geparktes Auto und drück G: Die Motorhaube geht auf und du siehst den Motor. Beim Rennwagen und beim Buggy sitzt er hinten.',
+      'Fast jedes Modell hat einen anderen Motor, vom kleinen Dreizylinder über den V8 bis zum Kristall-Antrieb. Eine Karte zeigt PS, Zylinder, Hubraum und wie stark er ist.',
+    ],
+  },
+  {
     nr: 268,
     title: 'Update 268: Autos wie in echt und ein Notfall am Flughafen',
     items: [

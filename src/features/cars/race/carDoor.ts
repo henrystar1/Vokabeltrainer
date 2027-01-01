@@ -129,7 +129,7 @@ function mirrored(g: T.BufferGeometry | null): T.BufferGeometry | null {
 export function openRig(THREE: THREE, mesh: T.Object3D, back = false, side: 1 | -1 = 1, second = false): DoorRig | null {
   if (isSwat(mesh)) return swatRig(THREE, mesh, back)
   if (!hasDoor(mesh)) return null
-  ;(mesh.userData.doorRig as DoorRig | undefined)?.drop()
+  ;(mesh.userData.haubeWeg as (() => void) | undefined)?.(); (mesh.userData.doorRig as DoorRig | undefined)?.drop()
   const src = mesh.userData.door as DoorSrc | undefined, rig = src ? (second ? cutRig(THREE, mesh, src, side, true) : null) ?? cutRig(THREE, mesh, src, side) : panelRig(THREE, mesh, side, second)
   if (rig) mesh.userData.doorRig = rig
   return rig

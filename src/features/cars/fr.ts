@@ -4,6 +4,16 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 269
+  'Motorhaube öffnen (G)': 'Ouvrir le capot (G)',
+  'Motorhaube schließen (G)': 'Fermer le capot (G)',
+  'Motor ansehen (G)': 'Regarder le moteur (G)',
+  'Haube zu': 'Fermer le capot',
+  'Leistung': 'Puissance',
+  'Zylinder': 'Cylindres',
+  'Hubraum': 'Cylindrée',
+  'Lichthupe von hinten! Der Bohrfix-Kombi will vorbei.': 'Appels de phares derrière toi ! Le break Bohrfix veut passer.',
+  '100 Autos überholt: Der Bohrfix-Kombi gehört dir! Du findest ihn bei deinen Autos.': '100 voitures doublées : le break Bohrfix est à toi ! Il est avec tes voitures.',
   // Update 268
   'Flugzeug löschen': 'Éteindre l\'avion',
   'Notrutsche öffnen (G)': 'Ouvrir le toboggan (G)',

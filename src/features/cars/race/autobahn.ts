@@ -146,6 +146,10 @@ const ARTEN: ReadonlyArray<{ n: number; v: number; k: readonly string[] }> = [
   { n: 15, v: 61, k: ['sportwagen', 'limousine', 'gt', 'rallye', 'cabrio'] }, { n: 12, v: 86, k: ['hypercar', 'supercar', 'sportwagen', 'gt', 'hypercar', 'rennwagen'] }]
 const LACK = ['#e2e8f0', '#1e293b', '#b91c1c', '#1d4ed8', '#15803d', '#ca8a04', '#64748b', '#f97316', '#0e7490', '#f8fafc']
 export const VERKEHR: readonly BahnAuto[] = ARTEN.flatMap((a, spur) => Array.from({ length: a.n }, (_, i): BahnAuto => { const n = spur * 100 + i; return { n, spur, v: a.v, s0: (LANG * (i + ZF(n) * 0.55)) / a.n, kind: a.k[Math.floor(ZF(n + 7) * a.k.length)], color: LACK[Math.floor(ZF(n + 13) * LACK.length)] } }))
+/** Bohrfix-Kombis: schneller als alle anderen, immer links, mit Lichthupe (bohrfix.ts) */
+export const DRAENGLER: readonly BahnAuto[] = [0, 1].map((i): BahnAuto => ({ n: 900 + i, spur: 3, v: 99, s0: (LANG * (i + 0.3)) / 2, kind: 'bohrfix', color: '#cf1019' }))
+/** So weit voraus machen die anderen Platz (`dv` = wie viel schneller er ist) */
+export const platzWeg = (dv: number): number => 45 + Math.max(0, dv) * 2.7
 /** Ab diesem Abstand bremst ein Auto für ein langsameres vor ihm (`dv` = Unterschied in m/s); reicht bei 14 m/s² immer */
 export const bremsWeg = (dv: number): number => 8 + Math.max(0, dv) * 0.8 + (Math.max(0, dv) ** 2) / 25
 /** Fahrplan: Ort des Autos zur Uhrzeit t (s) */

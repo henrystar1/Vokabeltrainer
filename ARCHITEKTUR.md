@@ -1267,6 +1267,12 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 269 – Bohrfix-Kombi, Motorhauben
+- `race/bohrfix.ts` (Zähler `vt-ueberholt`, Ziel 100, Auto-Daten), `bohrfixAuto.ts` (Schriftzug, Dachträger, Lichthupe über `nurHupe` in `goldLicht.ts`). Belohnung wie beim Kristall 300: lokal über `useRaceCars.ts`, auf allen Geräten mit SQL 0147 (`bohrfix_auto`).
+- Autobahn: `DRAENGLER` fahren nach der Uhr wie `VERKEHR`, aber schneller (Nummern ab 900). `kommt(q)` in `autobahnSys.ts` lässt die anderen Autos ausweichen, `platzWeg` sagt ab welchem Abstand. `andere()` meldet mit `dr`, dass jemand selbst den Bohrfix-Kombi fährt.
+- `race/motoren.ts`: Daten und Modell je Fahrzeugart (`MOTOREN`, selbst gebaute Autos = `eigen`). Neue Fahrzeugart: hier einen Eintrag ergänzen, der Test prüft das.
+- `race/motorhaube.ts`: `baueHaube` schneidet die Haube wie `heckklappe.ts` aus der fertigen Form (`autoTeile`, `schneide`) und stellt danach alles zurück. Türen und Kofferraum schließen die Haube vorher über `userData.haubeWeg`.
+
 ## Update 268 – Karosserien, Flughafenfeuerwehr, schnellere Autobahn
 - `race/karosserie.ts`: `hull` baut die Außenhaut aus Querschnitten mit echten Radkästen; `auflage`/`linie` legen Lampen, Grill, Fugen und Leuchtbänder genau auf die Haut. Maße je Modell stehen in `FORM` (`scene.ts`), Lampen und Felgen in `carMesh.ts`. Buggy und Formelwagen: `rennform.ts`.
 - Fernform: `stufe.grob` baut dieselbe Form mit wenigen Dreiecken. `userData.klein` am Mesh liefert sie an `gfx/buendel.ts` (ab 48 m, im Sparmodus 26 m). Verbeulte Autos behalten dort ihre eigene Form.

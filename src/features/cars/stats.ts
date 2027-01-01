@@ -23,6 +23,8 @@ export const KIND_STATS: Record<string, KindStats> = {
   zweihundert: { kmh: 330, acc: 32, turn: 2.15, brake: 51 },
   zweigold: { kmh: 340, acc: 34, turn: 2.2, brake: 52 },
   kristall: { kmh: 460, acc: 42, turn: 2.35, brake: 64 },
+  /** Außendienst-Kombi von der linken Spur, nur als Belohnung (race/bohrfix.ts) */
+  bohrfix: { kmh: 360, acc: 33, turn: 1.95, brake: 54 },
   /** SWAT-Panzerwagen: sehr schnell, schwer, hält viel aus (Schadensfaktor in KIND_TOUGH) */
   swat: { kmh: 310, acc: 30, turn: 1.8, brake: 50 },
   ambulance: { kmh: 190, acc: 17, turn: 1.55, brake: 36 },
@@ -60,7 +62,7 @@ export const carKmh = (kind: string, kmh?: number | null): number => (kmh && kmh
 
 /** Abmessungen der Karosserie in Metern (Länge × Breite) – gleiche Werte wie im 3D-Modell, dienen als Hitbox. */
 export const KIND_DIMS: Record<string, { len: number; wid: number }> = {
-  kleinwagen: { len: 3.9, wid: 1.8 }, limousine: { len: 4.8, wid: 1.9 }, kombi: { len: 4.8, wid: 1.9 }, suv: { len: 4.7, wid: 2.0 },
+  kleinwagen: { len: 3.9, wid: 1.8 }, limousine: { len: 4.8, wid: 1.9 }, kombi: { len: 4.8, wid: 1.9 }, bohrfix: { len: 4.8, wid: 1.9 }, suv: { len: 4.7, wid: 2.0 },
   pickup: { len: 5.3, wid: 2.0 }, cabrio: { len: 4.3, wid: 1.85 }, sportwagen: { len: 4.5, wid: 1.95 }, bus: { len: 6.6, wid: 2.2 },
   oldtimer: { len: 4.4, wid: 1.8 }, buggy: { len: 3.4, wid: 1.9 }, monstertruck: { len: 4.8, wid: 2.4 }, muscle: { len: 4.9, wid: 1.95 },
   rallye: { len: 4.1, wid: 1.85 }, gt: { len: 4.7, wid: 2.0 }, hypercar: { len: 4.6, wid: 2.05 }, rennwagen: { len: 5.0, wid: 2.0 },

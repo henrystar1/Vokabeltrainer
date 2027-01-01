@@ -50,7 +50,7 @@ export function carTopOf(THREE: typeof T, key: string, mesh: T.Object3D, hw: num
   mesh.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out: number[] = [], skip = mesh.userData.jets as T.Object3D | undefined, puffs = new Set(mesh.userData.puffs as T.Object3D[] | undefined)
   const visit = (o: T.Object3D): void => {
-    if (o === skip || puffs.has(o) || (o as T.Sprite).isSprite) return
+    if (o === skip || puffs.has(o) || (o as T.Sprite).isSprite || o.userData.noCast) return
     const q = o as T.Mesh; if (q.isMesh && q.visible && q.geometry.attributes.position) { const p = q.geometry.attributes.position, ix = q.geometry.index, n = ix ? ix.count : p.count; m.multiplyMatrices(inv, q.matrixWorld); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m); out.push(v.x, v.y, v.z) } }
     for (const c of o.children) visit(c)
   }
