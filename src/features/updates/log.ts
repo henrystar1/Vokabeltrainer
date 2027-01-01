@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 267,
+    title: 'Update 267: Immer die neueste Version',
+    items: [
+      'Die Website fragt beim Öffnen und danach alle paar Minuten nach der neuesten Version und lädt sie von selbst. In der Stadt geht es danach an derselben Stelle weiter.',
+      'Mitten im Quiz, beim Schreiben, beim Telefonieren oder im Spiel wird nichts unterbrochen. Dann erscheint oben „Update ist da“ mit dem Knopf „Jetzt laden“.',
+    ],
+  },
+  {
     nr: 266,
     title: 'Update 266: Stadt lädt ohne lange Hänger',
     items: [

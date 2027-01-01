@@ -73,9 +73,11 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
+  // Fragen nach der neuesten Version gehen immer direkt ans Netz
+  if (req.cache === 'no-store' || req.cache === 'reload' || url.pathname.endsWith('/version.json')) return
   if (req.mode === 'navigate') {
     // Seite: erst Netz (immer die neueste Version), ohne Netz die gemerkte Startseite
-    event.respondWith(fetch(req).then((res) => { const c = res.clone(); void caches.open(SHELL).then((ch) => ch.put(self.registration.scope, c)); return res }).catch(() => caches.match(self.registration.scope).then((r) => r || caches.match(req)).then((r) => r || new Response('Offline', { status: 503 }))))
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => { const c = res.clone(); void caches.open(SHELL).then((ch) => ch.put(self.registration.scope, c)); return res }).catch(() => caches.match(self.registration.scope).then((r) => r || caches.match(req)).then((r) => r || new Response('Offline', { status: 503 }))))
     return
   }
   // Dateien: aus dem Cache, im Hintergrund erneuern

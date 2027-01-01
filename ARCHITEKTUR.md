@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 267 – Immer die neueste Version
+- Der Build schreibt `version.json` (`nr` aus `src/version.ts`, `bau` = Zeitpunkt, `vite.config.ts`). Verglichen wird `bau` mit `__BAU__` im Skript, deshalb wirkt auch ein Build mit gleicher Nummer.
+- `lib/neueste.ts` + `features/version/NeueVersion.tsx`: gefragt wird beim Öffnen, bei Rückkehr aus dem Hintergrund, bei neuem Netz und alle 3 Minuten. `darfJetzt` entscheidet über sofortiges Neuladen oder Hinweis.
+- Wer etwas Ungespeichertes hat, meldet das wie bisher über `beforeunload` (`preventDefault`): Dann lädt nichts von selbst neu. Neue Editoren und Quizze deshalb so absichern.
+- Neu geladen wird erst, wenn der Server wirklich ein anderes `main-….js` ausliefert, und höchstens zweimal je Version (`darfVersuch`).
+- `sw.js`: Seitenaufrufe fragen mit `no-cache` nach, `version.json` und Anfragen mit `no-store`/`reload` gehen am Zwischenspeicher vorbei.
+
 ## Update 266 – Laden ohne lange Pausen
 - Anlass: Absturzberichte „Das Bild stand 10/12 Sekunden lang still“ (iPad, kurz nach dem Start). Messen nur mit echter Uhr (`?real`) und gebremster CPU: Mit der Testuhr greift das Zeitlimit von `Stages.step` nicht, dann sieht jeder Aufbau wie ein Hänger aus.
 - `stanze` sortiert Instanzen grob über den Abstand aus; die Flüsse sind mehrere Aufträge (`flussLoecher`, dann `baueFluesse`). `Batch.box` rechnet Quader direkt aus einer Vorlage.
