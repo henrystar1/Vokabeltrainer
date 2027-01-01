@@ -8,6 +8,7 @@ export const UPDATE_LOG: UpdateEntry[] = [
     items: [
       'Verwaltung → Mitteilungen: Das Feld PUSH_SECRET ist weg. Die App und Supabase regeln das jetzt selbst, du drückst nur noch auf „Jetzt prüfen“.',
       'Der Fehler „DELETE requires a WHERE clause“ beim Prüfen ist behoben.',
+      'Spiel: In einer Kurve der Eisenbahn konnte man kurz durch den Zug laufen. Jetzt ist er überall fest.',
     ],
   },
   {

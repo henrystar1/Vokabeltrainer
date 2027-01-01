@@ -183,7 +183,7 @@ export function trainBoxes(tMs: number): TrainBox[] {
 }
 /** Rückschub an stehenden oder fahrenden Zügen (zu Fuß, seitlich gegen den Wagenkasten) */
 export function transitPush(x: number, z: number, y: number, r = 0.1): { nx: number; nz: number; depth: number } | null {
-  if (!(x < -840 || z < -830 || z > 735) || y > 6) return null
+  if (!(x < -815 || z < -815 || z > 735) || y > 6) return null
   for (const b of trainBoxes(Math.floor(Date.now() / 16) * 16)) {
     const dx = x - b.x, dz = z - b.z
     if (Math.abs(dx) > 9 || Math.abs(dz) > 9 || y > b.y + 3.6) continue

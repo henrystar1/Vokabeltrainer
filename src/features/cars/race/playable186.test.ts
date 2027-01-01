@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { hillH } from './mountains'
 import { rollH } from './terrain'
 import { inSea, SEA_Y, waterLevel } from './lake'
@@ -23,7 +23,8 @@ describe('Update 186', () => {
   it('Eisenbahn fährt um die Stadt herum und ist fest', () => {
     const rail = LINES.find((l) => l.id === 'rail')!
     for (let d = 0; d < lineLen(rail); d += 25) { const p = pointOn(rail, d); expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeGreaterThan(CITY.half + 20) }
-    const t = Math.floor(Date.now() / 16) * 16, b = trainBoxes(t)[0]; expect(b.len).toBeGreaterThan(10); expect(transitPush(b.x, b.z, b.y + 1)).not.toBeNull()
+    // feste Uhrzeiten über eine halbe Stunde, damit der Test nicht von der echten Uhr abhängt
+    for (let t = 1.7988e12; t < 1.7988e12 + 1.8e6; t += 1600) { const uhr = vi.spyOn(Date, 'now').mockReturnValue(t); for (const b of trainBoxes(t)) { expect(b.len).toBeGreaterThan(10); expect(transitPush(b.x, b.z, b.y + 1), `${b.x},${b.z}`).not.toBeNull() } uhr.mockRestore() }
   })
   it('Aliens laufen heran, schlagen zu und sterben durch Treffer', () => {
     let a = newAlien(20, 0, 0), hits = 0; for (let i = 0; i < 900; i++) { const r = alienStep(a, 0, 0, 0, 1 / 60); a = r.a; hits += r.hit ? 1 : 0 }
