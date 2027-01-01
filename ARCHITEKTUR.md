@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 268 – Karosserien, Flughafenfeuerwehr, schnellere Autobahn
+- `race/karosserie.ts`: `hull` baut die Außenhaut aus Querschnitten mit echten Radkästen; `auflage`/`linie` legen Lampen, Grill, Fugen und Leuchtbänder genau auf die Haut. Maße je Modell stehen in `FORM` (`scene.ts`), Lampen und Felgen in `carMesh.ts`. Buggy und Formelwagen: `rennform.ts`.
+- Fernform: `stufe.grob` baut dieselbe Form mit wenigen Dreiecken. `userData.klein` am Mesh liefert sie an `gfx/buendel.ts` (ab 48 m, im Sparmodus 26 m). Verbeulte Autos behalten dort ihre eigene Form.
+- `parkAutos.ts`: `flugAutos` nutzt dieselben festen Plätze wie das Parkhaus (Nummern ab 16, sichtbar bis 450 m), darin auch die beiden Löschzüge. `keepTrucks`/`fetchTrucks` lassen feste Löschzüge in Ruhe.
+- `retter.ts`: Auftrag `flugzeug`, Landung nach `flugOrt(t)`, Brände `flugBraende`. `flieger()` macht das Flugzeug fest für Autos. Start bei `FLUG_WACHE`.
+- Autobahn: `bremsWeg(dv)` ersetzt den festen Abstand; `Fz.zu` ist die Spur, auf die ein Auto wechselt.
+
 ## Update 267 – Immer die neueste Version
 - Der Build schreibt `version.json` (`nr` aus `src/version.ts`, `bau` = Zeitpunkt, `vite.config.ts`). Verglichen wird `bau` mit `__BAU__` im Skript, deshalb wirkt auch ein Build mit gleicher Nummer.
 - `lib/neueste.ts` + `features/version/NeueVersion.tsx`: gefragt wird beim Öffnen, bei Rückkehr aus dem Hintergrund, bei neuem Netz und alle 3 Minuten. `darfJetzt` entscheidet über sofortiges Neuladen oder Hinweis.

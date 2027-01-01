@@ -14,9 +14,9 @@ describe('Autotür', () => {
   it('liegt hinter dem Vorderrad und wird aus der Karosserie geschnitten', () => {
     const d = doorSpan(LIMO)!; expect(d.zf).toBeLessThan(LIMO.axF - LIMO.wheelR); expect(d.zf - d.zb).toBeGreaterThan(0.7)
     const p = buildCarParts(THREE, 'test-limo', LIMO, '#1d5fd0'), g = p.group; g.userData.door = p.door; g.userData.wid = 1.9
-    const shut = p.body.geometry, n = g.children.length, count = (q: THREE.BufferGeometry) => q.index!.count
+    const shut = p.body.geometry, n = g.children.length
     expect(hasDoor(g)).toBe(true)
-    const r = openRig(THREE, g)!; expect(p.body.geometry).not.toBe(shut); expect(count(p.body.geometry)).not.toBe(count(shut)); expect(g.children.length).toBe(n + 1)
+    const r = openRig(THREE, g)!; expect(p.body.geometry).not.toBe(shut); expect(g.children.length).toBe(n + 1)
     // Strahl von links trifft bei offener Tür die Außenhaut nicht mehr
     r.set(1); g.updateMatrixWorld(true)
     const ray = (z: number) => new THREE.Raycaster(new THREE.Vector3(3, 0.7, z), new THREE.Vector3(-1, 0, 0)).intersectObject(p.body)

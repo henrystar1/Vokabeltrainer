@@ -41,13 +41,16 @@ export const AIRPORT = {
 }
 export const HANGAR = AIRPORT.hangars
 /** Bodenfahrzeuge und Fracht (h nur 0 / ±90° / 180°) */
-export const BODEN: ReadonlyArray<{ art: 'tank' | 'feuer' | 'bus' | 'treppe' | 'zug' | 'fracht'; x: number; z: number; h: number }> = [
+export const BODEN: ReadonlyArray<{ art: 'tank' | 'bus' | 'treppe' | 'zug' | 'fracht'; x: number; z: number; h: number }> = [
   { art: 'fracht', x: 748, z: 2006.4, h: 0 }, { art: 'fracht', x: 834, z: 2006.4, h: 0 }, { art: 'tank', x: 822, z: 1976, h: Math.PI }, { art: 'zug', x: 815, z: 1998, h: Math.PI / 2 }, { art: 'treppe', x: 762, z: 1972, h: Math.PI / 2 }, { art: 'bus', x: 868, z: 1990, h: 0 }, { art: 'zug', x: 730, z: 1985, h: 0 },
-  { art: 'feuer', x: 660, z: 2044, h: Math.PI }, { art: 'feuer', x: 676, z: 2044, h: Math.PI }, { art: 'tank', x: 640, z: 1990, h: 0 },
+  { art: 'tank', x: 640, z: 1990, h: 0 },
 ]
-const B_MASS = { tank: [2.6, 9.6], feuer: [2.9, 9.2], bus: [2.8, 11.1], treppe: [2, 6], zug: [1.8, 11.5], fracht: [6.9, 2.2] } as const
+const B_MASS = { tank: [2.6, 9.6], bus: [2.8, 11.1], treppe: [2, 6], zug: [1.8, 11.5], fracht: [6.9, 2.2] } as const
 /** Hangars sind offen: Seiten, Rückwand und die Torflügel sind fest, dazu die Maschinen darin */
 const hangarWand = (h: ARect, i: number): ARect[] => { const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2; return [{ ...h, x1: h.x0 + 0.5 }, { ...h, x0: h.x1 - 0.5 }, { ...h, z0: h.z1 - 1.9 }, { x0: h.x0, x1: cx - 20, z0: h.z0 - 0.7, z1: h.z0 + 0.5 }, { x0: cx + 20, x1: h.x1, z0: h.z0 - 0.7, z1: h.z0 + 0.5 }, ...(i ? [rc(cx - 10, cz + 3, 1.4, 6.4), rc(cx + 9, cz + 4, 1.4, 6.4)] : [rc(cx - 9, cz + 1, 2.4, 13.6), rc(cx - 9, cz + 3.2, 9.4, 4.4)])] }
+/** Löschzüge der Flughafenfeuerwehr: echte Autos, mit denen man fahren kann (parkAutos.ts) */
+export const FLUG_LOESCHER = [{ x: 660, z: 2044, h: Math.PI }, { x: 676, z: 2044, h: Math.PI }] as const
+export const FLUG_WACHE = { x: 668, z: 2047 }
 export const AIRPORT_SOLIDS: ReadonlyArray<ARect> = [...AIRPORT.hangars.flatMap(hangarWand), ...BODEN.map((b) => { const [w, l] = B_MASS[b.art], q = Math.abs(Math.sin(b.h)) > 0.5; return rc(b.x, b.z, q ? l : w, q ? w : l) }), AIRPORT.tower, AIRPORT.fuel, AIRPORT.fire, rc(790, 1984, 40, 6)]
 /** Geparkte Flugzeuge: Rumpf und Flügel als Rechtecke (Nase zeigt nach −z) */
 export const PARKED_JETS: ReadonlyArray<ARect> = [

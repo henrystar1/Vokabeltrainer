@@ -1,5 +1,6 @@
 import type * as T from 'three'
-import { cabRing, carMaterials, hull, kitOf, pillars, section, type CarShape, type DoorSrc } from './carMesh'
+import { carMaterials, hull, kitOf, pillars, saeulen, section, type CarShape, type DoorSrc } from './carMesh'
+import { SEITEN, querschnitt } from './karosserie'
 import { Batch } from './gfx/meshKit'
 import { isSwat, swatRig } from './swatDoors'
 
@@ -21,7 +22,7 @@ export function rearSpan(s: CarShape): DoorSpan | null {
 }
 /** Fahrersitz (Mitte der Sitzfläche) und Dachhöhe im Autosystem */
 export function seatOf(s: CarShape, d: DoorSpan): { x: number; y: number; z: number; top: number } {
-  return { x: s.wid * 0.2, y: s.open ? s.belt + 0.14 : s.box ? s.floor + 0.62 : s.floor + 0.24, z: (d.zf + d.zb) / 2 - 0.16, top: s.open ? 9 : s.belt + s.cabH }
+  return { x: s.wid * 0.2, y: s.open ? s.floor + 0.3 : s.box ? s.floor + 0.62 : s.floor + 0.24, z: (d.zf + d.zb) / 2 - 0.16, top: s.open ? 9 : s.belt + s.cabH }
 }
 
 type V = [number, number, number]
@@ -58,14 +59,13 @@ function makeDoorKit(THREE: THREE, key: string, s: CarShape, back = false): Door
   if (closed) {
     const ring = (t: number): V[] => { const c = cab(s, t), [wb, wf] = winEnds(c, d), a0 = angOf(c, wf), a1 = Math.PI * 2 + angOf(c, wb), N = 48; return Array.from({ length: N + 1 }, (_, i) => { const a = mix(a0, a1, i / N), x = Math.cos(a), z = Math.sin(a); return [Math.sign(x) * Math.pow(Math.abs(x), 2 / c.e) * c.hw, c.y, c.zm + Math.sign(z) * Math.pow(Math.abs(z), 2 / c.e) * c.hz] as V }) }
     glass = sheet(THREE, LV.map(ring))
-    const cap = base.cap!, pil = pillars(THREE, s, [0.155, 0.345, 0.655, 0.845, ...(s.cabLen > 1.9 ? [0.495] : [])], 0.013)
+    const cap = base.cap!, pil = pillars(THREE, s, saeulen(s))
     // Holm hinter der Tür
     const strip = (from: (c: CabLine) => number, to: (c: CabLine) => number, out: number) => sheet(THREE, LV.map((t) => { const c = cab(s, t); return Array.from({ length: 6 }, (_, i) => { const z = mix(from(c), to(c), i / 5); return [sideX(c, z) + out, c.y, z] as V }) }))
     const jamb = strip((c) => winEnds(c, d)[0] - 0.09, (c) => winEnds(c, d)[0], 0.012)
     roof = one((b) => { b.geo(cap.clone(), M); b.geo(pil, M); b.geo(jamb, M) })
-    // Fensterrahmen am Türblatt; der hintere ist so breit wie die Mittelsäule des geschlossenen Autos
-    const pillarF = (t: number) => { const r = cabRing(s, t), f = 0.018 * r.length, k = f - Math.floor(f), i = Math.floor(f); return mix(r[i][2], r[i + 1][2], k) }
-    const rearTo = LV.map((t) => { const [wb, wf] = winEnds(cab(s, t), d); return s.cabLen > 1.9 && !s.box && !back ? Math.min(wf - 0.3, Math.max(wb + 0.05, pillarF(t))) : wb + 0.05 })
+    // Fensterrahmen am Türblatt
+    const rearTo = LV.map((t) => { const [wb, wf] = winEnds(cab(s, t), d); return Math.min(wf - 0.2, wb + 0.07) })
     const at = (i: number) => { const c = cab(s, LV[i]), [wb, wf] = winEnds(c, d); return { c, wb, wf, r: Math.max(wb + 0.05, rearTo[i]) } }
     const band = (f: (i: number) => [number, number], o: number, flip = false) => sheet(THREE, LV.map((_, i) => { const { c } = at(i), [a, b] = f(i); return Array.from({ length: 6 }, (_, k) => { const z = mix(a, b, k / 5); return [sideX(c, z) + o, c.y, z] as V }) }), flip)
     for (const [o, fl] of [[0.013, false], [-0.02, true]] as const) { paint.push((b) => b.geo(band((i) => [at(i).wb, at(i).r], o, fl), M)); paint.push((b) => b.geo(band((i) => [at(i).wf - 0.045, at(i).wf], o, fl), M)) }
@@ -73,7 +73,7 @@ function makeDoorKit(THREE: THREE, key: string, s: CarShape, back = false): Door
     leafGlass = one((b) => { b.geo(band((i) => [at(i).r - 0.01, at(i).wf - 0.03], 0, false), M); b.geo(band((i) => [at(i).r - 0.01, at(i).wf - 0.03], -0.006, true), M) }).translate(-hx, 0, -zf)
   }
   // Außenhaut der Tür folgt genau der Karosserie, innen Verkleidung, ringsum geschlossen
-  const row = (z: number, inn: number): V[] => { const { w, top, bot } = section(s, z), H = top - bot; return ([[0.97, 0.1], [1, 0.34], [0.985, 0.6], [0.995, 0.72], [0.955, 0.88], [0.86, 0.98]] as const).map(([k, y]) => [w * k - inn, bot + H * y, z] as V) }
+  const row = (z: number, inn: number): V[] => { return querschnitt(s, z).slice(1, SEITEN).map(([x, y]) => [x - inn, y, z] as V) }
   const zs = Array.from({ length: 9 }, (_, i) => mix(zb + 0.006, zf - 0.006, i / 8)), out = zs.map((z) => row(z, 0)), inn = zs.map((z) => row(z, 0.07))
   const mv = (g: T.BufferGeometry) => g.translate(-hx, 0, -zf)
   const leafPaint = mv(one((b) => { b.geo(sheet(THREE, out, true), M); for (const f of paint) f(b) }))
@@ -81,7 +81,7 @@ function makeDoorKit(THREE: THREE, key: string, s: CarShape, back = false): Door
   const midZ = (zf + zb) / 2, q = section(s, midZ), H = q.top - q.bot
   const leafDark = mv(one((b) => {
     b.geo(sheet(THREE, inn), M); for (const i of [0, 8]) both(b, [out[i], inn[i]])
-    for (const k of [0, 5]) both(b, [out.map((r) => r[k]), inn.map((r) => r[k])])
+    for (const k of [0, out[0].length - 1]) both(b, [out.map((r) => r[k]), inn.map((r) => r[k])])
     // Armlehne, Ablage
     b.box(M, 0.07, 0.05, (zf - zb) * 0.5, q.w * 0.985 - 0.1, q.bot + H * 0.62, midZ); b.box(M, 0.05, 0.12, (zf - zb) * 0.62, q.w * 0.97 - 0.09, q.bot + H * 0.24, midZ)
   }))

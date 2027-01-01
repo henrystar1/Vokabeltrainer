@@ -5,7 +5,7 @@ import { SWAT_GUN, type GunRig } from './swatGun'
 
 type THREE = typeof T
 /** Streifenwagen: kräftige Limousine mit blau-gelbem Muster, Rammschutz, Suchscheinwerfer und Lichtbalken (eigener Entwurf). */
-const CRUISER: CarShape = { len: 4.75, wid: 1.92, floor: 0.24, belt: 0.92, cabLen: 2.75, cabH: 0.54, cabZ: -0.3, rakeF: 0.85, rakeR: 0.6, nose: 0.8, tail: 0.95, wheelR: 0.38, wheelW: 0.28, axF: 1.5, axR: -1.42, rim: 'classic' }
+const CRUISER: CarShape = { len: 4.8, wid: 1.9, floor: 0.19, belt: 0.92, cabH: 0.53, cabLen: 3.1, cabZ: -0.22, rakeF: 1.0, rakeR: 0.95, nose: 0.77, tail: 0.99, wheelR: 0.35, wheelW: 0.24, axF: 1.45, axR: -1.42, rim: 'classic', front: 'limo', heck: 'block' }
 let mats: { blue: T.Material; yel: T.Material; white: T.Material; off: T.Material; lens: T.Material; glow: T.Material; steel: T.Material } | null = null
 const M = (THREE: THREE) => (mats ??= {
   blue: new THREE.MeshStandardMaterial({ color: 0x1746b8, roughness: 0.35, metalness: 0.25, emissive: 0x0a2468, emissiveIntensity: 0.35 }), yel: new THREE.MeshStandardMaterial({ color: 0xd8ee2a, roughness: 0.4, emissive: 0x5a6600, emissiveIntensity: 0.5 }), white: new THREE.MeshStandardMaterial({ color: 0xf2f5f8, roughness: 0.35 }),
@@ -44,12 +44,11 @@ export function dressCruiser(THREE: THREE, g: T.Group): { red: T.Mesh; blue: T.M
     for (let i = 0; i < 16; i++) { const z = -h + 0.42 + i * 0.262, q = section(s, z); if (Math.abs(z - s.axF) < 0.5 || Math.abs(z - s.axR) < 0.5) continue; for (const r of [0, 1]) b.box((i + r) % 2 ? m.blue : m.yel, 0.012, 0.15, 0.255, sx * (q.w * 0.995 + 0.004), q.bot + 0.31 + r * 0.15, z) }
     for (const z of [s.axF, s.axR]) for (let i = 0; i < 4; i++) { const zz = z - 0.39 + i * 0.262, q = section(s, zz); b.box(i % 2 ? m.blue : m.yel, 0.012, 0.06, 0.255, sx * (q.w * 0.99 + 0.004), q.top - 0.09, zz) }
     const t = label(THREE, 'POLIZEI', 1.25, 0.22, '#123a9c'); t.rotation.y = (sx * Math.PI) / 2; t.position.set(sx * (section(s, -0.15).w + 0.014), s.belt - 0.09, -0.15); g.add(t)
-    b.cyl(m.off, 0.07, 0.085, 0.12, sx * 0.9, s.belt + 0.2, 0.72, 14, Math.PI / 2); b.cyl(m.glow, 0.066, 0.066, 0.01, sx * 0.9, s.belt + 0.2, 0.785, 14, Math.PI / 2) // Suchscheinwerfer
+    b.cyl(m.off, 0.055, 0.07, 0.1, sx * 0.74, s.belt + 0.09, 0.98, 14, Math.PI / 2); b.cyl(m.glow, 0.052, 0.052, 0.01, sx * 0.74, s.belt + 0.09, 1.035, 14, Math.PI / 2) // Suchscheinwerfer
     b.cyl(m.off, 0.028, 0.028, 0.62, sx * 0.42, 0.52, h + 0.13, 10); b.box(m.glow, 0.16, 0.035, 0.02, sx * 0.24, 0.62, h + 0.055)
   }
   for (const y of [0.34, 0.56, 0.78]) b.cyl(m.off, 0.026, 0.026, y === 0.78 ? 0.9 : 1.28, 0, y, h + 0.14, 10, 0, Math.PI / 2) // Rammschutz
   b.box(dark, 1.5, 0.06, 0.16, 0, 0.27, h + 0.04); b.box(m.blue, 1.25, 0.012, 0.34, 0, section(s, h * 0.55).top + 0.045, h * 0.55, 0, 0.1)
-  for (let i = 0; i < 8; i++) b.box(i % 2 ? m.yel : m.blue, 0.17, 0.12, 0.012, -0.6 + i * 0.171, 0.5, -h - 0.028) // Heckstreifen
   for (const [x, l] of [[-0.35, 0.55], [0.32, 0.36]] as const) b.cyl(m.off, 0.006, 0.01, l, x, roofY + l / 2, -1.12, 6, -0.15); b.box(m.off, 0.12, 0.05, 0.2, 0, roofY + 0.03, -1.05)
   b.build(g)
   const hood = label(THREE, 'POLIZEI', 1.15, 0.24, '#f4f8ff'); hood.rotation.set(-Math.PI / 2 + 0.1, 0, Math.PI); hood.position.set(0, section(s, h * 0.55).top + 0.056, h * 0.55); g.add(hood)

@@ -3,6 +3,18 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 268,
+    title: 'Update 268: Autos wie in echt und ein Notfall am Flughafen',
+    items: [
+      'Alle Autos haben eine neue Karosserie mit echten Proportionen, Radkästen, Scheinwerfern, Kühlergrill, Felgen, Fugen und Kennzeichen. Auch 200 Gold, Kristall 300, Streifenwagen, Buggy, Rennwagen und Monstertruck sind neu gebaut.',
+      'In der Ferne zeigt das Spiel einfachere Modelle, damit es flüssig bleibt.',
+      'Autobahn: Der Verkehr ist schneller, ganz links rasen Supersportwagen mit über 300 km/h. Sie bremsen rechtzeitig und wechseln die Spur.',
+      'Die Rakete steht wieder auf der Rampe statt mitten in der Stadt.',
+      'Flughafen: Auf dem Parkplatz stehen richtige Autos zum Einsteigen, vor der Flughafenfeuerwehr zwei fahrbare Löschzüge.',
+      'Neuer Auftrag „Flugzeug löschen“: Ein Flugzeug landet mit brennendem Triebwerk. Lösch es, öffne die Notrutsche und rette den Piloten.',
+    ],
+  },
+  {
     nr: 267,
     title: 'Update 267: Immer die neueste Version',
     items: [

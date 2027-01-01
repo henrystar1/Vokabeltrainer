@@ -208,6 +208,7 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
     dk = a <= 0.35
     if (dk) { (scene.background as T.Color | null)?.setRGB(0, 0, 0); scene.fog?.color.setRGB(0, 0, 0) }
   }
+  park(ROCKET.x, 0.6, ROCKET.z, 'erde') // von Anfang an auf der Rampe
   return {
     rocket, setPose, park, tick, dark: () => dk, rovers, setFound, showPlate,
     dispose: () => { scene.remove(root); scene.remove(sky); scene.remove(earth); scene.remove(world) },

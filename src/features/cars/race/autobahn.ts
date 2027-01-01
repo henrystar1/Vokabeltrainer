@@ -142,10 +142,12 @@ export function bahnFolge(c: Car, r: Car, inp: Input, st: CarStats, dt: number, 
 export interface BahnAuto { n: number; spur: number; v: number; s0: number; kind: string; color: string }
 const ZF = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 const ARTEN: ReadonlyArray<{ n: number; v: number; k: readonly string[] }> = [
-  { n: 22, v: 25, k: ['bus', 'pickup', 'suv', 'bus', 'oldtimer'] }, { n: 20, v: 33, k: ['kleinwagen', 'limousine', 'suv', 'kombi'] },
-  { n: 16, v: 42, k: ['limousine', 'suv', 'kombi', 'pickup'] }, { n: 11, v: 54, k: ['sportwagen', 'gt', 'muscle', 'hypercar'] }]
+  { n: 20, v: 27, k: ['bus', 'pickup', 'suv', 'bus', 'oldtimer'] }, { n: 18, v: 42, k: ['kleinwagen', 'limousine', 'suv', 'kombi', 'muscle'] },
+  { n: 15, v: 61, k: ['sportwagen', 'limousine', 'gt', 'rallye', 'cabrio'] }, { n: 12, v: 86, k: ['hypercar', 'supercar', 'sportwagen', 'gt', 'hypercar', 'rennwagen'] }]
 const LACK = ['#e2e8f0', '#1e293b', '#b91c1c', '#1d4ed8', '#15803d', '#ca8a04', '#64748b', '#f97316', '#0e7490', '#f8fafc']
 export const VERKEHR: readonly BahnAuto[] = ARTEN.flatMap((a, spur) => Array.from({ length: a.n }, (_, i): BahnAuto => { const n = spur * 100 + i; return { n, spur, v: a.v, s0: (LANG * (i + ZF(n) * 0.55)) / a.n, kind: a.k[Math.floor(ZF(n + 7) * a.k.length)], color: LACK[Math.floor(ZF(n + 13) * LACK.length)] } }))
+/** Ab diesem Abstand bremst ein Auto für ein langsameres vor ihm (`dv` = Unterschied in m/s); reicht bei 14 m/s² immer */
+export const bremsWeg = (dv: number): number => 8 + Math.max(0, dv) * 0.8 + (Math.max(0, dv) ** 2) / 25
 /** Fahrplan: Ort des Autos zur Uhrzeit t (s) */
 export const planS = (a: BahnAuto, t: number): number => mod(a.s0 + a.v * t)
 

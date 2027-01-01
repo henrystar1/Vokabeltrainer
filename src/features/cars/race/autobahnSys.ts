@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { ANSCHLUSS, ANZ, BAHN, DECKE, GANG, KELLER, LANG, LINKS, LUKE_A, REGAL, STELLPLATZ, TREPPE, VERKEHR, VERSTECK, ausS, ausfahrt, aufBahn, bahnJagd, bahnNick, bahnY, einS, einfahrt, halte, hoehe, imVersteck, lage, mod, nahBahn, naechste, ort, planS, rechts, torKaesten, torOrt, torStand, voraus, halleBei, imKeller } from './autobahn'
+import { ANSCHLUSS, ANZ, BAHN, DECKE, GANG, KELLER, LANG, LINKS, LUKE_A, REGAL, STELLPLATZ, TREPPE, VERKEHR, VERSTECK, ausS, ausfahrt, aufBahn, bahnJagd, bahnNick, bahnY, bremsWeg, einS, einfahrt, halte, hoehe, imVersteck, lage, mod, nahBahn, naechste, ort, planS, rechts, torKaesten, torOrt, torStand, voraus, halleBei, imKeller } from './autobahn'
 import { STUECKE, makeBahnMesh, stueckVon, type BahnMesh } from './autobahnMesh'
 import { setStatisch } from './customData'
 import { crash, type Car, type CarStats, type Input } from './physics'
@@ -15,7 +15,7 @@ export interface BahnDeps {
 }
 /** Polizeiauto, wie es RaceView führt */
 export interface BahnPolizei { car: Car; st: CarStats; kind: string; w?: unknown; men?: unknown[]; carGone?: boolean; sn?: unknown }
-interface Fz { n: number; m: T.Group; st: CarStats; car: Car; s: number; q: number; v: number; lag: number; /** nach einem Unfall: fährt nicht mehr nach Plan */ los: number; sch: T.Mesh; war: number }
+interface Fz { n: number; m: T.Group; st: CarStats; car: Car; s: number; q: number; /** Spur, auf die es wechselt */ zu: number; wt: number; v: number; lag: number; /** nach einem Unfall: fährt nicht mehr nach Plan */ los: number; sch: T.Mesh; war: number }
 const KEY_V = 'vt-versteck-autos', KEY_R = 'vt-bahn-runde'
 export function makeAutobahn(d: BahnDeps) {
   let mesh: BahnMesh | null = null; const teile = new Map<number, T.Group>(), tore = new Map<number, T.Group>(), autos = new Map<number, Fz>(), vorrat = new Map<string, T.Group[]>(), schatten: T.Mesh[] = [], fremd: T.Mesh[] = [], timer = new WeakMap<object, { t: number; fern: number }>()
@@ -44,14 +44,19 @@ export function makeAutobahn(d: BahnDeps) {
     const me = d.ich(), l = lage(me.x, me.z), t = uhr(), weit = d.sparsam() ? 260 : 380, hind = d.andere().map((o) => ({ ...lage(o.x, o.z), v: o.v })); let neu = 0
     for (const a of VERKEHR) {
       let f = autos.get(a.n); const plan = planS(a, t), s = f ? f.s : plan, e = Math.abs(voraus(l.s, s)); if (e > weit + (f ? 60 : 0)) { if (f) legWeg(f); continue }
-      if (!f) { if ((e < 150 && frisch <= 0) || neu++) continue; const m = nimmMesh(a.kind, a.color), st = d.statsFor(a.kind), sch = schatten.pop() ?? M().schatten(); m.visible = true; d.scene.add(m, sch); const p = ort(plan, SPUR(a.spur)); f = { n: a.n, m, st, s: plan, q: SPUR(a.spur), v: a.v, lag: 0, los: 0, sch, war: voraus(l.s, plan), car: { x: p.x, z: p.z, h: p.h, v: a.v, y: p.y, lvl: BAHN, dmg: 0, steer: 0, slip: 0, fly: 0, total: 0, idx: 0, lap: 0, offroad: false, bump: 0, pull: 1, hold: 0, hit: 0, cool: 0 } as Car }; autos.set(a.n, f) }
+      if (!f) { if ((e < 150 && frisch <= 0) || neu++) continue; const m = nimmMesh(a.kind, a.color), st = d.statsFor(a.kind), sch = schatten.pop() ?? M().schatten(); m.visible = true; d.scene.add(m, sch); const p = ort(plan, SPUR(a.spur)); f = { n: a.n, m, st, s: plan, q: SPUR(a.spur), zu: SPUR(a.spur), wt: 0, v: a.v, lag: 0, los: 0, sch, war: voraus(l.s, plan), car: { x: p.x, z: p.z, h: p.h, v: a.v, y: p.y, lvl: BAHN, dmg: 0, steer: 0, slip: 0, fly: 0, total: 0, idx: 0, lap: 0, offroad: false, bump: 0, pull: 1, hold: 0, hit: 0, cool: 0 } as Car }; autos.set(a.n, f) }
       if (f.los > 0) { // Unfall: rollt aus, bleibt stehen und reiht sich erst wieder ein, wenn niemand hinsieht
         f.los -= dt; f.car = { ...f.car, v: f.car.v * Math.max(0, 1 - dt * 0.7), h: f.car.h + f.car.steer * dt }; f.car.steer *= Math.max(0, 1 - dt * 1.4); const x = f.car.x + Math.sin(f.car.h) * f.car.v * dt, z = f.car.z + Math.cos(f.car.h) * f.car.v * dt, w = lage(x, z), g = halte(w.s, w.q, { s: f.s, q: f.q }, 1.3), o = ort(g.s, g.q); f.car = { ...f.car, x: o.x, z: o.z, y: o.y }; f.s = g.s; f.q = g.q; f.v = f.car.v; if (f.los <= 0 && e < 200) f.los = 1; else if (f.los <= 0) legWeg(f)
       } else {
         let vor = 1e9, vv = a.v; const sehe = (S: number, q: number, v: number, L: number) => { const x = voraus(f!.s, S); if (x > 0.5 && x - L < vor && Math.abs(q - f!.q) < 2.1) { vor = x - L; vv = v } }
         for (const o of hind) sehe(o.s, o.q, o.v, 4.8); for (const o of autos.values()) if (o !== f) sehe(o.s, o.q, o.v, (o.st.len + f.st.len) / 2 + 0.6)
-        const soll = vor < 8 + Math.max(0, f.v - vv) * 1.6 ? Math.max(0, Math.min(a.v, vor < 3 ? vv - 4 : vv)) : Math.min(a.v * 1.12, a.v + Math.max(0, f.lag) * 0.1); f.v += Math.max(-14 * dt, Math.min(4 * dt, soll - f.v)); f.s = mod(f.s + f.v * dt); f.lag = voraus(f.s, plan); if (Math.abs(f.lag) > 900) { legWeg(f); continue } if (f.lag < 0) f.s = plan
-        const o = ort(f.s, f.q); f.car = { ...f.car, x: o.x, z: o.z, h: o.h, y: o.y, v: f.v, steer: 0 }
+        
+        // Langsames Auto voraus: auf die Spur daneben, wenn dort Platz ist; später zurück auf die eigene
+        const platz = (q: number) => { const z = (S: number, Q: number, v: number) => { const x = voraus(f!.s, S); return Math.abs(Q - q) < 2.3 && x > -14 - Math.max(0, v - f!.v) * 2.5 && x < 24 + Math.max(0, f!.v - v) * 1.8 }; for (const o of hind) if (z(o.s, o.q, o.v)) return false; for (const o of autos.values()) if (o !== f && (z(o.s, o.q, o.v) || z(o.s, o.zu, o.v))) return false; return true }
+        if ((f.wt -= dt) <= 0 && Math.abs(f.q - f.zu) < 0.1) { f.wt = 0.35; if (vor < bremsWeg(a.v - vv) + 45 && vv < a.v - 4) { const n = [f.zu + 4, f.zu - 4].find((q) => Math.abs(q) < 6.5 && platz(q)); if (n !== undefined) { f.zu = n; f.wt = 1.2 } } else if (f.zu !== SPUR(a.spur)) { const n = f.zu + 4 * Math.sign(SPUR(a.spur) - f.zu); if (platz(n)) { f.zu = n; f.wt = 1.2 } } }
+        const q0 = f.q; f.q += Math.max(-3.2 * dt, Math.min(3.2 * dt, f.zu - f.q))
+        const soll = vor < bremsWeg(f.v - vv) ? Math.max(0, Math.min(a.v, vor < 3 ? vv - 4 : vv)) : Math.min(a.v * 1.12, a.v + Math.max(0, f.lag) * 0.1); f.v += Math.max(-14 * dt, Math.min(4 * dt, soll - f.v)); f.s = mod(f.s + f.v * dt); f.lag = voraus(f.s, plan); if (Math.abs(f.lag) > 900) { legWeg(f); continue } if (f.lag < 0) f.s = plan
+        const o = ort(f.s, f.q); f.car = { ...f.car, x: o.x, z: o.z, h: o.h + Math.atan2((f.q - q0) / Math.max(1e-3, dt), Math.max(6, f.v)), y: o.y, v: f.v, steer: 0 }
       }
       const w = voraus(l.s, f.s); if (!me.fuss && f.war > 0 && w <= 0 && f.war < 60 && me.v > f.v + 4) { ueber++; if (ueber % 25 === 0) d.say(`${ueber} Autos überholt!`) } f.war = w
     }
@@ -123,4 +128,4 @@ export function makeAutobahn(d: BahnDeps) {
   }
 }
 const aufStrasse = (c: Car, b: (x: number, z: number) => number) => (c.lvl ?? 0) === 0 && (c.y ?? 0) < b(c.x, c.z) + 2
-const drehe = (m: T.Group, v: number, dt: number) => { for (const w of (m.userData.wheels as T.Object3D[] | undefined) ?? []) { const r = w.children[0]; if (r) r.rotation.x = (r.rotation.x + (v * dt) / 0.34) % (Math.PI * 2) } }
+const drehe = (m: T.Group, v: number, dt: number) => { for (const w of (m.userData.wheels as T.Object3D[] | undefined) ?? []) { for (const r of w.children) r.rotation.x = (r.rotation.x + (v * dt) / 0.34) % (Math.PI * 2) } }

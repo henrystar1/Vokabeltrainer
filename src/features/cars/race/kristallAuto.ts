@@ -1,10 +1,11 @@
 import type * as T from 'three'
 import { aufBoden, blinkSeite } from './goldLicht'
+import { auflage, linie, section, taster, type CarShape } from './karosserie'
 /** Lichter, Kristallfinnen und ausklappbare Flügel des „Kristall 300“. Wie beim 200 Gold nur selbstleuchtende Flächen: auf jeder Grafikstufe und bei allen Spielern gleich. */
 interface KL { haupt: T.MeshBasicMaterial[]; zweit: T.MeshBasicMaterial[]; rot: T.MeshBasicMaterial; ringA: T.Mesh; ringB: T.Mesh; ringM: T.MeshBasicMaterial[]; zahl: T.MeshBasicMaterial; steine: T.Group; fl: T.Group[]; strahl: T.Mesh[]; auf: number; band: T.Mesh; vorn: T.Group; blink: { l: T.Group; r: T.Group; h: number; t: number; rate: number; seite: number; bis: number } }
 let rund: T.CanvasTexture | null = null, stern: T.CanvasTexture | null = null, ring: T.CanvasTexture | null = null, z300: T.CanvasTexture | null = null, kegel: T.CanvasTexture | null = null
 const male = (THREE: typeof T, w: number, h: number, f: (x: CanvasRenderingContext2D) => void): T.CanvasTexture => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (x) f(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
-export function bauKristall(THREE: typeof T, g: T.Group, L: number, W: number): void {
+export function bauKristall(THREE: typeof T, g: T.Group, L: number, W: number, sh: CarShape, rumpf: T.BufferGeometry): void {
   if (typeof document === 'undefined') return
   rund ??= male(THREE, 128, 128, (x) => { const q = x.createRadialGradient(64, 64, 2, 64, 64, 63); q.addColorStop(0, '#fff'); q.addColorStop(0.35, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128) })
   stern ??= male(THREE, 256, 256, (x) => { x.translate(128, 128); x.strokeStyle = '#fff'; for (let k = 0; k < 6; k++) { x.save(); x.rotate((k * Math.PI) / 3); x.globalAlpha = 0.9; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -118); x.lineTo(22, -88); x.lineTo(0, -58); x.lineTo(-22, -88); x.closePath(); x.stroke(); x.globalAlpha = 0.4; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -58); x.lineTo(0, -40); x.stroke(); x.restore() } })
@@ -14,17 +15,16 @@ export function bauKristall(THREE: typeof T, g: T.Group, L: number, W: number): 
   const B = (o: T.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, ...o }), add = (map: T.Texture | null, opacity: number) => B({ map, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   const m1 = B(), m2 = B(), rot = B({ color: 0xff2040 }), rand = add(null, 0.95), setz = (o: T.Object3D, geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, ro = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.renderOrder = ro; q.userData.noCast = true; o.add(q); return q }
   const show = new THREE.Group(); show.name = 'Kristall-Show'; g.add(show)
+  const hin = taster(rumpf, 'hinten'), vor = taster(rumpf, 'vorn'), lk = taster(rumpf, 'links'), q0 = section(sh, -L / 2 * 0.95), f0 = section(sh, L / 2 * 0.95), yr = q0.bot + (q0.top - q0.bot) * 0.805, yv = f0.bot + (f0.top - f0.bot) * 0.6
+  // Alle Lichter liegen auf der Karosserie: Linie über die Schulter, Schweller, feine Ringe in den Felgen, Leuchtband vorn und hinten
   for (const s of [-1, 1]) {
-    setz(show, new THREE.BoxGeometry(0.03, 0.045, 2.2), m1, s * (W * 0.5 + 0.045), 0.235, 0.02); setz(show, new THREE.BoxGeometry(0.03, 0.03, 1.5), m2, s * (W * 0.5 - 0.02), 0.8, -0.7)
-    for (const z of [1.44, -1.4]) { const r = setz(show, new THREE.TorusGeometry(0.285, 0.016, 8, 36), z > 0 ? m1 : m2, s * (W * 0.5 + 0.012), 0.35, z); r.rotation.y = Math.PI / 2; for (let k = 0; k < 6; k++) { const q = setz(r, new THREE.BoxGeometry(0.02, 0.2, 0.012), z > 0 ? m1 : m2, Math.cos((k * Math.PI) / 3) * 0.15, Math.sin((k * Math.PI) / 3) * 0.15, 0); q.rotation.z = (k * Math.PI) / 3 + Math.PI / 2 } }
-    // Scheinwerfer als Kristallsplitter
-    for (let k = 0; k < 3; k++) setz(show, new THREE.OctahedronGeometry(0.075 - k * 0.012).scale(1.5, 0.6, 1), m1, s * (0.42 + k * 0.19), 0.56 + k * 0.015, L / 2 - 0.06 - k * 0.05)
+    setz(show, new THREE.BoxGeometry(0.01, 0.014, 1.86), m1, s * (W * 0.5 + 0.044), 0.16, 0.02); const sl = linie(THREE, lk, [[0.95, 0.56], [-0.2, 0.585], [-0.92, 0.63]], 0.01, 0.008); if (s < 0) { sl.scale(-1, 1, 1); const ix = sl.index!; for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, a) } } setz(show, sl, m2, 0, 0, 0)
+    for (const z of [1.44, -1.4]) { const r = setz(show, new THREE.TorusGeometry(0.262, 0.006, 8, 40), z > 0 ? m1 : m2, s * (W * 0.5 + 0.004), 0.34, z); r.rotation.y = Math.PI / 2 }
   }
-  setz(show, new THREE.BoxGeometry(W * 0.86, 0.05, 0.03), rot, 0, 0.72, -L / 2 - 0.05); const band = setz(show, new THREE.PlaneGeometry(0.7, 0.34), add(rund, 1), 0, 0.42, L / 2 + 0.08, 4)
-  // Kristallfinnen auf dem Rücken
-  const glas = new THREE.MeshPhysicalMaterial({ color: 0xb9a8ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, emissive: 0x5a35ff, emissiveIntensity: 0.55 })
-  for (let k = 0; k < 5; k++) { const h = 0.2 + k * 0.06, f = setz(show, new THREE.OctahedronGeometry(1).scale(0.05, h, 0.15), glas, 0, 1.16 - k * 0.02 + h * 0.35, -0.55 - k * 0.32); f.rotation.x = -0.5; const e = new THREE.LineSegments(new THREE.EdgesGeometry(f.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); e.userData.noCast = true; f.add(e) }
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const f = setz(show, new THREE.OctahedronGeometry(1).scale(0.06, 0.1 + k * 0.03, 0.2), glas, s * W * 0.46, 0.86 + k * 0.03, -1.1 - k * 0.32); f.rotation.set(-0.6, 0, s * -0.35) }
+  setz(show, auflage(THREE, vor, 24, 1, (u, v) => [(u - 0.5) * W * 0.44, yv + (v - 0.5) * 0.014], 0.02), m1, 0, 0, 0); setz(show, auflage(THREE, hin, 30, 1, (u, v) => [(u - 0.5) * 2 * q0.w * 0.93, yr + (v - 0.5) * 0.026], 0.018), rot, 0, 0, 0); const band = setz(show, new THREE.PlaneGeometry(0.34, 0.16), add(rund, 1), 0, yv, L / 2 + 0.05, 4)
+  // Lack wie geschliffener Kristall: dreieckige Facetten in der Motorabdeckung
+  const glas = new THREE.MeshPhysicalMaterial({ color: 0xb9a8ff, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.55, emissive: 0x5a35ff, emissiveIntensity: 0.35, flatShading: true })
+  { const y = section(sh, -1.75).top + 0.04, q = setz(show, new THREE.ConeGeometry(0.36, 0.07, 6), glas, 0, y, -1.78); q.scale.z = 0.62 }
   // Flügel: liegen an, klappen beim Fliegen aus
   const fl = [-1, 1].map((s) => { const q = new THREE.Group(); q.position.set(s * W * 0.44, 0.42, -0.35); const p = new THREE.Shape(); p.moveTo(0, 0.55); p.lineTo(1.75, -0.35); p.lineTo(1.85, -0.75); p.lineTo(0, -0.75); const geo = new THREE.ExtrudeGeometry(p, { depth: 0.05, bevelEnabled: false }).rotateX(Math.PI / 2); if (s < 0) geo.scale(-1, 1, 1); const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0x8f7bff, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85, emissive: 0x3a1fd0, emissiveIntensity: 0.5, side: THREE.DoubleSide })); q.add(m); const k = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false })); q.add(k); setz(q, new THREE.BoxGeometry(0.07, 0.07, 0.62), m1, s * 1.8, -0.02, -0.55); q.visible = false; g.add(q); return q })
   const strahl = ([[-0.45, -L / 2 - 0.1], [0.45, -L / 2 - 0.1]] as const).map(([x, z]) => { const q = setz(show, new THREE.PlaneGeometry(0.75, 2.6).translate(0, -1.3, 0), add(kegel, 0.95), x, 0.45, z, 4); q.rotation.x = Math.PI / 2 + 0.06; q.visible = false; const r = q.clone(); r.rotation.set(0, 0, 0); r.position.set(0, 0, 0); r.rotation.y = Math.PI / 2; r.visible = true; q.add(r); return q })
@@ -44,7 +44,7 @@ export function tickKristall(g: T.Object3D, an: boolean, brems: boolean, now: nu
   q.auf += ((flug ? 1 : 0) - q.auf) * Math.min(1, dt / 220); const a = q.auf; q.fl.forEach((f, i) => { f.visible = a > 0.03; f.scale.x = Math.max(0.02, a); f.rotation.z = (i ? 1 : -1) * (0.5 * (1 - a) + 0.1 + Math.sin(now / 500) * 0.015) })
   for (const s of q.strahl) { s.visible = a > 0.15; s.scale.y = a * (0.8 + Math.random() * 0.35) }
   q.ringA.visible = q.ringB.visible = a < 0.5; q.ringA.rotation.y = -now / 620; q.ringB.rotation.y = now / 900; q.ringM[0].opacity = (an ? 1.4 : 0.6 + puls * 0.35) * (0.6 + nacht * 0.4) * (1 - a); q.ringM[1].opacity = (0.45 + puls * 0.3) * (0.6 + nacht * 0.4) * (1 - a); q.zahl.opacity = (0.55 + puls * 0.4) * (0.65 + nacht * 0.35) * (1 - a)
-  q.steine.rotation.y = now / 1100; q.steine.children.forEach((c, i) => { c.position.y = Math.sin(now / 420 + i * 1.3) * 0.18; c.rotation.y = now / 350 }); q.band.position.x = Math.sin(now / 380) * 0.8; q.vorn.visible = an && now % 260 < 170
+  q.steine.visible = an; q.steine.rotation.y = now / 1100; q.steine.children.forEach((c, i) => { c.position.y = Math.sin(now / 420 + i * 1.3) * 0.18; c.rotation.y = now / 350 }); q.band.position.x = Math.sin(now / 380) * 0.4; q.vorn.visible = an && now % 260 < 170
   if (now - b.t < 400) { const d = Math.atan2(Math.sin(g.rotation.y - b.h), Math.cos(g.rotation.y - b.h)); b.rate += ((d / dt) * 1000 - b.rate) * Math.min(1, dt / 180) } else b.rate = 0
   b.h = g.rotation.y; b.t = now; const s = flug ? 0 : blinkSeite(b, lenk ?? b.rate, now), hell = now % 760 < 420; b.l.visible = s > 0 && hell; b.r.visible = s < 0 && hell
 }

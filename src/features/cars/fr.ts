@@ -4,6 +4,20 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 268
+  'Flugzeug löschen': 'Éteindre l\'avion',
+  'Notrutsche öffnen (G)': 'Ouvrir le toboggan (G)',
+  'Piloten herausholen (G)': 'Sortir le pilote (G)',
+  'Notlandung! Triebwerk brennt.': 'Atterrissage d\'urgence ! Le réacteur brûle.',
+  'Abstand halten, bis es steht!': 'Garde tes distances jusqu\'à l\'arrêt !',
+  'Fahr mit dem Löschzug an die Landebahn': 'Conduis le camion jusqu\'à la piste',
+  'Warte, bis das Flugzeug steht': 'Attends que l\'avion s\'arrête',
+  'Öffne die Notrutsche': 'Ouvre le toboggan',
+  'Hol den Piloten heraus': 'Sors le pilote',
+  'Trag ihn zum Krankenwagen': 'Porte-le jusqu\'à l\'ambulance',
+  'Melde dich bei der Flughafenfeuerwehr': 'Présente-toi aux pompiers de l\'aéroport',
+  'Lösch das Flugzeug und rette alle an Bord': 'Éteins l\'avion et sauve tout le monde à bord',
+  'Ein Flugzeug landet mit brennendem Triebwerk. Lösch es und rette alle an Bord.': 'Un avion atterrit avec un réacteur en feu. Éteins-le et sauve tout le monde à bord.',
   // Update 265
   'Zur ISS hinüber (G)': 'Passer dans l\'ISS (G)',
   'Astronautennudeln essen (G)': 'Manger des nouilles d\'astronaute (G)',
