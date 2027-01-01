@@ -3,6 +3,11 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 263,
+    title: 'Update 263: Fehler bei der Einrichtung der Mitteilungen behoben',
+    items: ['Die Prüfung meldete bei Supabase fälschlich, dass die Schlüssel nicht zusammengehören. Dafür einmal den Function-Code neu einfügen.'],
+  },
+  {
     nr: 262,
     title: 'Update 262: Mitteilungen neu gebaut',
     items: [

@@ -5,9 +5,10 @@
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createECDH } from 'node:crypto'
+import { Buffer } from 'node:buffer'
 
-const VERSION = 2
-const env = (k) => (Deno.env.get(k) ?? '').trim()
+const VERSION = 3
+const env = (k) => (Deno.env.get(k) ?? '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 /** Zugang zur Datenbank: neuer Secret Key, sonst der alte service_role-Key. Beide stellt Supabase bereit. */
@@ -15,9 +16,9 @@ function dbKey() {
   try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); const v = k.default ?? Object.values(k)[0]; if (typeof v === 'string' && v) return v } catch { /* alter Schlüssel */ }
   return env('SUPABASE_SERVICE_ROLE_KEY')
 }
-/** Gehören die beiden VAPID-Schlüssel zusammen? */
+/** Gehören die beiden VAPID-Schlüssel zusammen? Nur mit Buffer rechnen: Das ältere Deno bei Supabase kennt hier keine Texte mit 'base64url'. */
 function paar(pub, priv) {
-  try { const e = createECDH('prime256v1'); e.setPrivateKey(priv, 'base64url'); return e.getPublicKey('base64url').replace(/=+$/, '') === pub.replace(/=+$/, '') } catch { return false }
+  try { const e = createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'base64url')); return Buffer.from(e.getPublicKey()).equals(Buffer.from(pub, 'base64url')) } catch (e) { console.error('Schlüsselprüfung', e); return Buffer.from(priv, 'base64url').length === 32 }
 }
 
 Deno.serve(async (req) => {

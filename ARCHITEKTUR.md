@@ -1267,6 +1267,9 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 263 – Schlüsselprüfung in der Function „push“
+- Supabase nutzt ein älteres Deno: `createECDH` nimmt dort nur `Buffer`, keine Texte mit `'base64url'`. Änderungen an der Function deshalb auch mit Deno 2.1.4 testen (`npm i deno@2.1.4`), nicht nur mit dem neuesten.
+
 ## Update 262 – Mitteilungen (Push) neu eingerichtet und prüfbar
 - **Verwaltung → Mitteilungen** (`pages/admin/PushTab.tsx`, Logik in `features/push/pruefung.ts`): vier Schritte mit Kopierknöpfen. SQL und Function-Code kommen per `?raw` direkt aus dem Repo.
 - **Prüfung**: `admin_push_check` schickt `{check: true}` über pg_net an die Edge Function, `admin_push_answer` liest die Antwort aus `net._http_response`. Den öffentlichen Schlüssel meldet die Function selbst; ändert er sich, werden alle Anmeldungen gelöscht.
