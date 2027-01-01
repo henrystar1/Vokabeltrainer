@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 262,
+    title: 'Update 262: Mitteilungen neu gebaut',
+    items: [
+      'Mitteilungen bei geschlossener App funktionieren nach dem Serverwechsel wieder, sobald der Admin sie neu eingerichtet hat.',
+      'Wer Mitteilungen schon erlaubt hatte, muss nichts tun: Das Gerät meldet sich beim nächsten Öffnen der App selbst neu an.',
+      'Wer sie auf einem Gerät ausschaltet, bei dem bleiben sie jetzt auch aus.',
+      'Verwaltung: Unter „Regeln & Wirtschaft“ gibt es den Reiter „Mitteilungen“. Er führt durch die Einrichtung, sagt genau, was noch fehlt, und zeigt alle Geräte und was wirklich zugestellt wurde.',
+    ],
+  },
+  {
     nr: 261,
     title: 'Update 261: Servicewagen mit Anhänger',
     items: [

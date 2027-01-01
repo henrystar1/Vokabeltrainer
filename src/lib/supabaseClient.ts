@@ -10,6 +10,8 @@ const backend = resolveBackend()
 const url = backend.url || DEFAULT_URL
 const key = backend.key || DEFAULT_KEY
 
+/** Adresse des Projekts, mit dem die App gerade spricht */
+export const projektUrl = url.replace(/\/+$/, '')
 export const backendSource = backend.source
 export const isSupabaseConfigured = Boolean(url && key)
 

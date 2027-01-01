@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { matchSubTab } from '../lib/subTabs'
 import { useSearchParams } from 'react-router-dom'
-import { Ban, Box, Sparkles, ListOrdered, Palette, Printer, Calculator, Flag, Gift, KeyRound, UserPlus, Power, MessageSquarePlus, Radio, ShieldCheck, SlidersHorizontal, Store, Ticket, Users } from 'lucide-react'
+import { Ban, BellRing, Box, Sparkles, ListOrdered, Palette, Printer, Calculator, Flag, Gift, KeyRound, UserPlus, Power, MessageSquarePlus, Radio, ShieldCheck, SlidersHorizontal, Store, Ticket, Users } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
 import { ErrorBox, Spinner } from '../components/ui/States'
 import { useAuth } from '../features/auth/AuthProvider'
@@ -31,10 +31,11 @@ import BansTab from './admin/print/BansTab'
 import PlusTab from './admin/PlusTab'
 import PlusMoneyTab from './admin/PlusMoneyTab'
 import GameDbsTab from './admin/GameDbsTab'
+import PushTab from './admin/PushTab'
 import { adminPlusCounts } from '../services/plus'
 import { usePrintTodo } from '../features/print/hooks'
 
-type Tab = 'reviews' | 'feedback' | 'online' | 'users' | 'staff' | 'modrights' | 'rules' | 'shop' | 'codes' | 'grant' | 'locks' | 'accounts' | 'pqueue' | 'pcatalog' | 'pcolors' | 'pprices' | 'gamedbs' | 'pbans' | 'plus' | 'plusmoney' | 'limited' | 'spectate' | 'stocks' | 'cars' | 'backup' | 'umzug'
+type Tab = 'reviews' | 'feedback' | 'online' | 'users' | 'staff' | 'modrights' | 'rules' | 'shop' | 'codes' | 'grant' | 'locks' | 'accounts' | 'pqueue' | 'pcatalog' | 'pcolors' | 'pprices' | 'gamedbs' | 'push' | 'pbans' | 'plus' | 'plusmoney' | 'limited' | 'spectate' | 'stocks' | 'cars' | 'backup' | 'umzug'
 
 /** Adresse ?bereich=… → Startseite der Verwaltung. */
 const DEEP_LINKS: Record<string, Tab> = { druck: 'pqueue', 'druck-katalog': 'pcatalog', 'druck-preise': 'pprices' }
@@ -90,7 +91,7 @@ export default function Admin() {
           tabs: [
             ...(p.settings ? [{ id: 'rules' as const, label: 'Zahlen', icon: <SlidersHorizontal size={15} /> }] : []),
             ...(p.shop ? [{ id: 'shop' as const, label: 'Shop-Preise', icon: <Store size={15} /> }] : []),
-            ...(isAdmin ? [{ id: 'codes' as const, label: 'Codes', icon: <Ticket size={15} /> }, { id: 'grant' as const, label: 'Coins schenken', icon: <Gift size={15} /> }, { id: 'gamedbs' as const, label: 'Spiel-Datenbanken', icon: <Radio size={15} /> }, { id: 'locks' as const, label: 'Sperren', icon: <Power size={15} /> }, { id: 'stocks' as const, label: 'Börse', icon: <Store size={15} /> }, { id: 'cars' as const, label: 'Autos', icon: <Store size={15} /> }, { id: 'backup' as const, label: 'Backup', icon: <Power size={15} /> }, { id: 'umzug' as const, label: 'Umzug', icon: <Radio size={15} /> }] : []),
+            ...(isAdmin ? [{ id: 'codes' as const, label: 'Codes', icon: <Ticket size={15} /> }, { id: 'grant' as const, label: 'Coins schenken', icon: <Gift size={15} /> }, { id: 'gamedbs' as const, label: 'Spiel-Datenbanken', icon: <Radio size={15} /> }, { id: 'push' as const, label: 'Mitteilungen', icon: <BellRing size={15} /> }, { id: 'locks' as const, label: 'Sperren', icon: <Power size={15} /> }, { id: 'stocks' as const, label: 'Börse', icon: <Store size={15} /> }, { id: 'cars' as const, label: 'Autos', icon: <Store size={15} /> }, { id: 'backup' as const, label: 'Backup', icon: <Power size={15} /> }, { id: 'umzug' as const, label: 'Umzug', icon: <Radio size={15} /> }] : []),
           ],
         }]
       : []),
@@ -169,6 +170,7 @@ export default function Admin() {
       {active === 'grant' && isAdmin && <GrantSection />}
       {active === 'locks' && isAdmin && <LocksTab />}
       {active === 'gamedbs' && isAdmin && <GameDbsTab />}
+      {active === 'push' && isAdmin && <PushTab />}
       {active === 'pqueue' && isAdmin && <QueueTab />}
       {active === 'pcatalog' && isAdmin && <CatalogTab />}
       {active === 'pcolors' && isAdmin && <ColorsTab />}

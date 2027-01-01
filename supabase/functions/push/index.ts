@@ -1,48 +1,64 @@
-// Edge Function „push“: verschickt eine Web-Push-Nachricht an alle Geräte einer Person.
-// Aufgerufen von der Datenbank (pg_net) mit dem geheimen Header x-push-secret. Einrichtung: README.md
 // @ts-nocheck – läuft in Deno (Supabase), nicht im Vite-Build.
+// Edge Function „push“: verschickt eine Web-Push-Nachricht an alle Geräte einer Person.
+// Aufgerufen von der Datenbank (pg_net) mit dem geheimen Header x-push-secret. Einrichten: in der App unter Verwaltung → Mitteilungen.
+// „Verify JWT“ muss bei dieser Function AUS sein.
 import webpush from 'npm:web-push@3.6.7'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createECDH } from 'node:crypto'
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const VERSION = 2
+const env = (k) => (Deno.env.get(k) ?? '').trim()
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+/** Zugang zur Datenbank: neuer Secret Key, sonst der alte service_role-Key. Beide stellt Supabase bereit. */
+function dbKey() {
+  try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); const v = k.default ?? Object.values(k)[0]; if (typeof v === 'string' && v) return v } catch { /* alter Schlüssel */ }
+  return env('SUPABASE_SERVICE_ROLE_KEY')
+}
+/** Gehören die beiden VAPID-Schlüssel zusammen? */
+function paar(pub, priv) {
+  try { const e = createECDH('prime256v1'); e.setPrivateKey(priv, 'base64url'); return e.getPublicKey('base64url').replace(/=+$/, '') === pub.replace(/=+$/, '') } catch { return false }
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false, message: 'POST nötig' }, 405)
-  const secret = Deno.env.get('PUSH_SECRET') ?? ''
-  if (!secret || req.headers.get('x-push-secret') !== secret) return json({ ok: false, message: 'Nicht erlaubt' }, 401)
+  const secret = env('PUSH_SECRET')
+  if (!secret) return json({ ok: false, message: 'Secret fehlt: PUSH_SECRET' }, 500)
+  if (req.headers.get('x-push-secret') !== secret) return json({ ok: false, message: 'Nicht erlaubt' }, 401)
 
-  const pub = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
-  const priv = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
-  const subject = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@example.com'
-  if (!pub || !priv) return json({ ok: false, message: 'VAPID-Schlüssel fehlen' }, 500)
+  const pub = env('VAPID_PUBLIC_KEY'), priv = env('VAPID_PRIVATE_KEY'), mail = env('VAPID_SUBJECT')
+  const fehlt = [['VAPID_PUBLIC_KEY', pub], ['VAPID_PRIVATE_KEY', priv], ['VAPID_SUBJECT', mail]].filter(([, v]) => !v).map(([k]) => k)
+  if (fehlt.length) return json({ ok: false, message: `Secret fehlt: ${fehlt.join(', ')}` }, 500)
+  if (!/^https:/.test(mail) && !/[^\s:]@[^\s]+\.[^\s]/.test(mail)) return json({ ok: false, message: 'Secret fehlt: VAPID_SUBJECT (hier muss deine E-Mail stehen)' }, 500)
+  const subject = /^(mailto:|https:)/.test(mail) ? mail : `mailto:${mail}`
+  if (!paar(pub, priv)) return json({ ok: false, message: 'VAPID_PUBLIC_KEY und VAPID_PRIVATE_KEY gehören nicht zusammen' }, 500)
+  try { webpush.setVapidDetails(subject, pub, priv) } catch (e) { return json({ ok: false, message: `VAPID: ${e.message}` }, 500) }
 
-  let msg: { user_id?: string; title?: string; body?: string; url?: string; tag?: string }
-  try {
-    msg = await req.json()
-  } catch {
-    return json({ ok: false, message: 'Ungültige Anfrage' }, 400)
+  let msg
+  try { msg = await req.json() } catch { return json({ ok: false, message: 'Ungültige Anfrage' }, 400) }
+  const db = createClient(env('SUPABASE_URL'), dbKey(), { auth: { persistSession: false } })
+
+  // Prüfung aus der Verwaltung: nichts senden, nur sagen, ob alles da ist
+  if (msg.check) {
+    const { error } = await db.from('push_subscriptions').select('id').limit(1)
+    return error ? json({ ok: false, message: `Datenbank: ${error.message}` }, 500) : json({ ok: true, version: VERSION, public_key: pub })
   }
   if (!msg.user_id || !msg.title) return json({ ok: false, message: 'user_id und title nötig' }, 400)
 
-  webpush.setVapidDetails(subject, pub, priv)
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const { data: subs, error } = await db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', msg.user_id)
-  if (error) return json({ ok: false, message: error.message }, 500)
-
+  if (error) return json({ ok: false, message: `Datenbank: ${error.message}` }, 500)
   const payload = JSON.stringify({ title: msg.title, body: msg.body ?? '', url: msg.url ?? '/', tag: msg.tag ?? 'vokabeltrainer' })
-  let sent = 0
-  const dead: string[] = []
-  await Promise.all((subs ?? []).map(async (s: { id: string; endpoint: string; p256dh: string; auth: string }) => {
+  const gut = [], tot = [], fehler = []
+  await Promise.all((subs ?? []).map(async (s) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: 'high' })
-      sent++
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: 'high', timeout: 6000 })
+      gut.push(s.id)
     } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode
-      if (code === 404 || code === 410) dead.push(s.id)
+      if (e.statusCode === 404 || e.statusCode === 410) tot.push(s.id)
+      else fehler.push(`${e.statusCode ?? ''} ${String(e.body || e.message || '').slice(0, 120)}`.trim())
     }
   }))
-  if (dead.length) await db.from('push_subscriptions').delete().in('id', dead)
-  if (sent) await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).eq('user_id', msg.user_id)
-  return json({ ok: true, sent, removed: dead.length })
+  if (tot.length) await db.from('push_subscriptions').delete().in('id', tot)
+  if (gut.length) await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).in('id', gut)
+  return json({ ok: fehler.length === 0, sent: gut.length, removed: tot.length, errors: fehler })
 })

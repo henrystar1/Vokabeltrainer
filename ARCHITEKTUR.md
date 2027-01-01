@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 262 – Mitteilungen (Push) neu eingerichtet und prüfbar
+- **Verwaltung → Mitteilungen** (`pages/admin/PushTab.tsx`, Logik in `features/push/pruefung.ts`): vier Schritte mit Kopierknöpfen. SQL und Function-Code kommen per `?raw` direkt aus dem Repo.
+- **Prüfung**: `admin_push_check` schickt `{check: true}` über pg_net an die Edge Function, `admin_push_answer` liest die Antwort aus `net._http_response`. Den öffentlichen Schlüssel meldet die Function selbst; ändert er sich, werden alle Anmeldungen gelöscht.
+- **Geräte**: `geraetAngemeldet` prüft Browser, Schlüssel und Server (`push_known`). `PushPrompt` meldet Geräte mit Erlaubnis von selbst neu an, außer jemand hat ausgeschaltet (`vt-push-aus`).
+- **Protokoll**: `push_log.req` verweist auf die Antwort; pg_net hebt sie nur einige Stunden auf, danach steht „abgeschickt“.
+- Nach einem Serverwechsel: Function, vier Secrets und `PUSH_SECRET` in der Verwaltung neu eintragen. Nie Secrets ins Repo legen.
+
 ## Update 261 – Servicewagen mit Anhänger
 - **`serviceWagen.ts`**: Art `servicewagen` = Pick-up aus `buildCar` plus Lichtbalken und Anhänger am Gelenk (`swGelenk`). `tickServicewagen` zieht ihn mit `lkwZug` nach (gleiche Rechnung wie beim Lkw, eigene Maße `SW`), für eigenes, geparkte und fremde Autos. Der Anhänger hat keine eigene Hitbox während der Fahrt.
 - **`autohofSys.ts`**: Der stehende Wagen ist `HofBau.wagen`. `einstieg` blendet ihn aus, meldet es (`bw`, `k: 'ah'`, `sw: 1`) und erzeugt über `d.wagen` ein geparktes Auto, in das man gleich einsteigt. Nach `WAGEN_WEG` ist er wieder da, wenn der Platz frei ist.

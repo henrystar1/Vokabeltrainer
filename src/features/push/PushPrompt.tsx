@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BellRing, X } from 'lucide-react'
 import Button from '../../components/ui/Button'
-import { currentSubscription, enablePush, getPushStatus, pushSupport } from '../../services/push'
+import { enablePush, geraetAngemeldet, getPushStatus, pushAus, pushSupport } from '../../services/push'
 import { useAuth } from '../auth/AuthProvider'
 
 const KEY = 'vt-push-ask'
@@ -31,7 +31,7 @@ export default function PushPrompt() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!userId || !profileReady || blocked) return
+    if (!userId || !profileReady || blocked || pushAus()) return
     let alive = true
     void (async () => {
       try {
@@ -43,7 +43,7 @@ export default function PushPrompt() {
           if (!askedRecently()) setMode('ios')
           return
         }
-        if (await currentSubscription()) return
+        if (await geraetAngemeldet(status.public_key)) return
         if (Notification.permission === 'granted') {
           await enablePush(status.public_key) // ohne Nachfrage, die Erlaubnis liegt schon vor
           return

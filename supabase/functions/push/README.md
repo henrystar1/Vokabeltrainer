@@ -2,50 +2,18 @@
 
 Die App schickt Mitteilungen über **Web Push**. Dafür brauchst du einmalig drei Dinge: ein Schlüsselpaar (VAPID), diese Edge Function und drei Zeilen in der Datenbank.
 
-## 1. Schlüssel erzeugen (am PC, einmalig)
+## Einrichten
 
-```
-npx web-push generate-vapid-keys
-```
+Am einfachsten in der App: **Verwaltung → Regeln & Wirtschaft → Mitteilungen**. Dort gibt es SQL, Function-Code und Secrets zum Kopieren und einen Prüfknopf, der sagt, was noch fehlt.
 
-Du bekommst einen **Public Key** und einen **Private Key**. Den privaten nie weitergeben.
+1. SQL `0144_push_verwaltung.sql` ausführen (nach 0025 und 0026).
+2. Edge Function mit dem Namen `push` anlegen, Code aus `index.ts` einfügen, **Verify JWT ausschalten**. Mit der CLI: `supabase functions deploy push --no-verify-jwt`.
+3. Vier Secrets eintragen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (deine E-Mail), `PUSH_SECRET`.
+4. In der Verwaltung dasselbe `PUSH_SECRET` eintragen und „Speichern und prüfen“ drücken.
 
-## 2. Geheimnisse in Supabase eintragen
+Secrets gehören nie ins Repo.
 
-Supabase → *Edge Functions* → *Secrets* (oder `supabase secrets set …`):
-
-| Name | Wert |
-|---|---|
-| `VAPID_PUBLIC_KEY` | der Public Key |
-| `VAPID_PRIVATE_KEY` | der Private Key |
-| `VAPID_SUBJECT` | `mailto:deine@mailadresse.de` |
-| `PUSH_SECRET` | ein selbst ausgedachtes langes Passwort (z. B. 40 Zeichen) |
-
-`SUPABASE_URL` und `SUPABASE_SERVICE_ROLE_KEY` sind automatisch da.
-
-## 3. Function veröffentlichen
-
-```
-supabase functions deploy push --no-verify-jwt
-```
-
-`--no-verify-jwt` ist nötig, weil die Datenbank die Function aufruft und nicht ein angemeldeter Nutzer. Geschützt ist sie durch `PUSH_SECRET`.
-
-## 4. Datenbank: Migration 0025 ausführen, dann drei Werte eintragen
-
-Im SQL-Editor (Adresse = deine Projekt-URL + `/functions/v1/push`):
-
-```sql
-insert into public.push_config (key, value) values
-  ('url',        'https://DEIN-PROJEKT.supabase.co/functions/v1/push'),
-  ('public_key', 'DER PUBLIC KEY'),
-  ('secret',     'DASSELBE PASSWORT WIE PUSH_SECRET')
-on conflict (key) do update set value = excluded.value;
-```
-
-Außerdem muss die Erweiterung **pg_net** an sein (Supabase → *Database* → *Extensions* → `pg_net`). Bei Supabase ist sie meistens schon aktiv.
-
-## 5. Auf dem iPad
+## Auf dem iPad
 
 1. Die Seite in **Safari** öffnen, **Teilen** → **Zum Home-Bildschirm**. (iPadOS 16.4 oder neuer. Ohne diesen Schritt erlaubt Apple keine Push-Nachrichten.)
 2. Die App **vom Home-Bildschirm** öffnen und anmelden.
@@ -72,4 +40,4 @@ select * from public.admin_push_overview();                    -- als Admin in d
 - Status `kein pg_net`: Erweiterung pg_net einschalten.
 - Status `gesendet`, aber nichts kommt an: *Edge Functions → push → Logs* ansehen (falscher `PUSH_SECRET`? Schlüssel vertauscht?).
 - Auf dem iPad kommt nichts: App wirklich vom Home-Bildschirm geöffnet? Mitteilungen für die App in den iPad-Einstellungen erlaubt? Fokus/„Nicht stören“ aus?
-- Wenn du die Schlüssel änderst, müssen alle Geräte Push einmal aus- und wieder einschalten.
+- Wenn du die Schlüssel änderst, melden sich die Geräte beim nächsten Öffnen der App selbst neu an.

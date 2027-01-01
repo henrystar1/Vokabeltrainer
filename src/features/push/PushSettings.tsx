@@ -3,7 +3,7 @@ import { BellRing } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import { ErrorBox, Notice } from '../../components/ui/States'
 import { errorMessage } from '../../lib/errors'
-import { currentSubscription, disablePush, enablePush, getPushStatus, pushSupport, pushTest, type PushStatus } from '../../services/push'
+import { disablePush, enablePush, geraetAngemeldet, getPushStatus, pushSupport, pushTest, type PushStatus } from '../../services/push'
 
 /** Schalter für Push-Nachrichten auf diesem Gerät, auch wenn die App geschlossen ist. */
 export default function PushSettings() {
@@ -16,8 +16,9 @@ export default function PushSettings() {
 
   async function load() {
     try {
-      setStatus(await getPushStatus())
-      setOn(!!(await currentSubscription()))
+      const s = await getPushStatus()
+      setStatus(s)
+      setOn(await geraetAngemeldet(s.public_key))
     } catch (e) {
       setError(errorMessage(e))
     }
