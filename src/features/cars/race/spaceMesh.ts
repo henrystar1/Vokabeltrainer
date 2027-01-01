@@ -1,6 +1,9 @@
 import type * as T from 'three'
+import { KERN_H, baueRakete } from './auroraMesh'
+import { baueErde, bauePlanet } from './erdeMesh'
+import { baueIss, stationsStoffe } from './issMesh'
 import { Batch, setShadow } from './gfx/meshKit'
-import { BRIDGE, ISS_WALK_R, MOON_WALK_R, PAD, PLANETS, RESEARCH, ROCKET, ROVER_HOME, SEATS, SUIT_LOCKER, TARGETS, TOWER, atmosphere, researchPos, stairPos, type RocketPose } from './space'
+import { BRIDGE, MOON_WALK_R, PAD, PLANETS, RESEARCH, ROCKET, ROVER_HOME, SUIT_LOCKER, TARGETS, TOWER, atmosphere, researchPos, stairPos, type RocketPose, ISS_POS } from './space'
 type THREE = typeof T
 
 function tex(THREE: THREE, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): T.CanvasTexture {
@@ -10,26 +13,6 @@ function tex(THREE: THREE, w: number, h: number, draw: (g: CanvasRenderingContex
 }
 const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647 } })()
 
-function planetTex(THREE: THREE, id: string, color: number): T.CanvasTexture {
-  const base = '#' + color.toString(16).padStart(6, '0')
-  return tex(THREE, 512, 256, (g) => {
-    g.fillStyle = base; g.fillRect(0, 0, 512, 256)
-    if (id === 'jupiter') for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? 'rgba(120,70,40,0.45)' : 'rgba(255,235,200,0.35)'; g.fillRect(0, i * 19 + rnd() * 6, 512, 8 + rnd() * 12) }
-    else for (let i = 0; i < 90; i++) {
-      const x = rnd() * 512, y = rnd() * 256, r = 3 + rnd() * (id === 'mond' ? 16 : 22)
-      g.fillStyle = id === 'mond' ? 'rgba(80,90,105,0.35)' : id === 'mars' ? (i % 2 ? 'rgba(90,25,5,0.4)' : 'rgba(255,170,110,0.25)') : 'rgba(255,255,255,0.18)'
-      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill()
-    }
-  })
-}
-function earthTex(THREE: THREE): T.CanvasTexture {
-  return tex(THREE, 512, 256, (g) => {
-    g.fillStyle = '#1d5fa8'; g.fillRect(0, 0, 512, 256)
-    for (let i = 0; i < 60; i++) { g.fillStyle = i % 3 ? '#3f8f4a' : '#8a7a4a'; g.beginPath(); g.ellipse(rnd() * 512, 30 + rnd() * 196, 10 + rnd() * 34, 6 + rnd() * 20, rnd() * 3, 0, 7); g.fill() }
-    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 256, 14 + rnd() * 40, 3 + rnd() * 7, 0, 0, 7); g.fill() }
-    g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, 512, 14); g.fillRect(0, 242, 512, 14)
-  })
-}
 function labelTex(THREE: THREE, text: string): T.CanvasTexture {
   return tex(THREE, 512, 96, (g) => {
     g.fillStyle = '#0b1b3a'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#38bdf8'; g.fillRect(0, 0, 512, 6); g.fillRect(0, 90, 512, 6)
@@ -75,11 +58,9 @@ function makeRover(THREE: THREE): T.Group {
 export interface SpaceFx {
   rocket: T.Group
   /** Rakete auf eine Pose setzen (Flug) */
-  setPose: (p: RocketPose) => void
+  setPose: (p: RocketPose, /** Start von der Erde: erst mit großer Startstufe */ vonErde: boolean, /** Sekunden seit dem Abtrennen */ t: number, dt: number) => void
   /** Rakete parken (Position der Plattform, senkrecht) */
-  park: (x: number, y: number, z: number) => void
-  /** Weltposition eines Sitzes (in der Kabine) */
-  seatWorld: (i: number, out: T.Vector3) => T.Vector3
+  park: (x: number, y: number, z: number, loc: string) => void
   /** pro Bild: Himmel/Sterne/Erde je nach Kamerahöhe */
   tick: (cam: T.Vector3, t: number) => void
   /** true, solange der Himmel im Weltall schwarz gefärbt ist */
@@ -137,41 +118,21 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   box(root, 0x1e3a8a, 2.4, 3, 1.2, SUIT_LOCKER.x, 1.5, SUIT_LOCKER.z)
   box(root, 0xf8fafc, 1.2, 1.8, 0.1, SUIT_LOCKER.x, 1.8, SUIT_LOCKER.z - 0.65)
   const lockSign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: labelTex(THREE, 'ASTRONAUTENANZUG'), side: THREE.DoubleSide })); lockSign.position.set(SUIT_LOCKER.x, 4.2, SUIT_LOCKER.z); root.add(lockSign)
-  const rocket = new THREE.Group(); rocket.rotation.order = 'YXZ'; root.add(rocket)
-  const white = mat(0xf8fafc, { roughness: 0.35 }), red = mat(0xdc2626), glass = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide })
-  const R = ROCKET.r, CY = ROCKET.cabinY
-  const seg = (y0: number, y1: number, m: T.Material, r0 = R, r1 = R, open = false) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 28, 1, open), m); c.position.y = (y0 + y1) / 2; rocket.add(c); return c }
-  seg(2, CY - 2.6, white); seg(CY - 2.6, CY - 2.4, red); seg(CY - 2.4, CY + 2.6, glass, R, R, true); seg(CY + 2.6, CY + 2.8, red)
-  seg(CY + 2.8, CY + 5, white)
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(R, ROCKET.h - CY - 5, 28), red); nose.position.y = CY + 5 + (ROCKET.h - CY - 5) / 2; rocket.add(nose)
-  seg(0.5, 2, mat(0x374151), 2.4, R)
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 5), red); fin.position.set(Math.sin(a) * (R + 1.6), 5, Math.cos(a) * (R + 1.6)); fin.rotation.y = a - Math.PI / 2; fin.rotation.z = 0; rocket.add(fin)
+  const rocket = new THREE.Group(), bau = baueRakete(THREE); rocket.rotation.order = 'YXZ'; rocket.add(bau.kern, bau.schiff); root.add(rocket)
+  // Die Startstufe fällt nach dem Aufstieg ab; danach fliegt nur noch das Schiff
+  const rest = new THREE.Group(); root.add(rest); let ab = -1, sek = 0
+  const ganz = () => { ab = -1; rest.remove(bau.kern); rocket.add(bau.kern); bau.kern.position.set(0, 0, 0); bau.kern.visible = true; bau.schiff.position.y = KERN_H }
+  const park = (x: number, y: number, z: number, loc: string) => {
+    rocket.rotation.set(0, 0, 0); rocket.position.set(x, y, z); bau.feuer(0, true, 0); if (loc === 'erde') { ganz(); bau.beine(0); return }
+    bau.kern.visible = false; ab = -1; bau.schiff.position.y = 0; if (loc === 'iss') { rocket.position.set(x, y + 0.6, z + 47); rocket.rotation.set(Math.PI / 2, Math.PI, 0); bau.beine(0) } else { rocket.position.y = y + 2.6; bau.beine(1) }
   }
-  // Kabine: Boden, Armaturenbrett, vier Sitze, Tür zur Stegseite (+x)
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R - 0.1, 0.3, 24), mat(0x475569)); floor.position.y = CY - 0.3; rocket.add(floor)
-  box(rocket, mat(0x0f172a), 3.2, 0.9, 0.5, 0, CY + 0.2, -1.9)
-  box(rocket, new THREE.MeshBasicMaterial({ color: 0x22d3ee }), 2.6, 0.35, 0.05, 0, CY + 0.5, -1.64)
-  for (const s of SEATS) { box(rocket, mat(0x2563eb), 0.9, 0.35, 0.9, s.dx, CY + 0.05, s.dz); box(rocket, mat(0x1e40af), 0.9, 0.9, 0.2, s.dx, CY + 0.55, s.dz + (s.dz < 0 ? -0.5 : 0.5)) }
-  // Triebwerk + Flamme
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85, depthWrite: false })
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(2.1, 14, 14), flameMat); flame.rotation.x = Math.PI; flame.position.y = -6; rocket.add(flame)
-  const core = new THREE.Mesh(new THREE.ConeGeometry(1.1, 9, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9, depthWrite: false })); core.rotation.x = Math.PI; core.position.y = -3.6; rocket.add(core)
-  flame.visible = false; core.visible = false
-  rocket.position.set(ROCKET.x, 0.6, ROCKET.z)
-
-  const park = (x: number, y: number, z: number) => { rocket.position.set(x, y, z); rocket.rotation.set(0, 0, 0); flame.visible = false; core.visible = false }
-  const setPose = (p: RocketPose) => {
-    rocket.position.set(p.x, p.y, p.z); rocket.rotation.set(p.tilt, p.heading, 0)
-    const on = p.fire > 0.02; flame.visible = on; core.visible = on
-    if (on) { const k = 0.6 + 0.4 * p.fire + 0.15 * Math.random(); flame.scale.set(1, k, 1); core.scale.set(1, k, 1); flame.position.y = -1 - 7 * k; core.position.y = -1 - 4.5 * k }
-  }
-  const tmpV = new THREE.Vector3()
-  const seatWorld = (i: number, out: T.Vector3) => {
-    const s = SEATS[Math.max(0, Math.min(SEATS.length - 1, i))]
-    rocket.updateMatrixWorld(true)
-    return out.copy(rocket.localToWorld(tmpV.set(s.dx, CY, s.dz)))
+  const setPose = (p: RocketPose, vonErde: boolean, t: number, dt: number) => {
+    sek += dt; rocket.position.set(p.x, p.y, p.z); rocket.rotation.set(p.tilt, p.heading, 0); const auf = vonErde && (p.phase === 'count' || p.phase === 'lift')
+    if (auf) { if (ab >= 0 || !bau.kern.visible || bau.kern.parent !== rocket) ganz(); bau.beine(0) } else {
+      if (vonErde && ab < 0 && p.phase === 'cruise' && bau.kern.parent === rocket && bau.kern.visible) { ab = 0; rocket.updateMatrixWorld(true); rest.position.copy(rocket.position); rest.quaternion.copy(rocket.quaternion); rest.add(bau.kern) }
+      if (ab >= 0) { ab += dt; rest.position.y -= (4 + ab * 9) * dt; rest.rotation.x += dt * 0.12; if (ab > 16) bau.kern.visible = false } bau.schiff.position.y = Math.max(0, KERN_H * (1 - Math.max(0, t) / 5)) * (vonErde ? 1 : 0); bau.beine(p.phase === 'land' ? Math.min(1, (1 - p.fire) * 3) : 0); if (p.phase === 'land' || p.phase === 'done') rocket.position.y += 2
+    }
+    bau.feuer(p.fire, auf, sek)
   }
 
   // ── Weltall: Sterne, Erde, Planeten und Stationen ──
@@ -181,11 +142,11 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.4, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })
   const stars = new THREE.Points(sg, starMat); stars.frustumCulled = false; sky.add(stars)
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 32), new THREE.MeshBasicMaterial({ map: earthTex(THREE), fog: false })); earth.visible = false; scene.add(earth)
-  const atmoShell = new THREE.Mesh(new THREE.SphereGeometry(3040, 40, 24), new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.22, side: THREE.BackSide, fog: false, depthWrite: false })); atmoShell.visible = false; scene.add(atmoShell)
+  // Erde und ISS entstehen erst, wenn jemand hoch genug ist: Das spart beim Laden Zeit und Speicher
+  let erde: ReturnType<typeof baueErde> | null = null, issDa = false; const earth = new THREE.Group(); earth.scale.setScalar(3000); earth.rotation.set(0.5, 1.9, 0.4); earth.visible = false; scene.add(earth)
   const world = new THREE.Group(); scene.add(world)
   for (const p of PLANETS) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 48, 32), new THREE.MeshStandardMaterial({ map: planetTex(THREE, p.id, p.color), roughness: 0.95, fog: false }))
+    const m = bauePlanet(THREE, p.id); m.scale.setScalar(p.r)
     m.position.set(p.x, p.y, p.z); world.add(m)
     if (p.id === 'jupiter') { const rg = new THREE.Mesh(new THREE.RingGeometry(p.r * 1.3, p.r * 1.9, 64), new THREE.MeshBasicMaterial({ color: 0xcdb08a, side: THREE.DoubleSide, transparent: true, opacity: 0.5, fog: false })); rg.rotation.x = Math.PI / 2.4; rg.position.copy(m.position); world.add(rg) }
   }
@@ -195,29 +156,6 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
   const plates: Record<string, T.Group[]> = {}
   for (const t of TARGETS) {
     if (t.id === 'iss') {
-      const st = new THREE.Group(); st.position.set(t.x, t.y, t.z); world.add(st)
-      // Deck als Ring mit Glasfenster in der Mitte: man blickt nach unten auf die Erde
-      const WIN_R = 14
-      const ds = new THREE.Shape(); ds.absarc(0, 0, ISS_WALK_R, 0, Math.PI * 2, false)
-      const hole = new THREE.Path(); hole.absarc(0, 0, WIN_R, 0, Math.PI * 2, true); ds.holes.push(hole)
-      const deck = new THREE.Mesh(new THREE.ExtrudeGeometry(ds, { depth: 2, bevelEnabled: false, curveSegments: 48 }), m(0x94a3b8)); deck.rotation.x = -Math.PI / 2; deck.position.y = -2; st.add(deck)
-      const glass = new THREE.Mesh(new THREE.CircleGeometry(WIN_R, 40), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, fog: false })); glass.rotation.x = -Math.PI / 2; glass.position.y = -0.3; st.add(glass)
-      const winRim = new THREE.Mesh(new THREE.TorusGeometry(WIN_R, 0.35, 6, 48), new THREE.MeshBasicMaterial({ color: 0x22d3ee, fog: false })); winRim.rotation.x = Math.PI / 2; winRim.position.y = 0.05; st.add(winRim)
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(ISS_WALK_R - 1, 0.4, 6, 64), new THREE.MeshBasicMaterial({ color: 0xfacc15, fog: false })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.1; st.add(rim)
-      // Rumpf unter dem Deck, Module, Solarflügel
-      const hull = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 90, 20), m(0xe2e8f0)); hull.rotation.z = Math.PI / 2; hull.position.set(0, -10, -24); st.add(hull)
-      const mod = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 30, 20), m(0xcbd5e1)); mod.rotation.x = Math.PI / 2; mod.position.set(24, -10, 0); st.add(mod)
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const sp = new THREE.Mesh(new THREE.BoxGeometry(34, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.3, fog: false })); sp.position.set(sx * 62, -10, sz * 12 - 24); st.add(sp)
-      }
-      // Aussichtskuppel: Glasdach über dem Deck, durch das man die Erde sieht
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(ISS_WALK_R - 4, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, fog: false })); st.add(dome)
-      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 4), new THREE.MeshBasicMaterial({ color: 0x22d3ee, fog: false })); l.position.set(Math.sin(a) * (ISS_WALK_R - 3), 0.3, Math.cos(a) * (ISS_WALK_R - 3)); st.add(l) }
-      const hl = new THREE.Mesh(new THREE.TorusGeometry(10, 0.3, 6, 36), new THREE.MeshBasicMaterial({ color: 0xfacc15, fog: false })); hl.rotation.x = Math.PI / 2; hl.position.y = 0.1; st.add(hl)
-      const lab = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.5), new THREE.MeshBasicMaterial({ map: labelTex(THREE, 'AUSSICHT: ERDE ⬇'), side: THREE.DoubleSide, fog: false })); lab.position.set(0, 8, -20); st.add(lab)
-      const lab2 = new THREE.Mesh(new THREE.PlaneGeometry(16, 3), new THREE.MeshBasicMaterial({ map: labelTex(THREE, t.name), side: THREE.DoubleSide, fog: false })); lab2.position.set(0, 13, -20); st.add(lab2)
-      // Geländer-Pfosten am Rand: man sieht, wo der Zaun ist, und blickt zwischen ihnen auf die Erde
-      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const po = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.4, 6), m(0xf1f5f9)); po.position.set(Math.sin(a) * (ISS_WALK_R - 1.5), 0.7, Math.cos(a) * (ISS_WALK_R - 1.5)); st.add(po) }
       continue
     }
     const st = new THREE.Group(); st.position.set(t.x, t.y, t.z); world.add(st)
@@ -261,15 +199,17 @@ export function buildSpace(THREE: THREE, scene: T.Scene, domeOf?: () => T.Object
     const a = atmosphere(cam.y)
     sky.position.copy(cam)
     starMat.opacity = Math.max(0, Math.min(1, (0.75 - a) * 2.5))
-    earth.visible = atmoShell.visible = cam.y > 560
-    if (earth.visible) { earth.position.set(cam.x, 300 - 3000, cam.z); atmoShell.position.copy(earth.position); earth.rotation.y = t * 0.01 }
+    earth.visible = cam.y > 560
+    if (earth.visible && !erde) { erde = baueErde(THREE); earth.add(erde.g) }
+    if (!issDa && cam.y > 1200) { issDa = true; const st = baueIss(THREE, stationsStoffe(THREE)); st.g.position.set(ISS_POS.x, ISS_POS.y, ISS_POS.z); st.antenne(false, 0); st.arm(2); st.sonne(0.05); world.add(st.g) }
+    if (earth.visible && erde) { earth.position.set(cam.x, 300 - 3000, cam.z); erde.tick(t) }
     const dm = domeOf?.(); if (dm) dm.visible = a > 0.35
     // Im Weltall: schwarzer Hintergrund statt Himmelblau
     dk = a <= 0.35
     if (dk) { (scene.background as T.Color | null)?.setRGB(0, 0, 0); scene.fog?.color.setRGB(0, 0, 0) }
   }
   return {
-    rocket, setPose, park, seatWorld, tick, dark: () => dk, rovers, setFound, showPlate,
-    dispose: () => { scene.remove(root); scene.remove(sky); scene.remove(earth); scene.remove(atmoShell); scene.remove(world) },
+    rocket, setPose, park, tick, dark: () => dk, rovers, setFound, showPlate,
+    dispose: () => { scene.remove(root); scene.remove(sky); scene.remove(earth); scene.remove(world) },
   }
 }

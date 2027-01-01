@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 265,
+    title: 'Update 265: Mondmission, echte ISS und Anrufen wie in den Kontakten',
+    items: [
+      'Kristall 300: Steht ganz normal auf dem Boden. Mit E hebt es ab, mit R sinkst du, bis du wieder gelandet bist. Der Autopilot fliegt jetzt über die Häuser und ist viel schneller.',
+      'Rakete „Aurora“: neu gebaut, mit Startstufe, die abfällt. Innen läufst du herum: Cockpit, Wohnbereich, Maschinenraum und Schleuse. Aus den Fenstern siehst du Erde, Mond und Sterne.',
+      'Die Flüge dauern länger, und unterwegs geht etwas kaputt: Lecks abdichten, Feuer löschen, Kurs ausrechnen.',
+      'Neuer Auftrag „Mondmission“: zum Mond, Proben holen, an der ISS andocken, im Labor und im Gewächshaus helfen, eine Antenne reparieren und zurück zur Erde.',
+      'Die Raumstation ist der echten ISS nachgebaut. Die Module liegen wie in echt, und du kannst hinein: Swesda mit Bordcomputer, Destiny, Columbus, Kibo, Quest, Cupola und mehr.',
+      'An der ISS wartet die „Hummel“, ein kleines Raumschiff zum Herumfliegen. Mit dem Raumanzug kannst du auch selbst hinaus.',
+      'Dein Raumschiff auf dem Dach ist neu: Cockpit mit Instrumenten, Triebwerke, Fahrwerk, Landeplatz mit Lichtern. Damit kannst du auch an der ISS andocken (X).',
+      'Telefon: Die Seite „Anrufen“ und das Handy im Spiel sehen jetzt aus wie eine Kontakte-App. Kontakt antippen, Wichtigkeit wählen, anrufen.',
+      'Du kannst auch Leute anrufen, die gerade nicht da sind. Sie bekommen eine Mitteilung, wenn sie Mitteilungen erlaubt haben.',
+    ],
+  },
+  {
     nr: 264,
     title: 'Update 264: Mitteilungen ohne Secret eintragen',
     items: [

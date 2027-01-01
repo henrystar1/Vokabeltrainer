@@ -5,7 +5,7 @@ type THREE = typeof import('three')
 
 /** Drei Antriebsstufen der Rakete: Sie lösen sich im Steigflug, drehen um, bremsen mit Triebwerk und kommen zurück.
  *  Zwei landen auf Beinen, die dritte fängt der Turm mit seinen Armen. Alles hängt nur von der Flugzeit ab. */
-export const STUFE = { h: 30, r: 1.45, ab: [6.4, 6.4, 7.6], dauer: [13, 13.8, 15] } as const
+export const STUFE = { h: 30, r: 1.45, ab: [9.8, 9.8, 11.2], dauer: [13, 13.8, 15] } as const
 export const PLATZ = [{ x: PAD.x - 46, z: PAD.z - 42 }, { x: PAD.x - 46, z: PAD.z + 42 }, { x: PAD.x - 82, z: PAD.z }] as const
 /** Fangarme halten die dritte Stufe in dieser Höhe */
 export const FANG = 9

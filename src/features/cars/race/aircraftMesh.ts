@@ -11,7 +11,7 @@ export const AIR_SPEC: Record<AirKind, { len: number; hp: number; sp: number; na
   tie: { len: 7, hp: 8, sp: 80, name: 'TIE-Jäger' },
   destroyer: { len: 90, hp: 70, sp: 12, name: 'Sternzerstörer' },
   airliner: { len: 38, hp: 60, sp: 80, name: 'Passagierflugzeug' },
-  ship: { len: 11, hp: 30, sp: 120, name: 'Raumschiff' },
+  ship: { len: 12, hp: 30, sp: 120, name: 'Raumschiff' },
 }
 
 /** Flache Platte aus einem Dreieck/Vieleck in der x-z-Ebene (z = Länge); pts = [x, z]. */

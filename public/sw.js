@@ -35,8 +35,8 @@ self.addEventListener('push', (event) => {
 
 /* Anruf vom Admin: Die Mitteilung kommt mehrmals hintereinander, damit das Gerät eine Weile klingelt. Ist die App schon offen, reicht einmal: dort klingelt sie selbst. */
 async function klingeln(d) {
-  const wer = String(d.title || '').replace(/^Nachricht von /, '') || 'Jemand', text = d.body.replace(/^📞\s*/, '').replace(/\s*\(Ruf \d+\)$/, '')
-  const zeig = () => self.registration.showNotification(`📞 ${wer} ruft dich an`, { body: `${text} Tippe hier, um ranzugehen.`, tag: 'ruf', renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400], icon: 'icon-192.png', badge: 'icon-192.png', data: { url: '/anrufen' } })
+  const wer = String(d.title || '').replace(/^Nachricht von /, '') || 'Jemand', text = d.body.replace(/^📞\s*/, '').replace(/\s*\((?:Ruf|Anruf) \d+\)$/, '')
+  const zeig = () => self.registration.showNotification(`📞 ${wer} ruft dich an`, { body: text === 'Anruf' ? 'Tippe hier, um ranzugehen.' : `${text} Tippe hier, um ranzugehen.`, tag: 'ruf', renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400], icon: 'icon-192.png', badge: 'icon-192.png', data: { url: '/anrufen' } })
   await zeig()
   for (let i = 0; i < 5; i++) {
     await new Promise((ok) => setTimeout(ok, 4500))

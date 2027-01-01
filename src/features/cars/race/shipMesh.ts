@@ -1,62 +1,82 @@
 import type * as T from 'three'
+import { Batch } from './gfx/meshKit'
 import { RAMP, rampLen, rampPoint, type ShipHouse } from './space'
 type THREE = typeof T
+const malen = (THREE: THREE, w: number, h: number, f: (g: CanvasRenderingContext2D) => void): T.Texture => { if (typeof document === 'undefined') return new THREE.Texture(); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (g) f(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
 
-/** Privates Raumschiff: weißer Rumpf, Glaskuppel, Pfeilflügel, Heckflosse, drei Triebwerke, Landebeine. Nase bei +z, Füße auf y = 0. */
+/** Rumpf aus Querschnitten: [z, halbe Breite, Oberkante, Unterkante] */
+const SPANT: ReadonlyArray<readonly [number, number, number, number]> = [[-5.3, 0.9, 2.5, 1.35], [-4.2, 1.3, 2.86, 1.12], [-2.4, 1.56, 3.02, 0.98], [0, 1.58, 3, 0.94], [0.95, 1.52, 2.92, 0.95], [1.25, 1.49, 2.36, 0.96], [3, 1.3, 2.34, 1.02], [4.3, 1.08, 2.3, 1.12], [5.4, 0.72, 2.16, 1.3], [6.4, 0.34, 1.96, 1.5], [6.9, 0.03, 1.76, 1.72]]
+const spant = (z: number): [number, number, number] => { for (let i = 1; i < SPANT.length; i++) if (z <= SPANT[i][0]) { const a = SPANT[i - 1], b = SPANT[i], k = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k) as [number, number, number] } return [0.03, 1.76, 1.72] }
+/** Haut des Rumpfs zwischen zwei Winkeln (0 = links, π/2 = oben) */
+function haut(THREE: THREE, z0: number, z1: number, a0: number, a1: number, aus = 0): T.BufferGeometry {
+  const nz = Math.max(2, Math.ceil((z1 - z0) / 0.22)), na = Math.max(4, Math.ceil((a1 - a0) / 0.13)), p: number[] = [], uv: number[] = [], ix: number[] = [], rund = (v: number) => Math.sign(v) * Math.abs(v) ** 0.78
+  for (let i = 0; i <= nz; i++) { const z = z0 + ((z1 - z0) * i) / nz, [w, o, u] = spant(z), m = (o + u) / 2, h = (o - u) / 2; for (let j = 0; j <= na; j++) { const a = a0 + ((a1 - a0) * j) / na; p.push(rund(Math.cos(a)) * (w + aus), m + rund(Math.sin(a)) * (h + aus), z); uv.push(i / nz, j / na); if (i < nz && j < na) { const q = i * (na + 1) + j; ix.push(q, q + na + 1, q + 1, q + 1, q + na + 1, q + na + 2) } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g
+}
+
+/** Privates Raumschiff „Nova“: geschwungener Rumpf mit Hitzeschild, Glaskanzel mit echtem Cockpit, Pfeilflügel, zwei Triebwerksgondeln, Landebeine und Leiter.
+ *  Nase bei +z, Füße auf y = 0. Beine, Flammen und Lichter bewegt animatePlane (planeMesh.ts). */
 export function makeShip(THREE: THREE): T.Group {
-  const g = new THREE.Group()
-  const mt = (c: number, o: Partial<T.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.35, ...o })
-  const hull = mt(0xf1f5f9), dark = mt(0x334155), accent = mt(0x2563eb), glass = mt(0x38bdf8, { transparent: true, opacity: 0.65, roughness: 0.1 })
-  const glow = new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
-  const add = (m: T.Object3D, x: number, y: number, z: number): T.Object3D => { m.position.set(x, y, z); g.add(m); return m }
-  const cylZ = (mm: T.Material, r0: number, r1: number, len: number, x: number, y: number, z: number, seg = 16) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, seg), mm); m.rotation.x = Math.PI / 2; return add(m, x, y, z) }
-  const Y = 1.9 // Mittellinie über dem Boden
-  cylZ(hull, 1.5, 1.3, 7, 0, Y, -0.5)                       // Rumpf
-  cylZ(hull, 1.3, 0.1, 4.2, 0, Y, 5.1)                      // Nase
-  cylZ(accent, 1.52, 1.52, 0.35, 0, Y, 1.6)                 // Zierring
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass); dome.scale.set(1, 0.9, 1.7); add(dome, 0, Y + 1.0, 2.6)
-  for (const sx of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 3.6), hull); w.rotation.y = sx * 0.5; w.position.set(sx * 3.2, Y - 0.4, -1.4); g.add(w)
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 1.6), accent); tip.position.set(sx * 5.6, Y - 0.1, -2.3); g.add(tip)
-    cylZ(dark, 0.55, 0.5, 1.6, sx * 1.3, Y - 0.3, -4.3)
-    cylZ(glow, 0.4, 0.3, 0.3, sx * 1.3, Y - 0.3, -5.2)
-    // Landebein
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, Y, 6), dark); leg.position.set(sx * 1.4, Y / 2, 0.4); leg.rotation.z = sx * 0.18; g.add(leg)
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 10), dark); foot.position.set(sx * 1.75, 0.04, 0.4); g.add(foot)
+  const g = new THREE.Group(), b = new Batch(THREE), M = (c: number, r = 0.4, m = 0.3, e = 0, s: T.Side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: e, side: s })
+  const lack = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.35, side: THREE.DoubleSide, map: malen(THREE, 1024, 512, (c) => { c.fillStyle = '#eef1f4'; c.fillRect(0, 0, 1024, 512); c.strokeStyle = 'rgba(40,52,66,.42)'; c.lineWidth = 1.6; for (let x = 0; x < 15; x++) { c.beginPath(); c.moveTo(x * 72 + 20, 0); c.lineTo(x * 72 + 20, 512); c.stroke() } for (const y of [64, 150, 256, 362, 448]) { c.beginPath(); c.moveTo(0, y); c.lineTo(1024, y); c.stroke() } for (let i = 0; i < 34; i++) { c.fillStyle = i % 3 ? 'rgba(90,104,120,.16)' : 'rgba(255,255,255,.55)'; c.fillRect(20 + (i % 14) * 72 + 6, [70, 156, 262, 368][i % 4] + ((i * 7) % 5) * 9, 26 + ((i * 13) % 34), 22) } c.fillStyle = 'rgba(30,40,52,.5)'; for (let i = 0; i < 300; i++) c.fillRect((i * 37) % 1024, [60, 146, 252, 358, 444][i % 5], 2, 2) }) })
+  const dunkel = M(0x1b2027, 0.7, 0.2, 0, THREE.DoubleSide), grau = M(0x59636e, 0.5, 0.5), stahl = M(0xb4bcc4, 0.28, 0.8), akzent = M(0x0fa3a3, 0.35, 0.3, 0.12), leder = M(0x8a4b2a, 0.7, 0, 0.1), innen = M(0x2b323b, 0.8, 0.1, 0.16), glut = new THREE.MeshStandardMaterial({ color: 0x10202c, emissive: 0x58c8ff, emissiveIntensity: 1.1, roughness: 0.6 }), licht = new THREE.MeshBasicMaterial({ color: 0x8ff1ff, toneMapped: false }), schirm = new THREE.MeshBasicMaterial({ toneMapped: false, map: malen(THREE, 512, 128, (c) => { c.fillStyle = '#04131d'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#35d6ff'; c.lineWidth = 2; c.beginPath(); c.arc(256, 64, 48, 0, 7); c.moveTo(208, 64); c.lineTo(304, 64); c.moveTo(256, 16); c.lineTo(256, 112); c.stroke(); c.fillStyle = '#6ff0b0'; for (let i = 0; i < 9; i++) c.fillRect(24 + i * 17, 104 - ((i * 29) % 70), 10, (i * 29) % 70); c.fillStyle = '#ffb648'; c.font = '700 22px Arial'; c.fillText('SCHUB', 348, 36); c.fillText('KURS', 348, 72); c.fillStyle = '#35d6ff'; for (const y of [22, 58, 94]) c.fillRect(428, y, 30 + y * 0.4, 12) }) })
+  // Rumpf: oben heller Lack, unten schwarzer Hitzeschild, dazwischen ein Streifen
+  b.geo(haut(THREE, -5.3, 6.9, -0.12, Math.PI + 0.12), lack).geo(haut(THREE, -5.3, 6.9, Math.PI + 0.12, Math.PI * 2 - 0.12), dunkel); for (const a of [-0.16, Math.PI + 0.06]) b.geo(haut(THREE, -5.1, 6.5, a, a + 0.1, 0.015), akzent)
+  b.cyl(dunkel, 0.82, 0.9, 0.2, 0, 1.93, -5.35, 32, Math.PI / 2)
+  // Rückenwulst mit Lufteinlässen und Flosse
+  for (const s of [-1, 1]) { b.geo(new THREE.SphereGeometry(1, 24, 14).scale(0.42, 0.42, 1.9), lack, s * 0.72, 2.86, -1.5).geo(new THREE.CylinderGeometry(0.3, 0.34, 0.34, 24, 1, true).rotateX(Math.PI / 2), dunkel, s * 0.72, 2.92, 0.16).geo(new THREE.CircleGeometry(0.3, 24), dunkel, s * 0.72, 2.92, 0.1) }
+  const platte = (pts: Array<[number, number]>, d: number) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 4 }).rotateX(-Math.PI / 2) }
+  const spiegel = (q: T.BufferGeometry, s: number) => { if (s > 0) return q; const c = q.clone().scale(-1, 1, 1), n = c.index ? c.toNonIndexed() : c, p = n.attributes.position, u = n.attributes.uv; for (let i = 0; i < p.count; i += 3) for (const a of [p, u]) for (let k = 0; k < a.itemSize; k++) { const x = a.getComponent(i, k); a.setComponent(i, k, a.getComponent(i + 1, k)); a.setComponent(i + 1, k, x) } n.computeVertexNormals(); return n }
+  const weiss = M(0xe9edf1, 0.32, 0.3), flamme = new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), burner: T.Mesh[] = []
+  const fluegel = platte([[1.2, 2.3], [4.5, -2.3], [4.5, -3.5], [1.2, -3.3]], 0.14), unten = platte([[1.2, 2.2], [4.45, -2.3], [4.45, -3.45], [1.2, -3.25]], 0.02), streif = platte([[3.3, -0.72], [3.75, -1.34], [3.75, -3.42], [3.3, -3.4]], 0.02), klappe = platte([[1.9, -3.46], [3.2, -3.5], [3.2, -3.95], [1.9, -3.95]], 0.05)
+  for (const s of [-1, 1]) {
+    b.geo(spiegel(fluegel, s), weiss, 0, 1.72, 0, 0, 0, s * -0.05).geo(spiegel(unten, s), dunkel, 0, 1.63, 0, 0, 0, s * -0.05).geo(spiegel(streif, s), akzent, 0, 1.9, 0, 0, 0, s * -0.05).geo(spiegel(klappe, s), grau, 0, 1.76, 0, 0, 0, s * -0.05)
+    // Flügelspitzen nach oben, Positionslichter
+    const f = new THREE.Shape(); f.moveTo(0, 0); f.lineTo(1.5, 0); f.lineTo(0.5, 1.5); f.lineTo(-0.1, 1.5); b.geo(new THREE.ExtrudeGeometry(f, { depth: 0.09, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.03, bevelSegments: 2 }).rotateY(-Math.PI / 2), akzent, s * 4.5 + 0.045, 1.55, -3.6, 0, 0, s * -0.22)
+    b.geo(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: s > 0 ? 0xff3b30 : 0x2bff6a, toneMapped: false }), s * 4.56, 1.66, -2.2)
+    // Triebwerksgondel: Einlauf, Ringe, Düse mit blauer Glut
+    const x = s * 1.95, prof: Array<[number, number]> = [[0.5, 2.1], [0.6, 2.16], [0.68, 1.9], [0.72, 0.8], [0.72, -0.9], [0.62, -1.7], [0.55, -2]]; b.geo(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 36).rotateX(Math.PI / 2), weiss, x, 1.95, -3.1).geo(new THREE.CylinderGeometry(0.5, 0.42, 1, 32, 1, true).rotateX(Math.PI / 2), dunkel, x, 1.95, -1.5).geo(new THREE.CircleGeometry(0.46, 32), dunkel, x, 1.95, -1.9).geo(new THREE.ConeGeometry(0.16, 0.5, 20).rotateX(Math.PI / 2), stahl, x, 1.95, -1.6)
+    for (let i = 0; i < 12; i++) { const a = i * 0.5236; b.box(stahl, 0.05, 0.34, 0.03, x + Math.sin(a) * 0.3, 1.95 + Math.cos(a) * 0.3, -1.82, 0, 0, -a) }
+    for (const z of [-2.5, -4]) b.geo(new THREE.CylinderGeometry(0.732, 0.732, 0.12, 36, 1, true).rotateX(Math.PI / 2), z < -3 ? grau : akzent, x, 1.95, z); b.geo(new THREE.CylinderGeometry(0.56, 0.46, 0.55, 32, 1, true).rotateX(-Math.PI / 2), dunkel, x, 1.95, -5.3).geo(new THREE.TorusGeometry(0.5, 0.05, 10, 32), stahl, x, 1.95, -5.55).geo(new THREE.CircleGeometry(0.47, 32).rotateY(Math.PI), glut, x, 1.95, -5.15)
+    b.box(dunkel, 0.3, 0.22, 0.5, s * 0.55, 1.95, 5.86, s * 0.34).geo(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20).rotateX(Math.PI / 2), licht, s * 0.5, 1.72, 6.02)
+    for (const z of [3.6, -4.4]) b.box(dunkel, 0.05, 0.2, 0.42, s * (spant(z)[0] + 0.0), 2.05, z).box(stahl, 0.06, 0.07, 0.1, s * (spant(z)[0] + 0.02), 2.05, z + 0.11).box(stahl, 0.06, 0.07, 0.1, s * (spant(z)[0] + 0.02), 2.05, z - 0.11)
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.42, 4.2, 24, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.1), flamme.clone()); fl.position.set(x, 1.95, -5.4); fl.visible = false; g.add(fl); burner.push(fl)
   }
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 2.2), accent); fin.position.set(0, Y + 1.4, -3.6); fin.rotation.x = -0.35; g.add(fin)
-  cylZ(dark, 0.7, 0.62, 1.8, 0, Y, -4.6); cylZ(glow, 0.5, 0.35, 0.3, 0, Y, -5.6)
-  const nl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, Y, 6), dark); nl.position.set(0, Y / 2, 3.4); g.add(nl)
-  const nf = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10), dark); nf.position.set(0, 0.04, 3.4); g.add(nf)
-  g.userData.len = 11
+  { const f = new THREE.Shape(); f.moveTo(1.5, 0); f.lineTo(-0.9, 0); f.lineTo(-1.5, 1.9); f.lineTo(-0.7, 1.9); b.geo(new THREE.ExtrudeGeometry(f, { depth: 0.13, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 2 }).rotateY(-Math.PI / 2), weiss, 0.065, 2.86, -3.6).box(akzent, 0.19, 0.3, 0.86, 0, 4.5, -4.7) }
+  for (let i = 0; i < 3; i++) { const a = i * 2.094; b.geo(new THREE.CylinderGeometry(0.3, 0.2, 0.5, 24, 1, true).rotateX(-Math.PI / 2), dunkel, Math.sin(a) * 0.4, 1.95 + Math.cos(a) * 0.38, -5.6).geo(new THREE.CircleGeometry(0.2, 20).rotateY(Math.PI), glut, Math.sin(a) * 0.4, 1.95 + Math.cos(a) * 0.38, -5.47) }
+  // Cockpit: Wanne, Sitz, Pult mit Bildschirm, zwei Griffe
+  b.box(innen, 1.5, 0.05, 2.9, 0, 2.37, 2.7).box(innen, 1.5, 0.5, 0.12, 0, 2.56, 1.3).box(leder, 0.62, 0.16, 0.6, 0, 2.46, 2.3).box(leder, 0.62, 0.86, 0.16, 0, 2.86, 1.95, 0, -0.14).box(leder, 0.36, 0.22, 0.13, 0, 3.32, 1.86, 0, -0.14).box(dunkel, 1.5, 0.3, 0.55, 0, 2.5, 3.95, 0, 0.16).geo(new THREE.PlaneGeometry(1.16, 0.28).rotateY(Math.PI), schirm, 0, 2.72, 3.72, 0, 0.5); for (const s of [-1, 1]) b.box(innen, 0.2, 0.2, 1.3, s * 0.62, 2.48, 2.9).cyl(dunkel, 0.03, 0.03, 0.24, s * 0.5, 2.7, 3.2, 10, 0.25).box(akzent, 0.06, 0.1, 0.06, s * 0.5, 2.84, 3.24).box(licht, 0.03, 0.02, 1.1, s * 0.53, 2.59, 2.9)
+  // Kanzel: klares Glas mit schmalem Rahmen
+  const KR = [0.98, 1.28, 2.05], glas = new THREE.MeshStandardMaterial({ color: 0xa9dcee, roughness: 0.03, metalness: 0.3, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }), k = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(KR[0], KR[1], KR[2]), glas); k.position.set(0, 2.33, 2.75); g.add(k); k.userData.glas = true
+  for (const z of [-1.1, 1.28]) { const q = Math.sqrt(1 - (z / KR[2]) ** 2); b.geo(new THREE.TorusGeometry(1, 0.035, 8, 40, Math.PI).scale(KR[0] * q, KR[1] * q, 1), dunkel, 0, 2.33, 2.75 + z) } b.geo(new THREE.TorusGeometry(1, 0.04, 8, 56).rotateX(Math.PI / 2).scale(KR[0], 1, KR[2]), dunkel, 0, 2.36, 2.75)
+  // Schriftzug und Tür
+  const name = new THREE.MeshBasicMaterial({ transparent: true, map: malen(THREE, 512, 128, (c) => { c.clearRect(0, 0, 512, 128); c.fillStyle = '#16303c'; c.font = 'italic 900 112px Arial'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('NOVA', 256, 68) }) }); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), name); q.position.set(s * 2.72, 2.12, -3.1); q.rotation.y = (s * Math.PI) / 2; g.add(q) }
+  b.build(g)
+  // Beine mit Federbein und Teller; links die Leiter
+  const bein = (x: number, z: number, h: number, leiter = false) => { const q = new THREE.Group(), c = new Batch(THREE); q.position.set(x, h, z); c.cyl(grau, 0.13, 0.13, h * 0.6, 0, -h * 0.3, 0, 16).cyl(stahl, 0.08, 0.08, h * 0.6, 0, -h * 0.66, 0, 16).cyl(grau, 0.36, 0.28, 0.1, 0, -h + 0.05, 0, 28).box(stahl, 0.07, h * 0.75, 0.07, 0, -h * 0.4, 0.32, 0, 0.55).box(akzent, 0.28, 0.06, 0.3, 0, -h * 0.58, 0); if (leiter) { for (const d of [-0.22, 0.22]) c.box(stahl, 0.05, 2.1, 0.05, 1.28, -0.28, 1.3 + d, 0, 0, 0.14); for (let i = 0; i < 6; i++) c.box(stahl, 0.07, 0.05, 0.44, 1.4 - i * 0.052, -1.1 + i * 0.34, 1.3) } c.build(q); g.add(q); return q }
+  const lampen = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: i === 2 ? 0xffffff : 0xff4a3a, toneMapped: false })); m.position.set(0, i ? 4.85 : 0.9, i ? -5 : -1); m.visible = i !== 1; g.add(m); return m })
+  Object.assign(g.userData, { len: 12, gear: [bein(0, 4.2, 1.2), bein(1.2, -2.6, 1.1, false), bein(-1.2, -2.6, 1.1), bein(0.25, 1.3, 1.3, true)], burner, lights: lampen, hot: glut })
   return g
 }
 
-/** Rampe rund ums Haus: dünne Platten entlang der Rampenmitte, dazu Geländer an der Außenseite. Position in Weltkoordinaten. */
+/** Rampe rund ums Haus mit Trägern, Geländer und Lichtband; oben die Landeplattform. Position in Weltkoordinaten. */
 export function makeRamp(THREE: THREE, b: ShipHouse): T.Group {
-  const g = new THREE.Group()
-  const deck = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
-  const L = rampLen(b), seg = 2
-  const n = Math.ceil(L / seg)
-  const plank = new THREE.BoxGeometry(RAMP.half * 2, 0.25, seg + 0.15)
+  const g = new THREE.Group(), c = new Batch(THREE), M = (q: number, r: number, m: number, e = 0) => new THREE.MeshStandardMaterial({ color: q, roughness: r, metalness: m, emissive: q, emissiveIntensity: e })
+  const deck = M(0x6b747e, 0.75, 0.3), rand = M(0x2d343c, 0.6, 0.4), rohr = M(0xc9d0d6, 0.35, 0.7), gelb = M(0xf0b429, 0.55, 0.1, 0.1), beton = M(0x80868c, 0.9, 0), led = new THREE.MeshBasicMaterial({ color: 0x7fe9ff, toneMapped: false }), L = rampLen(b), seg = 2, n = Math.ceil(L / seg)
   for (let i = 0; i < n; i++) {
-    const s0 = i * seg, s1 = Math.min(L, s0 + seg), p0 = rampPoint(b, s0), p1 = rampPoint(b, s1)
-    const m = new THREE.Mesh(plank, deck)
-    m.position.set((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - 0.12, (p0.z + p1.z) / 2)
-    const dx = p1.x - p0.x, dz = p1.z - p0.z, dy = p1.y - p0.y
-    m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(dx, dz); m.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz))
-    g.add(m)
-    // Geländer außen (zur Straße hin) – nur an geraden Teilen, nach außen versetzt
-    const nx = Math.abs(dx) > Math.abs(dz) ? 0 : Math.sign(p0.x - b.x), nz = Math.abs(dx) > Math.abs(dz) ? Math.sign(p0.z - b.z) : 0
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, seg), rail)
-    r.position.set(m.position.x + nx * (RAMP.half - 0.05), m.position.y + 0.55, m.position.z + nz * (RAMP.half - 0.05))
-    r.rotation.order = 'YXZ'; r.rotation.y = m.rotation.y; r.rotation.x = m.rotation.x
-    if (nx !== 0 || nz !== 0) g.add(r)
+    const s0 = i * seg, s1 = Math.min(L, s0 + seg), p0 = rampPoint(b, s0), p1 = rampPoint(b, s1), dx = p1.x - p0.x, dz = p1.z - p0.z, l = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), rx = -Math.atan2(p1.y - p0.y, l), x = (p0.x + p1.x) / 2, y = (p0.y + p1.y) / 2, z = (p0.z + p1.z) / 2, laengs = Math.abs(dx) > Math.abs(dz), nx = laengs ? 0 : Math.sign(p0.x - b.x), nz = laengs ? Math.sign(p0.z - b.z) : 0
+    c.box(deck, RAMP.half * 2, 0.16, seg + 0.15, x, y - 0.08, z, ry, rx); const an = (m: T.Material, w: number, h: number, d: number, aus: number, auf: number) => c.box(m, w, h, d, x + nx * aus, y + auf, z + nz * aus, ry, rx), A = RAMP.half - 0.06
+    an(rand, 0.14, 0.34, seg + 0.15, A, -0.14); an(rohr, 0.06, 0.06, seg + 0.05, A, 1); an(rohr, 0.035, 0.035, seg + 0.05, A, 0.55); an(led, 0.03, 0.05, seg * 0.8, A - 0.09, 0.09); c.cyl(rohr, 0.035, 0.035, 1.05, p0.x + nx * A, p0.y + 0.5, p0.z + nz * A, 10)
+    for (const q of [-0.5, 0.5]) { const t = 1 - Math.abs(q); c.box(rand, 0.9, 0.012, 0.05, x + dx * q * 0.5 * t, y + 0.006 + (p1.y - p0.y) * q * 0.5 * t, z + dz * q * 0.5 * t, ry, rx) }
+    if (i % 2 === 0 && y > 1.4) c.box(rand, 0.14, 0.14, RAMP.half * 2.5, x - nx * 0.1, y - 1.05, z - nz * 0.1, nx ? (nx * Math.PI) / 2 : nz < 0 ? Math.PI : 0, -0.72)
   }
-  // Landeplattform auf dem Dach
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 0.2, 32), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }))
-  pad.position.set(b.x, b.h + 0.1, b.z); g.add(pad)
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.6, 0.12, 6, 40), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
-  ring.rotation.x = Math.PI / 2; ring.position.set(b.x, b.h + 0.25, b.z); g.add(ring)
-  return g
+  // Landeplattform: Deck mit Markierung, Lichterkranz, Tank mit Schlauch, Werkzeugwagen, Windsack
+  const marke = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, map: malen(THREE, 1024, 1024, (q) => { q.fillStyle = '#4a535c'; q.fillRect(0, 0, 1024, 1024); q.strokeStyle = 'rgba(20,26,32,.55)'; q.lineWidth = 3; for (let i = 0; i < 9; i++) { q.beginPath(); q.moveTo(i * 128, 0); q.lineTo(i * 128, 1024); q.moveTo(0, i * 128); q.lineTo(1024, i * 128); q.stroke() } q.lineWidth = 20; q.strokeStyle = '#f2f5f7'; q.beginPath(); q.arc(512, 512, 440, 0, 7); q.stroke(); q.lineWidth = 9; q.strokeStyle = '#19b8b8'; q.beginPath(); q.arc(512, 512, 404, 0, 7); q.stroke(); q.fillStyle = '#f0b429'; for (let i = 0; i < 4; i++) { q.save(); q.translate(512, 512); q.rotate((i * Math.PI) / 2); q.beginPath(); q.moveTo(-34, 388); q.lineTo(34, 388); q.lineTo(0, 326); q.fill(); q.restore() } q.fillStyle = 'rgba(0,0,0,.28)'; for (const x of [370, 654]) { const v = q.createRadialGradient(x, 860, 8, x, 860, 110); v.addColorStop(0, 'rgba(10,10,12,.75)'); v.addColorStop(1, 'rgba(10,10,12,0)'); q.fillStyle = v; q.fillRect(x - 120, 740, 240, 240) } q.fillStyle = '#f2f5f7'; q.font = '900 84px Arial'; q.textAlign = 'center'; q.fillText('NOVA 1', 512, 190) }) })
+  const Y = b.h; c.cyl(rand, 7, 7, 0.2, b.x, Y + 0.08, b.z, 64); { const q = new THREE.Mesh(new THREE.CircleGeometry(6.92, 64).rotateX(-Math.PI / 2), marke); q.position.set(b.x, Y + 0.195, b.z); q.receiveShadow = true; g.add(q) }
+  for (let i = 0; i < 20; i++) { const a = i * 0.31416; c.cyl(rand, 0.13, 0.11, 0.1, b.x + Math.sin(a) * 6.72, Y + 0.23, b.z + Math.cos(a) * 6.72, 14).cyl(i % 5 ? led : gelb, 0.075, 0.05, 0.08, b.x + Math.sin(a) * 6.72, Y + 0.31, b.z + Math.cos(a) * 6.72, 14) }
+  const tx = b.x + 4.9, tz = b.z + 3.7; c.box(beton, 1.1, 0.14, 1.9, tx, Y + 0.25, tz).geo(new THREE.CapsuleGeometry(0.42, 0.95, 8, 24).rotateX(Math.PI / 2), rohr, tx, Y + 0.86, tz).box(gelb, 0.9, 0.1, 0.12, tx, Y + 0.5, tz - 0.45).box(gelb, 0.9, 0.1, 0.12, tx, Y + 0.5, tz + 0.45).cyl(rand, 0.12, 0.12, 0.2, tx, Y + 1.36, tz, 16)
+  c.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[4.6, 0.5, 2.8], [4.1, 0.26, 2.2], [3.5, 0.24, 2.5], [3, 0.24, 1.6], [2.2, 0.26, 1.2], [1.6, 0.7, 0.6], [1.5, 1.5, 0.4]].map(([x, y, z]) => new THREE.Vector3(b.x + x, Y + y, b.z + z))), 50, 0.055, 10), rand)
+  const wx = b.x - 5, wz = b.z + 3.3; c.box(M(0xc0392b, 0.45, 0.3), 0.55, 0.75, 1, wx, Y + 0.72, wz); for (let i = 0; i < 4; i++) c.box(rohr, 0.02, 0.03, 0.5, wx + 0.285, Y + 0.48 + i * 0.17, wz); for (const s of [-0.38, 0.38]) c.cyl(rand, 0.1, 0.1, 0.5, wx, Y + 0.28, wz + s, 16, 0, Math.PI / 2)
+  const sx = b.x - 4.7, sz = b.z - 4.7; c.cyl(rohr, 0.06, 0.045, 3.4, sx, Y + 1.85, sz, 12); const rot = M(0xe8552a, 0.8, 0, 0.1), hell = M(0xf4f4f2, 0.8, 0, 0.1); for (let i = 0; i < 5; i++) c.geo(new THREE.CylinderGeometry(0.25 - i * 0.03, 0.28 - i * 0.03, 0.34, 18, 1, true).rotateZ(-1.35), i % 2 ? hell : rot, sx + 0.3 + i * 0.33, Y + 3.42 - i * 0.07, sz)
+  c.build(g); g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) m.receiveShadow = true }); return g
 }

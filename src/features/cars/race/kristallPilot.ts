@@ -3,7 +3,9 @@ import type { Car, Input } from './physics'
 import { streetRoute, type Pt } from './route'
 import { rund } from './winkel'
 /** Autopilot des Kristall 300: sucht die schnellste Strecke (Straße, Autobahn-Ring, Luft) und fährt sie. Reine Logik. */
-export const TEMPO = { stadt: 26, bahn: 112, luft: 70 } as const
+export const TEMPO = { stadt: 26, bahn: 112, luft: 98 } as const
+/** So schnell fliegt er auf freier Strecke (m/s) */
+export const LUFT_MAX = 125
 /** Schneller fährt der Autopilot auf der Bahn nicht (m/s) */
 export const BAHN_MAX = 128
 export type Etappe = { art: 'stadt'; pts: Pt[] } | { art: 'luft'; x: number; z: number } | { art: 'bahn'; ein: number; aus: number }
@@ -14,31 +16,43 @@ const vorTor = (i: number, v: number): Pt => { const p = torOrt(ANSCHLUSS[i], 3.
 const ausTor = (i: number, v: number): Pt => { const p = torOrt(ANSCHLUSS[i], -3.5, v); return [p.x, p.z] }
 interface Weg { t: number; e: Etappe[] }
 /** Oben von a nach b: in der Stadt auf Straßen, im Gelände durch die Luft */
-function oben(ax: number, az: number, bx: number, bz: number): Weg {
+function oben(ax: number, az: number, bx: number, bz: number, luft = true): Weg {
   const d = Math.hypot(bx - ax, bz - az), A = inStadt(ax, az), B = inStadt(bx, bz)
   if (A && B) { let p = streetRoute(ax, az, bx, bz); const ab = (v: number) => Math.abs(v - Math.round(v / 120) * 120); if (p.length > 3 && Math.min(ab(bx), ab(bz)) > 12) p = p.slice(0, -1); // Ziel im Haus: auf der Straße davor halten
-    return { t: laenge(p) / TEMPO.stadt + p.length * 1.5, e: [{ art: 'stadt', pts: p }] } }
-  return d < 45 ? { t: d / 12, e: [{ art: 'stadt', pts: [[ax, az], [bx, bz]] }] } : { t: d / TEMPO.luft + 9, e: [{ art: 'luft', x: bx, z: bz }] }
+    const s = laenge(p) / TEMPO.stadt + p.length * 1.5; if (!luft || s < d / TEMPO.luft + 11) return { t: s, e: [{ art: 'stadt', pts: p }] } }
+  return d < 45 ? { t: d / 12, e: [{ art: 'stadt', pts: [[ax, az], [bx, bz]] }] } : { t: d / TEMPO.luft + 11, e: [{ art: 'luft', x: bx, z: bz }] }
 }
-/** Schnellster Weg. `von.lvl` −6 heißt: Ich bin schon auf der Bahn. */
-export function plane(von: { x: number; z: number; lvl: number }, nach: { x: number; z: number }): Weg {
-  const zumTor = (i: number): Weg => { const v = ANSCHLUSS[i].weg + 24, p = vorTor(i, v), w = oben(von.x, von.z, p[0], p[1]), rein: Pt[] = [p, vorTor(i, 8), vorTor(i, -9)], l = w.e[w.e.length - 1]; return l.art === 'stadt' ? { t: w.t + v / 14, e: [...w.e.slice(0, -1), { art: 'stadt', pts: [...l.pts, ...rein] }] } : { t: w.t + v / 14, e: [...w.e, { art: 'stadt', pts: rein }] } }
-  const vomTor = (j: number): Weg => { const v = ANSCHLUSS[j].weg + 16, p = ausTor(j, v), w = oben(p[0], p[1], nach.x, nach.z), raus: Pt[] = [ausTor(j, 2), p], l = w.e[0]; return l.art === 'stadt' ? { t: w.t + v / 16, e: [{ art: 'stadt', pts: [...raus, ...l.pts.slice(1)] }, ...w.e.slice(1)] } : { t: w.t + v / 16, e: [{ art: 'stadt', pts: raus }, ...w.e] } }
+/** Schnellster Weg (`luft` = false: nicht über die Stadt fliegen). `von.lvl` −6 heißt: Ich bin schon auf der Bahn. */
+export function plane(von: { x: number; z: number; lvl: number }, nach: { x: number; z: number }, luft = true): Weg {
+  const zumTor = (i: number): Weg => { const v = ANSCHLUSS[i].weg + 24, p = vorTor(i, v), w = oben(von.x, von.z, p[0], p[1], luft), rein: Pt[] = [p, vorTor(i, 8), vorTor(i, -9)], l = w.e[w.e.length - 1]; return l.art === 'stadt' ? { t: w.t + v / 14, e: [...w.e.slice(0, -1), { art: 'stadt', pts: [...l.pts, ...rein] }] } : { t: w.t + v / 14, e: [...w.e, { art: 'stadt', pts: rein }] } }
+  const vomTor = (j: number): Weg => { const v = ANSCHLUSS[j].weg + 16, p = ausTor(j, v), w = oben(p[0], p[1], nach.x, nach.z, luft), raus: Pt[] = [ausTor(j, 2), p], l = w.e[0]; return l.art === 'stadt' ? { t: w.t + v / 16, e: [{ art: 'stadt', pts: [...raus, ...l.pts.slice(1)] }, ...w.e.slice(1)] } : { t: w.t + v / 16, e: [{ art: 'stadt', pts: raus }, ...w.e] } }
   const raus = Array.from({ length: ANZ }, (_, j) => vomTor(j))
   if (von.lvl === BAHN) { const s = lage(von.x, von.z).s; let b: Weg | null = null; raus.forEach((r, j) => { let d = mod(ausS(j) - s); if (d < 180) d += LANG; const t = d / TEMPO.bahn + 5 + r.t; if (!b || t < b.t) b = { t, e: [{ art: 'bahn', ein: -1, aus: j }, ...r.e] } }); return b! }
-  let b = oben(von.x, von.z, nach.x, nach.z); const rein = Array.from({ length: ANZ }, (_, i) => zumTor(i))
+  let b = oben(von.x, von.z, nach.x, nach.z, luft); const rein = Array.from({ length: ANZ }, (_, i) => zumTor(i))
   for (let i = 0; i < ANZ; i++) for (let j = 0; j < ANZ; j++) { if (i === j) continue; const t = rein[i].t + mod(ausS(j) - einS(i)) / TEMPO.bahn + 8 + raus[j].t; if (t < b.t) b = { t, e: [...rein[i].e, { art: 'bahn', ein: i, aus: j }, ...raus[j].e] } }
   return b
 }
 /** Was als Nächstes kommt, für die Anzeige */
 export const etappenText = (e: Etappe | undefined): string => (!e ? '' : e.art === 'luft' ? 'fliegt' : e.art === 'stadt' ? 'fährt auf der Straße' : `Autobahn bis ${ANSCHLUSS[e.aus].name}`)
 
-export interface Pilot { e: Etappe[]; i: number; /** nächster Punkt */ k: number; /** steht seit (s) */ steht: number; /** überfliegt ein Hindernis noch so lange (s) */ hops: number; rueck: number }
+export interface Pilot { e: Etappe[]; i: number; /** nächster Punkt */ k: number; /** steht seit (s) */ steht: number; /** überfliegt ein Hindernis noch so lange (s) */ hops: number; rueck: number; /** Flug: Reisehöhe, freie Höhe für die nächsten Meter, nächste Prüfung */ hoehe?: number; nah?: number; uhr?: number; sinkt?: boolean }
 export const neuerPilot = (w: Weg): Pilot => ({ e: w.e, i: 0, k: 1, steht: 0, hops: 0, rueck: 0 })
 export interface Umwelt { /** Boden oder Dach unter dem Auto und voraus: höchster Punkt */ hoch: (x: number, z: number) => number; boden: (x: number, z: number) => number; /** freie Strecke nach vorn (m) */ frei: (weit: number) => number; /** andere auf der Bahn */ verkehr: () => ReadonlyArray<{ s: number; q: number; v: number }> }
 export interface Befehl { inp: Input; flug: boolean; fertig: boolean }
 const LEER: Input = { gas: false, brake: false, left: false, right: false }
 const lenk = (c: Car, ziel: number, k = 2.6) => Math.max(-1, Math.min(1, rund(ziel - c.h) * k))
+/** Höchster Punkt (Boden, Häuser, Schiffe, Brücken) in einem Streifen zwischen zwei Orten */
+export function hoechstes(u: Pick<Umwelt, 'hoch'>, ax: number, az: number, bx: number, bz: number, breit: number): number {
+  const d = Math.hypot(bx - ax, bz - az), ux = d ? (bx - ax) / d : 0, uz = d ? (bz - az) / d : 1, n = Math.max(1, Math.ceil(d / 5)); let m = -1e9
+  for (let i = 0; i <= n; i++) for (const q of [-1, -0.5, 0, 0.5, 1]) m = Math.max(m, u.hoch(ax + (ux * d * i) / n + uz * q * breit, az + (uz * d * i) / n - ux * q * breit))
+  return m
+}
+const umkreis = (u: Pick<Umwelt, 'hoch'>, x: number, z: number, r: number): number => { let m = u.hoch(x, z); for (let i = 0; i < 12; i++) for (const k of [0.5, 1]) m = Math.max(m, u.hoch(x + Math.sin(i * 0.5236) * r * k, z + Math.cos(i * 0.5236) * r * k)); return m }
+/** Freier, ebener Landeplatz so nah wie möglich am Ziel: nicht auf einem Dach, nicht zwischen zwei Wänden, nicht im Wasser */
+export function landeplatz(x: number, z: number, u: Pick<Umwelt, 'hoch'> & { nass?: (x: number, z: number) => boolean; erde: (x: number, z: number) => number }): { x: number; z: number } {
+  const frei = (px: number, pz: number) => { const g = u.erde(px, pz); if (u.nass?.(px, pz)) return false; for (let i = 0; i < 17; i++) { const a = i * 0.785, r = i === 16 ? 0 : i < 8 ? 4.5 : 9; if (Math.abs(u.hoch(px + Math.sin(a) * r, pz + Math.cos(a) * r) - g) > 1.5) return false } return true }
+  if (frei(x, z)) return { x, z }; for (let r = 4; r < 130; r += 4) for (let i = 0; i < 16; i++) { const px = x + Math.sin(i * 0.3927) * r, pz = z + Math.cos(i * 0.3927) * r; if (frei(px, pz)) return { x: px, z: pz } } return { x, z }
+}
 /** Ein Schritt: welche Tasten würde der Autopilot drücken? */
 export function steuere(p: Pilot, c: Car, u: Umwelt, dt: number): Befehl {
   let e = p.e[p.i]; const y = c.y ?? 0
@@ -48,10 +62,17 @@ export function steuere(p: Pilot, c: Car, u: Umwelt, dt: number): Befehl {
   if (!e) return { inp: { ...LEER, brake: c.v > 1, sink: y > u.boden(c.x, c.z) + 0.3 }, flug: y > u.boden(c.x, c.z) + 1, fertig: true }
   if (e.art === 'bahn') { p.steht = -1; return { inp: bahnPilot(c, e.aus, u.verkehr()), flug: false, fertig: false } }
   if (e.art === 'luft') {
-    const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz), H = u.boden(c.x, c.z); let hoch = u.hoch(c.x, c.z); for (const w of [25, 55, 95, 140]) if (w < d + 10) hoch = Math.max(hoch, u.hoch(c.x + (dx / d) * w, c.z + (dz / d) * w))
-    if (d < 9) { if (y < u.boden(c.x, c.z) + 1) { p.i++; p.k = 1; return { inp: { ...LEER, brake: c.v > 1 }, flug: false, fertig: p.i >= p.e.length } } return { inp: { ...LEER, brake: c.v > 1.5, sink: c.v < 6 }, flug: true, fertig: false } }
-    const nah = d < 90, soll = nah ? Math.max(H + 9, u.hoch(c.x + (dx / d) * 12, c.z + (dz / d) * 12) + 7) : hoch + 24, vz = nah ? Math.max(5, d * 0.45) : 85, quer = Math.abs(rund(Math.atan2(dx, dz) - c.h)), steigt = y < soll - 14
-    return { inp: { gas: c.v < (quer > 0.6 ? 14 : steigt ? 18 : vz), brake: c.v > (quer > 0.6 ? 18 : steigt ? 26 : vz + 4), left: false, right: false, lenk: lenk(c, Math.atan2(dx, dz)), fly: y < soll - 2, sink: y > soll + 6 }, flug: true, fertig: false }
+    const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz), H = u.boden(c.x, c.z), ziel = Math.atan2(dx, dz), quer = Math.abs(rund(ziel - c.h))
+    // Flughöhe: über allem, was auf dem Weg und rechts und links davon steht. Wird laufend neu geprüft, falls er abgedrängt wird.
+    p.uhr = (p.uhr ?? 0) - dt; if (p.uhr <= 0 || p.hoehe === undefined) { p.uhr = 0.5; p.hoehe = Math.max(p.hoehe ?? -1e9, Math.max(hoechstes(u, c.x, c.z, e.x, e.z, 26), umkreis(u, c.x, c.z, 34)) + 9); p.nah = Math.max(hoechstes(u, c.x, c.z, c.x + (dx / (d || 1)) * Math.min(d, 60 + c.v * 2.4), c.z + (dz / (d || 1)) * Math.min(d, 60 + c.v * 2.4), 9), umkreis(u, c.x, c.z, 9)) + 4 }
+    const steig = (v: number, rest: Partial<Input> = {}): Befehl => ({ inp: { ...LEER, ...rest, vert: v }, flug: true, fertig: false }), hoehe = (z: number, v: number) => Math.max(-v, Math.min(v, (z - y) * 1.8))
+    // Über dem Ziel: erst stehen bleiben, dann gerade nach unten
+    if (d < 2.4 || (p.sinkt && d < 4)) { p.sinkt = true; p.steht = Math.abs(c.vy ?? 0) < 0.5 && c.v < 1 ? p.steht + dt : 0; if (y < H + 0.35 || p.steht > 1.2) { p.steht = 0; p.i++; p.k = 1; p.hoehe = undefined; p.sinkt = false; return { inp: { ...LEER, brake: c.v > 0.5 }, flug: false, fertig: p.i >= p.e.length } } return steig(c.v > 4 ? 0 : -Math.max(3, Math.min(42, (y - H) * 1.5)), { brake: c.v > 0.6 }) }
+    p.sinkt = false
+    // Noch zwischen Häusern: senkrecht hoch und dabei schon zum Ziel drehen
+    if (y < p.nah!) return steig(46, { brake: c.v > 0.6, lenk: lenk(c, ziel) })
+    const vz = quer > 0.5 ? Math.min(7, d * 0.25) : quer > 0.16 ? Math.min(30, 2 + d * 0.5) : Math.min(LUFT_MAX, Math.sqrt(9 + 2 * 24 * Math.max(0, d - 4)))
+    const br = c.v > vz + 2 && quer < 0.5; return steig(d < 30 && y < p.hoehe + 2 && c.v < 9 ? 0 : hoehe(p.hoehe, 40), { gas: c.v < vz, brake: br, lenk: br ? 0 : lenk(c, ziel) })
   }
   // Straße: dem Weg folgen, rechts fahren, vor Ecken und Hindernissen bremsen
   const P = e.pts; while (p.k < P.length - 1) { const a = P[p.k - 1], b = P[p.k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = ((c.x - a[0]) * (b[0] - a[0]) + (c.z - a[1]) * (b[1] - a[1])) / L; const q = P[p.k + 1], eck = Math.abs(rund(Math.atan2(q[0] - b[0], q[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))); if (t > L - (eck > 0.5 ? 7 : 3)) p.k++; else break }

@@ -27,20 +27,19 @@ export const PLANETS: ReadonlyArray<{ id: string; name: string; x: number; y: nu
 /** Begehbare Platte auf jedem Planeten (erscheint erst nach der Landung) */
 export const PLANET_WALK_R = 225
 export const MOON_WALK_R = PLANET_WALK_R
-/** Raumstation über der Erde (Mitte der Landedeck-Scheibe) */
+/** Raumstation über der Erde (von innen: weltraum.ts) */
 export const ISS_POS = { x: -200, y: 2300, z: 900 }
-export const ISS_WALK_R = 30
 export const TARGETS: ReadonlyArray<Target> = [
   { id: 'mond1', name: 'Station Mond 1', planet: 'mond' },
   { id: 'mars1', name: 'Station Mars 1', planet: 'mars' },
   { id: 'venus1', name: 'Station Venus 1', planet: 'venus' },
   { id: 'jupiter1', name: 'Station Jupiter 1', planet: 'jupiter' },
-].map((t) => {
+].map((t): Target => {
   const p = PLANETS.find((q) => q.id === t.planet)!
   return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0, walkR: PLANET_WALK_R }
 }).concat([
   // Raumstation im Orbit über der Erde: von hier sieht man die Erde unter sich
-  { id: 'iss', name: 'Raumstation Orbit 1', planet: 'orbit', x: ISS_POS.x, y: ISS_POS.y, z: ISS_POS.z, padY: 0, walkR: ISS_WALK_R },
+  { id: 'iss', name: 'Raumstation ISS', planet: 'orbit', x: ISS_POS.x, y: ISS_POS.y, z: ISS_POS.z, padY: 0 },
 ])
 /** Rückflug zur Erde: Landung auf der Startrampe */
 export const EARTH: Target = { id: 'erde', name: 'Erde – Startrampe', planet: 'erde', x: ROCKET.x, y: 0, z: ROCKET.z, padY: 0 }
@@ -86,7 +85,7 @@ export function spaceTop(x: number, z: number, y: number): number {
   return Math.max(padTop(x, z, y), shipTop(x, z, y))
 }
 function padTop(x: number, z: number, y: number): number {
-  if (y > SPACE_Y - 100) { for (const t of TARGETS) if (Math.hypot(x - t.x, z - t.z) < (t.walkR ?? 17) && y >= t.y - 1.2) return t.y; return -Infinity }
+  if (y > SPACE_Y - 100) { for (const t of TARGETS) if (t.walkR && Math.hypot(x - t.x, z - t.z) < t.walkR && y >= t.y - 1.2) return t.y; return -Infinity }
   if (Math.abs(x - PAD.x) > PAD.r + 8 || Math.abs(z - PAD.z) > PAD.r + 8) return -Infinity
   let best = -Infinity
   // Betonrampe
@@ -146,41 +145,37 @@ export function nearCabin(x: number, y: number, z: number): boolean {
 export function nearPad(x: number, z: number): boolean { return Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 14 }
 
 /** --- Raketenflug --- */
-export const FLIGHT = { countdown: 5, liftoff: 9, cruise: 16, landing: 8 }
-export const flightTotal = (): number => FLIGHT.countdown + FLIGHT.liftoff + FLIGHT.cruise + FLIGHT.landing
+export const FLIGHT = { countdown: 5, liftoff: 14, landing: 12 }
+/** Flugdauer zwischen Start und Landeanflug (s). Je weiter weg, desto länger; in dieser Zeit ist man im Schiff unterwegs */
+const WEIT: Record<string, number> = { erde: 0, iss: 45, mond1: 100, venus1: 120, mars1: 140, jupiter1: 170 }
+export const reise = (von: string, nach: string): number => { const a = WEIT[von] ?? 60, b = WEIT[nach] ?? 60; return Math.round(Math.max(45, Math.abs(a - b) * 0.6 + Math.max(a, b) * 0.4)) }
+export const flightTotal = (von = 'erde', nach = 'mond1'): number => FLIGHT.countdown + FLIGHT.liftoff + reise(von, nach) + FLIGHT.landing
 export interface RocketPose { x: number; y: number; z: number; /** Neigung (0 = senkrecht, π/2 = waagerecht) */ tilt: number; heading: number; phase: 'count' | 'lift' | 'cruise' | 'land' | 'done'; /** Triebwerksflamme 0–1 */ fire: number }
-const sm = (t: number) => t * t * (3 - 2 * t)
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-/** Pose der Rakete zur Flugzeit t (Sekunden seit Start des Countdowns): Senkrechtstart, Bogen zum Ziel, sanfte Landung auf der Plattform. */
-export function rocketPose(t: number, tg: Target, from: { x: number; y: number; z: number } = { x: ROCKET.x, y: 0.6, z: ROCKET.z }): RocketPose {
-  const F = FLIGHT
-  const sx = from.x, sy = from.y, sz = from.z
-  const climbY = sy < 100 ? 900 : 260
-  const ang = Math.atan2(tg.x - sx, tg.z - sz) || 0
-  if (t < F.countdown) return { x: sx, y: sy, z: sz, tilt: 0, heading: ang, phase: 'count', fire: t > F.countdown - 2 ? 0.4 : 0 }
+const sm = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k) }
+type V3 = [number, number, number]
+const bez = (p: readonly V3[], t: number, i: 0 | 1 | 2): number => { const u = 1 - t; return u * u * u * p[0][i] + 3 * u * u * t * p[1][i] + 3 * u * t * t * p[2][i] + t * t * t * p[3][i] }
+const bezD = (p: readonly V3[], t: number, i: 0 | 1 | 2): number => { const u = 1 - t; return 3 * u * u * (p[1][i] - p[0][i]) + 6 * u * t * (p[2][i] - p[1][i]) + 3 * t * t * (p[3][i] - p[2][i]) }
+/** Pose zur Flugzeit t (s seit Beginn des Countdowns): steigt senkrecht, legt sich langsam in die Kurve und fliegt immer mit der Nase voraus.
+ *  Vor dem Ziel dreht sie um und landet auf dem Triebwerk. Die ISS fliegt sie von vorn an und dockt mit der Nase an. */
+export function rocketPose(t: number, tg: Target, from: { x: number; y: number; z: number; id?: string } = { x: ROCKET.x, y: 0.6, z: ROCKET.z, id: 'erde' }): RocketPose {
+  const F = FLIGHT, T = reise(from.id ?? (from.y < 100 ? 'erde' : 'mond1'), tg.id), { x: sx, y: sy, z: sz } = from, erde = sy < 100, hoch = erde ? 1100 : 300, ang = Math.atan2(tg.x - sx, tg.z - sz) || 0, s = Math.sin(ang), c = Math.cos(ang)
+  if (t < F.countdown) return { x: sx, y: sy, z: sz, tilt: 0, heading: ang, phase: 'count', fire: t > F.countdown - 1.6 ? 0.45 : 0 }
   const t1 = t - F.countdown
-  if (t1 < F.liftoff) {
-    const k = t1 / F.liftoff, e = k ** 2.3
-    // senkrecht hoch, am Ende leichte Neigung zum Ziel
-    const tilt = sm(Math.max(0, (k - 0.6) / 0.4)) * 0.5
-    return { x: sx + Math.sin(ang) * climbY * 0.08 * e, y: sy + e * climbY, z: sz + Math.cos(ang) * climbY * 0.08 * e, tilt, heading: ang, phase: 'lift', fire: 1 }
+  // Aufstieg: schwer und langsam los, dann immer schneller. Die Neigung folgt der Bahn
+  const steig = (k: number) => hoch * k ** 2.6, seit = (k: number) => hoch * 0.42 * Math.max(0, k - 0.18) ** 3.1
+  if (t1 < F.liftoff) { const k = t1 / F.liftoff, dk = 0.002, w = seit(k), tilt = Math.atan2(seit(k + dk) - w, Math.max(1e-6, steig(k + dk) - steig(k))); return { x: sx + s * w, y: sy + steig(k), z: sz + c * w, tilt: k < 0.02 ? 0 : tilt, heading: ang, phase: 'lift', fire: 1 } }
+  const dk = 0.002, w1 = seit(1), p0: V3 = [sx + s * w1, sy + hoch, sz + c * w1], sl = (seit(1) - seit(1 - dk)) / dk, su = (steig(1) - steig(1 - dk)) / dk, iss = tg.id === 'iss', L = Math.hypot(tg.x - p0[0], tg.y - p0[1], tg.z - p0[2]), g = Math.min(1, (L * 0.35) / Math.hypot(sl, su))
+  // Anflugpunkt: über dem Landeplatz, bei der ISS weit vor der Station (sie fliegt nach +z)
+  const ziel: V3 = iss ? [tg.x, tg.y + 1.2, tg.z + 190] : [tg.x, tg.y + 240, tg.z], vor: V3 = iss ? [tg.x, tg.y + 1.2, tg.z + 190 + L * 0.35] : [tg.x - s * L * 0.1, tg.y + 240 + L * 0.3, tg.z - c * L * 0.1], P = [p0, [p0[0] + s * sl * g, p0[1] + su * g, p0[2] + c * sl * g] as V3, vor, ziel], t2 = t1 - F.liftoff
+  const lage = (dx: number, dy: number, dz: number, um: number) => { const l = Math.hypot(dx, dy, dz) || 1, a = dx / l * (1 - um), b = dy / l * (1 - um) + um, e = dz / l * (1 - um), m = Math.hypot(a, b, e) || 1; return { tilt: Math.acos(Math.max(-1, Math.min(1, b / m))), heading: Math.hypot(a, e) < 1e-4 ? ang : Math.atan2(a, e) } }
+  if (t2 < T) {
+    // erst mit Schwung weiter, zum Ziel hin abbremsen
+    const q = t2 / T, k = q * (1.55 - 0.1 * q - 0.45 * q * q), um = iss ? 0 : sm((q - 0.86) / 0.13)
+    return { x: bez(P, k, 0), y: bez(P, k, 1), z: bez(P, k, 2), ...lage(bezD(P, k, 0), bezD(P, k, 1), bezD(P, k, 2), um), phase: 'cruise', fire: q < 0.12 ? 1 - q * 5 : um > 0.9 ? 0.8 : 0.25 }
   }
-  const lx = sx + Math.sin(ang) * climbY * 0.08, lz = sz + Math.cos(ang) * climbY * 0.08, ly = sy + climbY
-  const t2 = t1 - F.liftoff
-  // Anflugpunkt: hoch über der Station
-  const ax = tg.x, az = tg.z, ay = tg.y + 260
-  if (t2 < F.cruise) {
-    const k = sm(t2 / F.cruise)
-    const arch = Math.sin(k * Math.PI) * 400
-    const tilt = 0.5 + 0.8 * Math.sin(k * Math.PI)
-    return { x: lerp(lx, ax, k), y: lerp(ly, ay, k) + arch, z: lerp(lz, az, k), tilt, heading: ang, phase: 'cruise', fire: 1 }
-  }
-  const t3 = t2 - F.cruise
-  if (t3 < F.landing) {
-    const k = t3 / F.landing
-    return { x: ax, y: lerp(ay, tg.y + tg.padY + 0.6, sm(k)), z: az, tilt: 0.5 * (1 - Math.min(1, k * 2.2)), heading: ang, phase: 'land', fire: 1 - k * 0.8 }
-  }
-  return { x: ax, y: tg.y + tg.padY + 0.6, z: az, tilt: 0, heading: ang, phase: 'done', fire: 0 }
+  const t3 = t2 - T, k = Math.min(1, t3 / F.landing), e = 1 - (1 - k) ** 2.4
+  if (iss) return { x: tg.x, y: tg.y + 1.2, z: tg.z + 190 - (190 - 47) * e, tilt: Math.PI / 2, heading: Math.PI, phase: k < 1 ? 'land' : 'done', fire: 0 }
+  return { x: ziel[0], y: tg.y + tg.padY + 0.6 + (240 - tg.padY - 0.6) * (1 - e), z: ziel[2], tilt: 0, heading: lage(bezD(P, 1, 0), bezD(P, 1, 1), bezD(P, 1, 2), 0).heading, phase: k < 1 ? 'land' : 'done', fire: k < 1 ? 1 - k * 0.55 : 0 }
 }
 
 /** --- Mondbasis: Forschen und Mondauto --- */

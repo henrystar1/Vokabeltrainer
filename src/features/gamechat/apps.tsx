@@ -1,4 +1,5 @@
-import { StufenWahl, useRufen } from '../telefon/StufenWahl'
+import Kontakte from '../telefon/Kontakte'
+import { useRufen } from '../telefon/useRufen'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ClipKnopf } from './ClipFenster'
@@ -6,7 +7,6 @@ import { FotoBlase } from './FotoFenster'
 import { Icon } from './icons'
 import { ALL, TEXT_MAX, lastOf } from './store'
 import { useChat } from './useChat'
-import { useFunk } from './FunkLeiste'
 
 const hm = (t: number) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 const Face = ({ name, all }: { name: string; all?: boolean }) => { let h = 0; for (const x of name) h = (h * 31 + x.charCodeAt(0)) % 360; return <span className="kopf" style={{ background: all ? 'linear-gradient(150deg,#22c55e,#0e7490)' : `linear-gradient(150deg,hsl(${h} 70% 52%),hsl(${(h + 40) % 360} 65% 38%))` }} aria-hidden>{all ? '🏙️' : name.trim().charAt(0).toUpperCase() || '?'}</span> }
@@ -49,17 +49,5 @@ export function ThreadApp() {
     </div>
   )
 }
-/** App „Telefon“ */
-export function PhoneApp() {
-  const c = useChat(), f = useFunk(), rufen = useRufen(), people = usePeople(), im = f.imRuf().length; if (!c.online) return <Offline />
-  return (
-    <div><h1 className="app-titel">Telefon</h1><StufenWahl />
-      <ul className="app-liste"><li className="app-zeile"><Face name="Alle" all /><span className="min-w-0 flex-1 text-left"><b className="block">Stadt-Anruf</b><span className="block text-sm text-white/65">{f.ruf ? `Du bist dabei (${im + 1})` : im ? `${im} dabei` : 'Mit allen in der Stadt'}</span></span>
-        <button type="button" disabled={f.startet} onClick={() => void f.setRuf(!f.ruf)} className={`ruf-knopf ${f.ruf ? 'bg-rose-600' : 'bg-emerald-600'} disabled:opacity-40`} aria-label={f.ruf ? 'Stadt-Anruf verlassen' : im ? 'Stadt-Anruf beitreten' : 'Stadt-Anruf starten'}><Icon n="hoerer" /></button></li>{people.map((p) => <li key={p.id} className="app-zeile"><Face name={p.name} /><b className="min-w-0 flex-1 truncate text-left">{p.name}</b>
-        <button type="button" disabled={!!c.call} onClick={() => rufen(p, false)} className="ruf-knopf bg-slate-600 disabled:opacity-40" aria-label={`${p.name} anrufen, nur zuhören`}><Icon n="ohr" /></button>
-        <button type="button" disabled={!!c.call} onClick={() => rufen(p, true)} className="ruf-knopf bg-emerald-600 disabled:opacity-40" aria-label={`${p.name} anrufen und sprechen`}><Icon n="hoerer" /></button></li>)}</ul>
-      {!people.length && <p className="p-6 text-center text-white/70">Gerade ist niemand da, den du anrufen kannst.</p>}
-      <p className="p-4 text-center text-xs text-white/50">Hier stehen alle, die in der Stadt oder auf der Website sind. Grün: anrufen und sprechen. Grau: anrufen ohne Mikrofon, du hörst nur zu.</p>
-    </div>
-  )
-}
+/** App „Telefon“: Kontakte wie auf der Seite „Anrufen“, auch wer gerade nicht da ist */
+export function PhoneApp() { const c = useChat(); return c.online ? <Kontakte handy /> : <Offline /> }

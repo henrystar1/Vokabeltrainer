@@ -8,6 +8,7 @@ import Banners from '../gamechat/Banners'
 import { gameChat, type Person } from '../gamechat/store'
 import { useChat } from '../gamechat/useChat'
 import { useLocks } from '../locks/LocksProvider'
+import { verlaufDazu } from './kontaktListe'
 import { pruefeRuf, rufErledigt } from './ruf'
 import { klingel, leuteAus, setMelder, setStadtLeute, stadtAus, useErreichbar } from './telefonNetz'
 
@@ -31,7 +32,7 @@ export default function Telefon() {
       ch.on('presence', { event: 'sync' }, () => { if (tot) return; const s = ch.presenceState(); leute.current = leuteAus(s, me, ich.current.isAdmin); setStadtLeute(stadtAus(s)); gameChat.neueLeute() })
       for (const e of ['ca', 'tx'] as const) ch.on('broadcast', { event: e }, ({ payload }) => { const p = payload as Record<string, unknown> | undefined; if (tot || p?.to !== me) return; const q = { ...p, ok: false }
         // Anruf vom Admin: klingelt auch bei „Anrufe aus“, aber erst, wenn die Datenbank ihn bestätigt
-        if (e === 'ca' && p.k === 'ring' && p.nr) { void pruefeRuf(p.nr).then((n) => { if (tot || n === undefined) return; if (n) gameChat.receive(e, { ...p, ok: true, n }); else if (ich.current.da) gameChat.receive(e, { ...q, nr: undefined }) }); return }
+        if (e === 'ca' && p.k === 'ring' && p.nr) { void pruefeRuf(p.nr).then((n) => { if (tot || n === undefined) return; if (n?.admin) gameChat.receive(e, { ...p, ok: true, n: n.name }); else if (n) { if (ich.current.da) gameChat.receive(e, { ...p, ok: true, w: 0, n: n.name }) } else if (ich.current.da) gameChat.receive(e, { ...q, nr: undefined }) }); return }
         if (ich.current.da || e !== 'ca' || p.k !== 'ring') gameChat.receive(e, q) })
       ch.on('broadcast', { event: 'cr' }, () => { if (!tot && ich.current.isAdmin) window.dispatchEvent(new Event('vt-absturz')) })
       setMelder(() => { if (joined) void ch.send({ type: 'broadcast', event: 'cr', payload: {} }).catch(() => undefined) })
@@ -47,6 +48,8 @@ export default function Telefon() {
   useEffect(() => { const ch = kanal.current; if (ch?.state !== 'joined') return; if (zeig) void ch.track(karte()); else void ch.untrack() }, [name, zeig, da, stadt])
   // Admin-Anruf vorbei: angenommen oder abgelehnt räumt die Nachricht weg, verpasst lässt sie stehen
   const ruf = useRef<{ nr: string; ran: boolean; ab: number } | null>(null), nr = call?.nr, ran = !!call && call.phase !== 'klingelt' && call.phase !== 'ruft'
+  const rein = useRef<{ u: string; name: string; ran: boolean } | null>(null)
+  useEffect(() => { if (call?.phase === 'klingelt') rein.current = { u: call.u, name: call.name, ran: false }; else if (call && rein.current?.u === call.u) rein.current.ran = true; else if (!call && rein.current) { const q = rein.current; rein.current = null; verlaufDazu({ id: q.u, name: q.name, at: Date.now(), art: q.ran ? 'rein' : 'verpasst' }) } }, [call?.phase, call?.u, call])
   useEffect(() => { if (nr && call?.phase === 'klingelt') ruf.current = { nr, ran: false, ab: Date.now() }; else if (ruf.current && nr && ran) ruf.current.ran = true; else if (ruf.current && !nr) { rufErledigt(ruf.current.nr, !ruf.current.ran && !c.abgelehnt); ruf.current = null } }, [nr, ran, call?.phase, c])
   // Klingelt es, während man in einem anderen Fenster ist, sieht man es am Titel (und als Mitteilung, falls erlaubt)
   const klingelt = call?.phase === 'klingelt' ? call.name : ''

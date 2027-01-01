@@ -1267,6 +1267,15 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 265 – Weltall von innen, ISS, Kontakte
+- **Ebene −7** (`ALL_LVL`, `weltraum.ts`): Raumschiff „Aurora“ und ISS von innen, weit weg von der Stadt. Räume sind Quader (`Teil`), Durchgänge `tor`. Lauffläche, Wände, Decke und Kamera kommen aus `allBoden/allClamp/allDecke/allSicht`; `foot.ts` ruft sie für −7 auf.
+- **`weltraumSys.ts`** hält alles zusammen: Einsteigen, Aussicht aus den Fenstern (hängt nur von Ort und Flugzeit ab), Pannen, Mondmission, Hummel und Raumspaziergang. Modelle: `auroraMesh.ts`, `issMesh.ts`, `allInnen.ts`, `erdeMesh.ts`. Drinnen ist die Außenhaut der Module (`huelle`) ausgeblendet.
+- **Flug** (`space.ts`): `rocketPose(t, ziel, start)` ist stetig und für alle gleich. Dauer je Strecke über `reise`. Beim Start schickt `go` eine Zufallszahl mit, daraus macht `pannenPlan` bei allen dieselben Pannen; `fix` meldet eine behobene.
+- **Kein Deck mehr an der ISS**: Ziel `iss` hat kein `walkR`, die Rakete dockt mit der Nase vorn an. Das Privatschiff (`shipMesh.ts`) dockt mit X in 110 m Nähe an, `stationStoss` hält es draußen.
+- **Auftrag** `mondmission` (`quests.ts`) endet über `meerFertig`. Der Stand der Mission lebt nur, solange das Spiel offen ist.
+- **Kristall 300**: `kristallPilot.ts` steigt senkrecht über das höchste Haus der Strecke und sucht sich einen freien Landeplatz.
+- **Telefon**: `Kontakte.tsx` ist eine Ansicht für Seite und Handy, `kontaktListe.ts` mischt und sortiert, `useRufen.ts` ruft an. Anrufe an Abwesende laufen über `ruf_anmelden` (SQL 0146, höchstens 3 je Stunde und Person).
+
 ## Update 264 – Push ohne PUSH_SECRET
 - Das Kennwort zwischen Datenbank und Edge Function erzeugt 0145 selbst (`push_config.secret`); die Function liest es mit dem Service-Key nach. In Supabase braucht es nur noch die drei `VAPID_…`-Secrets.
 - `admin_push_start(p_url)` speichert die Adresse und startet die Prüfung in einem Schritt. `push_stand()` sagt der App, ob das SQL gelaufen ist.

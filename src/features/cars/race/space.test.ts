@@ -59,7 +59,7 @@ describe('Weltall', () => {
   })
   it('Rückflug von der Station zur Erde landet auf der Rampe', () => {
     const mars = targetById('mars1')!, er = targetById('erde')!
-    const e = rocketPose(flightTotal() + 1, er, { x: mars.x, y: mars.y + 0.6, z: mars.z })
+    const e = rocketPose(flightTotal('mars1', 'erde') + 1, er, { id: 'mars1', x: mars.x, y: mars.y + 0.6, z: mars.z })
     expect(e.phase).toBe('done'); expect(e.x).toBeCloseTo(ROCKET.x); expect(e.y).toBeCloseTo(0.6)
   })
   it('Station: auf der Plattform steht man auf Höhe der Station', () => {
@@ -69,7 +69,7 @@ describe('Weltall', () => {
   })
 })
 
-import { ISS_WALK_R, MOON_WALK_R, RESEARCH, researchNear, researchPos, roverHome } from './space'
+import { MOON_WALK_R, RESEARCH, researchNear, researchPos, roverHome } from './space'
 describe('Mond und Raumstation', () => {
   it('Mondfläche ist weit begehbar, am Rand hält ein Zaun', () => {
     const t = targetById('mond1')!
@@ -84,12 +84,11 @@ describe('Mond und Raumstation', () => {
     expect(researchNear(t.x, t.y, t.z)).toBe(-1)
     expect(roverHome().y).toBe(t.y)
   })
-  it('Raumstation über der Erde ist begehbar und anfliegbar', () => {
+  it('Raumstation über der Erde: das Schiff dockt vorn mit der Nase an', () => {
     const t = targetById('iss')!
     expect(t.y).toBeGreaterThan(SPACE_Y)
-    expect(spaceTop(t.x + 20, t.z, t.y)).toBe(t.y)
-    expect(ISS_WALK_R).toBeGreaterThan(17)
-    expect(rocketPose(flightTotal() + 1, t).phase).toBe('done')
+    const e = rocketPose(flightTotal('erde', 'iss') + 1, t)
+    expect(e.phase).toBe('done'); expect(e.tilt).toBeCloseTo(Math.PI / 2); expect(e.z).toBeCloseTo(t.z + 47)
   })
 })
 
