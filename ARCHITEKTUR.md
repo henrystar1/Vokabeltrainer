@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 264 – Push ohne PUSH_SECRET
+- Das Kennwort zwischen Datenbank und Edge Function erzeugt 0145 selbst (`push_config.secret`); die Function liest es mit dem Service-Key nach. In Supabase braucht es nur noch die drei `VAPID_…`-Secrets.
+- `admin_push_start(p_url)` speichert die Adresse und startet die Prüfung in einem Schritt. `push_stand()` sagt der App, ob das SQL gelaufen ist.
+- **Achtung:** Über die API gilt bei Supabase `safeupdate`: `delete`/`update` ohne `where` scheitert auch in Funktionen. Immer ein `where` schreiben.
+
 ## Update 263 – Schlüsselprüfung in der Function „push“
 - Supabase nutzt ein älteres Deno: `createECDH` nimmt dort nur `Buffer`, keine Texte mit `'base64url'`. Änderungen an der Function deshalb auch mit Deno 2.1.4 testen (`npm i deno@2.1.4`), nicht nur mit dem neuesten.
 

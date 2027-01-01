@@ -6,10 +6,10 @@ Die App schickt Mitteilungen über **Web Push**. Dafür brauchst du einmalig dre
 
 Am einfachsten in der App: **Verwaltung → Regeln & Wirtschaft → Mitteilungen**. Dort gibt es SQL, Function-Code und Secrets zum Kopieren und einen Prüfknopf, der sagt, was noch fehlt.
 
-1. SQL `0144_push_verwaltung.sql` ausführen (nach 0025 und 0026).
+1. SQL `0144_push_verwaltung.sql` und `0145_push_ohne_secret.sql` ausführen (nach 0025 und 0026).
 2. Edge Function mit dem Namen `push` anlegen, Code aus `index.ts` einfügen, **Verify JWT ausschalten**. Mit der CLI: `supabase functions deploy push --no-verify-jwt`.
-3. Vier Secrets eintragen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (deine E-Mail), `PUSH_SECRET`.
-4. In der Verwaltung dasselbe `PUSH_SECRET` eintragen und „Speichern und prüfen“ drücken.
+3. Drei Secrets eintragen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (deine E-Mail).
+4. In der Verwaltung „Jetzt prüfen“ drücken. Das Kennwort zwischen Datenbank und Function erzeugt das SQL selbst.
 
 Secrets gehören nie ins Repo.
 
@@ -38,6 +38,6 @@ select * from public.admin_push_overview();                    -- als Admin in d
 ```
 
 - Status `kein pg_net`: Erweiterung pg_net einschalten.
-- Status `gesendet`, aber nichts kommt an: *Edge Functions → push → Logs* ansehen (falscher `PUSH_SECRET`? Schlüssel vertauscht?).
+- Status `gesendet`, aber nichts kommt an: *Edge Functions → push → Logs* ansehen (Schlüssel vertauscht?).
 - Auf dem iPad kommt nichts: App wirklich vom Home-Bildschirm geöffnet? Mitteilungen für die App in den iPad-Einstellungen erlaubt? Fokus/„Nicht stören“ aus?
 - Wenn du die Schlüssel änderst, melden sich die Geräte beim nächsten Öffnen der App selbst neu an.

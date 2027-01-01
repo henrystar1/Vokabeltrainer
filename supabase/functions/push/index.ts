@@ -1,13 +1,13 @@
 // @ts-nocheck – läuft in Deno (Supabase), nicht im Vite-Build.
 // Edge Function „push“: verschickt eine Web-Push-Nachricht an alle Geräte einer Person.
-// Aufgerufen von der Datenbank (pg_net) mit dem geheimen Header x-push-secret. Einrichten: in der App unter Verwaltung → Mitteilungen.
+// Aufgerufen von der Datenbank (pg_net) mit dem Header x-push-secret. Das Kennwort dafür erzeugt die Datenbank selbst, hier wird es nur nachgelesen. Einrichten: in der App unter Verwaltung → Mitteilungen.
 // „Verify JWT“ muss bei dieser Function AUS sein.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createECDH } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 
-const VERSION = 3
+const VERSION = 4
 const env = (k) => (Deno.env.get(k) ?? '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -23,9 +23,12 @@ function paar(pub, priv) {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false, message: 'POST nötig' }, 405)
-  const secret = env('PUSH_SECRET')
-  if (!secret) return json({ ok: false, message: 'Secret fehlt: PUSH_SECRET' }, 500)
-  if (req.headers.get('x-push-secret') !== secret) return json({ ok: false, message: 'Nicht erlaubt' }, 401)
+  const kennwort = req.headers.get('x-push-secret') ?? ''
+  if (!kennwort) return json({ ok: false, message: 'Kennwort fehlt' }, 401)
+  const db = createClient(env('SUPABASE_URL'), dbKey(), { auth: { persistSession: false } })
+  const { data: soll, error: dbFehler } = await db.from('push_config').select('value').eq('key', 'secret').maybeSingle()
+  if (dbFehler) return json({ ok: false, message: `Datenbank: ${dbFehler.message}` }, 500)
+  if (!soll?.value || kennwort !== soll.value.trim()) return json({ ok: false, message: 'Kennwort falsch' }, 401)
 
   const pub = env('VAPID_PUBLIC_KEY'), priv = env('VAPID_PRIVATE_KEY'), mail = env('VAPID_SUBJECT')
   const fehlt = [['VAPID_PUBLIC_KEY', pub], ['VAPID_PRIVATE_KEY', priv], ['VAPID_SUBJECT', mail]].filter(([, v]) => !v).map(([k]) => k)
@@ -37,7 +40,6 @@ Deno.serve(async (req) => {
 
   let msg
   try { msg = await req.json() } catch { return json({ ok: false, message: 'Ungültige Anfrage' }, 400) }
-  const db = createClient(env('SUPABASE_URL'), dbKey(), { auth: { persistSession: false } })
 
   // Prüfung aus der Verwaltung: nichts senden, nur sagen, ob alles da ist
   if (msg.check) {
@@ -61,5 +63,5 @@ Deno.serve(async (req) => {
   }))
   if (tot.length) await db.from('push_subscriptions').delete().in('id', tot)
   if (gut.length) await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString() }).in('id', gut)
-  return json({ ok: fehler.length === 0, sent: gut.length, removed: tot.length, errors: fehler })
+  return json({ ok: fehler.length === 0, sent: gut.length, removed: tot.length, errors: fehler.slice(0, 3) })
 })

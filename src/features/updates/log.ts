@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 264,
+    title: 'Update 264: Mitteilungen ohne Secret eintragen',
+    items: [
+      'Verwaltung → Mitteilungen: Das Feld PUSH_SECRET ist weg. Die App und Supabase regeln das jetzt selbst, du drückst nur noch auf „Jetzt prüfen“.',
+      'Der Fehler „DELETE requires a WHERE clause“ beim Prüfen ist behoben.',
+    ],
+  },
+  {
     nr: 263,
     title: 'Update 263: Fehler bei der Einrichtung der Mitteilungen behoben',
     items: ['Die Prüfung meldete bei Supabase fälschlich, dass die Schlüssel nicht zusammengehören. Dafür einmal den Function-Code neu einfügen.'],

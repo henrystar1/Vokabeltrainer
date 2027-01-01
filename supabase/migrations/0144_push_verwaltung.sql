@@ -114,7 +114,7 @@ begin
   if v->>'code' = '200' and v_body->>'ok' = 'true' and v_key ~ '^[A-Za-z0-9_-]{80,100}=*$' and v_key is distinct from v_alt then
     insert into public.push_config (key, value) values ('public_key', v_key) on conflict (key) do update set value = excluded.value;
     -- Anmeldungen mit dem alten Schlüssel sind wertlos
-    delete from public.push_subscriptions;
+    delete from public.push_subscriptions where id is not null;
     v := v || '{"neu": true}'::jsonb;
   end if;
   return v;

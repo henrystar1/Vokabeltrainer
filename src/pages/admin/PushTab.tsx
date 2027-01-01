@@ -10,10 +10,12 @@ import { errorMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { projektUrl } from '../../lib/supabaseClient'
 import { useAsync } from '../../lib/useAsync'
-import { adminPushOverview, adminPushPruefen, adminPushRemove, adminPushSave, adminPushTest } from '../../services/push'
+import { adminPushOverview, adminPushPruefen, adminPushRemove, adminPushTest } from '../../services/push'
 import code from '../../../supabase/functions/push/index.ts?raw'
-import sql from '../../../supabase/migrations/0144_push_verwaltung.sql?raw'
+import sql1 from '../../../supabase/migrations/0144_push_verwaltung.sql?raw'
+import sql2 from '../../../supabase/migrations/0145_push_ohne_secret.sql?raw'
 
+const sql = `${sql1}\n${sql2}`
 const FN = `${projektUrl}/functions/v1/push`
 const ref = projektKennung(projektUrl)
 const dash = (p: string) => `https://supabase.com/dashboard/project/${ref ?? '_'}/${p}`
@@ -38,18 +40,18 @@ function Schritt({ nr, titel, fertig, children }: { nr: number; titel: string; f
 export default function PushTab() {
   const { user } = useAuth()
   const lage = useAsync(adminPushOverview, [])
-  const [busy, setBusy] = useState(''), [secret, setSecret] = useState(''), [mail, setMail] = useState(''), [neu, setNeu] = useState('')
+  const [busy, setBusy] = useState(''), [mail, setMail] = useState(''), [neu, setNeu] = useState('')
   const [erg, setErg] = useState<{ ok: boolean; text: string } | null>(null), [error, setError] = useState<string | null>(null), [msg, setMsg] = useState<string | null>(null)
-  const l = lage.data, alt = !!l && l.geraete === undefined, adresseFalsch = !!l?.adresse && l.adresse !== FN
+  const l = lage.data, alt = !!l && (l.geraete === undefined || !l.sqlNeu), adresseFalsch = !!l?.adresse && l.adresse !== FN
   const fertig = !!l && l.url && l.secret && l.public_key && l.pg_net && !alt && !adresseFalsch && erg?.ok !== false
   const meins = !!l?.geraete?.some((g) => g.user_id === user?.id)
 
   async function tu(was: string, f: () => Promise<void>) {
     setBusy(was); setError(null); setMsg(null)
-    try { await f() } catch (e) { setError(errorMessage(e)) } finally { setBusy(''); lage.reload() }
+    try { await f() } catch (e) { const t = errorMessage(e); setError(was === 'pruefen' && t.includes('Datenbankfunktion fehlt') ? 'Das neue SQL fehlt noch. Führe Schritt 1 noch einmal aus.' : t) } finally { setBusy(''); lage.reload() }
   }
-  const pruefen = () => tu('pruefen', async () => { setErg(null); if (secret.trim() || adresseFalsch) { await adminPushSave(FN, secret.trim()) } setErg(antwortText(await adminPushPruefen())); setSecret('') })
-  const erzeugen = () => tu('neu', async () => { const k = await neueSchluessel(); setNeu(secretsText(k, mail)); setSecret(k.secret) })
+  const pruefen = () => tu('pruefen', async () => { setErg(null); setErg(antwortText(await adminPushPruefen(FN))) })
+  const erzeugen = () => tu('neu', async () => { const k = await neueSchluessel(); setNeu(secretsText(k, mail)) })
   const testen = (id: string, name: string) => tu(id, async () => { setMsg((await adminPushTest(id)) ? `Test an ${name} ist unterwegs. Das Ergebnis steht gleich unten im Protokoll.` : `An ${name} ließ sich nichts schicken.`); await new Promise((ok) => setTimeout(ok, 3000)) })
 
   if (lage.loading && !l) return <Spinner />
@@ -61,7 +63,7 @@ export default function PushTab() {
           <h3 className="flex items-center gap-2 font-semibold">{fertig ? <CheckCircle2 size={18} className="text-emerald-300" aria-hidden /> : <XCircle size={18} className="text-amber-300" aria-hidden />}{fertig ? 'Mitteilungen sind eingerichtet' : 'Mitteilungen sind noch nicht fertig eingerichtet'}</h3>
           {l && <p className="text-sm text-slate-400">{l.devices} {l.devices === 1 ? 'Gerät' : 'Geräte'} von {l.users} {l.users === 1 ? 'Person' : 'Personen'}</p>}
         </div>
-        {adresseFalsch && <Notice tone="warn">Hier ist noch die Adresse eines anderen Servers eingetragen. „Speichern und prüfen“ stellt sie auf diesen Server um.</Notice>}
+        {adresseFalsch && <Notice tone="warn">Hier ist noch die Adresse eines anderen Servers eingetragen. „Jetzt prüfen“ stellt sie auf diesen Server um.</Notice>}
         {l && !l.pg_net && <Notice tone="warn">Die Erweiterung pg_net ist aus. Schalte sie in Supabase unter Database → Extensions ein.</Notice>}
         <Schritt nr={1} titel="SQL ausführen" fertig={!!l && !alt}>
           <p>Kopieren, im SQL-Editor einfügen und auf „Run“ drücken. Danach diese Seite neu laden.</p>
@@ -72,15 +74,15 @@ export default function PushTab() {
           <div className="flex flex-wrap items-center gap-3"><Kopieren text={code}>Code kopieren</Kopieren><Zu href={dash('functions')}>Edge Functions öffnen</Zu></div>
         </Schritt>
         <Schritt nr={3} titel="Secrets eintragen" fertig={fertig}>
-          <p>In Supabase bei den Secrets alle vier Zeilen auf einmal in das Feld „Name“ einfügen und speichern. Hast du schon Secrets bekommen, nimm die und überspringe das Erzeugen.</p>
+          <p>In Supabase bei den Secrets alle drei Zeilen auf einmal in das Feld „Name“ einfügen und speichern. Stehen sie dort schon, ist hier nichts zu tun.</p>
           <Field label="Deine E-Mail" hint="Apple und Google verlangen eine Kontaktadresse. Andere Spieler sehen sie nicht."><TextInput type="email" value={mail} onChange={(e) => setMail(e.target.value)} placeholder="name@beispiel.de" /></Field>
           <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" busy={busy === 'neu'} onClick={() => void erzeugen()}>Neue Secrets erzeugen</Button><Zu href={dash('functions/secrets')}>Secrets öffnen</Zu></div>
           {neu && <><pre className="select-all overflow-x-auto rounded-lg bg-black/40 p-2 text-xs">{neu}</pre><Kopieren text={neu}>Secrets kopieren</Kopieren><p className="text-xs text-amber-200">Nur jetzt sichtbar. Gib sie niemandem weiter.</p></>}
         </Schritt>
         <div className="space-y-2 rounded-xl border border-white/10 bg-space-900/40 p-3">
-          <p className="flex items-center gap-2 font-medium"><span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-xs">4</span> Verbinden und prüfen</p>
-          <Field label="PUSH_SECRET" hint={l?.secret ? 'Es ist schon eins gespeichert. Leer lassen, um es zu behalten.' : 'Derselbe Wert wie in Supabase. Den Rest holt sich die App selbst.'}><TextInput type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
-          <Button busy={busy === 'pruefen'} disabled={alt || !l || (!l.secret && !secret.trim())} onClick={() => void pruefen()}>{secret.trim() || adresseFalsch ? 'Speichern und prüfen' : 'Jetzt prüfen'}</Button>
+          <p className="flex items-center gap-2 font-medium"><span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-xs">4</span> Prüfen</p>
+          <p className="text-sm text-slate-300">Hier musst du nichts eintragen. Die App fragt Supabase und sagt dir, ob alles stimmt.</p>
+          <Button busy={busy === 'pruefen'} disabled={alt || !l} onClick={() => void pruefen()}>Jetzt prüfen</Button>
           {erg && <Notice tone={erg.ok ? 'ok' : 'warn'}>{erg.text}</Notice>}
         </div>
         {error && <ErrorBox message={error} />}

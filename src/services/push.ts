@@ -86,14 +86,14 @@ export async function disablePush(): Promise<void> {
 /* ---- Verwaltung ---- */
 export interface PushAntwort { code: number | null; text: string | null; fehler: string | null; neu?: boolean }
 export interface PushGeraet { id: string; user_id: string; name: string | null; ua: string; seit: string; ok: string | null }
-export interface PushUebersicht { url: boolean; public_key: boolean; secret: boolean; pg_net: boolean; adresse?: string | null; devices: number; users: number; geraete?: PushGeraet[]; log: Array<{ title: string; status: string; created_at: string; name: string | null; antwort?: PushAntwort | null }> }
-export const adminPushOverview = () => rpc<PushUebersicht>('admin_push_overview')
-export const adminPushSave = (url: string, secret: string) => rpc<void>('admin_push_save', { p_url: url, p_secret: secret || null })
+export interface PushUebersicht { url: boolean; public_key: boolean; secret: boolean; pg_net: boolean; adresse?: string | null; sqlNeu?: boolean; devices: number; users: number; geraete?: PushGeraet[]; log: Array<{ title: string; status: string; created_at: string; name: string | null; antwort?: PushAntwort | null }> }
+/** Dazu: Ist das neueste SQL schon gelaufen? */
+export const adminPushOverview = async (): Promise<PushUebersicht> => { const [l, stand] = await Promise.all([rpc<PushUebersicht>('admin_push_overview'), rpc<number>('push_stand').catch(() => 0)]); return { ...l, sqlNeu: stand >= 2 } }
 export const adminPushTest = (user: string) => rpc<boolean>('admin_push_test', { p_user: user })
 export const adminPushRemove = (id: string) => rpc<void>('admin_push_remove', { p_id: id })
 /** Fragt über die Datenbank die Edge Function und wartet auf die Antwort (höchstens 14 s) */
-export async function adminPushPruefen(): Promise<PushAntwort | null> {
-  const req = await rpc<number>('admin_push_check')
+export async function adminPushPruefen(url: string): Promise<PushAntwort | null> {
+  const req = await rpc<number>('admin_push_start', { p_url: url })
   for (let i = 0; i < 14; i++) { await new Promise((ok) => setTimeout(ok, 1000)); const a = await rpc<PushAntwort | null>('admin_push_answer', { p_req: req }); if (a) return a }
   return null
 }
