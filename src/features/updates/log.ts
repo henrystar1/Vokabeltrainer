@@ -3,6 +3,14 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 266,
+    title: 'Update 266: Stadt lädt ohne lange Hänger',
+    items: [
+      'Beim Laden der Stadt stand das Bild auf manchen iPads 10 Sekunden oder länger still. Die Stadt wird jetzt in kleineren Schritten aufgebaut.',
+      'Eine Pause beim Laden zeigt keine Absturzmeldung mehr. Passiert es im Spiel, steht im Bericht jetzt auch, welcher Bauschritt am längsten gedauert hat.',
+    ],
+  },
+  {
     nr: 265,
     title: 'Update 265: Mondmission, echte ISS und Anrufen wie in den Kontakten',
     items: [

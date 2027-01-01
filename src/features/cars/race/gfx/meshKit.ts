@@ -4,6 +4,7 @@ import { backen, festSofort } from '../menschMesh'
 
 type THREE = typeof T
 
+let wuerfel: { p: Float32Array; n: Float32Array; u: Float32Array; i: Uint16Array } | null = null
 /** Sammelt Formen je Material und baut daraus wenige große Meshes (wenige Zeichenaufrufe). */
 export class Batch {
   private parts = new Map<T.Material, T.BufferGeometry[]>()
@@ -20,7 +21,13 @@ export class Batch {
     const l = this.parts.get(mat); if (l) l.push(c); else this.parts.set(mat, [c])
     return this
   }
-  box(mat: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): this { return this.geo(new this.THREE.BoxGeometry(w, h, d), mat, x, y, z, ry, rx, rz) }
+  /** Quader gibt es zu Zehntausenden: direkt aus einer Vorlage rechnen, statt jedes Mal neu bauen und kopieren */
+  box(mat: T.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): this {
+    const { THREE } = this; if (!wuerfel) { const v = new THREE.BoxGeometry(1, 1, 1); wuerfel = { p: v.attributes.position.array as Float32Array, n: v.attributes.normal.array as Float32Array, u: v.attributes.uv.array as Float32Array, i: v.index!.array as Uint16Array } }
+    const V = wuerfel, P = new Float32Array(72), N = new Float32Array(72), e = this.m.makeRotationFromEuler(this.e.set(rx, ry, rz)).elements
+    for (let k = 0; k < 72; k += 3) { const a = V.p[k] * w, b = V.p[k + 1] * h, c = V.p[k + 2] * d, q = V.n[k], r = V.n[k + 1], s = V.n[k + 2]; P[k] = e[0] * a + e[4] * b + e[8] * c + x; P[k + 1] = e[1] * a + e[5] * b + e[9] * c + y; P[k + 2] = e[2] * a + e[6] * b + e[10] * c + z; N[k] = e[0] * q + e[4] * r + e[8] * s; N[k + 1] = e[1] * q + e[5] * r + e[9] * s; N[k + 2] = e[2] * q + e[6] * r + e[10] * s }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(V.u.slice(), 2)); g.setIndex(new THREE.BufferAttribute(V.i.slice(), 1)); const l = this.parts.get(mat); if (l) l.push(g); else this.parts.set(mat, [g]); return this
+  }
   cyl(mat: T.Material, r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 12, rx = 0, rz = 0): this { return this.geo(new this.THREE.CylinderGeometry(r1, r0, h, seg), mat, x, y, z, 0, rx, rz) }
   build(parent: T.Object3D): T.Mesh[] {
     const out: T.Mesh[] = []

@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 266 – Laden ohne lange Pausen
+- Anlass: Absturzberichte „Das Bild stand 10/12 Sekunden lang still“ (iPad, kurz nach dem Start). Messen nur mit echter Uhr (`?real`) und gebremster CPU: Mit der Testuhr greift das Zeitlimit von `Stages.step` nicht, dann sieht jeder Aufbau wie ein Hänger aus.
+- `stanze` sortiert Instanzen grob über den Abstand aus; die Flüsse sind mehrere Aufträge (`flussLoecher`, dann `baueFluesse`). `Batch.box` rechnet Quader direkt aus einer Vorlage.
+- `gfx/vorbereiten.ts`: Shader vorab je Oberfläche und Bauart nur einmal übersetzen, in Stapeln. Nicht mehr `compileAsync(scene, camera)` für die ganze Szene.
+- `tickBw` baut höchstens ein System pro Bild auf (`dran()`); Gelände, Seilbahn und Wald werden vor dem ersten Bild nacheinander berechnet.
+- `Stages.lahm` merkt sich den längsten Auftrag. `Fahrtenschreiber.bild(jetzt, laden, dazu)`: Pausen beim Laden stehen nur in der Spur.
+
 ## Update 265 – Weltall von innen, ISS, Kontakte
 - **Ebene −7** (`ALL_LVL`, `weltraum.ts`): Raumschiff „Aurora“ und ISS von innen, weit weg von der Stadt. Räume sind Quader (`Teil`), Durchgänge `tor`. Lauffläche, Wände, Decke und Kamera kommen aus `allBoden/allClamp/allDecke/allSicht`; `foot.ts` ruft sie für −7 auf.
 - **`weltraumSys.ts`** hält alles zusammen: Einsteigen, Aussicht aus den Fenstern (hängt nur von Ort und Flugzeit ab), Pannen, Mondmission, Hummel und Raumspaziergang. Modelle: `auroraMesh.ts`, `issMesh.ts`, `allInnen.ts`, `erdeMesh.ts`. Drinnen ist die Außenhaut der Module (`huelle`) ausgeblendet.

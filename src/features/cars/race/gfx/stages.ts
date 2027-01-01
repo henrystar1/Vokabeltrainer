@@ -15,6 +15,8 @@ export class Stages {
   nachholen(): boolean { if (!this.spaet.length) return false; for (const j of this.spaet) this.tries.set(j, 2); this.q.push(...this.spaet); this.all += this.spaet.length; this.failed -= this.spaet.length; this.spaet = []; return true }
   /** Aufträge, die auch nach drei Versuchen nicht gingen (Anzeige im Protokoll) */
   failed = 0
+  /** längster Auftrag am Stück (für den Absturzbericht): Nummer und Dauer in ms */
+  lahm = { nr: 0, ms: 0 }
   add(...j: Job[]): void { this.q.push(...j); this.all += j.length }
   /** läuft, sobald alles fertig ist */
   onDone(f: () => void): void { if (this.done) f(); else this.end.push(f) }
@@ -25,7 +27,7 @@ export class Stages {
     if (!this.q.length) return false
     const t = clock()
     do {
-      const job = this.q.shift()!, undo = this.snap?.()
+      const job = this.q.shift()!, undo = this.snap?.(), j0 = clock()
       try {
         const more = job(); this.made++
         if (more?.length) { this.q.unshift(...more); this.all += more.length }
@@ -34,6 +36,7 @@ export class Stages {
         undo?.(); const n = (this.tries.get(job) ?? 0) + 1; this.tries.set(job, n); this.knapp?.()
         if (n < 3) this.q.push(job); else { this.made++; this.failed++; this.spaet.push(job); console.warn('Bauauftrag ging nicht', e) }
       }
+      const js = clock() - j0; if (js > this.lahm.ms) this.lahm = { nr: this.made, ms: Math.round(js) }
     } while (this.q.length && clock() - t < ms)
     if (!this.q.length) { const l = this.end; this.end = []; for (const f of l) f() }
     return true

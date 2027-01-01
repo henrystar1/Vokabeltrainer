@@ -28,9 +28,10 @@ export class Fahrtenschreiber {
   private bau(art: Bericht['art'], text: string, stapel = ''): Bericht { let l = this.lagen; try { l = [...l, this.lage()] } catch { /* Lage selbst kaputt */ } return { art, zeit: Date.now(), version: this.version, text, stapel, lagen: l.slice(-8), spur: this.spur.slice(-30), geraet: this.geraet } }
   /** etwas ist passiert (Taste, Meldung, Aktion) */
   merke(s: string): void { const q = kurz(s.replace(/\s+/g, ' '), 60); if (this.spur[this.spur.length - 1] === q) return; this.spur.push(q); if (this.spur.length > 40) this.spur.shift() }
-  /** jedes Bild; `jetzt` in ms */
-  bild(jetzt: number): void {
-    if (this.letzt && this.wach && jetzt - this.letzt > 6000) { const s = Math.round((jetzt - this.letzt) / 1000), b = this.bau('haenger', `Das Bild stand ${s} Sekunden lang still.`); schreib(LETZT, b); this.melde(b) } this.letzt = jetzt
+  /** jedes Bild; `jetzt` in ms. Beim Laden (`laden`) ist eine Pause kein Absturz: nur mitschreiben, nicht stören. `dazu` steht im Bericht hinter der Meldung. */
+  bild(jetzt: number, laden = false, dazu?: () => string): void {
+    if (this.letzt && this.wach && laden && jetzt - this.letzt > 2000) this.merke(`Laden stand ${((jetzt - this.letzt) / 1000).toFixed(1)} s${dazu ? `, ${dazu()}` : ''}`)
+    else if (this.letzt && this.wach && jetzt - this.letzt > 6000) { const s = Math.round((jetzt - this.letzt) / 1000), b = this.bau('haenger', `Das Bild stand ${s} Sekunden lang still.${dazu ? ` ${dazu()}` : ''}`); schreib(LETZT, b); this.melde(b) } this.letzt = jetzt
     if (jetzt - this.t < 1000) return; this.t = jetzt; const l = this.lage(); this.lagen.push(l); if (this.lagen.length > 8) this.lagen.shift(); if (this.wach) schreib(LAUF, this.bau('weg', 'läuft'))
   }
   fehler(e: unknown): Bericht | null { const t = String((e as Error)?.message ?? e).slice(0, 300); if (this.gemeldet.has(t)) return null; this.gemeldet.add(t); const b = this.bau('fehler', t, stapelKurz(String((e as Error)?.stack ?? ''))); schreib(LETZT, b); return b }

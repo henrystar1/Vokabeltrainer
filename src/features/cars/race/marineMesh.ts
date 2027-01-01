@@ -10,20 +10,22 @@ type THREE = typeof T
 
 /** Schneidet ein Rechteck aus allem Boden heraus, der darüber liegt (Straßen, Kai, Kaimauer, Wiese): Dreiecke werden an den Kanten geteilt. Instanzen im Rechteck verschwinden. */
 export function stanze(THREE: THREE, scene: T.Object3D, R: { x0: number; x1: number; z0: number; z1: number }, y0 = -10.5, y1 = 1.5): number {
-  const m4 = new THREE.Matrix4(), bb = new THREE.Box3(), v = new THREE.Vector3(), null4 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0; scene.updateMatrixWorld(true)
+  const m4 = new THREE.Matrix4(), loc = new THREE.Matrix4(), bb = new THREE.Box3(), null4 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0; scene.updateMatrixWorld(true)
   scene.traverse((o) => {
     const me = o as T.Mesh; if (!me.isMesh || !me.geometry?.attributes?.position || me.userData.keinSchnitt) return
     const mat = me.material as T.Material, g = me.geometry; if (!g.boundingBox) g.computeBoundingBox()
     const inst = me as unknown as T.InstancedMesh
-    if (inst.isInstancedMesh) { let ch = false; for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m4); if (m4.elements[0] === 0 && m4.elements[5] === 0) continue; const loc = m4.clone(); m4.premultiply(me.matrixWorld); bb.copy(g.boundingBox!).applyMatrix4(m4); if (bb.max.x > R.x0 && bb.min.x < R.x1 && bb.max.z > R.z0 + 0.3 && bb.min.z < R.z1 - 0.3 && bb.max.y < 2.6 && bb.max.x - bb.min.x < 40 && bb.max.z - bb.min.z < 40) { null4.setPosition(loc.elements[12], -50, loc.elements[14]); inst.setMatrixAt(i, null4); ch = true; n++ } } if (ch) inst.instanceMatrix.needsUpdate = true; return }
+    if (inst.isInstancedMesh) {
+      // Erst grob über den Abstand aussortieren: Fast alle Instanzen stehen weit weg, die genaue Rechnung braucht nur, wer nahe liegt
+      const B = g.boundingBox!, rad = Math.hypot(Math.max(Math.abs(B.min.x), Math.abs(B.max.x)), Math.max(Math.abs(B.min.y), Math.abs(B.max.y)), Math.max(Math.abs(B.min.z), Math.abs(B.max.z))); let ch = false; for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m4); if (m4.elements[0] === 0 && m4.elements[5] === 0) continue; loc.copy(m4); m4.premultiply(me.matrixWorld); const E = m4.elements, r = rad * Math.sqrt(E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[4] * E[4] + E[5] * E[5] + E[6] * E[6] + E[8] * E[8] + E[9] * E[9] + E[10] * E[10]); if (E[12] + r <= R.x0 || E[12] - r >= R.x1 || E[14] + r <= R.z0 || E[14] - r >= R.z1) continue; bb.copy(g.boundingBox!).applyMatrix4(m4); if (bb.max.x > R.x0 && bb.min.x < R.x1 && bb.max.z > R.z0 + 0.3 && bb.min.z < R.z1 - 0.3 && bb.max.y < 2.6 && bb.max.x - bb.min.x < 40 && bb.max.z - bb.min.z < 40) { null4.setPosition(loc.elements[12], -50, loc.elements[14]); inst.setMatrixAt(i, null4); ch = true; n++ } } if (ch) inst.instanceMatrix.needsUpdate = true; return }
     if (Array.isArray(me.material) || mat.transparent) return
     bb.copy(g.boundingBox!).applyMatrix4(me.matrixWorld); if (bb.max.x <= R.x0 || bb.min.x >= R.x1 || bb.max.z <= R.z0 || bb.min.z >= R.z1 || bb.max.y < y0 || bb.min.y > y1) return
-    const P = g.attributes.position, I = g.index, cnt = (I ? I.count : P.count) / 3, names = Object.keys(g.attributes), weg = new Set<number>(), neu: number[][][] = [], ec = [0, 0, 0]
+    const P = g.attributes.position, I = g.index, cnt = (I ? I.count : P.count) / 3, names = Object.keys(g.attributes), weg = new Set<number>(), neu: number[][][] = [], ec = [0, 0, 0], e = me.matrixWorld.elements, wx = [0, 0, 0], wz = [0, 0, 0]
     for (let t = 0; t < cnt; t++) {
-      const poly: number[][] = []; let lo = 1e9, hi = -1e9, a = 1e9, b = -1e9, c = 1e9, d = -1e9
-      for (let k = 0; k < 3; k++) { ec[k] = I ? I.getX(t * 3 + k) : t * 3 + k; v.fromBufferAttribute(P, ec[k]).applyMatrix4(me.matrixWorld); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); a = Math.min(a, v.x); b = Math.max(b, v.x); c = Math.min(c, v.z); d = Math.max(d, v.z); poly.push([v.x, v.z, k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0]) }
+      let lo = 1e9, hi = -1e9, a = 1e9, b = -1e9, c = 1e9, d = -1e9
+      for (let k = 0; k < 3; k++) { ec[k] = I ? I.getX(t * 3 + k) : t * 3 + k; const X = P.getX(ec[k]), Y = P.getY(ec[k]), Z = P.getZ(ec[k]), x = e[0] * X + e[4] * Y + e[8] * Z + e[12], y = e[1] * X + e[5] * Y + e[9] * Z + e[13], z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; wx[k] = x; wz[k] = z; if (y < lo) lo = y; if (y > hi) hi = y; if (x < a) a = x; if (x > b) b = x; if (z < c) c = z; if (z > d) d = z }
       if (b <= R.x0 || a >= R.x1 || d <= R.z0 || c >= R.z1 || lo < y0 || hi > y1) continue
-      weg.add(t)
+      weg.add(t); const poly = [0, 1, 2].map((k) => [wx[k], wz[k], k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0])
       const teil = (p: number[][], i: number, w: number, s: number): number[][] => { const out: number[][] = []; for (let k = 0; k < p.length; k++) { const q = p[k], r = p[(k + 1) % p.length], dq = (q[i] - w) * s, dr = (r[i] - w) * s; if (dq >= 0) out.push(q); if ((dq > 0 && dr < 0) || (dq < 0 && dr > 0)) { const u = dq / (dq - dr); out.push(q.map((x, j) => x + (r[j] - x) * u)) } } return out }
       let rest = poly; const tri = ec.slice(); for (const [i, w, s] of [[0, R.x0, -1], [0, R.x1, 1], [1, R.z0, -1], [1, R.z1, 1]] as const) { const st = teil(rest, i, w, s); if (st.length > 2) for (let k = 1; k < st.length - 1; k++) neu.push([tri, st[0].slice(2), st[k].slice(2), st[k + 1].slice(2)]); rest = teil(rest, i, w, -s); if (rest.length < 3) break }
     }

@@ -8,12 +8,14 @@ import { stanze } from './marineMesh'
 type THREE = typeof T
 
 export interface FlussFx { tick: (dt: number, sec: number, x: number, z: number) => void }
-/** Die Stadtflüsse: Bett, Kaimauern, Wasser, Promenade mit Geländer, Laternen, Bänken und Bäumen, Klappbrücken, Stadthafen */
+const FLUESSE = LAEUFE.filter((l) => l.id !== 'kanal')
+/** Löcher für die Flüsse in die Stadt schneiden. Jeder Lauf ist ein eigener Auftrag, sonst steht das Bild beim Laden sekundenlang. */
+export const flussLoecher = (THREE: THREE, scene: T.Scene): Array<() => void> => FLUESSE.map((l) => () => void stanze(THREE, scene, l.axis === 'x' ? { x0: l.a0, x1: l.id === 'sued' ? l.a1 + 6 : l.a1, z0: l.c - l.hw, z1: l.c + l.hw } : { x0: l.c - l.hw, x1: l.c + l.hw, z0: l.a0, z1: l.a1 }))
+/** Vorher `flussLoecher` abarbeiten. Die Stadtflüsse: Bett, Kaimauern, Wasser, Promenade mit Geländer, Laternen, Bänken und Bäumen, Klappbrücken, Stadthafen */
 export function baueFluesse(THREE: THREE, scene: T.Scene): FlussFx {
   const root = new THREE.Group(); root.name = 'Flüsse'
   const S = (c: number, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })
-  const laeufe = LAEUFE.filter((l) => l.id !== 'kanal'), R = laeufe.map((l) => (l.axis === 'x' ? { x0: l.a0, x1: l.id === 'sued' ? l.a1 + 6 : l.a1, z0: l.c - l.hw, z1: l.c + l.hw } : { x0: l.c - l.hw, x1: l.c + l.hw, z0: l.a0, z1: l.a1 }))
-  for (const r of R) stanze(THREE, scene, r)
+  const laeufe = FLUESSE
   scene.add(root)
   const stein = withSurface(THREE, S(0x8a857a, 0.95), 'brick', { scale: 1.6, bump: 0.05 }), kappe = withSurface(THREE, S(0xb0aca2, 0.9), 'concrete', { bump: 0.02 }), pflaster = withSurface(THREE, S(0x9a9184, 0.95), 'brick', { scale: 1.1, bump: 0.03 }), grund = withSurface(THREE, S(0x3d4438, 1), 'rock'), asph = withSurface(THREE, S(0x3c3e42, 0.95), 'asphalt'), geh = withSurface(THREE, S(0x8d8c88, 0.95), 'concrete', { scale: 3 })
   const eisen = S(0x20262a, 0.5, 0.6), stahl = S(0x7d878d, 0.45, 0.6), weiss = S(0xeef0f0, 0.6), rot = S(0xc8322a, 0.5), holz = withSurface(THREE, S(0x8a6440, 0.85), 'wood'), licht = new THREE.MeshBasicMaterial({ color: 0xffe9b8 }), warn = new THREE.MeshBasicMaterial({ color: 0xff2a1a }), gelb = S(0xf0b51d, 0.5)
