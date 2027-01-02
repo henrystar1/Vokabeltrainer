@@ -3,6 +3,16 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 271,
+    title: 'Update 271: Platte Reifen, Polizei und Zielhilfe',
+    items: [
+      'Mit kaputten Reifen ist das Auto viel schwerer zu halten: Es schlingert, bricht beim Lenken aus und zieht beim Bremsen zur Seite. Langsam gefahren bleibt es beherrschbar.',
+      'Auch Streifenwagen kannst du so loswerden. Mit einem platten Reifen schleudern sie, ab zwei platten Reifen bleiben sie liegen und verfolgen dich nicht mehr. Das klappt auch beim SWAT-Wagen.',
+      'Die Polizei schießt bei der Verfolgung jetzt auf deine Reifen. Je weiter weg und je schneller du bist, desto schlechter trifft sie.',
+      'Unter Optionen kannst du die Zielhilfe beim Schießen ausschalten. Dann fliegt jede Kugel genau dorthin, wohin du zielst. Auf dem Tablet erscheint dafür ein Fadenkreuz.',
+    ],
+  },
+  {
     nr: 270,
     title: 'Update 270: Echte Unfälle, Stationen auf vier Welten und ein besseres Telefon',
     items: [

@@ -21,7 +21,7 @@ describe('Zustand nach Unfällen', () => {
   })
   it('krumme Achse und fehlendes Rad bremsen und ziehen das Auto zur Seite, ein toter Motor fährt nicht', () => {
     const g = fahre(undefined, { gas: true }, 5), a = fahre(rad(0, { ab: true }), { gas: true }, 5), b = fahre(rad(0, { b: 0.3 }), { gas: true }, 5), p = fahre(rad(1, { platt: true }), { gas: true }, 5), t = fahre({ ...NEU, motor: 1 }, { gas: true }, 5)
-    expect(a.v).toBeLessThan(g.v * 0.75); expect(a.v).toBeGreaterThan(4); expect(a.h).toBeGreaterThan(0.2); expect(b.v).toBeLessThan(g.v * 0.95); expect(b.h).toBeGreaterThan(0.2); expect(p.h).toBeLessThan(-0.05); expect(p.v).toBeLessThan(g.v); expect(Math.abs(t.v)).toBeLessThan(0.5); expect(wirkung(NEU)).toEqual({ top: 1, acc: 1, brems: 1, lenk: 1, zug: 0, roll: 0, wackel: 0 }); expect(wirkung(zerstochen(NEU)).lenk).toBeLessThan(0.8)
+    expect(a.v).toBeLessThan(g.v * 0.75); expect(a.v).toBeGreaterThan(4); expect(a.h).toBeGreaterThan(0.2); expect(b.v).toBeLessThan(g.v * 0.95); expect(b.h).toBeGreaterThan(0.2); expect(p.h).toBeLessThan(-0.05); expect(p.v).toBeLessThan(g.v); expect(Math.abs(t.v)).toBeLessThan(0.5); expect(wirkung(NEU)).toEqual({ top: 1, acc: 1, brems: 1, lenk: 1, zug: 0, roll: 0, wackel: 0, schleu: 0 }); expect(wirkung(zerstochen(NEU)).lenk).toBeLessThan(0.8)
   })
   it('brennt nur, wenn Benzin ausläuft und es Funken gibt; der Tank läuft leer', () => {
     let z: Zustand = { ...NEU, tank: 0.6 }; for (let i = 0; i < 60 * 30; i++) z = laufe(z, { v: 20, gas: true, an: true }, 1 / 60, () => 0.5).z; expect(z.brand).toBe(0); expect(z.benzin).toBeLessThan(0.6)

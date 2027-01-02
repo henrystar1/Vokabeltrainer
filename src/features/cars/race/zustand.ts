@@ -75,19 +75,21 @@ export function laufe(s: Zustand, a: { v: number; gas: boolean; an: boolean }, d
   return { z, neu, rad: los }
 }
 /** Folgen fürs Fahren */
-export interface Wirkung { /** Anteil von Höchsttempo, Beschleunigung, Bremse, Lenkeinschlag */ top: number; acc: number; brems: number; lenk: number; /** Zug zur Seite (rad/s bei vollem Tempo, + = links) */ zug: number; /** Rollwiderstand zusätzlich (m/s²) */ roll: number; /** Schlingern */ wackel: number }
+export interface Wirkung { /** Anteil von Höchsttempo, Beschleunigung, Bremse, Lenkeinschlag */ top: number; acc: number; brems: number; lenk: number; /** Zug zur Seite (rad/s bei vollem Tempo, + = links) */ zug: number; /** Rollwiderstand zusätzlich (m/s²) */ roll: number; /** Schlingern */ wackel: number; /** wie sehr das Auto außer Kontrolle gerät (0–1) */ schleu: number }
 export function wirkung(s: Zustand): Wirkung {
-  let roll = 0, zug = 0, lenk = 1, brems = 1, wackel = 0, top = 1, n = 0
+  let roll = 0, zug = 0, lenk = 1, brems = 1, wackel = 0, top = 1, n = 0, schleu = 0
   s.rad.forEach((r, i) => {
     const vorn = i < 2, seite = i % 2 ? -1 : 1, g = vorn ? 1 : 0.55
-    if (r.ab) { n++; zug += seite * 0.42 * g; lenk *= vorn ? 0.52 : 0.92; brems *= 0.78; roll += 3.6; wackel += 0.05; return }
-    if (r.platt) { zug += seite * 0.13 * g; lenk *= vorn ? 0.84 : 0.95; brems *= 0.9; roll += 1.3; top *= 0.8; wackel += 0.03 }
+    if (r.ab) { n++; zug += seite * 0.42 * g; lenk *= vorn ? 0.52 : 0.92; brems *= 0.78; roll += 3.6; wackel += 0.05; schleu += vorn ? 0.5 : 0.65; return }
+    if (r.platt) { zug += seite * 0.24 * g; schleu += vorn ? 0.3 : 0.42; lenk *= vorn ? 0.84 : 0.95; brems *= 0.9; roll += 1.3; top *= 0.8; wackel += 0.03 }
     // krummes Rad radiert: es zieht das Auto in seine Richtung und bremst
-    const b = Math.abs(r.b); zug += r.b * (vorn ? 1.15 : -0.7); roll += b * 7.5; top *= 1 - Math.min(0.4, b * 0.75); lenk *= vorn ? 1 - Math.min(0.5, b * 0.9) : 1; wackel += b * 0.09
+    const b = Math.abs(r.b); zug += r.b * (vorn ? 1.15 : -0.7); roll += b * 7.5; top *= 1 - Math.min(0.4, b * 0.75); lenk *= vorn ? 1 - Math.min(0.5, b * 0.9) : 1; wackel += b * 0.09; schleu += b * 0.5
   })
   top *= [1, 0.5, 0.3, 0.14, 0.05][n]; const leer = s.benzin <= 0, m = s.motor >= 0.92 || leer ? 0 : 1 - s.motor * 0.75 - Math.max(0, s.heiss - 0.75)
-  return { top: top * (m <= 0 ? 0.02 : 0.35 + 0.65 * m), acc: m <= 0 ? 0 : 0.25 + 0.75 * m, brems, lenk, zug: kl(zug, -0.9, 0.9), roll, wackel }
+  return { top: top * (m <= 0 ? 0.02 : 0.35 + 0.65 * m), acc: m <= 0 ? 0 : 0.25 + 0.75 * m, brems, lenk, zug: kl(zug, -0.9, 0.9), roll, wackel, schleu: kl(schleu) }
 }
+/** Fahruntüchtig: mindestens zwei Räder platt oder ab, Motor hin oder Tank leer. So ein Streifenwagen gibt die Verfolgung auf */
+export const lahm = (s: Zustand | undefined): boolean => !!s && (s.rad.filter((r) => r.ab || r.platt).length > 1 || s.motor >= 0.92 || s.benzin <= 0)
 export const heil = (s: Zustand | undefined): boolean => !s || !s.l.length && !s.tank && !s.brand && !s.rad.some((r) => r.ab || r.platt || r.b)
 
 /** Liste für die Anzeige, das Schlimmste zuerst */

@@ -182,7 +182,9 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   const speedFactor = (1 / (1 + Math.abs(v) * 0.022 * (feel ? (feel.mass / 1.5) ** 0.3 / feel.grip ** 0.6 : 1))) * (wg ? wg.steer : 1) * (wk ? wk.lenk : 1)
   // Driftwinkel: baut sich beim Driften auf, sonst bekommen die Reifen wieder Halt
   const slipTarget = drifting ? (auto ? Math.max(-0.62, Math.min(0.62, (inp.turn ?? 0) * 0.24)) : Math.sign(target) * Math.min(0.7, 0.22 + v / 140)) : feel && v > 9 && !auto ? Math.sign(steer) * slideOf(feel, steer * st.turn * speedFactor * 1.35 * v, gas) : 0
-  const slip = c.slip + (slipTarget - c.slip) * Math.min(1, (drifting ? 3.2 : 2.4) * dt)
+  // Kaputte Reifen halten die Spur nicht: Beim Lenken bricht das Auto aus, umso mehr, je schneller es ist. Unter 20 km/h bleibt es beherrschbar
+  const los = wk && !flying ? wk.schleu * Math.min(1, Math.max(0, Math.abs(v) - 5) / 15) : 0
+  const slip = c.slip + (Math.max(-0.95, Math.min(0.95, slipTarget + Math.sign(v) * steer * los * 0.75)) - c.slip) * Math.min(1, (drifting ? 3.2 : 2.4) * dt)
   const autoDrift = auto && drifting
   let h = c.h + steer * st.turn * grip * speedFactor * Math.sign(v || 1) * dt * 1.35 * (1 + Math.abs(slip) * (auto ? 3.4 : 0.9))
   // Auto-Drift (Fahrassistent): die Fahrtrichtung folgt direkt der Wunschdrehung, das Heck steht quer dazu
@@ -198,6 +200,8 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   // Rad ab: Das Auto zieht zur Seite des fehlenden Rads und schlingert
   if (wg) h += (wg.pull * 0.42 * Math.min(1, Math.abs(v) / 10) + Math.sin((c.x + c.z) * 0.9) * 0.12 * Math.min(1, Math.abs(v) / 14)) * Math.sign(v || 1) * dt
   if (wk && (wk.zug || wk.wackel)) h += (wk.zug * Math.min(1, Math.abs(v) / 11) + Math.sin((c.x + c.z) * 0.9) * wk.wackel * 1.6 * Math.min(1, Math.abs(v) / 14)) * Math.sign(v || 1) * dt
+  // Das Heck drängt mal nach links, mal nach rechts; hart lenken oder bremsen macht es schlimmer
+  if (los) h += (Math.sin(c.x * 0.11 + 1.3) + Math.sin(c.z * 0.13) + 0.6 * Math.sin((c.x - c.z) * 0.31)) * los * (0.34 + Math.abs(steer) * 0.3 + (brake ? 0.45 : 0)) * dt + steer * Math.abs(steer) * los * 0.8 * dt + (brake ? wk!.zug * 0.9 * dt : 0)
   // Seitenrutschen in schnellen Kurven und beim Driften: Tempo geht verloren
   v -= Math.abs(steer) * Math.abs(v) * 0.16 * dt * (Math.abs(v) / st.top) * (auto ? 0.3 : 1)
   v -= Math.abs(slip) * Math.abs(v) * 0.22 * dt * (auto ? 0.25 : 1)

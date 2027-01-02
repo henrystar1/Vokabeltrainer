@@ -1267,6 +1267,11 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 271 – Platte Reifen, Polizei, Zielhilfe
+- `wirkung().schleu` (0–1) sagt, wie sehr ein Auto außer Kontrolle gerät; `physics.ts` macht daraus Schlingern und Ausbrechen, abhängig vom Tempo.
+- `lahm(kz)`: fahruntüchtig. `polizeiPlatt` in `RaceView.tsx` lässt Streifenwagen schleudern und macht sie dann zu geparkten Autos. `reifenFeuer` schießt auf das nächste heile Rad. Streifen anderer Spieler: Ereignis `cp` mit `a: 'rad'`.
+- Zielhilfe: `vt-zielhilfe` im Browser, in `fireGun` als `frei` (aus = nur genaue Treffer zählen). Lenkraketen und das Quad-Geschütz haben eigene Schalter bzw. bleiben gleich.
+
 ## Update 270 – Schäden, Treffer, Startplatz, Stationen, Telefon
 - Schäden: `race/zustand.ts` (rein: `schlag`, `getroffen`, `laufe`, `wirkung`, `packe`/`lies` fürs Netz als `kz`) und `weich.ts` (Gitterverformung, Teile abtrennen). `dents.ts` ist nur noch die dünne Hülle darum. `Car.kz` wirkt in `physics.ts`. Anzeige: `SchadenAuto.tsx`.
 - Treffer: `treffer.ts` rechnet die Stelle am Auto (`autoTreffer`) und am Menschen (`mensch`, Faktoren `KOERPER`). In `fireGun` haben Ziele dafür `a` (Auto) oder `m` (Mensch). Mitspieler bekommen die Stelle im Ereignis `sd` als `z` und `i`. Fahrer im Verkehr: `liegenbleiben` macht aus dem Auto ein geparktes.

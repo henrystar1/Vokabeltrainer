@@ -4,6 +4,10 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 271
+  'Die Polizei schießt auf deine Reifen!': 'La police tire sur tes pneus !',
+  'Der Streifenwagen bleibt liegen. Den bist du los!': 'La voiture de police est en panne. Tu en es débarrassé !',
+  'Zielhilfe:': 'Aide à la visée :',
   // Update 270
   'Leben auf dem Mars': 'La vie sur Mars',
   'Dorf am Südpol': 'Le village du pôle Sud',
