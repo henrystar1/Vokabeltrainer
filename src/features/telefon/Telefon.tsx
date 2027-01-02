@@ -9,7 +9,9 @@ import { gameChat, type Person } from '../gamechat/store'
 import { useChat } from '../gamechat/useChat'
 import { useLocks } from '../locks/LocksProvider'
 import { verlaufDazu } from './kontaktListe'
+import Kleinfenster from './Kleinfenster'
 import { pruefeRuf, rufErledigt } from './ruf'
+import { annehmen, hoereAufKnoepfe, rufMeldungWeg, sollRan, zeigeRuf } from './rufMeldung'
 import { klingel, leuteAus, setMelder, setStadtLeute, stadtAus, useErreichbar } from './telefonNetz'
 
 let abbau: Promise<unknown> = Promise.resolve()
@@ -56,9 +58,10 @@ export default function Telefon() {
   useEffect(() => {
     if (!klingelt) return
     const alt = document.title; let k = 0; const t = window.setInterval(() => { document.title = ++k % 2 ? `📞 ${klingelt} ruft an` : alt }, 900)
-    let m: Notification | null = null; try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { m = new Notification(`${klingelt} ruft dich an`, { body: 'Tippe hier, um ranzugehen.' }); m.onclick = () => { window.focus(); m?.close() } } } catch { /* am Handy nur über den Service Worker */ }
-    return () => { window.clearInterval(t); document.title = alt; m?.close() }
+    if (sollRan()) annehmen(); else if (document.hidden || !document.hasFocus()) void zeigeRuf(klingelt)
+    return () => { window.clearInterval(t); document.title = alt; void rufMeldungWeg() }
   }, [klingelt])
-  if (!an || c.inStadt || (!call && !c.banners.length)) return null
-  return createPortal(<Banners hint="" onOpen={() => nav('/anrufen')} />, document.body)
+  useEffect(() => (an ? hoereAufKnoepfe() : undefined), [an])
+  if (!an) return null
+  return <><Kleinfenster />{!c.inStadt && (call || c.banners.length > 0) && createPortal(<Banners hint="" onOpen={() => nav('/anrufen')} />, document.body)}</>
 }

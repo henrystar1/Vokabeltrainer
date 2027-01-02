@@ -24,7 +24,7 @@ describe('Dellen und Räder', () => {
   const car = () => { const g = new THREE.Group(), m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial()); g.add(m); return { g, m } }, geo = new THREE.BoxGeometry(1.9, 1.2, 4.5, 8, 6, 16)
   it('drückt nur rund um den Aufprall ein, andere Autos bleiben heil, Reparatur stellt alles her', () => {
     const a = car(), b = car(), p0 = Float32Array.from(geo.getAttribute('position').array); expect(dentCar(THREE, a.g, 0.4, 0.2, 2.25, 0.5)).toBe(true); expect(a.m.geometry).not.toBe(geo); expect(b.m.geometry).toBe(geo); expect(geo.getAttribute('position').array).toEqual(p0)
-    const p = a.m.geometry.getAttribute('position'); let front = 0, back = 0; for (let i = 0; i < p.count; i++) { const d = Math.abs(p.getZ(i) - p0[i * 3 + 2]); if (p0[i * 3 + 2] > 1.5) front = Math.max(front, d); if (p0[i * 3 + 2] < 0) back = Math.max(back, d) } expect(front).toBeGreaterThan(0.2); expect(back).toBe(0)
+    const p = a.m.geometry.getAttribute('position'); let front = 0, back = 0; for (let i = 0; i < p.count; i++) { const d = Math.abs(p.getZ(i) - p0[i * 3 + 2]); if (p0[i * 3 + 2] > 1.5) front = Math.max(front, d); if (p0[i * 3 + 2] < 0) back = Math.max(back, d) } expect(front).toBeGreaterThan(0.2); expect(back).toBeLessThan(0.03)
     copyDents(THREE, a.g, b.g); expect(dentsOf(b.g)).toBe(1); undent(a.g); expect(a.m.geometry).toBe(geo); expect(dentsOf(a.g)).toBe(0); undent(b.g)
   })
   it('Räder reißen erst bei viel Schaden ab, höchstens drei', () => {

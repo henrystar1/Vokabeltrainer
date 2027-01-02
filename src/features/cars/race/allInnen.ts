@@ -7,14 +7,14 @@ type G = T.Group
 type Bild = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => T.CanvasTexture
 const zufall = (s: number) => () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
 /** Bildschirm mit Kurven, Zahlen oder Karte */
-const schirm = (S: Stoffe, art: number, titel: string) => new S.klasse({ map: S.malen(256, 160, (g) => {
+export const schirm = (S: Stoffe, art: number, titel: string) => new S.klasse({ map: S.malen(256, 160, (g) => {
   const r = zufall(art * 313 + 7); g.fillStyle = '#06131f'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#123a56'; g.fillRect(0, 0, 256, 22); g.fillStyle = '#bfe8ff'; g.font = 'bold 14px Arial'; g.fillText(titel, 8, 16)
   if (art % 3 === 0) { g.strokeStyle = '#1e5577'; for (let i = 0; i < 7; i++) { g.strokeRect(10, 32 + i * 16, 236, 16) } for (const c of ['#58e0a0', '#ffca5a', '#67c8ff']) { g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); let y = 60 + r() * 50; for (let x = 10; x < 246; x += 6) { y += (r() - 0.5) * 13; y = Math.max(36, Math.min(146, y)); g.lineTo(x, y) } g.stroke() } }
   else if (art % 3 === 1) { g.strokeStyle = '#2f79a6'; g.lineWidth = 1; g.strokeRect(10, 32, 236, 118); g.fillStyle = '#2e7a4c'; for (const [x, y, w, h] of [[30, 50, 40, 30], [56, 86, 22, 44], [112, 46, 34, 22], [116, 72, 34, 46], [150, 42, 70, 40], [196, 104, 26, 18]]) { g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0.3, 0, 7); g.fill() } g.strokeStyle = '#ffca5a'; g.lineWidth = 2; g.beginPath(); for (let x = 10; x < 246; x += 4) g.lineTo(x, 91 + Math.sin(x * 0.04) * 38); g.stroke(); g.fillStyle = '#ff5b4a'; g.beginPath(); g.arc(150, 91 + Math.sin(6) * 38, 5, 0, 7); g.fill() }
   else { g.font = '12px monospace'; for (let i = 0; i < 8; i++) { g.fillStyle = i === 5 ? '#ffca5a' : '#58e0a0'; g.fillText(`${['O2', 'CO2', 'DRUCK', 'TEMP', 'STROM', 'WASSER', 'FUNK', 'LAGE'][i].padEnd(8)}${(r() * 90 + 9).toFixed(1)}`, 12, 42 + i * 14); g.fillRect(150, 34 + i * 14, 20 + r() * 76, 8) } }
 }), toneMapped: false, fog: false })
 /** Wandplatten der Station (1,05 m breit): Taschen, Geräteschrank, Schubladen, Labor */
-function platten(S: Stoffe, warm: boolean) {
+export function platten(S: Stoffe, warm: boolean) {
   const mal = S.malen as unknown as Bild, grund = warm ? '#d9d2bd' : '#e6e7e4', r = zufall(91)
   const rahmen = (g: CanvasRenderingContext2D) => { g.fillStyle = grund; g.fillRect(0, 0, 256, 560); g.strokeStyle = 'rgba(70,74,80,.75)'; g.lineWidth = 5; g.strokeRect(3, 3, 250, 554) }, kabel = (g: CanvasRenderingContext2D, n: number) => { for (let i = 0; i < n; i++) { g.strokeStyle = ['#3a3f46', '#2f63b5', '#c9b04a', '#b9bdc0', '#a8452f'][i % 5]; g.lineWidth = 3 + (i % 3); g.beginPath(); const y = 60 + r() * 420; g.moveTo(0, y); g.bezierCurveTo(70, y + 60 * (r() - 0.5), 170, y + 90 * (r() - 0.3), 256, y + 50 * (r() - 0.5)); g.stroke() } }
   const klett = (g: CanvasRenderingContext2D) => { for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#3567a8' : '#c2c4c0'; g.fillRect(14 + r() * 210, 14 + r() * 520, 24, 12) } }

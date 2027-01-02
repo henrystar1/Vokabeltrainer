@@ -1,10 +1,11 @@
 /** Weltall von innen (Update 265): das begehbare Raumschiff „Aurora“ und die Raumstation ISS. Eigene Ebene −7, weit weg von der Stadt.
  *  Reine Daten und Rechnungen, ohne three. Maße in Metern: u = nach links (Backbord), v = nach vorn (Flugrichtung), y = nach oben.
  *  Die Module der ISS liegen so wie in echt (Nullpunkt = Mitte von Unity). */
+import { BASEN, BASIS_BLOECKE, BASIS_ORT, BASIS_TEILE, istBasis, type BasisId } from './basen'
 export const ALL_LVL = -7
-export type AllOrt = 'schiff' | 'iss'
-export const ALL_ORT: Record<AllOrt, { x: number; y: number; z: number }> = { schiff: { x: -9000, y: -400, z: 9000 }, iss: { x: 9000, y: -400, z: -9000 } }
-export const allOrt = (x: number): AllOrt => (x < 0 ? 'schiff' : 'iss')
+export type AllOrt = 'schiff' | 'iss' | BasisId
+export const ALL_ORT: Record<AllOrt, { x: number; y: number; z: number }> = { schiff: { x: -9000, y: -400, z: 9000 }, iss: { x: 9000, y: -400, z: -9000 }, ...BASIS_ORT }
+export const allOrt = (x: number): AllOrt => (Math.abs(x) < 12000 ? (x < 0 ? 'schiff' : 'iss') : BASEN.find((b) => Math.abs(BASIS_ORT[b].x - x) < 3000) ?? (x < 0 ? 'schiff' : 'iss'))
 
 /** Begehbarer Raum (innen). Durchgänge sind schmale Räume, die in beide Nachbarn hineinragen */
 export interface Teil { id: string; name: string; u0: number; u1: number; v0: number; v1: number; y0: number; h: number; tor?: boolean }
@@ -33,13 +34,13 @@ export const SCHIFF: readonly Teil[] = [
   laengs('technik', 'Maschinenraum', -11.6, -3.4, 1.9), { ...torV(-3.4, -3), h: 2.1 }, laengs('wohnen', 'Wohnbereich', -3, 6, 2.2), { ...torV(6, 6.4), h: 2.1 }, laengs('cockpit', 'Cockpit', 6.4, 12.2, 1.75),
   { id: 'torS', name: '', u0: -2.95, u1: -1.5, v0: -0.66, v1: 0.66, y0: 0, h: 2.1, tor: true }, quer('schleuse', 'Schleuse', -4.3, -2.3, 0, 1),
 ]
-export const teile = (o: AllOrt): readonly Teil[] => (o === 'iss' ? ISS : SCHIFF)
+export const teile = (o: AllOrt): readonly Teil[] => (istBasis(o) ? BASIS_TEILE[o] : o === 'iss' ? ISS : SCHIFF)
 /** Möbel, gegen die man läuft */
 export interface Block { u0: number; u1: number; v0: number; v1: number; h: number }
 const bl = (u: number, v: number, w: number, d: number, h: number): Block => ({ u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2, h })
 export const BLOECKE: Record<AllOrt, readonly Block[]> = {
   schiff: [bl(-0.72, 9.7, 0.75, 0.8, 1.25), bl(0.72, 9.7, 0.75, 0.8, 1.25), bl(0, 11.6, 3.4, 0.9, 1.05), bl(0.7, 2.6, 1.2, 1.9, 0.8), bl(1.85, -1.7, 0.7, 2.2, 2), bl(0, -10.6, 2.2, 1.6, 2.2), bl(1.55, -6.4, 0.7, 2.6, 2), bl(-1.6, -7.8, 0.6, 1.8, 2)],
-  iss: [bl(0.95, 7.8, 0.7, 1.4, 1), bl(0, -28.9, 1.5, 0.9, 1.05)],
+  iss: [bl(0.95, 7.8, 0.7, 1.4, 1), bl(0, -28.9, 1.5, 0.9, 1.05)], ...BASIS_BLOECKE,
 }
 const R = 0.3
 /** Teil, in dem man steht (Durchgänge zählen nur, wenn sonst nichts passt) */

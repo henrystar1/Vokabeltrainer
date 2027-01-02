@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Icon } from './icons'
 import { useChat } from './useChat'
+import { kannKlein, kleinAuf } from '../telefon/Kleinfenster'
 import { STUFEN } from '../telefon/ruf'
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
@@ -20,6 +21,7 @@ export default function Banners({ hint, onOpen }: { /** Hinweis aus dem Spiel */
       ) : (
         <div className="mitteilung mitteilung-ruf" role="status">
           <span className="mitteilung-i mitteilung-gruen"><Icon n="hoerer" /></span><div className="mitteilung-t"><b>{call.name}</b><p className="tabular-nums">{call.phase === 'ruft' ? 'Es klingelt …' : call.phase === 'verbindet' ? 'Verbinden …' : `${mmss(Date.now() - call.at)}${call.voice ? '' : ' · hört nur zu'}`}</p></div>
+          {kannKlein() && <button type="button" className="ruf-knopf bg-slate-600" onClick={() => void kleinAuf()} aria-label="Kleines Fenster über allen Programmen" title="Kleines Fenster"><Icon n="klein" /></button>}
           <button type="button" className={`ruf-knopf ${call.mic ? 'bg-slate-600' : 'bg-amber-600'}`} onClick={() => c.toggleMic()} aria-label={call.mic ? 'Mikrofon aus' : 'Mikrofon an'}><Icon n={call.mic ? 'mikro' : 'stumm'} /></button>
           <button type="button" className="ruf-knopf bg-rose-600" onClick={() => c.hangup()} aria-label="Auflegen"><Icon n="hoerer" /></button>
         </div>

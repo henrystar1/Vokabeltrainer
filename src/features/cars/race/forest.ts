@@ -1,5 +1,6 @@
 import { BUNKER } from './bunker'
 import { farmClear, farmPush } from './farm'
+import { startplatzPush } from './space'
 import { airportClear, airportPush } from './airport'
 import { inBad } from './freibad'
 import { skiClear } from './skiarea'
@@ -74,7 +75,7 @@ export function trees(): Tree[] {
     if (MOUNTAINS.some((m) => Math.hypot(x - m.x, z - m.z) < m.R * 1.36) || near(x, z, 15)) continue
     out.push({ x, z, s: 0.8 + rnd() * 1.1 })
   }
-  cache = out.filter((t) => t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !durchDecke(t) && !burgFrei(t.x, t.z, 4) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
+  cache = out.filter((t) => !startplatzPush(t.x, t.z, 4) && t.x < coastX(t.z) - 30 && !mineFrei(t.x, t.z) && !grubeFrei(t.x, t.z) && !durchDecke(t) && !burgFrei(t.x, t.z, 4) && !lukeFrei(t.x, t.z) && !huetteFrei(t.x, t.z))
   return cache
 }
 
@@ -89,7 +90,7 @@ function gridOf(): Map<string, Tree[]> {
 /** Stößt ein Punkt gegen einen Baumstamm? Gibt die Richtung weg vom Stamm und die Eindringtiefe zurück. */
 export function treePush(x: number, z: number): { nx: number; nz: number; depth: number } | null {
   if (z < RING.h && z > -880 && x > -900) return null
-  const fp = farmPush(x, z) ?? airportPush(x, z); if (fp) return fp
+  const fp = farmPush(x, z) ?? airportPush(x, z) ?? startplatzPush(x, z, 1); if (fp) return fp
   const g = gridOf(), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL)
   let best: { nx: number; nz: number; depth: number } | null = null
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {

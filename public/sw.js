@@ -36,9 +36,9 @@ self.addEventListener('push', (event) => {
 /* Anruf vom Admin: Die Mitteilung kommt mehrmals hintereinander, damit das Gerät eine Weile klingelt. Ist die App schon offen, reicht einmal: dort klingelt sie selbst. */
 async function klingeln(d) {
   const wer = String(d.title || '').replace(/^Nachricht von /, '') || 'Jemand', text = d.body.replace(/^📞\s*/, '').replace(/\s*\((?:Ruf|Anruf) \d+\)$/, '')
-  const zeig = () => self.registration.showNotification(`📞 ${wer} ruft dich an`, { body: text === 'Anruf' ? 'Tippe hier, um ranzugehen.' : `${text} Tippe hier, um ranzugehen.`, tag: 'ruf', renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400], icon: 'icon-192.png', badge: 'icon-192.png', data: { url: '/anrufen' } })
+  const zeig = () => self.registration.showNotification(`📞 ${wer} ruft dich an`, { body: text === 'Anruf' ? 'Annehmen oder ablehnen?' : text, tag: 'ruf', renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400], icon: 'icon-192.png', badge: 'icon-192.png', data: { url: '/anrufen', ruf: 1 }, actions: [{ action: 'ran', title: '📞 Annehmen' }, { action: 'ab', title: 'Ablehnen' }] })
   await zeig()
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     await new Promise((ok) => setTimeout(ok, 4500))
     const offen = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (offen.some((c) => c.visibilityState === 'visible')) return
     // weggewischt oder angetippt: aufhören
@@ -47,9 +47,26 @@ async function klingeln(d) {
   }
 }
 
+/* „Annehmen“ gilt eine Minute lang: Die Seite fragt beim Laden nach ('ruf?') und nimmt dann den Anruf an. Nur ein Tipp auf die Mitteilung setzt das, kein Link. */
+let ranAt = 0
+self.addEventListener('message', (event) => { if (event.data && event.data.t === 'ruf?' && event.source && Date.now() - ranAt < 60000) { ranAt = 0; event.source.postMessage({ t: 'ruf', a: 'ran' }) } })
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const rel = (event.notification.data && event.notification.data.url) || '/'
+  const daten = event.notification.data || {}, rel = daten.url || '/'
+  if (daten.ruf) {
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const offen = list.filter((c) => c.url.startsWith(self.registration.scope)), sag = (a) => { for (const c of offen) c.postMessage({ t: 'ruf', a }) }
+      if (event.action === 'ab') { sag('ab'); return undefined }
+      if (event.action === 'ran') {
+        // Seite schon offen: dort annehmen, die Seite bleibt, wie sie ist. Nach vorn holen wir sie nur, wenn sie erst nach dem Mikrofon fragen muss
+        if (offen.length) { offen[0].postMessage({ t: 'ruf', a: 'ran' }); return daten.still ? undefined : offen[0].focus() }
+        ranAt = Date.now()
+      }
+      return offen.length ? offen[0].focus() : self.clients.openWindow(new URL('anrufen', self.registration.scope).href)
+    }))
+    return
+  }
   const target = new URL(rel.replace(/^\//, ''), self.registration.scope).href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {

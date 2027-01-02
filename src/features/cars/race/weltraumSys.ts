@@ -5,6 +5,9 @@ import { baueIssInnen, baueSchiffInnen, type InnenBau } from './allInnen'
 import { baueErde, bauePlanet, baueSterne } from './erdeMesh'
 import { baueIss, stationsStoffe, type IssBau, type Stoffe } from './issMesh'
 import { FLIGHT, ISS_POS, reise, targetById, type Target } from './space'
+import { makeBasen, type BasenDeps } from './basenSys'
+import { istBasis } from './basen'
+import { HIMMEL } from './basenMesh'
 import { ALL_LVL, ALL_ORT, ANTENNE, DOCK, HV, MISSION, N3, TIEF, allOrt, fliegSchritt, pannenPlan, stoerung, teilBei, weiter, type AllOrt, type Flieger, type StoerId } from './weltraum'
 type THREE = typeof T
 type G = T.Group
@@ -15,6 +18,7 @@ export interface AllDeps {
   say: (t: string) => void; ton: (k: 'open' | 'pick' | 'jam' | 'alarm' | 'rocket' | 'zisch' | 'msg' | 'jubel' | 'bigboom' | 'heavy' | 'punch', d: number) => void; blende: () => void; heil: (n: number) => void; lohn: (c: number, t: string) => void; senden: (p: Record<string, unknown>) => void
   anzug: (an: boolean) => void; /** Rechenaufgabe stellen; ruft bei richtiger Antwort zurück */ rechnen: (titel: string, ok: () => void, /** Frage schließt sich, sobald das nicht mehr gilt */ gilt?: () => boolean) => void; /** erforschte Proben auf dem Mond */ proben: () => number; fertig: (k: string) => void
   eingabe: () => { gas: number; dreh: number; hub: number; schnell: boolean }; blick: () => { dreh: number; nick: number }; /** Ausstieg: wo die Rakete steht */ draussen: (loc: string) => { x: number; y: number; z: number; h: number }; /** Privatschiff wieder besteigen */ privat: (p: { x: number; y: number; z: number; h: number }) => void
+  aussen: BasenDeps['aussen']; wund: (n: number) => void; rover: () => boolean
   /** Hummel oder Raumspaziergang: andere Tasten zeigen */ steuert: (an: boolean) => void; start: (id: string) => void; flug: () => Flug | null; loc: () => string; /** Zielwahl im Cockpit */ ziele: (an: boolean) => void
 }
 const FAKTEN = ['Die ISS fliegt 28.000 km/h schnell, 16-mal am Tag um die Erde.', 'Die echte ISS ist so groß wie ein Fußballfeld und wiegt über 400 Tonnen.', 'Seit November 2000 ist immer jemand an Bord der ISS.', 'Auf der ISS geht alle 90 Minuten die Sonne auf.', 'Astronauten trainieren zwei Stunden am Tag, weil ihre Muskeln sonst schwach werden.', 'Das Trinkwasser an Bord wird zum großen Teil aus Schweiß, Atemluft und Urin gewonnen.']
@@ -22,6 +26,7 @@ interface Platz { o: AllOrt; u: number; v: number; y?: number; r: number; t: () 
 /** Alles, was man im Raumschiff und auf der ISS erlebt: Räume, Aussicht, Pannen, Mondmission und die „Hummel“ */
 export function makeWeltraum(d: AllDeps) {
   const { THREE } = d, root = new THREE.Group(); root.name = 'Weltraum'; root.visible = false; root.userData.neu = true; d.scene.add(root)
+  const basen = makeBasen({ ...d, root })
   let S: Stoffe | null = null, schiff: { g: G; innen: InnenBau; erde: ReturnType<typeof baueErde>; ziel: Map<string, T.Object3D>; wolken: G } | null = null, iss: { g: G; bau: IssBau; innen: InnenBau; erde: ReturnType<typeof baueErde>; rakete: RaketenBau; hummel: ReturnType<typeof baueHummel>; eva: G } | null = null, sterne: G | null = null
   let uhr = 0, gaerten = 1, chili = 0.9, kaputt = new Set<StoerId>(), behoben = 0, verpasst = 0, gewarnt = new Map<StoerId, number>(), arbeit: { id: StoerId; t: number } | null = null, mission = -1, warFlug: Flug | null = null, modus: '' | 'hummel' | 'eva' = '', f: Flieger = { u: 0, v: 0, y: 0, h: 0, vu: 0, vv: 0, vy: 0, nick: 0, roll: 0 }, antenneT = -1, antenneOk = false, ruckel = 0, warnT = 0, privatWeg = false, fakt = 0, sonne = 0, sonneZiel = 0, zielAn = false, dankT = 0, camDreh = 0
   const stoffe = () => (S ??= stationsStoffe(THREE)), himmel = () => { if (!sterne) { sterne = baueSterne(THREE, 4300); root.add(sterne) } return sterne }
@@ -35,7 +40,7 @@ export function makeWeltraum(d: AllDeps) {
     erde.g.scale.setScalar(2000); erde.g.position.y = -2125; erde.g.rotation.set(0.35, 1.9, 0.5); rakete.beine(0); rakete.schiff.rotation.x = -Math.PI / 2; rakete.schiff.position.z = 26; rakete.feuer(0, false, 0); bau.dock.add(rakete.schiff); bau.hummel.add(hummel.g); g.add(bau.g, innen.g, erde.g, eva); root.add(g); return (iss = { g, bau, innen, erde, rakete, hummel, eva })
   }
   const ort = (o: AllOrt, u: number, v: number, y = 0) => ({ x: ALL_ORT[o].x + u, y: ALL_ORT[o].y + y, z: ALL_ORT[o].z + v })
-  const lokal = () => { const p = d.ich(); if (p.lvl !== ALL_LVL) return null; const o = allOrt(p.x), c = ALL_ORT[o]; return { o, u: p.x - c.x, v: p.z - c.z, y: p.y - c.y } }
+  const lokal = () => { const p = d.ich(); if (p.lvl !== ALL_LVL) return null; const o = allOrt(p.x), c = ALL_ORT[o]; if (istBasis(o)) return null; return { o, u: p.x - c.x, v: p.z - c.z, y: p.y - c.y } }
   const hin = (o: AllOrt, u: number, v: number, h: number, y = 0) => { d.blende(); d.setFuss({ ...ort(o, u, v, y), h, lvl: ALL_LVL, sw: false }) }
   const schrittFertig = (id: string) => { const n = weiter(mission, id); if (n === mission) return; mission = n; d.ton('pick', 0); if (mission >= MISSION.length) { mission = -1; antenneOk = false; d.ton('jubel', 0); d.say('Mondmission geschafft! Willkommen zurück auf der Erde, Astronaut!'); d.lohn(400, 'Mondmission'); d.fertig('mondmission') } else d.say(`Geschafft! Als Nächstes: ${MISSION[mission].t}.`) }
   /* ---------- Ein- und Aussteigen ---------- */
@@ -43,7 +48,7 @@ export function makeWeltraum(d: AllDeps) {
   const aussteigen = () => {
     if (d.flug()) { d.say('Während des Flugs bleibt die Luke zu!'); return } const l = d.loc(); d.ton('open', 0)
     if (l === 'iss') { holeIss(); privatWeg = false; hin('iss', 0, 17.2, Math.PI); d.say('Willkommen auf der ISS! Blaue Griffe, Schilder über den Luken: Schau dich um.'); return }
-    const p = d.draussen(l); d.blende(); d.setFuss({ ...p, lvl: 0, sw: false }); if (l !== 'erde') { d.anzug(true); d.say(`${targetById(l)?.name ?? 'Station'}: Du bist draußen. Zurück ins Schiff mit G.`) } else d.say('Zurück auf der Erde. Die Treppe führt nach unten.'); if (l === 'mond1') schrittFertig('mond')
+    const p = d.draussen(l); d.blende(); d.setFuss({ ...p, lvl: 0, sw: false }); if (l !== 'erde') { d.anzug(true); d.say(`${targetById(l)?.name ?? 'Station'}: Du bist draußen. Zurück ins Schiff mit G.`) } else d.say('Zurück auf der Erde. Der Aufzug am Turm bringt dich nach unten.'); if (l === 'mond1') schrittFertig('mond')
   }
   const vonIss = () => { d.ton('open', 0); if (privatWeg) { privatWeg = false; d.blende(); d.privat({ x: ISS_POS.x + 24, y: ISS_POS.y + 16, z: ISS_POS.z + 40, h: 0.5 }); return } if (d.loc() !== 'iss') { d.say('Hier ist gerade kein Schiff angedockt.'); return } hin('schiff', -3.3, 0, Math.PI / 2) }
   /* ---------- Hummel und Weltraumspaziergang ---------- */
@@ -119,16 +124,18 @@ export function makeWeltraum(d: AllDeps) {
     if (arbeit) { const s = stoerung(arbeit.id), l = lokal()!; if (!kaputt.has(arbeit.id) || Math.hypot(l.u - s.u, l.v - s.v) > 1.6) arbeit = null; else { const a = Math.floor(arbeit.t * 2); arbeit.t += dt; if (Math.floor(arbeit.t * 2) !== a) d.ton(arbeit.id === 'brand' || arbeit.id === 'kuehlung' ? 'zisch' : 'jam', 3); if (arbeit.t >= s.s) { const id = arbeit.id; arbeit = null; fertigReparieren(id) } } }
     if (kaputt.size && (warnT -= dt) <= 0) { warnT = 9; d.ton('alarm', 14) }
   }
+  const himmelFarbe = (id: keyof typeof HIMMEL) => { const c = new THREE.Color(HIMMEL[id]); return { r: c.r, g: c.g, b: c.b } }
   return {
-    an: () => d.ich().lvl === ALL_LVL, ort: () => lokal()?.o ?? null, imSchiff: () => lokal()?.o === 'schiff', anBord, lenkt: () => !!modus, kamera, aktion, hinweis: () => aktion()?.t ?? null, taste: () => { const a = aktion(); if (!a) return false; a.tu(); return true },
-    /** X */ raus: (): boolean => { if (modus) return andocken(); const l = lokal(); if (!l) return false; if (l.o === 'schiff' && Math.abs(l.v) < 2 && l.u < -2) { aussteigen(); return true } d.say(l.o === 'schiff' ? 'Die Ausstiegsluke ist links in der Mitte des Schiffs.' : 'Zurück zum Schiff geht es vorn durch die Andockstelle hinter Harmony.'); return true },
+    an: () => d.ich().lvl === ALL_LVL, ort: () => lokal()?.o ?? null, imSchiff: () => lokal()?.o === 'schiff', anBord, lenkt: () => !!modus, kamera, aktion, basen, hinweis: () => (basen.innen() ? basen.hinweis() : aktion()?.t ?? null), taste: () => { if (basen.innen()) return basen.taste(); const a = aktion(); if (!a) return false; a.tu(); return true },
+    /** X */ raus: (): boolean => { if (basen.raus()) return true; if (modus) return andocken(); const l = lokal(); if (!l) return false; if (l.o === 'schiff' && Math.abs(l.v) < 2 && l.u < -2) { aussteigen(); return true } d.say(l.o === 'schiff' ? 'Die Ausstiegsluke ist links in der Mitte des Schiffs.' : 'Zurück zum Schiff geht es vorn durch die Andockstelle hinter Harmony.'); return true },
     /** Mit dem eigenen Raumschiff angedockt */ privatAn: () => { holeIss(); privatWeg = true; d.ton('open', 0); hin('iss', 0, 17.2, Math.PI); d.say('Angedockt! Dein Raumschiff wartet vorn an der Andockstelle.') },
-    /** Notausgang („Ich stecke fest“) */ befreie: () => { const l = lokal(); if (modus) { modus = ''; d.steuert(false); d.anzug(false) } if (!l) return; if (l.o === 'schiff') hin('schiff', 0, 1, 0); else hin('iss', 0, 14, 0) },
+    /** Notausgang („Ich stecke fest“) */ befreie: () => { basen.befreie(); const l = lokal(); if (modus) { modus = ''; d.steuert(false); d.anzug(false) } if (!l) return; if (l.o === 'schiff') hin('schiff', 0, 1, 0); else hin('iss', 0, 14, 0) },
     fix: (i: unknown) => { if (typeof i === 'string' && kaputt.has(i as StoerId)) fertigReparieren(i as StoerId, false) },
-    dunkel: () => (d.ich().lvl === ALL_LVL ? (lokal()!.o === 'schiff' ? hintergrund : { r: 0, g: 0, b: 0 }) : null), ruck: () => ruckel,
-    schwer: () => (lokal()?.o === 'iss' ? { g: 3.2, jumpH: 0.9 } : { g: 24, jumpH: 0 }),
+    dunkel: () => (basen.innen() ? himmelFarbe(basen.wo()!.id) : d.ich().lvl === ALL_LVL ? (lokal()!.o === 'schiff' ? hintergrund : { r: 0, g: 0, b: 0 }) : null), ruck: () => ruckel,
+    schwer: () => (basen.innen() ? { g: 24, jumpH: 0 } : lokal()?.o === 'iss' ? { g: 3.2, jumpH: 0.9 } : { g: 24, jumpH: 0 }),
     tick: (dt: number, sek: number, cam: T.Vector3) => {
       const l = lokal(), fl = d.flug(); uhr = sek; pannen(fl, dt); if (MISSION[mission]?.id === 'proben' && d.proben() >= 3) schrittFertig('proben')
+      basen.tick(dt, sek, cam); if (!l && basen.innen()) { root.visible = true; if (schiff) schiff.g.visible = false; if (iss) iss.g.visible = false; const w = basen.wo()!.id; himmel().position.copy(cam); himmel().visible = w === 'mond1' || w === 'jupiter1'; return }
       root.visible = !!l; const z = !!l && !fl && imCockpit() && d.ich().ok; if (z !== zielAn) { zielAn = z; d.ziele(z) } if (!l) { if (modus) { modus = ''; d.steuert(false) } return }
       himmel().position.copy(cam); gaerten = Math.min(1, gaerten + dt / 150); chili = Math.min(1, chili + dt / 220); ruckel = Math.max(0, ruckel - dt)
       if (fl && l.o === 'schiff') { const t = fl.t - FLIGHT.countdown; if (t > 0 && t < FLIGHT.liftoff) ruckel = Math.max(ruckel, 0.34 * (1 - t / FLIGHT.liftoff) + 0.05) }
@@ -152,6 +159,7 @@ export function makeWeltraum(d: AllDeps) {
     },
     /** fliegt gerade selbst: dann wird die Figur nicht gezeichnet (Hummel) */ figurWeg: () => modus === 'hummel', schwebt: () => modus === 'eva',
     ui: (): EinsatzUi | null => {
+      { const q = basen.ui(); if (q) return q }
       const l = lokal(), fl = d.flug(); if (arbeit) { const s = stoerung(arbeit.id); return { titel: s.tun, frage: false, rest: 0, funk: 'Bleib hier stehen, bis es fertig ist.', schritte: [], stand: Math.round((arbeit.t / s.s) * 100) } } if (antenneT >= 0) return { titel: 'Antenne reparieren', frage: false, rest: 0, funk: 'Ruhig halten …', schritte: [], stand: Math.round((antenneT / 5) * 100) }
       if (l?.o === 'schiff' && fl && fl.t > FLIGHT.countdown + FLIGHT.liftoff) { const t = fl.t - FLIGHT.countdown - FLIGHT.liftoff, rest = Math.max(0, Math.ceil(fl.dauer - t)); return { titel: `Flug: ${fl.tg.name}`, frage: false, rest: 0, funk: kaputt.size ? [...kaputt].map((i) => stoerung(i).name).join(', ') + '!' : `Alles läuft. Ankunft in ${rest} s.`, schritte: [...kaputt].map((i) => ({ t: stoerung(i).tun, ok: false, jetzt: true })), stand: Math.round((t / fl.dauer) * 100) } }
       if (fl && l?.o === 'schiff') return null

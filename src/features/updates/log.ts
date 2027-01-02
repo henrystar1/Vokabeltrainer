@@ -3,6 +3,21 @@ export interface UpdateEntry { nr: number; title: string; items: string[] }
 
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    nr: 270,
+    title: 'Update 270: Echte Unfälle, Stationen auf vier Welten und ein besseres Telefon',
+    items: [
+      'Unfälle: Die Karosserie knautscht genau dort ein, wo es kracht. Stoßstangen, Spiegel und Räder fallen ab, Scheiben reißen, Achsen verbiegen sich. Das Auto zieht dann zur Seite, lenkt schlechter und wird langsamer.',
+      'Statt des Balkens zeigt ein Mini-Auto rechts, was kaputt ist. Feuer gibt es nur noch, wenn der Tank leckt oder der Motorraum schwer getroffen ist.',
+      'Schießen: Die Kugel trifft genau eine Stelle. Reifen gehen einzeln platt, Motor und Tank einzeln kaputt, und durch viele Treffer ins Blech explodiert nichts mehr.',
+      'Wer im Auto sitzt, verliert durch Kugeln nur Leben, wenn er selbst getroffen wird, zum Beispiel durch die Scheibe. Kopftreffer machen am meisten Schaden, Arme und Beine weniger.',
+      'Startplatz wie in Florida: Serviceturm mit Aufzug (G), Zugangsarm, Rettungskorb, Blitzschutztürme, Wasserturm, Tanks, Raupentransporter, Montagehalle und Countdown-Uhr. Den Start zeigen jetzt ruhige Kameras und am Ende eine Bordkamera.',
+      'Vom Boden aus sieht man keine Planeten mehr.',
+      'Neue Stationen zum Hineingehen: Mars (halb im Fels), Mond (Kuppeln aus Mondstaub), Venus (Stadt über den Wolken) und der Jupitermond Europa (Meer unter dem Eis). Jede hat einen Auftrag mit Belohnung.',
+      'Auf den Planeten gibt es Staubstürme, Meteoriten, Säuregewitter und Eisbeben. Nach der Warnung ab in die Station oder in den Rover!',
+      'Telefon: In der Mitteilung kannst du annehmen oder ablehnen. Ist die Website im Hintergrund offen, bleibt sie dort. In Chrome und Edge am Computer gibt es ein kleines Telefon-Fenster über allen Programmen.',
+    ],
+  },
+  {
     nr: 269,
     title: 'Update 269: Bohrfix-Kombi und offene Motorhauben',
     items: [

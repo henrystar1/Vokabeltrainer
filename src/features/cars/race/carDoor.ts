@@ -1,5 +1,6 @@
 import type * as T from 'three'
 import { carMaterials, hull, kitOf, pillars, saeulen, section, type CarShape, type DoorSrc } from './carMesh'
+import { nachformen } from './weich'
 import { SEITEN, querschnitt } from './karosserie'
 import { Batch } from './gfx/meshKit'
 import { isSwat, swatRig } from './swatDoors'
@@ -149,6 +150,7 @@ function cutRig(THREE: THREE, mesh: T.Object3D, src: DoorSrc, side: 1 | -1 = 1, 
   // Flügeltür: dreht sich um die Dachkante nach oben statt nach vorn; die Zahl auf der Tür fährt mit
   const wing = !!mesh.userData.wingDoor, px = s.wid * 0.3, py = s.belt + s.cabH, badge = wing && side > 0 ? mesh.children.find((q) => q.userData.badge === 1) : undefined; if (badge) leaf.attach(badge)
   const up = (o: number) => { const a = 1.25 * o, c = Math.cos(a), q = Math.sin(a), dx = w - px, dy = -py; leaf.rotation.z = a; leaf.position.set(px + dx * c - dy * q, py + dx * q + dy * c, zf) }
+  if (mesh.userData.dents) nachformen(THREE, mesh)
   return { dims: { w, zf, zb, seat: seatOf(s, k.span) }, set: (o) => { if (wing) up(o); else leaf.rotation.y = -1.18 * o }, drop: () => { if (badge) { up(0); mesh.attach(badge) } for (const q of old) if (q) q.o.geometry = q.g; mesh.remove(add); if (mesh.userData.doorRig) mesh.userData.doorRig = undefined } }
 }
 /** Selbst gebaute Autos bestehen aus freien Teilen: Türblatt in Wagenfarbe mit Rahmen vor der Karosserie, dahinter der dunkle Einstieg */

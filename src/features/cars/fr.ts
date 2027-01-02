@@ -4,6 +4,26 @@ export type RaceLang = 'de' | 'fr'
 
 /** Exakte Sätze/Wörter (ohne Leerraum an den Rändern). */
 export const FR: Record<string, string> = {
+  // Update 270
+  'Leben auf dem Mars': 'La vie sur Mars',
+  'Dorf am Südpol': 'Le village du pôle Sud',
+  'Stadt über den Wolken': 'La ville au-dessus des nuages',
+  'Das Meer unter dem Eis': 'La mer sous la glace',
+  'Staubsturm': 'Tempête de poussière',
+  'Meteoritenschauer': 'Pluie de météorites',
+  'Säuregewitter': 'Orage acide',
+  'Eisbeben': 'Séisme de glace',
+  'AUFZUG: HOCH ZUR KABINE (G)': 'ASCENSEUR : MONTER À LA CABINE (G)',
+  'AUFZUG: RUNTER (G)': 'ASCENSEUR : DESCENDRE (G)',
+  'RETTUNGSKORB: RUNTER (G)': 'NACELLE DE SECOURS : DESCENDRE (G)',
+  'Startrampe: Der Aufzug ist außen am Turm': 'Pas de tir : l\'ascenseur est à l\'extérieur de la tour',
+  'Kopftreffer!': 'Touché à la tête !',
+  'Treffer am Bein!': 'Touché à la jambe !',
+  'Kopftreffer durch die Scheibe!': 'Touché à la tête à travers la vitre !',
+  'Du wurdest im Auto getroffen!': 'Tu as été touché dans la voiture !',
+  'Hier bist du geschützt.': 'Ici, tu es à l\'abri.',
+  'Lauf zur Station oder steig in den Rover!': 'Cours à la station ou monte dans le rover !',
+  'Bleib hier stehen, bis es fertig ist.': 'Reste ici jusqu\'à la fin.',
   // Update 269
   'Motorhaube öffnen (G)': 'Ouvrir le capot (G)',
   'Motorhaube schließen (G)': 'Fermer le capot (G)',

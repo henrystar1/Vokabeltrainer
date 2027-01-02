@@ -1267,6 +1267,13 @@ Tabelle `book_library_hidden`; `in_library` blendet ein veröffentlichtes Buch d
 - **Feuerwehr**: `fireDrive` wechselt nach 9 s ohne Fortschritt auf die Straßenroute; `fetchTrucks` holt verlassene Löschzüge nach 15 s zurück. **Wachen**: `guardAi.ts`. **Bahn**: `transit.ts` (`trainBoxes`, `transitPush`).
 - Tests: `flight`, `wheeled` (auch Wachen), `playable186`. Browser-Tests lesen im Entwicklungsmodus `window.__vtCity`.
 
+## Update 270 – Schäden, Treffer, Startplatz, Stationen, Telefon
+- Schäden: `race/zustand.ts` (rein: `schlag`, `getroffen`, `laufe`, `wirkung`, `packe`/`lies` fürs Netz als `kz`) und `weich.ts` (Gitterverformung, Teile abtrennen). `dents.ts` ist nur noch die dünne Hülle darum. `Car.kz` wirkt in `physics.ts`. Anzeige: `SchadenAuto.tsx`.
+- Treffer: `treffer.ts` rechnet die Stelle am Auto (`autoTreffer`) und am Menschen (`mensch`, Faktoren `KOERPER`). In `fireGun` haben Ziele dafür `a` (Auto) oder `m` (Mensch). Mitspieler bekommen die Stelle im Ereignis `sd` als `z` und `i`. Fahrer im Verkehr: `liegenbleiben` macht aus dem Auto ein geparktes.
+- Startplatz: Lage und Hindernisse in `space.ts` (`SP`, `LIFT`, `KORB`, `startplatzPush`), Aussehen in `startplatz.ts`, Fahrt im Aufzug und Korb über `turmF` in `RaceView.tsx`. Kameras beim Start: `spaceCamRef`.
+- Stationen: `basen.ts` (rein: Räume, Fenster, Aufträge, Gefahren nach der Uhr, Hindernisse), `basenMesh.ts` (Landschaft, Bauten, Wetter), `basenInnen.ts` (Räume aus den Daten), `basenSys.ts` (Ablauf). Die Innenräume liegen auf der Ebene −7, `allOrt(x)` findet den Ort. Gebaut wird erst beim ersten Besuch. Neue Station: Eintrag in allen Listen von `basen.ts`, der Test prüft Wege und freie Plätze.
+- Telefon: `rufMeldung.ts` (Mitteilung mit Knöpfen, Annehmen nur nach Tipp auf die Mitteilung, nie durch einen Link), `Kleinfenster.tsx` (Document Picture-in-Picture, Medientasten), `public/sw.js` (`notificationclick`). Einen eigenen Klingelton bei geschlossener Website erlaubt kein Browser.
+
 ## Update 269 – Bohrfix-Kombi, Motorhauben
 - `race/bohrfix.ts` (Zähler `vt-ueberholt`, Ziel 100, Auto-Daten), `bohrfixAuto.ts` (Schriftzug, Dachträger, Lichthupe über `nurHupe` in `goldLicht.ts`). Belohnung wie beim Kristall 300: lokal über `useRaceCars.ts`, auf allen Geräten mit SQL 0147 (`bohrfix_auto`).
 - Autobahn: `DRAENGLER` fahren nach der Uhr wie `VERKEHR`, aber schneller (Nummern ab 900). `kommt(q)` in `autobahnSys.ts` lässt die anderen Autos ausweichen, `platzWeg` sagt ab welchem Abstand. `andere()` meldet mit `dr`, dass jemand selbst den Bohrfix-Kombi fährt.

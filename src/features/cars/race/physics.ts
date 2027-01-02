@@ -1,4 +1,5 @@
 import { rund } from './winkel'
+import { wirkung, type Wirkung, type Zustand } from './zustand'
 import { BAHN, bahnFolge, bahnStats } from './autobahn'
 import { advance, inPolygon, pointAt, project, type Track } from './track'
 import { canFly, carKmh, flyConfig, flyHeight, isBike, kindDims, kindStats, toughOf } from '../stats'
@@ -76,6 +77,7 @@ export interface Car {
   lp?: { x: number; z: number; h: number; lat: number; v0: number }
   /** Wartezeit bis zum nächsten Flug (s) */
   cool: number
+  /** was nach Unfällen kaputt ist (zustand.ts) */ kz?: Zustand
   /** abgerissene Räder (Bits: 1 vorne links, 2 vorne rechts, 4 hinten links, 8 hinten rechts) */ wl?: number
 }
 
@@ -125,12 +127,14 @@ function surfAt(x: number, z: number, y: number, chase: boolean): number {
   return g === -Infinity ? hillH(x, z) : g
 }
 
+const wirk = new WeakMap<Zustand, Wirkung>(), wirkungVon = (z: Zustand): Wirkung => { let w = wirk.get(z); if (!w) wirk.set(z, (w = wirkung(z))); return w }
 /** freie Fläche ohne Strecke (Autobahn-Ring): die Wände macht autobahn.ts */
 const FREI = { def: { mode: 'free', width: 1e9, pts: [] }, length: 1e9, x: [0], z: [0], tx: [0], tz: [1], s: [0], k: [0], hw: [1e9], gr: [0], gs: [0] } as unknown as Track
 export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, canDrive = true, drift = true): Car {
   if (c.lvl === BAHN) { const b = bahnStats(st); return bahnFolge(c, stepCar({ ...c, lvl: 0, y: 0, vy: 0, fly: 0 }, { ...inp, fly: false }, dt, FREI, b, canDrive, drift), inp, st, dt, impactDamage) }
   if (t.def.mode === 'stunt' && (c.loop ?? 0) > 0 && c.lp) return loopStep(c, dt)
-  const d = c.dmg / DMG_MAX
+  // Mit genauem Zustand zählen die kaputten Teile, sonst der Schaden insgesamt
+  const kw = c.kz ? wirkungVon(c.kz) : null, d = kw ? 0 : c.dmg / DMG_MAX
   const wrecked = c.dmg >= DMG_MAX
   const waiting = c.hold > 0
   let fly = c.fly, cool = c.cool
@@ -158,15 +162,16 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   // steile Bergabfahrt: Schwerkraft darf bis ca. 200 km/h beschleunigen
   const dsl = city && !flying && (c.lvl ?? 0) === 0 && v > 5 ? hillSlope(c.x, c.z, c.h) : 0
   const steepDown = dsl < -0.18 ? Math.min(1, (-dsl - 0.18) / 0.5) : 0
-  const wg = c.wl && !flying ? wheelsGone(c.wl) : null, feel = cityMode && !flying ? st.feel : undefined
-  const top = (wg ? wg.top : 1) * Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
-  const acc = st.acc * (1 - 0.55 * d)
+  const wk = flying ? null : kw, wg = c.wl && !kw && !flying ? wheelsGone(c.wl) : null, feel = cityMode && !flying ? st.feel : undefined
+  const top = (wg ? wg.top : 1) * (wk ? wk.top : 1) * Math.max(st.top, steepDown > 0 ? Math.min(55, st.top + steepDown * 45) : 0) * (off && !flying ? (gravel ? 0.36 : 0.5) : 1) * (wrecked ? 0.12 : 1 - 0.5 * d)
+  const acc = st.acc * (1 - 0.55 * d) * (kw ? kw.acc : 1)
   const target = inp.lenk ?? (inp.right ? -1 : 0) + (inp.left ? 1 : 0)
   const auto = !!inp.drift
   const drifting = drift && can && (auto ? v > 14 : brake && target !== 0 && v > 14)
   if (gas) v += acc * (1 - Math.max(0, v) / (st.top * 1.08)) * dt
-  if (brake) v -= (v > 0 ? st.brake * (drifting && !auto ? 0.3 : 1) : st.acc * 0.6) * dt
+  if (brake) v -= (v > 0 ? st.brake * (wk ? wk.brems : 1) * (drifting && !auto ? 0.3 : 1) : st.acc * 0.6) * dt
   if (!gas && !brake && !flying) v -= Math.sign(v) * Math.min(Math.abs(v), ((st.light && city ? 0.7 : 4 / (feel ? Math.max(0.8, feel.mass / 1.5) ** 0.4 : 1) + (wg ? 5 : 0)) + v * v * 0.004 * (1 - 0.85 * steepDown) + (wrecked ? 10 : 0)) * dt)
+  if (wk && !(st.schweb && Math.abs(v) < 1)) v -= Math.sign(v) * Math.min(Math.abs(v), wk.roll * Math.min(1, 0.35 + Math.abs(v) / 12) * dt)
   if (waiting) v -= Math.sign(v) * Math.min(Math.abs(v), 40 * dt)
   if (v > top) v -= (v - top) * Math.min(1, (steepDown > 0 ? 0.6 : 2.4) * dt)
   if (gravel && !flying) v -= v * Math.min(1, 0.5 * dt)
@@ -174,7 +179,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   // Lenkung läuft sanft auf den Zielwert (weniger Zappeln mit Tasten)
   const steer = c.steer + (target - c.steer) * Math.min(1, (feel ? steerRate(feel) : 7) * dt)
   const grip = Math.min(1, Math.abs(v) / 9)
-  const speedFactor = (1 / (1 + Math.abs(v) * 0.022 * (feel ? (feel.mass / 1.5) ** 0.3 / feel.grip ** 0.6 : 1))) * (wg ? wg.steer : 1)
+  const speedFactor = (1 / (1 + Math.abs(v) * 0.022 * (feel ? (feel.mass / 1.5) ** 0.3 / feel.grip ** 0.6 : 1))) * (wg ? wg.steer : 1) * (wk ? wk.lenk : 1)
   // Driftwinkel: baut sich beim Driften auf, sonst bekommen die Reifen wieder Halt
   const slipTarget = drifting ? (auto ? Math.max(-0.62, Math.min(0.62, (inp.turn ?? 0) * 0.24)) : Math.sign(target) * Math.min(0.7, 0.22 + v / 140)) : feel && v > 9 && !auto ? Math.sign(steer) * slideOf(feel, steer * st.turn * speedFactor * 1.35 * v, gas) : 0
   const slip = c.slip + (slipTarget - c.slip) * Math.min(1, (drifting ? 3.2 : 2.4) * dt)
@@ -192,6 +197,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   if (d > 0.3) h += c.pull * (d - 0.3) * 0.5 * Math.min(1, Math.abs(v) / 25) * dt
   // Rad ab: Das Auto zieht zur Seite des fehlenden Rads und schlingert
   if (wg) h += (wg.pull * 0.42 * Math.min(1, Math.abs(v) / 10) + Math.sin((c.x + c.z) * 0.9) * 0.12 * Math.min(1, Math.abs(v) / 14)) * Math.sign(v || 1) * dt
+  if (wk && (wk.zug || wk.wackel)) h += (wk.zug * Math.min(1, Math.abs(v) / 11) + Math.sin((c.x + c.z) * 0.9) * wk.wackel * 1.6 * Math.min(1, Math.abs(v) / 14)) * Math.sign(v || 1) * dt
   // Seitenrutschen in schnellen Kurven und beim Driften: Tempo geht verloren
   v -= Math.abs(steer) * Math.abs(v) * 0.16 * dt * (Math.abs(v) / st.top) * (auto ? 0.3 : 1)
   v -= Math.abs(slip) * Math.abs(v) * 0.22 * dt * (auto ? 0.25 : 1)
@@ -353,7 +359,7 @@ export function stepCar(c: Car, inp: Input, dt: number, t: Track, st: CarStats, 
   }
   const total = free ? c.total : advance(c.total, pr2.s, t.length)
   const pull = c.dmg === 0 && dmg > 0 ? (Math.random() < 0.5 ? -1 : 1) : c.pull
-  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, hop: hopT, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool, wl: c.wl }
+  return { x, z, h, v, steer, total, idx: pr2.i, lap: Math.floor(total / t.length), offroad: free ? pr2.dist > half : pr2.dist > t.hw[pr2.i], lvl, y, vy, hop: hopT, loop, lp, bump, slip, dmg, pull, hold: Math.max(0, c.hold - dt), hit, fly, cool, wl: c.wl, kz: c.kz }
 }
 
 /** Zusammenstoß zweier Autos (Hitboxen): verschiebt `me` (Anteil `share` der Eindringtiefe), bremst und beschädigt.

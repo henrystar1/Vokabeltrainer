@@ -1,5 +1,9 @@
-/** Weltall: Raketenstartrampe mit Gitterturm und Treppe, Raketenflug zu Stationen auf Mond und Mars, Atmosphäre.
+/** Weltall: Raketenstartrampe mit Serviceturm und Aufzug, Raketenflug zu Stationen auf Mond und Mars, Atmosphäre.
  *  Reine Daten und Abfragen (testbar). Das Aussehen steht in spaceMesh.ts. */
+
+import { basisPush } from './basen'
+
+
 
 /** Ab dieser Höhe beginnt das Weltall (Iron Man darf bis SPACE_CEIL, Fahrzeuge verglühen schon in der Atmosphäre) */
 export const SPACE_Y = 700
@@ -11,8 +15,8 @@ export const BURN_Y = 520
 export const PAD = { x: -760, z: 820, r: 26 }
 /** Rakete steht in der Mitte der Rampe */
 export const ROCKET = { x: PAD.x, z: PAD.z, h: 62, r: 3.6, cabinY: 40 }
-/** Gitterturm neben der Rakete (Mitte), Wendeltreppe außen herum, oben ein Steg zur Kabine */
-export const TOWER = { x: PAD.x + 11, z: PAD.z, w: 5, h: ROCKET.cabinY - 1.2, stairR: 5.2, steps: 100, stepH: 0.4 }
+/** Serviceturm neben der Rakete (Mitte): Aufzug außen, oben der Zugangsarm zur Kabine */
+export const TOWER = { x: PAD.x + 11, z: PAD.z, w: 5, h: ROCKET.cabinY - 1.2 }
 
 export interface Target { id: string; name: string; planet: string; x: number; y: number; z: number; /** Landeplatz-Höhe über dem Planeten */ padY: number; /** Begehbarer Radius um die Landeplatz-Mitte (Standard 17 m) */ walkR?: number }
 /** Planeten im All (Mittelpunkt, Radius) */
@@ -33,7 +37,7 @@ export const TARGETS: ReadonlyArray<Target> = [
   { id: 'mond1', name: 'Station Mond 1', planet: 'mond' },
   { id: 'mars1', name: 'Station Mars 1', planet: 'mars' },
   { id: 'venus1', name: 'Station Venus 1', planet: 'venus' },
-  { id: 'jupiter1', name: 'Station Jupiter 1', planet: 'jupiter' },
+  { id: 'jupiter1', name: 'Station Europa (Jupitermond)', planet: 'jupiter' },
 ].map((t): Target => {
   const p = PLANETS.find((q) => q.id === t.planet)!
   return { ...t, x: p.x, y: p.y + p.r + 2, z: p.z, padY: 0, walkR: PLANET_WALK_R }
@@ -69,13 +73,23 @@ export function burnsOnFoot(y: number, suit: boolean, iron: boolean): boolean {
 /** Dichte der Atmosphäre 1 (Boden) … 0 (Weltall) – steuert Himmelsfarbe und Sterne */
 export function atmosphere(y: number): number { return Math.max(0, Math.min(1, 1 - (y - 150) / (SPACE_Y - 150))) }
 
-/** --- Treppe --- */
-const STEP_A = (Math.PI * 2 * 3) / 100
-/** Winkel der Stufe i (Wendeltreppe, im Uhrzeigersinn nach oben) */
-export const stairAngle = (i: number): number => i * STEP_A + Math.PI
-export const stairPos = (i: number): { x: number; z: number; y: number } => {
-  const a = stairAngle(i)
-  return { x: TOWER.x + Math.sin(a) * TOWER.stairR, z: TOWER.z + Math.cos(a) * TOWER.stairR, y: (i + 1) * TOWER.stepH }
+/** --- Startplatz: Lage der Anlagen (Aussehen: startplatz.ts) --- */
+export const LIFT = { dx: 4.1, s: 7 } as const
+export const SP = {
+  masten: [[PAD.x + 34, PAD.z - 14], [PAD.x + 30, PAD.z + 30], [PAD.x - 36, PAD.z + 4]] as ReadonlyArray<readonly [number, number]>,
+  wasser: [PAD.x + 21, PAD.z + 36] as const, lox: [PAD.x - 14, PAD.z + 46] as const, lh2: [PAD.x + 2, PAD.z + 62] as const, raupe: [PAD.x + 84, PAD.z] as const, uhr: [PAD.x + 58, PAD.z - 13] as const,
+  halle: { x: PAD.x + 186, z: PAD.z + 10, w: 46, d: 27, h: 62 }, kontrolle: { x: PAD.x + 148, z: PAD.z + 29, w: 12, d: 20 },
+}
+/** Rettungskorb: Seilbahn vom Turm hinunter zum Bunker */
+export const KORB = { oben: { x: TOWER.x + 1, y: ROCKET.cabinY + 0.1, z: TOWER.z + 4 }, unten: { x: PAD.x + 62, y: 0.5, z: PAD.z + 17 }, s: 6.5 }
+/** Feste Teile der Anlage für Autos und Leute */
+export function startplatzPush(x: number, z: number, r = 0.6): Push | null {
+  if (x < PAD.x - 60 || x > PAD.x + 222 || z < PAD.z - 32 || z > PAD.z + 76) return null
+  for (const q of [SP.halle, SP.kontrolle, { x: KORB.unten.x + 6.5, z: KORB.unten.z, w: 5.4, d: 6.4 }, { x: SP.raupe[0], z: SP.raupe[1], w: 18.5, d: 14 }, { x: SP.uhr[0], z: SP.uhr[1], w: 10.4, d: 1.6 }]) {
+    const a = x - q.x, b = z - q.z, hx = q.w / 2 + r - Math.abs(a), hz = q.d / 2 + r - Math.abs(b); if (hx <= 0 || hz <= 0) continue; return hx < hz ? { nx: Math.sign(a) || 1, nz: 0, depth: hx } : { nx: 0, nz: Math.sign(b) || 1, depth: hz }
+  }
+  for (const [[cx, cz], R] of [...SP.masten.map((m) => [m, 2.8] as const), [SP.wasser, 5], [SP.lox, 7.2], [SP.lh2, 8.8]] as const) { const a = x - cx, b = z - cz, d = Math.hypot(a, b); if (d < R + r) return { nx: d ? a / d : 1, nz: d ? b / d : 0, depth: R + r - d } }
+  return null
 }
 /** Steg vom Turm zur Kabine auf Höhe der Kabine (Mitte des Stegs, von x Turm bis Rakete) */
 export const BRIDGE = { y: ROCKET.cabinY - 0.2, hw: 0.9 }
@@ -90,24 +104,8 @@ function padTop(x: number, z: number, y: number): number {
   let best = -Infinity
   // Betonrampe
   if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r) best = 0.5
-  // Wendeltreppe: nächste Stufe (nur wenn man ungefähr auf ihrer Höhe ist)
-  const dx = x - TOWER.x, dz = z - TOWER.z, r = Math.hypot(dx, dz)
-  if (Math.abs(r - TOWER.stairR) < 1.1) {
-    let a = Math.atan2(dx, dz) - Math.PI
-    a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-    const turn = (Math.PI * 2 * 3)
-    for (let k = 0; k < 4; k++) {
-      const ang = a + k * Math.PI * 2
-      if (ang > turn + 0.15) break
-      const i = Math.round(ang / STEP_A)
-      if (i < 0 || i >= TOWER.steps) continue
-      const top = (i + 1) * TOWER.stepH + 0.5
-      if (top <= y + 0.7) best = Math.max(best, top)
-    }
-  }
+  const dx = x - TOWER.x, dz = z - TOWER.z
   // Plattform oben am Turm und Steg zur Kabine
-  const topY = TOWER.steps * TOWER.stepH + 0.5
-  if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && topY <= y + 0.7 && topY < ROCKET.cabinY) best = Math.max(best, topY)
   if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && y > ROCKET.cabinY - 1.5) best = Math.max(best, BRIDGE.y + 0.2)
   if (x > ROCKET.x - 1 && x < TOWER.x && Math.abs(z - PAD.z) < BRIDGE.hw && y > ROCKET.cabinY - 1.5) best = Math.max(best, BRIDGE.y + 0.2)
   // Kabinenboden
@@ -122,7 +120,8 @@ export function spacePush(x: number, z: number, y: number, r = 0.6): Push | null
     // Unsichtbarer Zaun am Rand der Mondfläche und der Raumstation (sonst fällt man ins All)
     for (const t of TARGETS) {
       if (!t.walkR || y < t.y - 2 || y > t.y + 40) continue
-      const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz), lim = t.walkR - 1.5 - r
+      const dx = x - t.x, dz = z - t.z; if (y < t.y + 9) { const p = basisPush(t.id, dx, dz, r); if (p) return p }
+      const d = Math.hypot(dx, dz), lim = t.walkR - 1.5 - r
       if (d > lim && d < t.walkR + 12) return d > 1e-6 ? { nx: -dx / d, nz: -dz / d, depth: d - lim } : null
     }
     return null
@@ -131,9 +130,9 @@ export function spacePush(x: number, z: number, y: number, r = 0.6): Push | null
   if (y < ROCKET.cabinY - 2) {
     const dx = x - ROCKET.x, dz = z - ROCKET.z, d = Math.hypot(dx, dz), lim = ROCKET.r + r
     if (d < lim) return d > 1e-6 ? { nx: dx / d, nz: dz / d, depth: lim - d } : { nx: 1, nz: 0, depth: lim }
-    // Gittersäule des Turms (Mittelschaft), die Treppe läuft außen herum
+    // Fuß des Serviceturms
     const tx = x - TOWER.x, tz = z - TOWER.z, td = Math.hypot(tx, tz), tl = 2.6 + r
-    if (y < TOWER.steps * TOWER.stepH && td < tl) return td > 1e-6 ? { nx: tx / td, nz: tz / td, depth: tl - td } : { nx: 1, nz: 0, depth: tl }
+    if (td < tl) return td > 1e-6 ? { nx: tx / td, nz: tz / td, depth: tl - td } : { nx: 1, nz: 0, depth: tl }
   }
   return null
 }
@@ -141,7 +140,12 @@ export function spacePush(x: number, z: number, y: number, r = 0.6): Push | null
 export function nearCabin(x: number, y: number, z: number): boolean {
   return y > ROCKET.cabinY - 1.5 && Math.hypot(x - ROCKET.x, z - ROCKET.z) < 3.4
 }
-/** Ist die Figur am Fuß der Treppe (Hinweis für den Spieler)? */
+/** Aufzug: unten davor oder oben auf der Plattform; Rettungskorb oben an der Südseite */
+export function turmPlatz(x: number, y: number, z: number): 'unten' | 'oben' | 'korb' | null {
+  if (y < 3 && Math.hypot(x - TOWER.x - LIFT.dx, z - TOWER.z) < 2.6) return 'unten'; if (Math.abs(y - BRIDGE.y) > 2) return null
+  return z > TOWER.z + 1.6 && Math.abs(x - TOWER.x) < 3.2 ? 'korb' : x > TOWER.x + 0.9 && Math.abs(z - TOWER.z) < 1.6 ? 'oben' : null
+}
+/** Ist die Figur am Fuß des Turms (Hinweis für den Spieler)? */
 export function nearPad(x: number, z: number): boolean { return Math.hypot(x - PAD.x, z - PAD.z) < PAD.r + 14 }
 
 /** --- Raketenflug --- */
@@ -220,11 +224,11 @@ const PLANET_FACTS: Record<string, ReadonlyArray<{ name: string; fact: string }>
     { name: 'Erd-Teleskop', fact: 'Die Venus dreht sich rückwärts, und ein Tag dauert länger als ihr Jahr.' },
   ],
   jupiter: [
-    { name: 'Wolken-Probe', fact: 'Jupiter ist der größte Planet: Über 1300 Erden würden hineinpassen.' },
-    { name: 'Sturm-Messpunkt', fact: 'Der Große Rote Fleck ist ein Sturm, der seit Jahrhunderten tobt.' },
-    { name: 'Gas-Probe', fact: 'Jupiter besteht fast nur aus Wasserstoff und Helium.' },
+    { name: 'Oberflächeneis', fact: 'Europa ist ein Mond des Jupiter und glatt wie eine Billardkugel: Seine Kruste ist reines Eis.' },
+    { name: 'Jupiter-Ausguck', fact: 'Der Große Rote Fleck auf dem Jupiter ist ein Sturm, der seit Jahrhunderten tobt.' },
+    { name: 'Rote Rillen', fact: 'Die roten Risse im Eis sind vermutlich Salze, die aus dem Ozean nach oben gedrückt wurden.' },
     { name: 'Monde-Zähler', fact: 'Jupiter hat knapp 100 bekannte Monde, darunter Io, Europa, Ganymed und Kallisto.' },
-    { name: 'Schwerkraft-Test', fact: 'Auf Jupiter wärst du etwa 2,5-mal so schwer wie auf der Erde.' },
+    { name: 'Schwerkraft-Test', fact: 'Auf Europa wiegst du nur etwa 13 % von deinem Erdgewicht, also noch weniger als auf unserem Mond.' },
     { name: 'Ring-Teleskop', fact: 'Auch Jupiter hat Ringe – sie sind aber dünn und dunkel.' },
   ],
 }
@@ -244,7 +248,7 @@ export const PLANET_GRAVITY: Record<string, { g: number; jumpH: number }> = {
   mond1: { g: 4, jumpH: 5 },
   mars1: { g: 9.5, jumpH: 2.4 },
   venus1: { g: 21.5, jumpH: 1.1 },
-  jupiter1: { g: 56, jumpH: 0.5 },
+  jupiter1: { g: 3.4, jumpH: 5.4 },
 }
 /** Erd-Werte (jumpH 0 = Standard-Sprung) */
 export const EARTH_GRAVITY = { g: 24, jumpH: 0 }

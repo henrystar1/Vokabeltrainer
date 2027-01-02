@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rampLen, rampPoint, setShipHouses, shipPad, shipTop, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, ROCKET, SPACE_Y, TARGETS, TOWER, atmosphere, burnsUp, flightTotal, nearCabin, rocketPose, seatPos, spacePush, spaceTop, stairPos, targetById } from './space'
+import { rampLen, rampPoint, setShipHouses, shipPad, shipTop, ALL_TARGETS, BRIDGE, BURN_Y, FLIGHT, ROCKET, SPACE_Y, TARGETS, TOWER, atmosphere, burnsUp, flightTotal, nearCabin, rocketPose, seatPos, spacePush, spaceTop, startplatzPush, turmPlatz, KORB, LIFT, PAD, SP, targetById } from './space'
 
 describe('Weltall', () => {
   it('Flugzeuge und Autos verglühen, Iron Man und Rakete nicht', () => {
@@ -20,17 +20,9 @@ describe('Weltall', () => {
     expect(targetById('erde')).toBeTruthy()
     expect(ALL_TARGETS.length).toBe(TARGETS.length + 1)
   })
-  it('Treppe ist stufenweise begehbar bis oben zur Kabine', () => {
-    let y = spaceTop(stairPos(0).x, stairPos(0).z, 0.5)
-    expect(y).toBeGreaterThan(0.5)
-    for (let i = 1; i < TOWER.steps; i++) {
-      const p = stairPos(i)
-      const t = spaceTop(p.x, p.z, y)
-      expect(t - y).toBeLessThan(0.5)
-      expect(t).toBeGreaterThanOrEqual(y - 0.01)
-      y = t
-    }
-    expect(y).toBeGreaterThan(ROCKET.cabinY - 1)
+  it('Aufzug und Korb: unten einsteigen, oben führt der Arm zur Kabine', () => {
+    expect(turmPlatz(TOWER.x + LIFT.dx + 1.5, 0.5, TOWER.z)).toBe('unten'); const y = spaceTop(TOWER.x, TOWER.z, BRIDGE.y + 0.3); expect(y).toBeCloseTo(BRIDGE.y + 0.2, 1); expect(turmPlatz(TOWER.x + 1.5, y, TOWER.z)).toBe('oben'); expect(turmPlatz(TOWER.x, y, TOWER.z + 2.4)).toBe('korb'); expect(turmPlatz(TOWER.x - 2, y, TOWER.z)).toBeNull()
+    for (const q of [SP.halle, SP.kontrolle]) expect(startplatzPush(q.x + 1, q.z)).not.toBeNull(); expect(startplatzPush(KORB.unten.x, KORB.unten.z)).toBeNull(); expect(startplatzPush(PAD.x + 21, PAD.z)).toBeNull()
     // Steg zur Kabine
     expect(spaceTop(ROCKET.x + 3, ROCKET.z, y)).toBeCloseTo(BRIDGE.y + 0.2, 1)
     expect(nearCabin(ROCKET.x + 2, ROCKET.cabinY, ROCKET.z)).toBe(true)
